@@ -43,7 +43,7 @@ import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItiner
 import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
 import { DayTimeline, type TimelineItem } from '@/components/day-timeline';
 import { EvenementSheet } from '@/components/evenement-sheet';
-import { contactFromFiche, syncAnnuaire } from '@/lib/annuaire-update';
+import { contactFromFiche, majAnnuaire } from '@/lib/annuaire-update';
 import { gestionnaireSuggestions, residenceHasGestionnaire } from '@/lib/annuaireSync';
 import { findGestionnaire, findResidence } from '@/lib/gestionnaire';
 import { openStoredFile } from '@/lib/open-file';
@@ -298,7 +298,7 @@ export default function AgendaScreen() {
     setSaving(true);
     try {
       const choisi = gestChoisi ? contacts?.find((c) => c.id === gestChoisi) ?? null : null;
-      const fait = await syncAnnuaire(planning, contacts, choisi);
+      const fait = await majAnnuaire({ ...planning, workOrderId: planning.id }, contacts, choisi);
       await setRdv(planning.id, slot, rdv.assignedTo, choisi ? contactFromFiche(choisi, planning.residence) : contactToSave(planning));
       setDay(toIsoDate(slot.start));
       setPlanning(null);

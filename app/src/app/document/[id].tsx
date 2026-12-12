@@ -25,7 +25,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useAllWorkOrders, useBpus, useReport, useReports, useReportVersions, useUsers, useWorkOrder } from '@/hooks/use-collection';
+import { useAllWorkOrders, useBpus, useContacts, useReport, useReportVersions, useReports, useUsers, useWorkOrder } from '@/hooks/use-collection';
 import { DocumentsLies } from '@/components/documents-lies';
 import { ListGroup, ListRow } from '@/components/ui/list-row';
 import { bonDuDocument, documentsAssocies } from '@/lib/liens';
@@ -44,6 +44,7 @@ import { exportAttestation } from '@/lib/export-attestation';
 import { formatAdresse, formatDateFr, formatEuro, formatPhoneFr, lineTotalHT } from '@/lib/format';
 import { canEditReport, canSeeVersions } from '@/lib/permissions';
 import { showToast } from '@/lib/toast';
+import { majAnnuaire } from '@/lib/annuaire-update';
 import { addReportVersion, updateReport, type ReportPatch } from '@/services/reports';
 import { uploadLocalFile } from '@/services/uploads';
 import { updateWorkOrder } from '@/services/workOrders';
@@ -163,6 +164,7 @@ function Editor({ report }: { report: Report }) {
   const devis = report.type === 'devis';
   const { data: bpus } = useBpus();
   const { data: users } = useUsers(role !== 'ouvrier');
+  const { data: contacts } = useContacts();
   const { data: versions } = useReportVersions(report.id, showVersions);
   // Bon et autres documents associés (par le bon, sinon par le n° de bon)
   const { data: bonDirect } = useWorkOrder(report.workOrderId);
@@ -266,12 +268,30 @@ function Editor({ report }: { report: Report }) {
     set({ signataire: k, sigNom: pre.nom ?? '', sigQualite: pre.qualite ?? '', sigTel: pre.telephone ?? '', sigMail: pre.mail ?? '' });
   };
 
+  /** Annuaire tenu à jour avec le locataire et le bon du document (sans attendre) */
+  const versAnnuaire = (r: Report) => {
+    void majAnnuaire(
+      {
+        numeroBon: r.numeroBon,
+        bailleur: r.bailleur,
+        residence: r.residence,
+        adresse: r.adresse,
+        lieuType: r.lieuType,
+        locataire: r.locataire,
+        objet: r.objet,
+        workOrderId: r.workOrderId ?? undefined,
+      },
+      contacts,
+    );
+  };
+
   const valider = async () => {
     setBusy('valider');
     try {
       await updateReport(report.id, { ...patchFrom(f), status: 'finalise' });
       const fresh = { ...latest.current, ...patchFrom(f), status: 'finalise' as const };
       await addReportVersion(fresh as Report, 'validation', by);
+      versAnnuaire(fresh as Report);
       if (report.workOrderId && !devis) {
         await updateWorkOrder(report.workOrderId, { status: f.etatIntervention === 'terminee' ? 'termine' : 'en_cours' }).catch(() => undefined);
       }
@@ -288,6 +308,7 @@ function Editor({ report }: { report: Report }) {
     setBusy('brouillon');
     try {
       await updateReport(report.id, patchFrom(f));
+      versAnnuaire({ ...latest.current, ...patchFrom(f) } as Report);
       dirty.current = false;
       setSaved('ok');
       showToast('Brouillon enregistré');

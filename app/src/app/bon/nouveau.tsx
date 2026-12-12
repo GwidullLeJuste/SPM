@@ -28,7 +28,8 @@ import { numeroUrgence } from '@/lib/bonLabels';
 import { formatDateLongFr, formatDateShortFr } from '@/lib/format';
 import { moveUploadToSource } from '@/services/uploads';
 import { useContacts } from '@/hooks/use-collection';
-import { syncAnnuaire } from '@/lib/annuaire-update';
+import { majAnnuaire } from '@/lib/annuaire-update';
+import { showToast } from '@/lib/toast';
 import { createWorkOrder, findByNumeroBon, updateWorkOrder } from '@/services/workOrders';
 import type { ExtractedFields, LieuType } from '@/types/models';
 
@@ -181,9 +182,10 @@ export default function SaisieBonScreen() {
         assignedTo: slot ? rdv.assignedTo : [],
         rdv: slot,
       });
+      let sourceFilePath: string | undefined;
       if (file) {
         try {
-          const sourceFilePath = await moveUploadToSource(file.uploadPath, id, file.name, file.uri);
+          sourceFilePath = await moveUploadToSource(file.uploadPath, id, file.name, file.uri);
           await updateWorkOrder(id, { sourceFilePath });
         } catch {
           notify(
@@ -192,11 +194,23 @@ export default function SaisieBonScreen() {
           );
         }
       }
-      // Résidence absente de l'annuaire : fiche ajoutée (sans attendre)
-      void syncAnnuaire(
-        { residence: residence.trim(), bailleur: bailleur.trim(), adresse: { rue: rue.trim(), codePostal: codePostal.trim() || undefined, ville: ville.trim() }, lieuType: lieu, locataire: null, objet: objet.trim() },
+      // Annuaire mis à jour (résidence, fiche du locataire, n° de bon), sans attendre
+      void majAnnuaire(
+        {
+          numeroBon: urgence ? '' : numero.trim(),
+          urgence,
+          bailleur: bailleur.trim(),
+          residence: residence.trim(),
+          adresse: { rue: rue.trim(), codePostal: codePostal.trim() || undefined, ville: ville.trim() },
+          lieuType: lieu,
+          locataire: lieu === 'logement_occupe' && locNom.trim() ? { nom: locNom.trim(), telephone: locTel.trim() || undefined } : null,
+          objet: objet.trim(),
+          workOrderId: id,
+          sourceFilePath,
+          dateEmission: emissionIso ?? undefined,
+        },
         contacts,
-      );
+      ).then((m) => m && showToast(m));
       if (router.canGoBack()) router.back();
       else router.replace('/calendrier');
     } catch (e) {

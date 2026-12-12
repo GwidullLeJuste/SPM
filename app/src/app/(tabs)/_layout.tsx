@@ -10,6 +10,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { SettingsSheet } from '@/components/ui/settings-sheet';
 import { Sidebar, TabBar, type TabItem } from '@/components/ui/tab-bar';
 import { Motion } from '@/constants/theme';
+import { useAnnuaireAuto } from '@/hooks/use-annuaire-auto';
 import { useAuth } from '@/hooks/use-auth';
 import { useDesign } from '@/hooks/use-design';
 import { useLayoutFormat } from '@/hooks/use-layout-format';
@@ -135,6 +136,8 @@ const sceneInterpolator = ({ current }: { current: { progress: Animated.Value } 
 
 export default function TabsLayout() {
   const { isAdmin, user, role, signOut } = useAuth();
+  // Annuaire reporté en continu depuis les bons et documents (patron, secrétaires)
+  useAnnuaireAuto(role === 'admin' || role === 'secretaire');
   const format = useLayoutFormat();
   const reduceMotion = useReduceMotion();
   const [accountOpen, setAccountOpen] = useState(false);

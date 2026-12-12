@@ -30,6 +30,7 @@ export const Icons = {
   back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
+  edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
   person: { ios: 'person', android: 'person', web: 'person' },

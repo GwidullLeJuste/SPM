@@ -1,7 +1,8 @@
 /**
  * Annuaire : locataires, résidences, gestionnaires, fournisseurs et BPU.
  * Recherche sur le nom, la résidence, l'adresse, les téléphones, les codes d'accès et les n° de bons.
- * Fiche : appeler, itinéraire, mail, codes d'accès, documents (BT, devis, BPU — jamais d'attestation).
+ * Fiche : appeler, itinéraire, mail, codes d'accès, documents rangés, et en direct les bons,
+ * attestations et devis du locataire ou de la résidence. Tenu à jour par les saisies (voir annuaire-auto).
  */
 import { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -18,10 +19,15 @@ import { Screen } from '@/components/ui/screen';
 import { SearchField } from '@/components/ui/search-field';
 import { Sheet } from '@/components/ui/sheet';
 import { Radius, Spacing, Type } from '@/constants/theme';
-import { useContacts } from '@/hooks/use-collection';
+import { useAllWorkOrders, useContacts, useReports } from '@/hooks/use-collection';
+import { useAuth } from '@/hooks/use-auth';
+import { FicheEdition } from '@/components/fiche-edition';
+import { interventionsDeFiche } from '@/lib/annuaire-auto';
+import { router } from 'expo-router';
 import { useDesign } from '@/hooks/use-design';
 import { CATEGORIES, filterContacts } from '@/lib/annuaire';
-import { formatDateShortFr, formatPhoneFr } from '@/lib/format';
+import { formatDateShortFr, formatPhoneFr, statusLabel } from '@/lib/format';
+import { bonRef } from '@/lib/bonLabels';
 import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
 import { openStoredFile } from '@/lib/open-file';
 import type { Contact, ContactCategory } from '@/types/models';
@@ -39,9 +45,19 @@ export default function AnnuaireScreen() {
   const [cat, setCat] = useState<ContactCategory | null>(null);
   const [bailleur, setBailleur] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  const [open, setOpen] = useState<Contact | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [edition, setEdition] = useState(false);
+  const { user, role } = useAuth();
+  /** Patron, secrétaires : toutes les fiches ; technicien : locataires et ses propres fiches */
+  const peutModifier = (c: Contact) => role === 'admin' || role === 'secretaire' || c.cat === 'Locataires' || (!!user && c.createdBy === user.uid);
+  const { data: bons } = useAllWorkOrders();
+  const { data: docs } = useReports();
 
   const all = useMemo(() => data ?? [], [data]);
+  // Fiche ouverte relue en direct : elle suit les mises à jour (saisies, collègues)
+  const open = useMemo(() => (openId ? (all.find((c) => c.id === openId) ?? null) : null), [all, openId]);
+  const liees = useMemo(() => (open ? interventionsDeFiche(open, bons ?? [], docs ?? []) : null), [open, bons, docs]);
+  const setOpen = (c: Contact | null) => setOpenId(c?.id ?? null);
   // Compteurs par catégorie, selon la recherche et le bailleur en cours
   const base = useMemo(() => filterContacts(all, { q, bailleur }), [all, q, bailleur]);
   const results = useMemo(() => (cat ? base.filter((c) => c.cat === cat) : base), [base, cat]);
@@ -119,7 +135,9 @@ export default function AnnuaireScreen() {
         <Button title={`Afficher plus (${results.length - limit} restantes)`} variant="secondary" onPress={() => setLimit(limit + PAGE * 2)} />
       ) : null}
 
-      <Sheet visible={open !== null} onClose={() => setOpen(null)} title={open?.nom ?? ''}>
+      <FicheEdition visible={edition && open !== null} onClose={() => setEdition(false)} fiche={open} />
+
+      <Sheet visible={open !== null && !edition} onClose={() => setOpen(null)} title={open?.nom ?? ''}>
         {open ? (
           <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet}>
             <View style={styles.badges}>
@@ -127,6 +145,9 @@ export default function AnnuaireScreen() {
               {open.bailleur ? <Badge label={open.bailleur} /> : null}
             </View>
             {open.sub ? <Text style={[styles.sub, { color: colors.textSecondary }]}>{open.sub}</Text> : null}
+            {peutModifier(open) ? (
+              <Button title="Modifier la fiche" icon={Icons.edit} variant="secondary" size="medium" onPress={() => setEdition(true)} testID="modifier-fiche" />
+            ) : null}
 
             {open.codes.length ? (
               <View style={styles.codes}>
@@ -165,6 +186,51 @@ export default function AnnuaireScreen() {
                       title={`${d.type === 'Devis' ? 'Devis · ' : ''}${d.numero}`}
                       subtitle={[d.date ? formatDateShortFr(d.date) : '', d.objet].filter(Boolean).join(' · ')}
                       onPress={() => openStoredFile(d.storagePath).catch(() => notifyWeb("Le document n'a pas pu être ouvert."))}
+                    />
+                  ))}
+                </ListGroup>
+              </>
+            ) : null}
+
+            {liees?.bons.length ? (
+              <>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>Bons de travaux ({liees.bons.length})</Text>
+                <ListGroup>
+                  {liees.bons.slice(0, 20).map((w) => (
+                    <ListRow
+                      key={w.id}
+                      icon={Icons.documents}
+                      title={`${bonRef(w)} · ${statusLabel(w.status)}`}
+                      subtitle={[w.dateEmission ? formatDateShortFr(w.dateEmission) : '', w.objet].filter(Boolean).join(' · ')}
+                      chevron
+                      onPress={() => {
+                        setOpen(null);
+                        router.push({ pathname: '/bon/[id]', params: { id: w.id } });
+                      }}
+                      testID={`fiche-bon-${w.id}`}
+                    />
+                  ))}
+                </ListGroup>
+              </>
+            ) : null}
+
+            {liees?.docs.length ? (
+              <>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>Attestations et devis ({liees.docs.length})</Text>
+                <ListGroup>
+                  {liees.docs.slice(0, 20).map((r) => (
+                    <ListRow
+                      key={r.id}
+                      icon={Icons.pdf}
+                      iconTone={r.type === 'devis' ? 'primary' : 'success'}
+                      title={`${r.type === 'devis' ? 'Devis' : 'Attestation'}${r.status === 'brouillon' ? ' (brouillon)' : ''}`}
+                      subtitle={[formatDateShortFr(r.dateIntervention), r.numeroBon, r.objet].filter(Boolean).join(' · ')}
+                      chevron
+                      onPress={() => {
+                        setOpen(null);
+                        router.push(`/document/${r.id}`);
+                      }}
+                      testID={`fiche-doc-${r.id}`}
                     />
                   ))}
                 </ListGroup>
