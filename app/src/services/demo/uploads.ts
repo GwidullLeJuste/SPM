@@ -22,6 +22,49 @@ export async function readLocalFile(localUri: string): Promise<Blob> {
 
 const MAX_INLINE = 1_500_000; // au-delà, pas de copie en data URI (limite localStorage)
 
+/* ---- Fichiers du navigateur (web) : gardés dans IndexedDB, sans limite de taille ---- */
+const IDB = 'idb:';
+const hasIdb = () => typeof indexedDB !== 'undefined';
+
+function idb(): Promise<IDBDatabase> {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open('spm-demo-files', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+}
+
+async function idbPut(key: string, blob: Blob): Promise<void> {
+  const db = await idb();
+  await new Promise<void>((ok, ko) => {
+    const tx = db.transaction('files', 'readwrite');
+    tx.objectStore('files').put(blob, key);
+    tx.oncomplete = () => ok();
+    tx.onerror = () => ko(tx.error);
+  });
+}
+
+async function idbGet(key: string): Promise<Blob | null> {
+  const db = await idb();
+  return new Promise((ok, ko) => {
+    const r = db.transaction('files').objectStore('files').get(key);
+    r.onsuccess = () => ok((r.result as Blob | undefined) ?? null);
+    r.onerror = () => ko(r.error);
+  });
+}
+
+/** Garde le fichier dans IndexedDB ; renvoie la référence « idb:… » ou null si impossible. */
+async function keepBlob(storagePath: string, blob: Blob): Promise<string | null> {
+  if (!hasIdb()) return null;
+  try {
+    await idbPut(storagePath, blob);
+    return IDB + storagePath;
+  } catch {
+    return null;
+  }
+}
+
 function blobToDataUri(blob: Blob): Promise<string | null> {
   if (blob.size > MAX_INLINE || typeof FileReader === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -41,10 +84,12 @@ async function remember(storagePath: string, uri: string): Promise<string> {
 
 export async function uploadLocalFile(localUri: string, storagePath: string, _contentType: string): Promise<string> {
   let uri = localUri;
-  // Sur le web, une URL blob: ne survit pas au rechargement : copie en data URI si petit.
-  if (localUri.startsWith('blob:')) {
+  // Sur le web, une URL blob: ne survit pas au rechargement : copie dans IndexedDB
+  // (sinon en data URI si le fichier est petit).
+  if (localUri.startsWith('blob:') || localUri.startsWith('data:')) {
     try {
-      uri = (await blobToDataUri(await readLocalFile(localUri))) ?? localUri;
+      const blob = await readLocalFile(localUri);
+      uri = (await keepBlob(storagePath, blob)) ?? (await blobToDataUri(blob)) ?? localUri;
     } catch {
       // on garde l'URI d'origine
     }
@@ -53,7 +98,7 @@ export async function uploadLocalFile(localUri: string, storagePath: string, _co
 }
 
 export async function uploadBlob(blob: Blob, storagePath: string, _contentType: string): Promise<string> {
-  let uri = await blobToDataUri(blob);
+  let uri = (await keepBlob(storagePath, blob)) ?? (await blobToDataUri(blob));
   if (!uri && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') uri = URL.createObjectURL(blob);
   return remember(storagePath, uri ?? '');
 }
@@ -67,6 +112,11 @@ function placeholder(path: string): string {
 export async function getDownloadUrl(path: string): Promise<string> {
   await ready;
   const uri = getState().files[path];
+  if (uri?.startsWith(IDB)) {
+    const blob = await idbGet(uri.slice(IDB.length)).catch(() => null);
+    if (blob) return URL.createObjectURL(blob);
+    throw new Error("Le fichier n'est plus disponible sur cet appareil.");
+  }
   if (uri) return uri;
   if (/^(file|content|blob|data|https?):/.test(path)) return path;
   // PDF de l'annuaire servis avec la démo

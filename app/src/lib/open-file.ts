@@ -1,17 +1,18 @@
 /**
- * Ouvre un fichier stocké (PDF du bon, photo…) : nouvel onglet sur ordinateur,
+ * Ouvre un fichier stocké (PDF du bon, photo…) : visionneuse intégrée sur le web
+ * (les onglets blob:/data: sont bloqués, surtout dans l'aperçu en ligne),
  * visionneuse du téléphone sinon.
  */
 import { Linking, Platform } from 'react-native';
 
 import { getDownloadUrl } from '@/services/uploads';
 
+import { fileLabel, showFile } from './file-viewer';
+
 export async function openStoredFile(path: string): Promise<void> {
-  let url = await getDownloadUrl(path);
+  const url = await getDownloadUrl(path);
   if (Platform.OS === 'web') {
-    // Les navigateurs refusent d'ouvrir une adresse data: dans un onglet : on passe par un blob.
-    if (url.startsWith('data:')) url = URL.createObjectURL(await (await fetch(url)).blob());
-    window.open(url, '_blank', 'noopener');
+    showFile({ url, name: fileLabel(path) });
     return;
   }
   await Linking.openURL(url);

@@ -15,7 +15,7 @@ type PdfPage = {
   getTextContent(): Promise<{ items: (PdfTextItem | object)[] }>;
   render(o: { canvasContext: CanvasRenderingContext2D; viewport: unknown; canvas?: HTMLCanvasElement }): { promise: Promise<void> };
 };
-type PdfJs = {
+export type PdfJs = {
   GlobalWorkerOptions: { workerSrc: string };
   getDocument(o: { data: ArrayBuffer }): { promise: Promise<{ numPages: number; getPage(n: number): Promise<PdfPage> }> };
 };
@@ -73,7 +73,7 @@ function base(): string {
 const nativeImport = new Function('u', 'return import(u)') as (u: string) => Promise<PdfJs>;
 
 let pdfjsPromise: Promise<PdfJs> | null = null;
-function loadPdfJs(): Promise<PdfJs> {
+export function loadPdfJs(): Promise<PdfJs> {
   pdfjsPromise ??= nativeImport(`${base()}pdf.min.js`).then((m) => {
     m.GlobalWorkerOptions.workerSrc = `${base()}pdf.worker.min.js`;
     return m;

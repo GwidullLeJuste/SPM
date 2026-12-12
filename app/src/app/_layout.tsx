@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { FileViewerHost } from '@/components/file-viewer';
 import { AppHeader } from '@/components/ui/app-header';
 import { LoadingView } from '@/components/ui/loading-view';
 import { Colors } from '@/constants/theme';
@@ -96,6 +97,7 @@ export default function RootLayout() {
         <AppStyleProvider>
           <AuthProvider>
             <RootNavigator />
+            <FileViewerHost />
             <StatusBar style={dark ? 'light' : 'dark'} />
           </AuthProvider>
         </AppStyleProvider>

@@ -444,11 +444,16 @@ export default function AgendaScreen() {
             {isOverdue(details) ? <Badge label={`${daysLate(details)} j de retard`} tone="danger" /> : null}
             {details.sourceFilePath ? (
               <Button
-                title="Voir le bon (PDF)"
-                icon={Icons.pdf}
+                title={details.urgence ? 'Voir la pièce jointe' : 'Voir le bon (PDF)'}
+                icon={/\.pdf$/i.test(details.sourceFilePath) ? Icons.pdf : Icons.image}
                 variant="secondary"
                 fullWidth
-                onPress={() => openStoredFile(details.sourceFilePath!).catch(() => notify('Fichier', "Le bon n'a pas pu être ouvert."))}
+                testID="voir-fichier"
+                onPress={() =>
+                  openStoredFile(details.sourceFilePath!).catch((e: unknown) =>
+                    notify('Fichier', e instanceof Error && e.message ? e.message : "Le fichier n'a pas pu être ouvert."),
+                  )
+                }
               />
             ) : null}
             <ListGroup>
