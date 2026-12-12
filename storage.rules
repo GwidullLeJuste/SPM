@@ -61,6 +61,15 @@ service firebase.storage {
       allow delete: if isStaff();
     }
 
+    // ---------- Tickets de caisse / factures des notes de frais ----------
+    // expenses/{uid}/{expenseId}/{n}.jpg|pdf
+    match /expenses/{uid}/{allPaths=**} {
+      allow read: if isSignedIn()
+                  && (request.auth.uid == uid || role() in ['admin', 'secretaire']);
+      allow create, update: if hasRole() && request.auth.uid == uid && isValidFile();
+      allow delete: if hasRole() && request.auth.uid == uid;
+    }
+
     // Tout le reste est refusé
     match /{allPaths=**} {
       allow read, write: if false;
