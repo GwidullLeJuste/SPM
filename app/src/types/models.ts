@@ -308,6 +308,7 @@ export interface Expense {
   /** Champs serveur (Drive) */
   driveFileId?: string;
   driveFileUrl?: string;
+  driveFileIds?: string[]; // un id Drive par ticket, dans l'ordre de photoPaths
   createdAt: number;
   updatedAt: number;
 }

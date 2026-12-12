@@ -171,13 +171,13 @@ service cloud.firestore {
     match /expenses/{expenseId} {
       // Champs Drive : écrits uniquement par les Cloud Functions
       function serverFields() {
-        return ['driveFileId', 'driveFileUrl'];
+        return ['driveFileId', 'driveFileUrl', 'driveFileIds'];
       }
 
       // Champs que l'auteur ne peut jamais modifier (statut, remboursement, Drive)
       function lockedForAuthor() {
         return ['authorId', 'status', 'rembourseLe', 'rembourseParId',
-                'driveFileId', 'driveFileUrl'];
+                'driveFileId', 'driveFileUrl', 'driveFileIds'];
       }
 
       function isOwner() {
@@ -190,7 +190,7 @@ service cloud.firestore {
         let d = request.resource.data;
         return d.authorId == request.auth.uid
             && d.status == 'a_traiter'
-            && !d.keys().hasAny(['rembourseLe', 'rembourseParId', 'driveFileId', 'driveFileUrl'])
+            && !d.keys().hasAny(['rembourseLe', 'rembourseParId', 'driveFileId', 'driveFileUrl', 'driveFileIds'])
             && d.paymentMethod in ['carte_societe', 'avance_ouvrier']
             && d.montantTTC is number && d.montantTTC >= 0;
       }
