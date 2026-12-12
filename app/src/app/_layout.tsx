@@ -10,16 +10,17 @@ import { ToastHost } from '@/components/toast';
 import { PrintPreviewHost } from '@/components/print-preview';
 import { AppHeader } from '@/components/ui/app-header';
 import { LoadingView } from '@/components/ui/loading-view';
-import { Colors } from '@/constants/theme';
-import { AppStyleProvider } from '@/hooks/use-app-style';
+import { Colors, FONDS, type FondId } from '@/constants/theme';
+import type { ReactNode } from 'react';
+import { AppStyleProvider, useAppStyle } from '@/hooks/use-app-style';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useDesign } from '@/hooks/use-design';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 
-function navigationTheme(dark: boolean) {
+function navigationTheme(dark: boolean, fond: FondId) {
   const base = dark ? DarkTheme : DefaultTheme;
-  const c = dark ? Colors.dark : Colors.light;
+  const c = { ...(dark ? Colors.dark : Colors.light), ...(fond === 'bleu' ? {} : FONDS[fond][dark ? 'dark' : 'light']) };
   return {
     ...base,
     colors: {
@@ -32,6 +33,12 @@ function navigationTheme(dark: boolean) {
       notification: c.danger,
     },
   };
+}
+
+/** Thème de navigation qui suit la couleur de fond choisie. */
+function ThemeFond({ dark, children }: { dark: boolean; children: ReactNode }) {
+  const { fond } = useAppStyle();
+  return <ThemeProvider value={navigationTheme(dark, fond)}>{children}</ThemeProvider>;
 }
 
 /** En-tête des écrans empilés (fiche bon, document…) : bulle flottante avec bouton Retour. */
@@ -96,8 +103,8 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={navigationTheme(dark)}>
-        <AppStyleProvider>
+      <AppStyleProvider>
+        <ThemeFond dark={dark}>
           <AuthProvider>
             <RootNavigator />
             <FileViewerHost />
@@ -106,8 +113,8 @@ export default function RootLayout() {
             <PrintPreviewHost />
             <StatusBar style={dark ? 'light' : 'dark'} />
           </AuthProvider>
-        </AppStyleProvider>
-      </ThemeProvider>
+        </ThemeFond>
+      </AppStyleProvider>
     </GestureHandlerRootView>
   );
 }

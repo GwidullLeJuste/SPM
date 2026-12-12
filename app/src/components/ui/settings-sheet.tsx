@@ -1,10 +1,10 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Icons } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet } from '@/components/ui/sheet';
-import { Spacing, Type } from '@/constants/theme';
+import { FONDS, FOND_IDS, Spacing, Type } from '@/constants/theme';
 import { useAppStyle, type AppStyle } from '@/hooks/use-app-style';
 import { useDesign } from '@/hooks/use-design';
 
@@ -28,8 +28,8 @@ const STYLE_OPTIONS = [
 
 /** Feuille « Compte » ouverte depuis le bouton de compte de l'en-tête : style d'affichage, déconnexion. */
 export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel, onSignOut, onCalendar }: SettingsSheetProps) {
-  const { colors } = useDesign();
-  const { style, setStyle } = useAppStyle();
+  const { colors, scheme } = useDesign();
+  const { style, setStyle, fond, setFond } = useAppStyle();
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Compte et affichage">
@@ -56,6 +56,37 @@ export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel
         </Text>
       </View>
 
+      <View style={styles.group}>
+        <Text style={[styles.label, { color: colors.text }]}>Couleur de fond</Text>
+        <View style={styles.fonds} accessibilityRole="radiogroup" accessibilityLabel="Couleur de fond">
+          {FOND_IDS.map((id) => {
+            const f = FONDS[id];
+            const actif = fond === id;
+            return (
+              <Pressable
+                key={id}
+                testID={`fond-${id}`}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: actif }}
+                accessibilityLabel={f.label}
+                onPress={() => setFond(id)}
+                style={styles.fond}>
+                <View
+                  style={[
+                    styles.pastille,
+                    { backgroundColor: f[scheme].background, borderColor: actif ? colors.primary : colors.border, borderWidth: actif ? 3 : 1 },
+                  ]}>
+                  <View style={[styles.pastilleCoeur, { backgroundColor: f.pastille }]} />
+                </View>
+                <Text style={[styles.fondLabel, { color: actif ? colors.primary : colors.textSecondary, fontWeight: actif ? '700' : '500' }]}>
+                  {f.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       {onCalendar ? (
         <Button title="Mon planning sur mon téléphone" icon={Icons.calendar} variant="secondary" onPress={onCalendar} fullWidth />
       ) : null}
@@ -73,4 +104,9 @@ const styles = StyleSheet.create({
   meta: { fontSize: Type.small, lineHeight: 20 },
   group: { gap: Spacing.two },
   label: { fontSize: Type.body, fontWeight: '600' },
+  fonds: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  fond: { alignItems: 'center', gap: Spacing.one, minWidth: 52 },
+  pastille: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  pastilleCoeur: { width: 22, height: 22, borderRadius: 11 },
+  fondLabel: { fontSize: Type.caption },
 });

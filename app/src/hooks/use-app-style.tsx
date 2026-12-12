@@ -5,15 +5,20 @@
  *   const { style, setStyle } = useAppStyle();
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FOND_IDS, type FondId } from '@/constants/theme';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 export type AppStyle = 'verre' | 'classique';
 
 export const APP_STYLE_STORAGE_KEY = 'spm-style';
+export const FOND_STORAGE_KEY = 'spm-fond';
 
 type AppStyleContextValue = {
   style: AppStyle;
   setStyle: (style: AppStyle) => void;
+  /** Couleur de fond choisie (défaut : bleu) */
+  fond: FondId;
+  setFond: (fond: FondId) => void;
   /** true une fois la préférence relue depuis l'appareil */
   ready: boolean;
 };
@@ -21,6 +26,8 @@ type AppStyleContextValue = {
 const AppStyleContext = createContext<AppStyleContextValue>({
   style: 'verre',
   setStyle: () => {},
+  fond: 'bleu',
+  setFond: () => {},
   ready: false,
 });
 
@@ -30,13 +37,16 @@ function isAppStyle(value: unknown): value is AppStyle {
 
 export function AppStyleProvider({ children }: PropsWithChildren) {
   const [style, setStyleState] = useState<AppStyle>('verre');
+  const [fond, setFondState] = useState<FondId>('bleu');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(APP_STYLE_STORAGE_KEY)
-      .then((stored) => {
-        if (!cancelled && isAppStyle(stored)) setStyleState(stored);
+    Promise.all([AsyncStorage.getItem(APP_STYLE_STORAGE_KEY), AsyncStorage.getItem(FOND_STORAGE_KEY)])
+      .then(([stored, storedFond]) => {
+        if (cancelled) return;
+        if (isAppStyle(stored)) setStyleState(stored);
+        if (FOND_IDS.includes(storedFond as FondId)) setFondState(storedFond as FondId);
       })
       .catch(() => {})
       .finally(() => {
@@ -52,7 +62,12 @@ export function AppStyleProvider({ children }: PropsWithChildren) {
     AsyncStorage.setItem(APP_STYLE_STORAGE_KEY, next).catch(() => {});
   }, []);
 
-  const value = useMemo(() => ({ style, setStyle, ready }), [style, setStyle, ready]);
+  const setFond = useCallback((next: FondId) => {
+    setFondState(next);
+    AsyncStorage.setItem(FOND_STORAGE_KEY, next).catch(() => {});
+  }, []);
+
+  const value = useMemo(() => ({ style, setStyle, fond, setFond, ready }), [style, setStyle, fond, setFond, ready]);
   return <AppStyleContext value={value}>{children}</AppStyleContext>;
 }
 

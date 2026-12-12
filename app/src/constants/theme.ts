@@ -78,6 +78,52 @@ export const Colors = {
   },
 } as const;
 
+/**
+ * Couleurs de fond au choix (Compte et affichage). Ne change que le fond de l'app :
+ * cartes, textes et boutons gardent les couleurs SPM. « bleu » = fond d'origine.
+ */
+export type FondId = 'bleu' | 'sable' | 'vert' | 'lavande' | 'rose' | 'gris';
+type Fond = { background: string; bgTint1: string; bgTint2: string };
+export const FONDS: Record<FondId, { label: string; pastille: string; light: Fond; dark: Fond }> = {
+  bleu: {
+    label: 'Bleu',
+    pastille: '#5B7BE0',
+    light: { background: '#F2F4F8', bgTint1: 'rgba(31, 58, 147, 0.20)', bgTint2: 'rgba(91, 123, 224, 0.16)' },
+    dark: { background: '#0B0E14', bgTint1: 'rgba(91, 123, 224, 0.30)', bgTint2: 'rgba(91, 123, 224, 0.18)' },
+  },
+  sable: {
+    label: 'Sable',
+    pastille: '#C9A06A',
+    light: { background: '#F6F1E9', bgTint1: 'rgba(196, 150, 90, 0.24)', bgTint2: 'rgba(232, 196, 140, 0.22)' },
+    dark: { background: '#13110D', bgTint1: 'rgba(196, 150, 90, 0.26)', bgTint2: 'rgba(196, 150, 90, 0.14)' },
+  },
+  vert: {
+    label: 'Vert',
+    pastille: '#4E9A6A',
+    light: { background: '#EEF4F0', bgTint1: 'rgba(46, 125, 80, 0.20)', bgTint2: 'rgba(120, 190, 140, 0.20)' },
+    dark: { background: '#0B120E', bgTint1: 'rgba(80, 170, 110, 0.24)', bgTint2: 'rgba(80, 170, 110, 0.14)' },
+  },
+  lavande: {
+    label: 'Lavande',
+    pastille: '#8C72D6',
+    light: { background: '#F2F0F8', bgTint1: 'rgba(110, 80, 190, 0.18)', bgTint2: 'rgba(170, 140, 230, 0.20)' },
+    dark: { background: '#100E18', bgTint1: 'rgba(140, 110, 230, 0.26)', bgTint2: 'rgba(140, 110, 230, 0.16)' },
+  },
+  rose: {
+    label: 'Rose',
+    pastille: '#D9809A',
+    light: { background: '#F8F0F2', bgTint1: 'rgba(190, 80, 110, 0.16)', bgTint2: 'rgba(240, 150, 170, 0.20)' },
+    dark: { background: '#150D10', bgTint1: 'rgba(220, 100, 140, 0.24)', bgTint2: 'rgba(220, 100, 140, 0.14)' },
+  },
+  gris: {
+    label: 'Gris',
+    pastille: '#8A93A3',
+    light: { background: '#F1F2F4', bgTint1: 'rgba(90, 100, 120, 0.14)', bgTint2: 'rgba(150, 160, 175, 0.16)' },
+    dark: { background: '#0E0F12', bgTint1: 'rgba(140, 150, 170, 0.16)', bgTint2: 'rgba(140, 150, 170, 0.10)' },
+  },
+};
+export const FOND_IDS = Object.keys(FONDS) as FondId[];
+
 /** Couleurs de marque fixes (indépendantes du thème), ex. logo. */
 export const Brand = {
   primary: '#1F3A93',
