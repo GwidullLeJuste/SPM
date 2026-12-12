@@ -16,10 +16,10 @@ const files = [
   ['tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js', 'tesseract-core-relaxedsimd-lstm.wasm.js'],
 ];
 for (const [from, to] of files) fs.copyFileSync(path.join(nm, from), path.join(out, to));
-// Données du français décompressées (certains hébergeurs décompressent eux-mêmes les .gz)
-const zlib = require('zlib');
+// Données du français, gzip encodé en base64 dans un .txt : servi par tous les hébergeurs
+// (le lecteur les décode puis tesseract.js les décompresse)
 fs.writeFileSync(
-  path.join(out, 'lang', 'fra.traineddata'),
-  zlib.gunzipSync(fs.readFileSync(path.join(nm, '@tesseract.js-data/fra/4.0.0_best_int/fra.traineddata.gz'))),
+  path.join(out, 'lang', 'fra.traineddata.gz.b64.txt'),
+  fs.readFileSync(path.join(nm, '@tesseract.js-data/fra/4.0.0_best_int/fra.traineddata.gz')).toString('base64'),
 );
 console.log(`ocr: ${files.length + 1} fichiers copiés dans public/ocr`);

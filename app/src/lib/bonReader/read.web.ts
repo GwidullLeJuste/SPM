@@ -30,6 +30,39 @@ type TessWorker = {
 };
 type Tesseract = { createWorker(lang: string, oem: number, options: object): Promise<TessWorker> };
 
+let langPromise: Promise<void> | null = null;
+/**
+ * Données du français (gzip en base64, voir scripts/copy-ocr-assets.js), déposées dans le
+ * cache IndexedDB que lit le lecteur (idb-keyval : base « keyval-store », table « keyval »).
+ * Évite de servir un fichier .traineddata, refusé par certains hébergeurs.
+ */
+function loadFrench(): Promise<void> {
+  langPromise ??= fetch(`${base()}lang/fra.traineddata.gz.b64.txt`)
+    .then((r) => {
+      if (!r.ok) throw new Error('Données de lecture indisponibles');
+      return r.text();
+    })
+    .then((b64) => {
+      const data = Uint8Array.from(atob(b64.trim()), (c) => c.charCodeAt(0));
+      return new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('keyval-store');
+        open.onupgradeneeded = () => open.result.createObjectStore('keyval');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('keyval', 'readwrite');
+          tx.objectStore('keyval').put(data, './fra.traineddata');
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      });
+    });
+  langPromise.catch(() => (langPromise = null));
+  return langPromise;
+}
+
 /** Dossier des fichiers du lecteur, aussi quand l'app est servie dans un sous-dossier. */
 function base(): string {
   const b = (globalThis as { __B?: string }).__B ?? '/';
@@ -65,12 +98,13 @@ function loadTesseract(): Promise<Tesseract> {
 async function ocrCanvases(images: (HTMLCanvasElement | HTMLImageElement)[], onProgress?: (m: string) => void): Promise<OcrLine[]> {
   const T = await loadTesseract();
   onProgress?.('Préparation de la lecture…');
+  await loadFrench();
   const worker = await T.createWorker('fra', 1, {
     workerPath: `${base()}worker.min.js`,
     corePath: base(),
     langPath: `${base()}lang`,
     workerBlobURL: false,
-    gzip: false,
+    cacheMethod: 'readOnly',
   });
   const lines: OcrLine[] = [];
   try {
