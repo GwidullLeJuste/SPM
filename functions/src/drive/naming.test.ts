@@ -191,3 +191,22 @@ describe('isTransientError', () => {
     expect(isTransientError(null)).toBe(false);
   });
 });
+
+describe('notes de frais', () => {
+  const { expenseFolderPath, expenseFileName, formatMontant, montantARembourser } = jest.requireActual('./naming');
+  it('dossier Année / MM - Mois', () => {
+    expect(expenseFolderPath('2026-08-31', NOW)).toEqual(['Notes de frais', '2026', '08 - Août']);
+    expect(expenseFolderPath(undefined, NOW)).toEqual(['Notes de frais', '2026', '06 - Juin']);
+  });
+  it('nom de fichier', () => {
+    const e = { date: '2026-02-01', authorName: 'Paul', fournisseur: 'Total', montantTTC: 50, paymentMethod: 'carte_societe' };
+    expect(expenseFileName(e, 'x/1.jpg', 0, 1, 'image/jpeg', NOW)).toBe('2026-02-01_Paul_Total_50,00€_CARTE.jpg');
+    expect(expenseFileName(e, 'x/2', 1, 3, 'application/pdf', NOW)).toBe('2026-02-01_Paul_Total_50,00€_CARTE_2.pdf');
+    expect(formatMontant(3.456)).toBe('3,46');
+  });
+  it('montant à rembourser', () => {
+    expect(montantARembourser({ paymentMethod: 'avance_ouvrier', status: 'valide', montantTTC: 9 })).toBe(9);
+    expect(montantARembourser({ paymentMethod: 'avance_ouvrier', status: 'rembourse', montantTTC: 9 })).toBe(0);
+    expect(montantARembourser({ paymentMethod: 'carte_societe', status: 'a_traiter', montantTTC: 9 })).toBe(0);
+  });
+});

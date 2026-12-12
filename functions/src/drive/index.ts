@@ -4,6 +4,8 @@
  *  - onWorkOrderWritten : dossier `<Bailleur>/<Année>/<N°Bon> - <Résidence> - <Ville>/`
  *    (+ Photos/), copie du fichier d'origine `BT_<N°Bon>.<ext>`, ligne du Suivi.
  *  - onReportWritten : copie du PDF (attestation / devis) et des photos, lien dans le Suivi.
+ *  - onExpenseWritten : copie des tickets dans `Notes de frais/<Année>/<MM - Mois>/`,
+ *    ligne dans l'onglet "Frais" du Suivi.
  *
  * Authentification : compte de service par défaut des Cloud Functions. Le dossier
  * racine (dans un Drive partagé) et la Google Sheet doivent être partagés avec lui.
@@ -16,7 +18,16 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { google } from 'googleapis';
 import { isTransientError } from './naming';
-import { ReportData, StoredFile, SyncDeps, WorkOrderData, syncReport, syncWorkOrder } from './sync';
+import {
+  ExpenseData,
+  ReportData,
+  StoredFile,
+  SyncDeps,
+  WorkOrderData,
+  syncExpense,
+  syncReport,
+  syncWorkOrder,
+} from './sync';
 
 export const DRIVE_ROOT_FOLDER_ID = defineString('DRIVE_ROOT_FOLDER_ID', {
   description: 'ID du dossier racine "SPM Interventions" (Drive partagé, partagé avec le compte de service)',
@@ -83,6 +94,9 @@ function buildDeps(): SyncDeps | null {
     },
     async updateReport(id, data) {
       await db.collection('reports').doc(id).update({ ...data });
+    },
+    async updateExpense(id, data) {
+      await db.collection('expenses').doc(id).update({ ...data });
     },
     async userNames(uids) {
       const unique = [...new Set(uids.filter((u) => typeof u === 'string' && u))];
@@ -163,6 +177,20 @@ export const onReportWritten = onDocumentWritten(
       const before = event.data?.before?.exists ? (event.data.before.data() as ReportData) : null;
       const after = event.data?.after?.exists ? (event.data.after.data() as ReportData) : null;
       return syncReport(deps, id, before, after);
+    });
+  },
+);
+
+export const onExpenseWritten = onDocumentWritten(
+  { ...TRIGGER_OPTS, document: 'expenses/{id}' },
+  async (event) => {
+    const id = event.params.id;
+    await runSafely('onExpenseWritten', event, { expenseId: id }, async () => {
+      const deps = buildDeps();
+      if (!deps) return 'disabled';
+      const before = event.data?.before?.exists ? (event.data.before.data() as ExpenseData) : null;
+      const after = event.data?.after?.exists ? (event.data.after.data() as ExpenseData) : null;
+      return syncExpense(deps, id, before, after);
     });
   },
 );

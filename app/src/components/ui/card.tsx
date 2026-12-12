@@ -1,8 +1,12 @@
 import type { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { appearAnimation } from '@/components/ui/appear';
+import { useSurface } from '@/components/ui/glass-surface';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { Spacing } from '@/constants/theme';
+import { useDesign } from '@/hooks/use-design';
 
 export type CardProps = PropsWithChildren<{
   /** Rend la carte pressable (rôle bouton) */
@@ -13,40 +17,61 @@ export type CardProps = PropsWithChildren<{
   accent?: 'primary' | 'danger' | 'success' | 'warning';
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /**
+   * Position dans une liste : la carte apparaît en fondu + glissement, en cascade.
+   * Laisser vide pour une carte sans animation d'entrée.
+   */
+  index?: number;
 }>;
 
-export function Card({ children, onPress, accessibilityLabel, accent, style, testID }: CardProps) {
-  const theme = useTheme();
-  const base = [
-    styles.card,
-    { backgroundColor: theme.card, borderColor: theme.border },
-    accent && { borderLeftWidth: 6, borderLeftColor: theme[accent] },
-  ];
+/** Carte de contenu : verre translucide ou carte plate bordée, selon le style d'affichage. */
+export function Card({ children, onPress, accessibilityLabel, accent, style, testID, index }: CardProps) {
+  const { colors } = useDesign();
+  const surface = useSurface({ variant: 'card' });
 
-  if (!onPress) {
-    return (
-      <View testID={testID} style={[base, style]}>
-        {children}
-      </View>
-    );
-  }
-  return (
-    <Pressable
+  const stripe = accent ? (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.stripe,
+        {
+          backgroundColor: colors[accent],
+          borderTopLeftRadius: surface.radius,
+          borderBottomLeftRadius: surface.radius,
+        },
+      ]}
+    />
+  ) : null;
+  const base = [styles.card, surface.style, accent && styles.withStripe];
+
+  const content = onPress ? (
+    <PressableScale
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [base, pressed && { backgroundColor: theme.backgroundSelected }, style]}>
+      style={({ pressed }) => [base, pressed && { backgroundColor: colors.backgroundSelected }, style]}>
+      {surface.layers}
+      {stripe}
       {children}
-    </Pressable>
+    </PressableScale>
+  ) : (
+    <View testID={testID} style={[base, style]}>
+      {surface.layers}
+      {stripe}
+      {children}
+    </View>
   );
+
+  if (index === undefined) return content;
+  return <Animated.View entering={appearAnimation(index)}>{content}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radius.large,
-    borderWidth: 1,
     padding: Spacing.three,
     gap: Spacing.two,
   },
+  withStripe: { paddingLeft: Spacing.three + 6 },
+  stripe: { position: 'absolute', left: -1, top: -1, bottom: -1, width: 6 },
 });

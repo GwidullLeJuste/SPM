@@ -1,0 +1,29 @@
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { useDesign } from '@/hooks/use-design';
+
+export type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
+
+/**
+ * Fond d'écran : uni en Classique ; en Verre, dégradés radiaux doux aux couleurs de l'accent
+ * (pas de texture, pas d'image). Placé en arrière-plan par <Screen>.
+ */
+export function AppBackground({ style }: AppBackgroundProps) {
+  const { isGlass, colors } = useDesign();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: colors.background },
+        isGlass && {
+          backgroundImage:
+            `radial-gradient(circle at 8% 4%, ${colors.bgTint1} 0%, transparent 55%), ` +
+            `radial-gradient(circle at 100% 48%, ${colors.bgTint2} 0%, transparent 50%), ` +
+            `radial-gradient(circle at 20% 100%, ${colors.bgTint2} 0%, transparent 45%)`,
+        },
+        style,
+      ]}
+    />
+  );
+}

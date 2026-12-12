@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useSurface } from '@/components/ui/glass-surface';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { MinTouchSize, Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { MinTouchSize, Radius, Spacing, Type } from '@/constants/theme';
+import { useDesign } from '@/hooks/use-design';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -24,6 +26,11 @@ export type ButtonProps = {
   children?: ReactNode;
 };
 
+/**
+ * Bouton. Verre : en pilule ; Classique : angles 12 px.
+ * primary = plein accent, secondary = surface (verre / doux) texte accent, danger = plein rouge,
+ * ghost = texte seul.
+ */
 export function Button({
   title,
   onPress,
@@ -37,18 +44,23 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const theme = useTheme();
+  const { isGlass, colors, elevation } = useDesign();
   const inactive = disabled || loading;
+  const radius = isGlass ? Radius.pill : Radius.medium;
+  const glassControl = useSurface({ variant: 'control', radius });
 
   const palette = {
-    primary: { bg: theme.primary, pressed: theme.primaryPressed, fg: theme.onPrimary, border: theme.primary },
-    secondary: { bg: theme.primarySoft, pressed: theme.backgroundSelected, fg: theme.primary, border: theme.primary },
-    danger: { bg: theme.danger, pressed: theme.danger, fg: '#ffffff', border: theme.danger },
-    ghost: { bg: 'transparent', pressed: theme.backgroundElement, fg: theme.primary, border: 'transparent' },
+    primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: colors.onPrimary, border: colors.primary },
+    secondary: isGlass
+      ? { bg: undefined, pressed: colors.primarySoft, fg: colors.primary, border: undefined }
+      : { bg: colors.primarySoft, pressed: colors.backgroundSelected, fg: colors.primary, border: colors.primary },
+    danger: { bg: colors.danger, pressed: colors.danger, fg: colors.onDanger, border: colors.danger },
+    ghost: { bg: 'transparent', pressed: colors.backgroundSelected, fg: colors.primary, border: 'transparent' },
   }[variant];
+  const useGlass = isGlass && variant === 'secondary';
 
   return (
-    <Pressable
+    <PressableScale
       testID={testID}
       onPress={onPress}
       disabled={inactive}
@@ -59,15 +71,15 @@ export function Button({
       hitSlop={6}
       style={({ pressed }) => [
         styles.base,
-        {
-          minHeight: size === 'large' ? 56 : MinTouchSize,
-          backgroundColor: pressed ? palette.pressed : palette.bg,
-          borderColor: palette.border,
-          opacity: inactive && !loading ? 0.5 : pressed && variant === 'danger' ? 0.85 : 1,
-        },
+        useGlass ? glassControl.style : { borderWidth: 1.5, borderColor: palette.border },
+        { borderRadius: radius, minHeight: size === 'large' ? 56 : MinTouchSize },
+        pressed ? { backgroundColor: palette.pressed } : palette.bg ? { backgroundColor: palette.bg } : null,
+        isGlass && (variant === 'primary' || variant === 'danger') && !inactive && { boxShadow: elevation.accent },
+        { opacity: inactive && !loading ? 0.5 : pressed && variant === 'danger' ? 0.85 : 1 },
         fullWidth && styles.fullWidth,
         style,
       ]}>
+      {useGlass ? glassControl.layers : null}
       <View style={styles.content}>
         {loading ? (
           <ActivityIndicator color={palette.fg} />
@@ -78,14 +90,12 @@ export function Button({
           {title}
         </Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: Radius.medium,
-    borderWidth: 1.5,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     justifyContent: 'center',
@@ -93,5 +103,5 @@ const styles = StyleSheet.create({
   },
   fullWidth: { alignSelf: 'stretch' },
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  label: { fontSize: 18, fontWeight: '600', textAlign: 'center' },
+  label: { fontSize: Type.bodyLarge, fontWeight: '600', textAlign: 'center' },
 });

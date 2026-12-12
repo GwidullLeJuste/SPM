@@ -5,7 +5,7 @@
  */
 import type { Readable } from 'stream';
 import { DRIVE_LAYOUT } from '../shared/models';
-import type { Report, WorkOrder } from '../shared/models';
+import type { Expense, Report, WorkOrder } from '../shared/models';
 import {
   Drive,
   DriveScope,
@@ -15,11 +15,20 @@ import {
   httpStatus,
   listChildNames,
   moveFolder,
+  trashFile,
   uploadFile,
 } from './driveApi';
 import {
   COL,
   DELETED_LABEL,
+  EXPENSE_COL,
+  EXPENSE_DRIVE_FIELDS,
+  EXPENSE_SERVER_FIELDS,
+  ExpenseDriveFields,
+  buildExpenseRow,
+  deepEqual,
+  expenseFileName,
+  expenseFolderPath,
   REPORT_SERVER_FIELDS,
   ReportDriveFields,
   WORK_ORDER_SERVER_FIELDS,
@@ -35,10 +44,11 @@ import {
   sourceFileName,
   workOrderFolderPath,
 } from './naming';
-import { Sheets, setCell, upsertRow } from './sheet';
+import { FRAIS_TAB, Sheets, setCell, setCellIn, upsertRow, upsertRowIn } from './sheet';
 
 export type WorkOrderData = Partial<WorkOrder> & WorkOrderDriveFields;
 export type ReportData = Partial<Report> & ReportDriveFields;
+export type ExpenseData = Partial<Expense> & ExpenseDriveFields;
 
 export interface StoredFile {
   /** null si l'objet n'existe pas dans Storage */
@@ -62,6 +72,7 @@ export interface SyncDeps {
   getWorkOrder(id: string): Promise<WorkOrderData | null>;
   updateWorkOrder(id: string, data: WorkOrderDriveFields): Promise<void>;
   updateReport(id: string, data: ReportDriveFields): Promise<void>;
+  updateExpense(id: string, data: ExpenseDriveFields): Promise<void>;
   /** uid -> displayName (uid si inconnu), dans l'ordre */
   userNames(uids: string[]): Promise<string[]>;
   log: Log;
@@ -333,6 +344,99 @@ export async function syncReport(
       ok = await setCell(deps.sheets, deps.sheetId, String(wo.numeroBon ?? numero), col, fileUrl);
     }
     if (!ok) deps.log.warn('Ligne du bon absente du Suivi SPM', { id, numeroBon: numero });
+  }
+  return 'synced';
+}
+
+/**
+ * Synchronise une note de frais : copie des tickets dans
+ * "Notes de frais/<Année>/<MM - Mois>/" et ligne de l'onglet "Frais".
+ * Un changement de statut seul ne met à jour que la ligne.
+ */
+export async function syncExpense(
+  deps: SyncDeps,
+  id: string,
+  before: ExpenseData | null,
+  after: ExpenseData | null,
+): Promise<SyncResult> {
+  if (!after) {
+    if (deps.sheetId) {
+      const ok = await setCellIn(deps.sheets, deps.sheetId, FRAIS_TAB, id, EXPENSE_COL.statut, DELETED_LABEL);
+      deps.log.info('Note de frais supprimée', { id, sheetRowFound: ok });
+    }
+    return 'deleted';
+  }
+  const changed = changedFields(
+    before as Record<string, unknown> | null,
+    after as Record<string, unknown>,
+    EXPENSE_SERVER_FIELDS,
+  );
+  if (before && changed.length === 0) return 'skipped';
+
+  let authorName = String(after.authorName ?? '').trim();
+  if (!authorName && after.authorId) authorName = (await deps.userNames([after.authorId]))[0] ?? '';
+  const expense: ExpenseData = { ...after, authorName };
+
+  const photoPaths = (after.photoPaths ?? []).filter((p) => typeof p === 'string' && p);
+  const oldIds = (after.driveFileIds ?? []).filter((x) => typeof x === 'string');
+  const driveChanged =
+    !before ||
+    changed.some((f) => (EXPENSE_DRIVE_FIELDS as readonly string[]).includes(f)) ||
+    (photoPaths.length > 0 && !oldIds.some(Boolean));
+
+  let fileUrl = after.driveFileUrl;
+  if (driveChanged && (photoPaths.length || oldIds.length)) {
+    const now = nowOf(deps);
+    const ids: string[] = [];
+    let firstUrl: string | undefined;
+    if (photoPaths.length) {
+      const scope = await getDriveScope(deps.drive, deps.rootFolderId);
+      const folderId = await ensureFolderPath(deps.drive, scope, deps.rootFolderId, expenseFolderPath(after.date, now));
+      for (let i = 0; i < photoPaths.length; i++) {
+        const stored = deps.file(photoPaths[i]);
+        const meta = await stored.metadata();
+        if (!meta) {
+          deps.log.warn('Ticket absent de Storage', { id, path: photoPaths[i] });
+          ids.push(oldIds[i] ?? '');
+          continue;
+        }
+        const name = expenseFileName(expense, photoPaths[i], i, photoPaths.length, meta.contentType, now);
+        const uploaded = await uploadFile(
+          deps.drive,
+          {
+            name,
+            parentId: folderId,
+            mimeType: meta.contentType || 'image/jpeg',
+            body: stored.open(),
+            existingFileId: oldIds[i] || undefined,
+            moveIfNeeded: true,
+          },
+          () => stored.open(),
+        );
+        ids.push(uploaded.id);
+        if (!firstUrl) firstUrl = uploaded.url;
+      }
+    }
+    // Tickets retirés de la note : copies Drive mises à la corbeille.
+    for (const extra of oldIds.slice(photoPaths.length)) if (extra) await trashFile(deps.drive, extra);
+
+    const firstId = ids.find(Boolean) ?? '';
+    fileUrl = firstId ? firstUrl ?? after.driveFileUrl : '';
+    const updates: ExpenseDriveFields = { driveFileIds: ids, driveFileId: firstId, driveFileUrl: fileUrl ?? '' };
+    if (
+      !deepEqual(updates.driveFileIds, after.driveFileIds) ||
+      updates.driveFileId !== (after.driveFileId ?? '') ||
+      updates.driveFileUrl !== (after.driveFileUrl ?? '')
+    ) {
+      await deps.updateExpense(id, updates);
+    }
+    deps.log.info('Tickets copiés dans Drive', { id, files: ids.length });
+  }
+
+  if (deps.sheetId) {
+    const row = buildExpenseRow(id, expense, fileUrl || undefined);
+    const rowNumber = await upsertRowIn(deps.sheets, deps.sheetId, FRAIS_TAB, [id], row);
+    deps.log.info('Onglet Frais mis à jour', { id, rowNumber });
   }
   return 'synced';
 }

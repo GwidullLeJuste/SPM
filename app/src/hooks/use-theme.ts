@@ -1,6 +1,6 @@
 /**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
+ * Couleurs du schéma courant (clair / sombre suit le système).
+ * Pour le style d'affichage (Verre / Classique) et les ombres : useDesign().
  */
 
 import { Colors } from '@/constants/theme';

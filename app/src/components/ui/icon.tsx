@@ -6,7 +6,9 @@ import { useTheme } from '@/hooks/use-theme';
 /** Nom d'icône multiplateforme : SF Symbol (iOS) + Material Symbol (Android / web). */
 export type IconName = Extract<SymbolViewProps['name'], object>;
 
-/** Icônes courantes de l'app, prêtes à l'emploi : <Icon name={Icons.add} /> */
+/**
+ * Icônes courantes de l'app (icônes au trait, jamais d'emoji) : <Icon name={Icons.add} />
+ */
 export const Icons = {
   home: { ios: 'house.fill', android: 'home', web: 'home' },
   calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
@@ -23,6 +25,20 @@ export const Icons = {
   lock: { ios: 'lock', android: 'lock', web: 'lock' },
   directory: { ios: 'book.fill', android: 'menu_book', web: 'menu_book' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
+  chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
+  back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
+  search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
+  check: { ios: 'checkmark', android: 'check', web: 'check' },
+  account: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
+  person: { ios: 'person', android: 'person', web: 'person' },
+  settings: { ios: 'slider.horizontal.3', android: 'tune', web: 'tune' },
+  appearance: { ios: 'circle.lefthalf.filled', android: 'contrast', web: 'contrast' },
+  filter: { ios: 'line.3.horizontal.decrease', android: 'filter_list', web: 'filter_list' },
+  more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
+  phone: { ios: 'phone', android: 'call', web: 'call' },
+  location: { ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' },
 } as const satisfies Record<string, IconName>;
 
 export type IconProps = {

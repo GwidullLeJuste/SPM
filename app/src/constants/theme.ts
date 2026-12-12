@@ -1,6 +1,10 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * Jetons de design SPM Bons (voir docs/DESIGN.md).
+ *
+ * Deux styles d'affichage × deux schémas de couleurs :
+ * - « Verre » (défaut) : surfaces translucides floutées sur un fond dégradé doux ;
+ * - « Classique » : surfaces opaques, plates, avec une bordure fine.
+ * Le schéma clair / sombre suit le système. Les couleurs passent UNIQUEMENT par ces jetons.
  */
 
 import '@/global.css';
@@ -9,61 +13,105 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    // Palette SPM
+    text: '#111418',
+    background: '#F2F4F8',
+    backgroundElement: '#E8EBF1',
+    backgroundSelected: '#DCE1EA',
+    textSecondary: '#596171',
+    // Palette SPM (accent unique : bleu SPM)
     primary: '#1F3A93',
     primaryPressed: '#172C70',
     onPrimary: '#ffffff',
-    primarySoft: '#E3E9F8',
+    primarySoft: '#DFE6F7',
     danger: '#C62828',
-    dangerSoft: '#FDECEC',
+    onDanger: '#ffffff',
+    dangerSoft: '#FCE8E8',
     success: '#2E7D32',
-    successSoft: '#E6F4E7',
-    warning: '#B26A00',
-    warningSoft: '#FFF3E0',
-    border: '#D0D3DA',
+    successSoft: '#E3F2E4',
+    warning: '#A15C00',
+    warningSoft: '#FFF0D9',
+    border: '#D3D8E1',
     card: '#ffffff',
+    // Séparateurs fins (listes)
+    separator: 'rgba(17, 20, 24, 0.09)',
+    // Verre (repris de Missel : --glass, --glass-strong, --glass-hi, --glass-edge)
+    glass: 'rgba(255, 255, 255, 0.55)',
+    glassStrong: 'rgba(255, 255, 255, 0.74)',
+    glassVeil: 'rgba(255, 255, 255, 0.30)',
+    glassHi: 'rgba(255, 255, 255, 0.90)',
+    glassEdge: 'rgba(20, 32, 70, 0.09)',
+    // Fond dégradé du style Verre (teintes de l'accent)
+    bgTint1: 'rgba(31, 58, 147, 0.20)',
+    bgTint2: 'rgba(91, 123, 224, 0.16)',
+    // Voile derrière les feuilles / modales
+    scrim: 'rgba(10, 14, 24, 0.35)',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F2F4F8',
+    background: '#0B0E14',
+    backgroundElement: '#1A1E27',
+    backgroundSelected: '#272C37',
+    textSecondary: '#A6ADBB',
     // Palette SPM
-    primary: '#5B7BE0',
-    primaryPressed: '#4A68C9',
-    onPrimary: '#ffffff',
-    primarySoft: '#1A2546',
-    danger: '#EF5350',
-    dangerSoft: '#3A1517',
-    success: '#66BB6A',
-    successSoft: '#15301A',
+    primary: '#6F8CEB',
+    primaryPressed: '#5B7BE0',
+    onPrimary: '#0B0E14',
+    primarySoft: '#1F2B52',
+    danger: '#E5534B',
+    onDanger: '#ffffff',
+    dangerSoft: '#3A1719',
+    success: '#6CC070',
+    successSoft: '#16301B',
     warning: '#FFB74D',
     warningSoft: '#3A2A10',
-    border: '#3A3D42',
-    card: '#17181A',
+    border: '#2F3542',
+    card: '#151922',
+    separator: 'rgba(255, 255, 255, 0.08)',
+    glass: 'rgba(32, 38, 52, 0.52)',
+    glassStrong: 'rgba(22, 26, 36, 0.74)',
+    glassVeil: 'rgba(16, 20, 28, 0.25)',
+    glassHi: 'rgba(255, 255, 255, 0.10)',
+    glassEdge: 'rgba(255, 255, 255, 0.07)',
+    bgTint1: 'rgba(91, 123, 224, 0.30)',
+    bgTint2: 'rgba(91, 123, 224, 0.18)',
+    scrim: 'rgba(0, 0, 0, 0.5)',
   },
 } as const;
 
-/** Couleurs de marque fixes (indépendantes du thème), ex. logo, en-têtes. */
+/** Couleurs de marque fixes (indépendantes du thème), ex. logo. */
 export const Brand = {
   primary: '#1F3A93',
   danger: '#C62828',
   success: '#2E7D32',
 } as const;
 
+export type ColorScheme = 'light' | 'dark';
+export type ThemeColors = { [K in keyof typeof Colors.light]: string };
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+/** Ombres (syntaxe CSS `boxShadow`, prise en charge par React Native et le web). */
+export const Elevation = {
+  light: {
+    /** Cartes en verre (--glass-shadow) */
+    glass: '0px 6px 24px rgba(20, 32, 70, 0.08), 0px 1px 2px rgba(20, 32, 70, 0.06)',
+    /** Bulle d'en-tête, barre d'onglets, feuilles */
+    bar: '0px 12px 36px rgba(10, 14, 24, 0.16), 0px 2px 6px rgba(10, 14, 24, 0.06)',
+    /** Bouton principal (halo de l'accent) */
+    accent: '0px 4px 12px rgba(31, 58, 147, 0.30)',
+  },
+  dark: {
+    glass: '0px 8px 30px rgba(0, 0, 0, 0.35)',
+    bar: '0px 12px 36px rgba(0, 0, 0, 0.45)',
+    accent: '0px 4px 12px rgba(0, 0, 0, 0.35)',
+  },
+} as const;
+
+/** Police système moderne uniquement (pas d'empattement). */
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
+    /** iOS `UIFontDescriptorSystemDesignSerif` (non utilisé dans l'interface) */
     serif: 'ui-serif',
     /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: 'ui-rounded',
@@ -83,6 +131,24 @@ export const Fonts = Platform.select({
     mono: 'var(--font-mono)',
   },
 });
+
+/** Tailles de texte (px). Texte courant : 17 minimum (lecture en extérieur). */
+export const Type = {
+  /** Légendes, badges, libellés d'onglets uniquement */
+  caption: 14,
+  /** Texte secondaire court (sous-titres de ligne, aide) */
+  small: 15,
+  /** Texte courant */
+  body: 17,
+  /** Champs de saisie, boutons */
+  bodyLarge: 18,
+  /** Titre de section */
+  section: 20,
+  /** Titre dans la bulle d'en-tête */
+  header: 22,
+  /** Grand titre de page / connexion */
+  title: 28,
+} as const;
 
 export const Spacing = {
   half: 2,
@@ -105,4 +171,46 @@ export const Radius = {
   medium: 12,
   large: 16,
   pill: 999,
+  /** Carte en style Verre */
+  card: 22,
+  /** Carte en style Classique */
+  cardClassic: 14,
+  /** Champs, recherche, contrôles segmentés (Verre) */
+  control: 16,
+  /** Bulle d'en-tête flottante */
+  bubble: 22,
+  /** Barre d'onglets flottante */
+  tabBar: 28,
+  /** Feuilles / modales */
+  sheet: 28,
+} as const;
+
+/** Mise en page de l'« habillage » flottant (en-tête + barre d'onglets). */
+export const Layout = {
+  /** Largeur à partir de laquelle les onglets passent dans la bulle du haut */
+  wideBreakpoint: 700,
+  /** Hauteur sous laquelle l'écran est « compact » (écran externe d'un pliable à clapet) */
+  compactHeight: 500,
+  /** Marge entre les bords de l'écran et les éléments flottants */
+  chromeMargin: 12,
+  /** Bouton rond de la bulle d'en-tête */
+  headerButton: 44,
+  /** Hauteur de la barre d'onglets (hors marges / zone sûre) */
+  tabBarHeight: 66,
+  tabBarHeightCompact: 56,
+  tabBarMaxWidth: 520,
+  bubbleMaxWidth: 900,
+} as const;
+
+/** Animations : douces, 300–450 ms, désactivées si « Réduire les animations ». */
+export const Motion = {
+  /** cubic-bezier(.3, .7, .2, 1) */
+  bezier: [0.3, 0.7, 0.2, 1] as const,
+  duration: { fast: 300, normal: 380, slow: 450 },
+  /** Décalage entre deux cartes qui apparaissent */
+  stagger: 45,
+  /** Échelle d'un élément pressé */
+  pressedScale: 0.97,
+  /** Glissement léger (px) à l'apparition / au changement d'onglet */
+  slide: 12,
 } as const;

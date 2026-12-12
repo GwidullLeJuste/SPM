@@ -1,7 +1,7 @@
 import { Readable } from 'stream';
 import { clearDriveCaches, ensureFolderPath } from './driveApi';
 import { clearSheetCaches, setCell, upsertRow } from './sheet';
-import { ReportData, SyncDeps, WorkOrderData, syncReport, syncWorkOrder } from './sync';
+import { ExpenseData, ReportData, SyncDeps, WorkOrderData, syncExpense, syncReport, syncWorkOrder } from './sync';
 import { FOLDER_MIME } from './naming';
 
 // ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ class FakeDrive {
         this.calls.push({ op: 'get', params: p });
         const f = this.files.get(p.fileId);
         if (!f) throw Object.assign(new Error('not found'), { response: { status: 404 } });
-        return { data: { ...f, driveId: 'SHARED' } };
+        return { data: { ...f, parents: [...f.parents], driveId: 'SHARED' } };
       },
       list: async (p: { q: string; supportsAllDrives?: boolean; includeItemsFromAllDrives?: boolean }) => {
         this.calls.push({ op: 'list', params: p });
@@ -89,7 +89,7 @@ class FakeDrive {
       },
       update: async (p: {
         fileId: string;
-        requestBody?: { name?: string };
+        requestBody?: { name?: string; trashed?: boolean };
         addParents?: string;
         removeParents?: string;
         media?: { mimeType: string; body: unknown };
@@ -99,6 +99,7 @@ class FakeDrive {
         const f = this.files.get(p.fileId);
         if (!f) throw Object.assign(new Error('not found'), { response: { status: 404 } });
         if (p.requestBody?.name) f.name = p.requestBody.name;
+        if (p.requestBody?.trashed) f.trashed = true;
         if (p.removeParents) f.parents = f.parents.filter((x) => !p.removeParents!.split(',').includes(x));
         if (p.addParents) f.parents.push(p.addParents);
         if (p.media) f.content = await readAll(p.media.body);
@@ -108,36 +109,85 @@ class FakeDrive {
   };
 }
 
+type Cell = string | number;
+
 class FakeSheets {
-  grid: string[][] = [];
-  private cell(ref: string): [number, number] {
-    const m = /^([A-Z]+)(\d+)$/.exec(ref)!;
-    let col = 0;
-    for (const ch of m[1]) col = col * 26 + (ch.charCodeAt(0) - 64);
-    return [Number(m[2]) - 1, col - 1];
+  tabs = new Map<string, Cell[][]>([['Suivi', []]]);
+  hidden: { tab: string; col: number }[] = [];
+  private ids = new Map<string, number>([['Suivi', 0]]);
+
+  /** Premier onglet (Suivi des bons). */
+  get grid(): Cell[][] {
+    return this.tabs.get('Suivi')!;
   }
+  tab(name: string): Cell[][] {
+    return this.tabs.get(name)!;
+  }
+
+  private col(letters: string): number {
+    let col = 0;
+    for (const ch of letters) col = col * 26 + (ch.charCodeAt(0) - 64);
+    return col - 1;
+  }
+  private parse(range: string): { grid: Cell[][]; a1: string } {
+    const m = /^'((?:[^']|'')*)'!(.+)$/.exec(range)!;
+    const grid = this.tabs.get(m[1].replace(/''/g, "'"));
+    if (!grid) throw new Error(`onglet inconnu : ${range}`);
+    return { grid, a1: m[2] };
+  }
+
   api = {
     spreadsheets: {
-      get: async () => ({ data: { sheets: [{ properties: { title: 'Suivi' } }] } }),
+      get: async () => ({
+        data: { sheets: [...this.tabs.keys()].map((title) => ({ properties: { title, sheetId: this.ids.get(title) } })) },
+      }),
+      batchUpdate: async (p: { requestBody: { requests: Record<string, any>[] } }) => {
+        const replies: unknown[] = [];
+        for (const r of p.requestBody.requests) {
+          if (r.addSheet) {
+            const title = r.addSheet.properties.title as string;
+            const sheetId = this.ids.size + 100;
+            this.tabs.set(title, []);
+            this.ids.set(title, sheetId);
+            replies.push({ addSheet: { properties: { title, sheetId } } });
+          } else if (r.updateDimensionProperties) {
+            const range = r.updateDimensionProperties.range;
+            const tab = [...this.ids.entries()].find(([, v]) => v === range.sheetId)![0];
+            this.hidden.push({ tab, col: range.startIndex });
+            replies.push({});
+          }
+        }
+        return { data: { replies } };
+      },
       values: {
         get: async (p: { range: string }) => {
-          expect(p.range).toBe("'Suivi'!A:A");
-          const values = this.grid.map((r) => (r[0] ? [r[0]] : []));
+          const { grid, a1 } = this.parse(p.range);
+          const [from, to] = a1.split(':');
+          const c0 = this.col(from);
+          const c1 = this.col(to);
+          const values = grid.map((r) => {
+            const out = (r ?? []).slice(c0, c1 + 1).map((v) => v ?? '');
+            while (out.length && out[out.length - 1] === '') out.pop();
+            return out;
+          });
           while (values.length && !values[values.length - 1].length) values.pop();
           return { data: { values } };
         },
         // USER_ENTERED : comme Sheets, l'apostrophe de tête force le texte et n'est pas stockée.
-        update: async (p: { range: string; valueInputOption: string; requestBody: { values: string[][] } }) => {
-          const [, a1] = p.range.split('!');
-          const [start] = a1.split(':');
-          const [r0, c0] = this.cell(start);
+        update: async (p: { range: string; valueInputOption: string; requestBody: { values: Cell[][] } }) => {
+          const { grid, a1 } = this.parse(p.range);
+          const m = /^([A-Z]+)(\d+)/.exec(a1)!;
+          const r0 = Number(m[2]) - 1;
+          const c0 = this.col(m[1]);
           p.requestBody.values.forEach((row, i) => {
-            const target = (this.grid[r0 + i] ??= []);
+            const target = (grid[r0 + i] ??= []);
             row.forEach(
-              (v, j) => (target[c0 + j] = p.valueInputOption === 'USER_ENTERED' && v.startsWith("'") ? v.slice(1) : v),
+              (v, j) =>
+                (target[c0 + j] =
+                  p.valueInputOption === 'USER_ENTERED' && typeof v === 'string' && v.startsWith("'") ? v.slice(1) : v),
             );
           });
-          for (let i = 0; i < this.grid.length; i++) this.grid[i] ??= [];
+          for (let i = 0; i < grid.length; i++) grid[i] ??= [];
           return { data: {} };
         },
       },
@@ -156,6 +206,7 @@ function makeDeps(opts: { storage?: Record<string, { content: string; contentTyp
   const workOrders = new Map<string, WorkOrderData>();
   const reports = new Map<string, ReportData>();
   const woUpdates: Record<string, unknown>[] = [];
+  const expenses = new Map<string, ExpenseData>();
   const deps: SyncDeps = {
     drive: drive.api as unknown as SyncDeps['drive'],
     sheets: sheets.api as unknown as SyncDeps['sheets'],
@@ -174,11 +225,14 @@ function makeDeps(opts: { storage?: Record<string, { content: string; contentTyp
     updateReport: async (id, data) => {
       reports.set(id, { ...(reports.get(id) ?? {}), ...data });
     },
+    updateExpense: async (id, data) => {
+      expenses.set(id, { ...(expenses.get(id) ?? {}), ...data });
+    },
     userNames: async (uids) => uids.map((u) => ({ u1: 'Jean' } as Record<string, string>)[u] ?? u),
     log: { info: () => undefined, warn: () => undefined, error: () => undefined },
     now: () => NOW,
   };
-  return { deps, drive, sheets, workOrders, reports, woUpdates };
+  return { deps, drive, sheets, workOrders, reports, woUpdates, expenses };
 }
 
 const baseWo: WorkOrderData = {
@@ -357,5 +411,84 @@ describe('syncReport', () => {
     const { deps, drive } = makeDeps();
     expect(await syncReport(deps, 'r3', null, { ...report, pdfPath: undefined })).toBe('skipped');
     expect(drive.calls).toHaveLength(0);
+  });
+});
+
+describe('syncExpense', () => {
+  const expense: ExpenseData = {
+    authorId: 'u1',
+    authorName: 'Jean Dupont',
+    date: '2026-03-04',
+    fournisseur: 'Leroy/Merlin',
+    categorie: 'materiel',
+    montantTTC: 12.5,
+    montantTVA: 2.08,
+    paymentMethod: 'avance_ouvrier',
+    numeroBon: '123',
+    photoPaths: ['expenses/u1/e1/1.jpg', 'expenses/u1/e1/2.pdf'],
+    status: 'a_traiter',
+    updatedAt: 1,
+  };
+  const storage = {
+    'expenses/u1/e1/1.jpg': { content: 'T1', contentType: 'image/jpeg' },
+    'expenses/u1/e1/2.pdf': { content: 'T2', contentType: 'application/pdf' },
+  };
+  const month = ['Notes de frais', '2026', '03 - Mars'];
+
+  async function created() {
+    const ctx = makeDeps({ storage: { ...storage } });
+    expect(await syncExpense(ctx.deps, 'e1', null, expense)).toBe('synced');
+    const synced: ExpenseData = { ...expense, ...ctx.expenses.get('e1') };
+    return { ...ctx, synced };
+  }
+
+  it('création : tickets copiés et nommés, onglet Frais créé (ID masqué) avec la ligne', async () => {
+    const { drive, sheets, synced } = await created();
+    const f1 = drive.byPath(...month, '2026-03-04_Jean Dupont_LeroyMerlin_12,50€_A-REMBOURSER_1.jpg')!;
+    const f2 = drive.byPath(...month, '2026-03-04_Jean Dupont_LeroyMerlin_12,50€_A-REMBOURSER_2.pdf')!;
+    expect(f1.content).toBe('T1');
+    expect(f2.content).toBe('T2');
+    expect(synced).toMatchObject({ driveFileIds: [f1.id, f2.id], driveFileId: f1.id, driveFileUrl: `https://drive/${f1.id}` });
+    const frais = sheets.tab('Frais');
+    expect(frais[0]).toEqual([
+      'Date', 'Ouvrier', 'Fournisseur', 'Catégorie', 'Montant TTC', 'TVA', 'Payé par', 'À rembourser',
+      'Statut', 'Remboursé le', 'N° bon', 'Notes', 'Lien Drive', 'ID',
+    ]);
+    expect(frais[1]).toEqual([
+      '2026-03-04', 'Jean Dupont', 'Leroy/Merlin', 'Matériel', 12.5, 2.08, "Avancé par l'ouvrier", 12.5,
+      'À traiter', '', '123', '', `https://drive/${f1.id}`, 'e1',
+    ]);
+    expect(sheets.hidden).toEqual([{ tab: 'Frais', col: 13 }]);
+    expect(sheets.grid).toHaveLength(0); // onglet Suivi non touché
+  });
+
+  it('écriture retour ignorée ; statut seul : ligne mise à jour sans appel Drive', async () => {
+    const { deps, drive, sheets, synced } = await created();
+    expect(await syncExpense(deps, 'e1', expense, { ...synced, updatedAt: 2 })).toBe('skipped');
+    const calls = drive.calls.length;
+    const after = { ...synced, status: 'rembourse' as const, rembourseLe: '2026-04-01', updatedAt: 3 };
+    expect(await syncExpense(deps, 'e1', synced, after)).toBe('synced');
+    expect(drive.calls.length).toBe(calls);
+    expect(sheets.tab('Frais')).toHaveLength(2);
+    expect(sheets.tab('Frais')[1].slice(7, 10)).toEqual([0, 'Remboursé', '2026-04-01']);
+  });
+
+  it('changement de date / montant : fichiers renommés et déplacés, sans doublon ; ticket retiré à la corbeille', async () => {
+    const { deps, drive, synced, expenses } = await created();
+    const [id1, id2] = synced.driveFileIds!;
+    const after = { ...synced, date: '2026-04-02', montantTTC: 20, photoPaths: ['expenses/u1/e1/1.jpg'], updatedAt: 2 };
+    const filesBefore = drive.files.size;
+    expect(await syncExpense(deps, 'e1', synced, after)).toBe('synced');
+    const moved = drive.byPath('Notes de frais', '2026', '04 - Avril', '2026-04-02_Jean Dupont_LeroyMerlin_20,00€_A-REMBOURSER.jpg')!;
+    expect(moved.id).toBe(id1);
+    expect(drive.files.get(id2)!.trashed).toBe(true);
+    expect(drive.files.size).toBe(filesBefore + 1); // seul le dossier "04 - Avril" est créé
+    expect(expenses.get('e1')!.driveFileIds).toEqual([id1]);
+  });
+
+  it('suppression : ligne marquée "Supprimé"', async () => {
+    const { deps, sheets, synced } = await created();
+    expect(await syncExpense(deps, 'e1', synced, null)).toBe('deleted');
+    expect(sheets.tab('Frais')[1][8]).toBe('Supprimé');
   });
 });
