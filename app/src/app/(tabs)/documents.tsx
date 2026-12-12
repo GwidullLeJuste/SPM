@@ -14,7 +14,7 @@ import { Screen } from '@/components/ui/screen';
 import { SearchField } from '@/components/ui/search-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useAuth } from '@/hooks/use-auth';
-import { useAllWorkOrders, useExpenses, useReports } from '@/hooks/use-collection';
+import { useAllWorkOrders, useExpenses, useReports, useUsers } from '@/hooks/use-collection';
 import { filtrerBons } from '@/lib/bons-recherche';
 import { canScan } from '@/lib/scan-facture';
 import { useDesign } from '@/hooks/use-design';
@@ -27,6 +27,9 @@ import { updateExpense } from '@/services/expenses';
 import { formatAdresse, formatDateShortFr, formatEuro, statusLabel } from '@/lib/format';
 import { isEditorRole } from '@/lib/permissions';
 import { Card } from '@/components/ui/card';
+import { BoutonPdf } from '@/components/bouton-pdf';
+import { exportAttestation } from '@/lib/export-attestation';
+import { exportBon } from '@/lib/export-bon';
 import { SectionTitle } from '@/components/ui/section-title';
 import type { BadgeTone } from '@/components/ui/badge';
 import type { Report, ReportType, WorkOrder } from '@/types/models';
@@ -38,6 +41,7 @@ const STATUT: Record<Report['status'], string> = { brouillon: 'Brouillon', final
 export default function Documents() {
   const { colors } = useDesign();
   const desktop = useIsDesktop();
+  const { user } = useAuth();
   const [onglet, setOnglet] = useState<Onglet>('attestation');
   const [q, setQ] = useState('');
   const { data: reports } = useReports(onglet === 'facture' || onglet === 'bt' ? { type: 'attestation' } : { type: onglet });
@@ -110,7 +114,13 @@ export default function Documents() {
                         ]
                           .filter(Boolean)
                           .join(' · ')}
-                        chevron
+                        right={
+                          <BoutonPdf
+                            label={`PDF ${r.type === 'devis' ? 'du devis' : "de l'attestation"}, afficher et partager`}
+                            onExport={() => exportAttestation(r, { etabliPar: user?.displayName })}
+                            testID={`pdf-${r.id}`}
+                          />
+                        }
                         separator={i < items.length - 1}
                         onPress={() => router.push(`/document/${r.id}`)}
                         testID={`doc-${r.id}`}
@@ -250,6 +260,8 @@ const TON_STATUT: Record<WorkOrder['status'], Exclude<BadgeTone, 'neutral'>> = {
 function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
   const { data: bons } = useAllWorkOrders();
+  const { data: users } = useUsers();
+  const nomDe = useMemo(() => new Map((users ?? []).map((u) => [u.uid, u.displayName])), [users]);
   const [max, setMax] = useState(PAGE_BT);
   const list = useMemo(() => filtrerBons(bons ?? [], q), [bons, q]);
   const shown = list.slice(0, max);
@@ -286,7 +298,13 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
               subtitle={[w.bailleur, w.objet, w.residence && w.locataire?.nom ? w.residence : formatAdresse(w.adresse), formatDateShortFr(w.dateEmission), statusLabel(w.status)]
                 .filter(Boolean)
                 .join(' · ')}
-              chevron
+              right={
+                <BoutonPdf
+                  label="PDF du bon, afficher et partager"
+                  onExport={() => exportBon(w, { noms: w.assignedTo.map((u) => nomDe.get(u)).filter((n): n is string => !!n) })}
+                  testID={`pdf-bt-${w.id}`}
+                />
+              }
               separator={i < shown.length - 1}
               onPress={() => router.push({ pathname: '/bon/[id]', params: { id: w.id } })}
               testID={`bt-${w.id}`}

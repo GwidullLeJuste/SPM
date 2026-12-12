@@ -24,7 +24,7 @@ import { daysLate, isOverdue } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatPhoneFr, formatTime, statusLabel } from '@/lib/format';
 import { findGestionnaire } from '@/lib/gestionnaire';
 import { documentsDuBon } from '@/lib/liens';
-import { openStoredFile } from '@/lib/open-file';
+import { exportBon } from '@/lib/export-bon';
 import { showToast } from '@/lib/toast';
 import type { WorkOrder } from '@/types/models';
 
@@ -79,15 +79,13 @@ export default function BonScreen() {
         {wo.dateEcheance ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Échéance : {formatDateLongFr(wo.dateEcheance)}</Text> : null}
         {noms.length ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Assigné à : {noms.join(', ')}</Text> : null}
         {wo.notes?.trim() ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Note : {wo.notes.trim()}</Text> : null}
-        {wo.sourceFilePath ? (
-          <Button
-            title={wo.urgence ? 'Voir la pièce jointe' : 'Voir le bon (PDF)'}
-            icon={/\.pdf$/i.test(wo.sourceFilePath) ? Icons.pdf : Icons.image}
-            variant="secondary"
-            onPress={() => openStoredFile(wo.sourceFilePath!).catch(() => showToast("Le fichier n'a pas pu être ouvert."))}
-            testID="voir-fichier"
-          />
-        ) : null}
+        <Button
+          title={wo.sourceFilePath ? (wo.urgence ? 'Voir la pièce jointe' : 'Voir le bon (PDF)') : 'PDF du bon'}
+          icon={!wo.sourceFilePath || /\.pdf$/i.test(wo.sourceFilePath) ? Icons.pdf : Icons.image}
+          variant="secondary"
+          onPress={() => exportBon(wo, { noms }).catch(() => showToast("Le fichier n'a pas pu être ouvert."))}
+          testID="voir-fichier"
+        />
       </Card>
 
       <ListGroup>
