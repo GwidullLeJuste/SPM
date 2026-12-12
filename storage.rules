@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// Règles Firebase Storage — SPM Bons de travaux
+// Arborescence (voir app/src/types/models.ts) :
+//   uploads/{uid}/...            fichiers temporaires pour extraction (privés)
+//   sources/{workOrderId}/...    fichier d'origine du bon
+//   reports/{reportId}/...       PDF généré + photos
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ---------- Fonctions utilitaires ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return request.auth.token.role;
+    }
+
+    function hasRole() {
+      return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'];
+    }
+
+    // Admin ou ouvrier
+    function isStaff() {
+      return isSignedIn() && role() in ['admin', 'ouvrier'];
+    }
+
+    // Fichier envoyé valide : 25 Mo max, PDF ou image
+    function isValidFile() {
+      return request.resource.size <= 25 * 1024 * 1024
+          && (request.resource.contentType == 'application/pdf'
+              || request.resource.contentType.matches('image/.*'));
+    }
+
+    // ---------- Uploads temporaires (extraction) ----------
+    match /uploads/{uid}/{allPaths=**} {
+      allow read, delete: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isSignedIn() && request.auth.uid == uid && isValidFile();
+    }
+
+    // ---------- Fichiers d'origine des bons ----------
+    match /sources/{allPaths=**} {
+      allow read: if hasRole();
+      allow create, update: if isStaff() && isValidFile();
+      allow delete: if isStaff();
+    }
+
+    // ---------- PDF et photos des attestations / devis ----------
+    match /reports/{allPaths=**} {
+      allow read: if hasRole();
+      allow create, update: if isStaff() && isValidFile();
+      allow delete: if isStaff();
+    }
+
+    // ---------- Documents de l'annuaire (BT, devis, BPU…) ----------
+    match /annuaire/{allPaths=**} {
+      allow read: if hasRole();
+      allow create, update: if isStaff() && isValidFile();
+      allow delete: if isStaff();
+    }
+
+    // Tout le reste est refusé
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,175 @@
+rules_version = '2';
+
+// Règles Firestore — SPM Bons de travaux
+// Les rôles proviennent du custom claim `role` (admin | ouvrier | secretaire),
+// posé par les Cloud Functions (inviteUser / updateUser). Un compte désactivé
+// est désactivé côté Firebase Auth par les Cloud Functions : pas de vérification
+// de users/{uid}.active ici.
+// Les Cloud Functions (Admin SDK) contournent ces règles.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Fonctions utilitaires ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return request.auth.token.role;
+    }
+
+    // Utilisateur connecté avec un rôle applicatif valide
+    function hasRole() {
+      return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'];
+    }
+
+    function isAdmin() {
+      return isSignedIn() && role() == 'admin';
+    }
+
+    function isOuvrier() {
+      return isSignedIn() && role() == 'ouvrier';
+    }
+
+    function isSecretaire() {
+      return isSignedIn() && role() == 'secretaire';
+    }
+
+    // Admin ou ouvrier : les rôles « terrain » qui créent / modifient bons et rapports
+    function isStaff() {
+      return isAdmin() || isOuvrier();
+    }
+
+    // Clés modifiées par la mise à jour en cours
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // La mise à jour ne touche que les champs listés
+    function onlyChanges(fields) {
+      return changedKeys().hasOnly(fields);
+    }
+
+    // La mise à jour ne touche aucun des champs listés
+    function doesNotChange(fields) {
+      return !changedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(v) {
+      return v is string && v.size() > 0;
+    }
+
+    // ---------- Utilisateurs ----------
+    match /users/{uid} {
+      // Chacun lit sa fiche ; admin et secrétaires lisent tout (noms des ouvriers)
+      allow read: if (isSignedIn() && request.auth.uid == uid)
+                  || isAdmin() || isSecretaire();
+
+      // Écriture réservée à l'admin (en pratique via Cloud Functions / Admin SDK)
+      allow create, delete: if isAdmin();
+
+      // L'admin modifie tout ; un utilisateur ne modifie que sa couleur et son téléphone
+      allow update: if isAdmin()
+                    || (hasRole() && request.auth.uid == uid
+                        && onlyChanges(['color', 'phone']));
+    }
+
+    // ---------- Bons de travaux ----------
+    match /workOrders/{workOrderId} {
+      // Champs renseignés uniquement par le serveur / l'admin
+      function serverFields() {
+        return ['driveFolderId', 'driveFolderUrl'];
+      }
+
+      // Validation minimale du bon à la création
+      function validNewWorkOrder() {
+        let d = request.resource.data;
+        return isNonEmptyString(d.numeroBon)
+            && d.adresse is map
+            && isNonEmptyString(d.adresse.ville)
+            && d.lieuType in ['logement_occupe', 'logement_vide', 'parties_communes']
+            && d.createdBy == request.auth.uid;
+      }
+
+      allow read: if hasRole();
+
+      // Création : admin ou ouvrier ; l'ouvrier ne peut pas pré-remplir les champs Drive
+      allow create: if isStaff()
+                    && validNewWorkOrder()
+                    && (isAdmin() || !request.resource.data.keys().hasAny(serverFields()));
+
+      // Mise à jour :
+      //  - admin : tout
+      //  - ouvrier : tout sauf champs Drive et createdBy
+      //  - secrétaire : uniquement status (ex. 'facture') et notes
+      allow update: if isAdmin()
+                    || (isOuvrier() && doesNotChange(['driveFolderId', 'driveFolderUrl', 'createdBy']))
+                    || (isSecretaire() && onlyChanges(['status', 'notes', 'updatedAt']));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Attestations / devis ----------
+    match /reports/{reportId} {
+      // Champs Drive : écrits uniquement par les Cloud Functions
+      function serverFields() {
+        return ['driveFileId', 'driveFileUrl'];
+      }
+
+      allow read: if hasRole();
+
+      // Création : admin ou ouvrier, auteur = soi-même, sans champs Drive
+      allow create: if isStaff()
+                    && request.resource.data.authorId == request.auth.uid
+                    && request.resource.data.type in ['attestation', 'devis']
+                    && !request.resource.data.keys().hasAny(serverFields());
+
+      // Mise à jour :
+      //  - admin : tout sauf champs Drive
+      //  - ouvrier : seulement ses propres rapports, sans changer l'auteur ni les champs Drive
+      //  - secrétaire : uniquement le statut
+      allow update: if (isAdmin() && doesNotChange(serverFields()))
+                    || (isOuvrier()
+                        && resource.data.authorId == request.auth.uid
+                        && doesNotChange(['driveFileId', 'driveFileUrl', 'authorId']))
+                    || (isSecretaire() && onlyChanges(['status', 'updatedAt']));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Bailleurs ----------
+    match /bailleurs/{bailleurId} {
+      allow read: if hasRole();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Annuaire (contacts) ----------
+    match /contacts/{contactId} {
+      // Validation minimale de la fiche à la création
+      function validNewContact() {
+        let d = request.resource.data;
+        return d.cat in ['Locataires', 'Résidences', 'Gestionnaires', 'Fournisseurs', 'BPU']
+            && isNonEmptyString(d.nom);
+      }
+
+      allow read: if hasRole();
+
+      // Création : admin ou ouvrier (téléphones et codes d'accès relevés sur place)
+      allow create: if isStaff() && validNewContact();
+
+      // Mise à jour :
+      //  - admin / ouvrier : tout
+      //  - secrétaire : uniquement les coordonnées (tels, mail, sub) et champs dérivés
+      allow update: if isStaff()
+                    || (isSecretaire() && onlyChanges(['tels', 'mail', 'sub', 'updatedAt', 'searchText']));
+
+      allow delete: if isAdmin();
+    }
+
+    // Tout le reste est refusé par défaut
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
