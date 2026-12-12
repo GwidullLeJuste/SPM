@@ -16,6 +16,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useAuth } from '@/hooks/use-auth';
 import { useAllWorkOrders, useExpenses, useReports } from '@/hooks/use-collection';
 import { filtrerBons } from '@/lib/bons-recherche';
+import { canScan } from '@/lib/scan-facture';
 import { useDesign } from '@/hooks/use-design';
 import { useIsDesktop } from '@/hooks/use-layout-format';
 import { normalizeSearch } from '@/lib/annuaire';
@@ -147,7 +148,12 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
 
   return (
     <>
-      <Button title="Ajouter une facture" icon={Icons.camera} onPress={() => router.push('/facture/nouvelle')} testID="ajouter-facture" />
+      <Button
+        title={canScan ? 'Scanner une facture' : 'Ajouter une facture'}
+        icon={Icons.camera}
+        onPress={() => router.push({ pathname: '/facture/nouvelle', params: canScan ? { scan: '1' } : {} })}
+        testID="ajouter-facture"
+      />
       {gestion ? (
         dettes.length ? (
           <Card testID="a-rembourser">

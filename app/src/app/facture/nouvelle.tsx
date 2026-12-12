@@ -5,8 +5,8 @@
  * « Payé de ma poche » : la somme due à l'ouvrier apparaît chez le patron et les secrétaires.
  */
 import * as DocumentPicker from 'expo-document-picker';
-import { Stack, router } from 'expo-router';
-import { useState } from 'react';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
@@ -80,6 +80,17 @@ export default function NouvelleFacture() {
       showToast("Le scanner n'a pas pu s'ouvrir.");
     }
   };
+  // « Ajouter une facture » ouvre directement le scanner (téléphone)
+  const { scan } = useLocalSearchParams<{ scan?: string }>();
+  const scanLance = useRef(false);
+  useEffect(() => {
+    if (scan === '1' && canScan && !scanLance.current) {
+      scanLance.current = true;
+      scanner();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scan]);
+
   const importer = async () => {
     const r = await DocumentPicker.getDocumentAsync({ type: canScan ? ['application/pdf'] : ['application/pdf', 'image/*'], copyToCacheDirectory: true });
     const a = r.canceled ? null : r.assets?.[0];

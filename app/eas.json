@@ -1,0 +1,19 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "demo": {
+      "distribution": "internal",
+      "env": { "EXPO_PUBLIC_DEMO": "1" },
+      "android": { "buildType": "apk" },
+      "ios": { "resourceClass": "m-medium" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "autoIncrement": true
+    }
+  },
+  "submit": { "production": {} }
+}
