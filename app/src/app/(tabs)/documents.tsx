@@ -44,7 +44,8 @@ import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
 import { SectionTitle } from "@/components/ui/section-title";
 import { SectionRepliable } from "@/components/ui/section-repliable";
-import { parMois } from "@/lib/par-mois";
+import { cleMois, parMois } from "@/lib/par-mois";
+import { Select } from "@/components/ui/select";
 import type { Report, ReportType, WorkOrder } from "@/types/models";
 
 type Onglet = ReportType | "facture" | "bt";
@@ -54,6 +55,10 @@ const STATUT: Record<Report["status"], string> = {
   finalise: "Validé",
   envoye: "Envoyé",
 };
+
+/** Valeur « toutes les périodes » */
+const TOUTES = "__toutes__";
+const dateEnvoi = (r: Report) => r.envoyeLe ?? r.updatedAt;
 
 export default function Documents() {
   const { colors } = useDesign();
@@ -67,6 +72,7 @@ export default function Documents() {
   }, [userList, user]);
   const [onglet, setOnglet] = useState<Onglet>("attestation");
   const [q, setQ] = useState("");
+  const [periode, setPeriode] = useState(TOUTES);
   const { data: reports } = useReports(
     onglet === "facture" || onglet === "bt"
       ? { type: "attestation" }
@@ -91,6 +97,15 @@ export default function Documents() {
       })
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [reports, q]);
+  /** Envoyés : un seul groupe, le plus récent d'abord, filtré par période */
+  const envoyes = useMemo(
+    () =>
+      list
+        .filter((r) => r.status === "envoye")
+        .sort((a, b) => dateEnvoi(b) - dateEnvoi(a)),
+    [list],
+  );
+  const moisEnvoyes = useMemo(() => parMois(envoyes, dateEnvoi), [envoyes]);
 
   return (
     <Screen testID="documents">
@@ -102,7 +117,10 @@ export default function Documents() {
           { value: "bt", label: "BT" },
         ]}
         value={onglet}
-        onChange={setOnglet}
+        onChange={(o) => {
+          setOnglet(o);
+          setPeriode(TOUTES);
+        }}
         testID="onglet-documents"
       />
       {onglet === "bt" ? (
@@ -155,83 +173,114 @@ export default function Documents() {
               id: "a-envoyer",
               tone: "primary" as const,
             },
-            ...parMois(
-              list.filter((r) => r.status === "envoye"),
-              (r) => r.envoyeLe ?? r.updatedAt,
-            ).map((g) => ({
-              titre: `Envoyés · ${g.label}`,
-              items: g.items,
-              id: `envoyes-${g.key}`,
+            {
+              titre: "Envoyés",
+              items: envoyes.filter(
+                (r) => periode === TOUTES || cleMois(dateEnvoi(r)) === periode,
+              ),
+              total: envoyes.length,
+              id: "envoyes",
               tone: "success" as const,
-            })),
-          ].map(({ titre, items, id, tone }) =>
-            items.length ? (
-              // Repliées au départ ; une recherche ouvre tout
-              <SectionRepliable
-                key={`${id}-${q ? "r" : ""}`}
-                title={titre}
-                count={items.length}
-                tone={tone}
-                initialOpen={!!q.trim()}
-                resume={items
-                  .slice(0, 3)
-                  .map((r) => r.locataire?.nom || r.residence)
-                  .filter(Boolean)
-                  .join(" · ")}
-                testID={`groupe-${id}`}
-              >
-                <ListGroup>
-                  {items.map((r, i) => (
-                    <ListRow
-                      key={r.id}
-                      left={
-                        <AvatarTech
-                          assignedTo={
-                            r.intervenant?.uid ? [r.intervenant.uid] : []
-                          }
-                          users={equipe}
-                          testID={`tech-${r.id}`}
-                        />
-                      }
-                      title={
-                        r.locataire?.nom ||
-                        r.residence ||
-                        r.adresse?.rue ||
-                        "Sans nom"
-                      }
-                      subtitle={[
-                        formatDateShortFr(r.dateIntervention),
-                        r.numeroBon ? libelleBon(r.numeroBon) : "",
-                        r.residence && r.locataire?.nom ? r.residence : "",
-                        r.type === "devis" && r.totalHT
-                          ? `${formatEuro(r.totalHT)} HT`
-                          : (r.intervenant?.nom ?? ""),
-                        STATUT[r.status],
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      // PDF seulement pour les documents finalisés, jamais les brouillons
-                      right={
-                        r.status === "brouillon" ? undefined : (
-                          <BoutonPdf
-                            label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
-                            onExport={() =>
-                              exportAttestation(r, {
-                                etabliPar: user?.displayName,
-                              })
-                            }
-                            testID={`pdf-${r.id}`}
-                          />
-                        )
-                      }
-                      separator={i < items.length - 1}
-                      onPress={() => router.push(`/document/${r.id}`)}
-                      testID={`doc-${r.id}`}
+            },
+          ].map(
+            ({
+              titre,
+              items,
+              id,
+              tone,
+              total,
+            }: {
+              titre: string;
+              items: Report[];
+              id: string;
+              tone: "warning" | "primary" | "success";
+              total?: number;
+            }) =>
+              (total ?? items.length) ? (
+                // Repliées au départ ; une recherche ouvre tout
+                <SectionRepliable
+                  key={`${id}-${q ? "r" : ""}`}
+                  title={titre}
+                  count={total ?? items.length}
+                  tone={tone}
+                  initialOpen={!!q.trim()}
+                  resume={items
+                    .slice(0, 3)
+                    .map((r) => r.locataire?.nom || r.residence)
+                    .filter(Boolean)
+                    .join(" · ")}
+                  testID={`groupe-${id}`}
+                >
+                  {id === "envoyes" ? (
+                    <Select
+                      label="Période"
+                      value={periode}
+                      options={[
+                        {
+                          value: TOUTES,
+                          label: `Toutes les périodes (${envoyes.length})`,
+                        },
+                        ...moisEnvoyes.map((g) => ({
+                          value: g.key,
+                          label: `${g.label} (${g.items.length})`,
+                        })),
+                      ]}
+                      onChange={setPeriode}
+                      testID="periode-envoyes"
                     />
-                  ))}
-                </ListGroup>
-              </SectionRepliable>
-            ) : null,
+                  ) : null}
+                  <ListGroup>
+                    {items.map((r, i) => (
+                      <ListRow
+                        key={r.id}
+                        left={
+                          <AvatarTech
+                            assignedTo={
+                              r.intervenant?.uid ? [r.intervenant.uid] : []
+                            }
+                            users={equipe}
+                            testID={`tech-${r.id}`}
+                          />
+                        }
+                        title={
+                          r.locataire?.nom ||
+                          r.residence ||
+                          r.adresse?.rue ||
+                          "Sans nom"
+                        }
+                        subtitle={[
+                          formatDateShortFr(r.dateIntervention),
+                          r.numeroBon ? libelleBon(r.numeroBon) : "",
+                          r.residence && r.locataire?.nom ? r.residence : "",
+                          r.type === "devis" && r.totalHT
+                            ? `${formatEuro(r.totalHT)} HT`
+                            : (r.intervenant?.nom ?? ""),
+                          STATUT[r.status],
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        // PDF seulement pour les documents finalisés, jamais les brouillons
+                        right={
+                          r.status === "brouillon" ? undefined : (
+                            <BoutonPdf
+                              label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
+                              onExport={() =>
+                                exportAttestation(r, {
+                                  etabliPar: user?.displayName,
+                                })
+                              }
+                              testID={`pdf-${r.id}`}
+                            />
+                          )
+                        }
+                        separator={i < items.length - 1}
+                        onPress={() => router.push(`/document/${r.id}`)}
+                        testID={`doc-${r.id}`}
+                      />
+                    ))}
+                  </ListGroup>
+                </SectionRepliable>
+              ) : null,
           )}
         </>
       )}
