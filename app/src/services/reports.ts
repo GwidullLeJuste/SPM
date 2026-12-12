@@ -23,6 +23,7 @@ import { toIsoDate, todayIso } from '@/lib/dates';
 import { computeTotals } from '@/lib/format';
 import type { ExtractedFields, Report, ReportType, WorkOrder } from '@/types/models';
 
+import { db } from './firebase';
 import { type ErrorCallback, requireUid, stripUndefined } from './workOrders';
 
 export const REPORTS = 'reports';
@@ -38,8 +39,8 @@ export type ReportPatch = Partial<
 >;
 
 export function reportFromSnapshot(snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>): Report {
-  const data = snap.data() ?? {};
-  return { lignes: [], photoPaths: [], locataire: null, workOrderId: null, ...data, id: snap.id } as Report;
+  const data: DocumentData = snap.data() ?? {};
+  return { lignes: [], photoPaths: [], locataire: null, workOrderId: null, ...data, id: snap.id } as unknown as Report;
 }
 
 /**
@@ -165,7 +166,7 @@ export function reportFromExtracted(fields: ExtractedFields, type: ReportType, a
       ville: fields.adresse?.ville ?? '',
       ...(fields.adresse?.codePostal ? { codePostal: fields.adresse.codePostal } : {}),
     },
-    lieuType: fields.lieuType ?? (fields.locataire === null ? 'parties_communes' : 'logement_occupe'),
+    lieuType: fields.lieuType ?? (fields.locataire === null ? 'logement_vide' : 'logement_occupe'),
     locataire,
     objet: fields.objet ?? '',
     dateIntervention: todayIso(),

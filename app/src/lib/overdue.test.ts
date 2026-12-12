@@ -1,3 +1,4 @@
+/// <reference types="jest" />
 import type { WorkOrder, WorkOrderStatus } from '@/types/models';
 
 import { dueSoon, groupByCity, groupOverdueByCity, normalizeVille } from './overdue';

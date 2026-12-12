@@ -65,7 +65,7 @@ export function requireUid(): string {
 }
 
 export function workOrderFromSnapshot(snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>): WorkOrder {
-  const data = snap.data() ?? {};
+  const data: DocumentData = snap.data() ?? {};
   return {
     assignedTo: [],
     rdv: null,
@@ -74,7 +74,7 @@ export function workOrderFromSnapshot(snap: QueryDocumentSnapshot<DocumentData> 
     dateEcheance: null,
     ...data,
     id: snap.id,
-  } as WorkOrder;
+  } as unknown as WorkOrder;
 }
 
 function byEcheance(a: WorkOrder, b: WorkOrder): number {

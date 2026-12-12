@@ -16,7 +16,6 @@
  *   sources/{workOrderId}/{fileName}     fichier d'origine du bon (PDF / photo)
  *   reports/{reportId}/report.pdf        PDF généré de l'attestation / du devis
  *   reports/{reportId}/photos/{n}.jpg    photos jointes
- *   uploads/{uid}/{timestamp}-{fileName} fichier temporaire envoyé pour extraction
  *
  * Google Drive (Drive partagé "SPM Interventions") — voir DRIVE_LAYOUT ci-dessous.
  */
@@ -60,7 +59,8 @@ export interface Adresse {
   ville: string; // sert de "secteur d'intervention" pour le tri
 }
 
-/** Champs extraits automatiquement d'un PDF / d'une photo (bon de travaux ou devis) */
+/** Champs extraits automatiquement d'un PDF / d'une photo (bon de travaux ou devis).
+ *  Lecture 100 % sur le téléphone, sans IA : OCR ML Kit + règles par bailleur (app/src/lib/bonParser). */
 export interface ExtractedFields {
   numeroBon?: string;
   bailleur?: string;
@@ -179,20 +179,12 @@ export const DRIVE_LAYOUT = {
 
 /** Noms des Cloud Functions callable (région europe-west1) */
 export const FUNCTIONS = {
-  extractDocument: 'extractDocument', // (ExtractRequest) => ExtractedFields
   inviteUser: 'inviteUser', // (InviteRequest) => { uid }
   updateUser: 'updateUser', // (UpdateUserRequest) => { ok: true }
   resendInvite: 'resendInvite', // ({ uid }) => { ok: true }
 } as const;
 
 export const FUNCTIONS_REGION = 'europe-west1';
-
-export interface ExtractRequest {
-  /** Chemin Storage du fichier préalablement uploadé dans uploads/{uid}/... */
-  storagePath: string;
-  mimeType: string; // application/pdf | image/jpeg | image/png | image/heic
-  kind: 'bon' | 'devis';
-}
 
 export interface InviteRequest {
   email: string;

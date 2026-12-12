@@ -9,7 +9,7 @@
 | Données | Cloud Firestore (temps réel, hors-ligne) |
 | Fichiers | Firebase Storage, puis copie automatique dans Google Drive |
 | Backend | Cloud Functions for Firebase v2 (Node 22, région europe-west1) |
-| Extraction PDF/photo | Cloud Function `extractDocument` → API Claude (lecture PDF + image, sortie structurée) |
+| Extraction PDF/photo | Sur le téléphone, sans IA ni coût : PDF → images de pages, OCR ML Kit (hors-ligne), puis lecteur à règles par bailleur (Erilia, Batigère, CDC Habitat…) ; l'ouvrier vérifie et corrige le formulaire pré-rempli |
 | Google Drive | Drive partagé "SPM Interventions" via compte de service, + Google Sheet "Suivi SPM" |
 | Agenda téléphone | `expo-calendar` : chaque ouvrier synchronise SES rendez-vous dans un calendrier "SPM" de son téléphone |
 | Invitations | Cloud Function `inviteUser` : crée le compte, envoie par e-mail un lien sécurisé pour choisir son mot de passe |
@@ -32,7 +32,7 @@ Contrat de données : `app/src/types/models.ts` (copie : `functions/src/shared/m
 Vague 1 (en parallèle, fichiers disjoints)
 - T1 Config Firebase : `firebase.json`, `firestore.rules`, `storage.rules`, `firestore.indexes.json`
 - T2 Fonction Drive : `functions/src/drive/**` (dossiers, copie des fichiers, Google Sheet de suivi)
-- T3 Fonction extraction : `functions/src/extraction/**`
+- T3 Lecteur de bons sans IA : `app/src/lib/bonParser/**` + `app/src/services/ocr.ts` (remplace l'extraction par IA)
 - T4 Fonction utilisateurs + e-mail d'invitation : `functions/src/users/**`
 - T5 App : auth + navigation (`src/services/auth.ts`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/login.tsx`)
 - T6 App : couche de données (`src/services/workOrders.ts`, `reports.ts`, `users.ts`, `extraction.ts`, `uploads.ts`) + logique pure (`src/lib/dates.ts`, `src/lib/overdue.ts`) avec tests
