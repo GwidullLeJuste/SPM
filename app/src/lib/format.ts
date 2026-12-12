@@ -160,7 +160,7 @@ export function lieuTypeLabel(lieuType: LieuType): string {
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrateur',
-  ouvrier: 'Ouvrier',
+  ouvrier: 'Technicien',
   secretaire: 'Secrétaire',
 };
 

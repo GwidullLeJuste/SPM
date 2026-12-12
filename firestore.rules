@@ -40,8 +40,10 @@ service cloud.firestore {
       return isSignedIn() && role() == 'ouvrier';
     }
 
+    // Secrétaire, ou technicien à qui le patron a donné les droits de secrétaire
     function isSecretaire() {
-      return isSignedIn() && role() == 'secretaire';
+      return isSignedIn() && (role() == 'secretaire'
+        || (role() == 'ouvrier' && request.auth.token.get('droitsSecretaire', false) == true));
     }
 
     // Admin ou ouvrier : les rôles « terrain »

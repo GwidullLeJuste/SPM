@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import { Appear } from '@/components/ui/appear';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,16 @@ import { useAuth } from '@/hooks/use-auth';
 import { useDesign } from '@/hooks/use-design';
 import { biometricLabel, forgetLogin, loadLogin, quickLoginAvailable, saveLogin, savedLoginEmail } from '@/lib/quick-login';
 import { authErrorMessage } from '@/services/auth';
+import { IS_DEMO } from '@/services/flag';
+
+/** Comptes fictifs de la démo : un appui connecte directement (mot de passe : demo). */
+const COMPTES_DEMO = [
+  { nom: 'Phillipe', role: 'Patron', email: 'phillipe@spm-demo.fr' },
+  { nom: 'Samantha', role: 'Secrétaire', email: 'samantha@spm-demo.fr' },
+  { nom: 'Justine', role: 'Secrétaire', email: 'justine@spm-demo.fr' },
+  { nom: 'Ludwig', role: 'Technicien · droits de secrétaire', email: 'ludwig@spm-demo.fr' },
+  { nom: 'Romain', role: 'Technicien', email: 'romain@spm-demo.fr' },
+] as const;
 
 export default function LoginScreen() {
   const { colors: theme } = useDesign();
@@ -209,6 +219,45 @@ export default function LoginScreen() {
         </GlassSurface>
       </Appear>
 
+      {IS_DEMO ? (
+        <Appear index={2}>
+          <GlassSurface variant="sheet" style={styles.form} testID="comptes-demo">
+            <Text style={[styles.demoTitre, { color: theme.text }]}>Comptes de la démo</Text>
+            <Text style={[styles.demoAide, { color: theme.textSecondary }]}>
+              Touchez un compte pour vous connecter. Mot de passe : demo
+            </Text>
+            {COMPTES_DEMO.map((c) => (
+              <Pressable
+                key={c.email}
+                testID={`demo-${c.nom.toLowerCase()}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Se connecter en tant que ${c.nom}, ${c.role}`}
+                disabled={busy}
+                onPress={() => {
+                  setEmail(c.email);
+                  setPassword('demo');
+                  setSubmitting(true);
+                  signIn(c.email, 'demo')
+                    .catch((e) => setError(authErrorMessage(e)))
+                    .finally(() => setSubmitting(false));
+                }}
+                style={({ pressed }) => [
+                  styles.demoLigne,
+                  { borderColor: theme.border, opacity: pressed ? 0.6 : 1 },
+                ]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.demoNom, { color: theme.text }]}>
+                    {c.nom} <Text style={{ color: theme.textSecondary, fontWeight: '400' }}>· {c.role}</Text>
+                  </Text>
+                  <Text selectable style={[styles.demoAide, { color: theme.primary }]}>{c.email}</Text>
+                </View>
+                <Icon name={Icons.chevronRight} size={20} color={theme.textSecondary} />
+              </Pressable>
+            ))}
+          </GlassSurface>
+        </Appear>
+      ) : null}
+
       <Text style={[styles.footer, { color: theme.textSecondary }]}>
         Pas de compte ? Demandez une invitation à l&apos;administrateur.
       </Text>
@@ -217,6 +266,16 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  demoTitre: { fontSize: Type.section, fontWeight: '700' },
+  demoAide: { fontSize: Type.small },
+  demoNom: { fontSize: Type.body, fontWeight: '600' },
+  demoLigne: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   content: { flexGrow: 1, justifyContent: 'center', maxWidth: 460, gap: Spacing.four },
   brand: { alignItems: 'center', gap: Spacing.one },
   wordmark: { fontSize: 64, lineHeight: 70, fontWeight: '900', letterSpacing: 6 },

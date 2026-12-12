@@ -35,6 +35,8 @@ export interface AppUser {
   active: boolean;
   createdAt: number; // epoch ms
   invitedBy?: string; // uid admin
+  /** Technicien qui a les mêmes droits qu'une secrétaire (planning, documents, factures) */
+  droitsSecretaire?: boolean;
 }
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
@@ -334,6 +336,7 @@ export interface UpdateUserRequest {
   displayName?: string;
   phone?: string;
   color?: string;
+  droitsSecretaire?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

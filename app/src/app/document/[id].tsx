@@ -174,7 +174,7 @@ function Editor({ report }: { report: Report }) {
   const [f, setF] = useState<Form>(() => {
     const init = formFrom(report);
     // L'ouvrier qui ouvre l'attestation est l'intervenant proposé par défaut
-    if (!init.intervenant && user && (role === 'ouvrier' || role === 'admin')) init.intervenant = { uid: user.uid, nom: user.displayName, image: null, signedAt: null };
+    if (!init.intervenant && user && (user.role === 'ouvrier' || role === 'admin')) init.intervenant = { uid: user.uid, nom: user.displayName, image: null, signedAt: null };
     return init;
   });
   const [saved, setSaved] = useState<'ok' | 'saving' | 'error'>('ok');

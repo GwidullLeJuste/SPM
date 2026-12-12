@@ -9,7 +9,7 @@ import type { AppUser, Bailleur, Contact, Expense, Report, ReportVersion, WorkOr
 
 import { buildSeed } from './seed';
 
-const STORAGE_KEY = 'spm-demo-state-v1';
+const STORAGE_KEY = 'spm-demo-state-v2';
 
 export interface DemoState {
   version: 1;

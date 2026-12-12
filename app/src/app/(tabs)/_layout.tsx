@@ -23,7 +23,7 @@ const TAB_ICONS: Record<string, IconName> = {
   annuaire: Icons.directory,
 };
 
-const ROLE_LABELS = { admin: 'Administrateur', ouvrier: 'Ouvrier', secretaire: 'Secrétaire' } as const;
+const ROLE_LABELS = { admin: 'Patron', ouvrier: 'Technicien', secretaire: 'Secrétaire' } as const;
 
 function confirmSignOut(signOut: () => Promise<void>) {
   const run = () => {
@@ -181,7 +181,7 @@ export default function TabsLayout() {
           onClose={() => setAccountOpen(false)}
           userName={user?.displayName}
           userEmail={user?.email}
-          roleLabel={role ? ROLE_LABELS[role] : undefined}
+          roleLabel={user ? (user.droitsSecretaire ? 'Technicien · droits de secrétaire' : ROLE_LABELS[user.role]) : undefined}
           onCalendar={() => {
             setAccountOpen(false);
             setCalendarOpen(true);

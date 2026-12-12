@@ -44,21 +44,21 @@ service firebase.storage {
     match /sources/{allPaths=**} {
       allow read: if hasRole();
       allow create, update: if hasRole() && isValidFile();
-      allow delete: if isSignedIn() && role() in ['admin', 'secretaire'];
+      allow delete: if isSignedIn() && (role() in ['admin', 'secretaire'] || request.auth.token.get('droitsSecretaire', false) == true);
     }
 
     // ---------- PDF et photos des attestations / devis ----------
     match /reports/{allPaths=**} {
       allow read: if hasRole();
       allow create, update: if hasRole() && isValidFile();
-      allow delete: if isSignedIn() && role() in ['admin', 'secretaire'];
+      allow delete: if isSignedIn() && (role() in ['admin', 'secretaire'] || request.auth.token.get('droitsSecretaire', false) == true);
     }
 
     // ---------- Documents de l'annuaire (BT, devis, BPU…) ----------
     match /annuaire/{allPaths=**} {
       allow read: if hasRole();
       allow create, update: if hasRole() && isValidFile();
-      allow delete: if isSignedIn() && role() in ['admin', 'secretaire'];
+      allow delete: if isSignedIn() && (role() in ['admin', 'secretaire'] || request.auth.token.get('droitsSecretaire', false) == true);
     }
 
     // ---------- Tickets de caisse / factures des notes de frais ----------

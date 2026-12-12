@@ -144,12 +144,16 @@ export async function loadSession(firebaseUser: FirebaseUser, forceRefresh = fal
 
   if (!data && !claimRole) return { firebaseUser, role: null, user: null };
 
-  const role: Role = claimRole ?? (isRole(data?.role) ? data.role : 'ouvrier');
+  const baseRole: Role = claimRole ?? (isRole(data?.role) ? data.role : 'ouvrier');
+  const droitsSecretaire = token.claims.droitsSecretaire === true || data?.droitsSecretaire === true;
+  // Un technicien avec les droits de secrétaire travaille comme une secrétaire dans l'appli
+  const role: Role = baseRole === 'ouvrier' && droitsSecretaire ? 'secretaire' : baseRole;
   const user: AppUser = {
     uid: firebaseUser.uid,
     email: data?.email ?? firebaseUser.email ?? '',
     displayName: data?.displayName || firebaseUser.displayName || firebaseUser.email || 'Utilisateur',
-    role,
+    role: baseRole,
+    ...(droitsSecretaire ? { droitsSecretaire: true } : {}),
     phone: data?.phone,
     color: data?.color,
     active: data?.active !== false,

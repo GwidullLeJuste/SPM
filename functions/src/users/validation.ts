@@ -45,9 +45,12 @@ export const updateSchema = z
       .string({ error: 'Couleur invalide.' })
       .regex(/^#[0-9a-fA-F]{6}$/, { error: 'Couleur invalide (format #RRGGBB attendu).' })
       .optional(),
+    /** Technicien avec les droits d'une secrétaire */
+    droitsSecretaire: z.boolean({ error: 'Le champ « droits secrétaire » doit être vrai ou faux.' }).optional(),
   })
   .refine(
     (v) =>
+      v.droitsSecretaire !== undefined ||
       v.role !== undefined ||
       v.active !== undefined ||
       v.displayName !== undefined ||

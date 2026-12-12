@@ -177,9 +177,17 @@ export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
   if (req.color !== undefined) {
     docUpdate.color = req.color.toUpperCase();
   }
-  if (req.role !== undefined) {
-    docUpdate.role = req.role;
-    await auth.setCustomUserClaims(req.uid, { ...(user.customClaims ?? {}), role: req.role });
+  if (req.role !== undefined || req.droitsSecretaire !== undefined) {
+    const claims: Record<string, unknown> = { ...(user.customClaims ?? {}) };
+    if (req.role !== undefined) {
+      docUpdate.role = req.role;
+      claims.role = req.role;
+    }
+    if (req.droitsSecretaire !== undefined) {
+      docUpdate.droitsSecretaire = req.droitsSecretaire;
+      claims.droitsSecretaire = req.droitsSecretaire;
+    }
+    await auth.setCustomUserClaims(req.uid, claims);
   }
 
   if (Object.keys(authUpdate).length > 0) {

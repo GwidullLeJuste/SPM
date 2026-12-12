@@ -43,13 +43,15 @@ function uidForEmail(email: string): string {
   const e = norm(email.trim());
   const exact = Object.values(getState().users).find((u) => norm(u.email) === e);
   if (exact) return exact.uid;
-  if (e.includes('secretaire')) return DEMO_UIDS.secretaire;
-  if (e.includes('ouvrier')) return DEMO_UIDS.ouvrier1;
+  if (e.includes('secretaire') || e.includes('samantha')) return DEMO_UIDS.secretaire;
+  if (e.includes('justine')) return DEMO_UIDS.secretaire2;
+  if (e.includes('ludwig')) return DEMO_UIDS.ouvrier1;
+  if (e.includes('ouvrier') || e.includes('technicien') || e.includes('romain')) return DEMO_UIDS.ouvrier2;
   return DEMO_UIDS.admin;
 }
 
 function uidForRole(role: Role): string {
-  return role === 'admin' ? DEMO_UIDS.admin : role === 'secretaire' ? DEMO_UIDS.secretaire : DEMO_UIDS.ouvrier1;
+  return role === 'admin' ? DEMO_UIDS.admin : role === 'secretaire' ? DEMO_UIDS.secretaire : DEMO_UIDS.ouvrier2;
 }
 
 export async function signIn(email: string, _password: string): Promise<FirebaseUser> {
@@ -98,7 +100,8 @@ export interface AuthSession {
 export async function loadSession(firebaseUser: FirebaseUser, _forceRefresh = false): Promise<AuthSession> {
   const u = getState().users[firebaseUser.uid];
   if (!u) return { firebaseUser, role: null, user: null };
-  return { firebaseUser, role: u.role, user: { ...u } };
+  const role: Role = u.role === 'ouvrier' && u.droitsSecretaire ? 'secretaire' : u.role;
+  return { firebaseUser, role, user: { ...u } };
 }
 
 export function subscribeToSession(
