@@ -21,13 +21,23 @@ it('met le cachet, la signature de l’intervenant et échappe le texte', () => 
   expect(html).toContain('class="cachet" src="cachet.jpg"');
   expect(html).toContain('Treuil &lt;neuf&gt;');
   expect(html).toContain('Intervention terminée');
-  expect(attestationHtml({ ...base, etatIntervention: 'a_reprendre', resteAFaire: 'Peinture' })).toContain('reste à faire : Peinture');
+  expect(attestationHtml({ ...base, etatIntervention: 'a_reprendre', resteAFaire: 'Peinture' })).toContain('<b>Reste à faire :</b> Peinture');
 });
 
-it('fait un devis avec prix et TVA', () => {
-  const html = attestationHtml({ ...base, type: 'devis' }, { cachet: 'c.jpg' });
-  expect(html).toContain('<h1>DEVIS');
-  expect(html).toContain('Total TTC');
-  expect(html).not.toContain('Intervention terminée');
+it('range les photos : avant, défauts existants, après', () => {
+  const html = attestationHtml(base, {
+    photos: [
+      { kind: 'apres', src: 'c.jpg' },
+      { kind: 'defaut', src: 'b.jpg', legende: 'Rideau déchiré' },
+      { kind: 'avant', src: 'a.jpg' },
+    ],
+  });
+  const ordre = ['a.jpg', 'b.jpg', 'c.jpg'].map((x) => html.indexOf(`src="${x}"`));
+  expect(ordre.every((n, k) => n > 0 && (k === 0 || n > ordre[k - 1]))).toBe(true);
+  expect(html).toContain('Photos des défauts existants');
+  expect(html).toContain('<figcaption>Rideau déchiré</figcaption>');
+});
+
+it('nomme un devis « Devis - … »', () => {
   expect(attestationFileName({ ...base, type: 'devis' })).toMatch(/^Devis - /);
 });

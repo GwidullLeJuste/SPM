@@ -1,15 +1,16 @@
 /**
- * Attestation → page HTML A4 imprimable (PDF) : infos du bon, constat, défauts,
- * compte-rendu, pièces (codes BPU), mesures, photos, signatures de l'intervenant
- * et de la personne présente, cachet de l'entreprise.
+ * Attestation → page HTML A4 imprimable (PDF) : bandeau de l'entreprise, infos du bon
+ * en colonne, constat, défauts, compte-rendu, pièces (codes BPU), photos avant /
+ * défauts existants / après, signatures de l'intervenant et de la personne présente,
+ * cachet de l'entreprise. Les devis ont leur propre mise en page (devis-pdf.ts).
  */
 import { ENTREPRISE_DEFAUT, type Entreprise } from '@/constants/entreprise';
 import type { PhotoKind, Report } from '@/types/models';
 
-import { ENTREPRISE_CSS, entrepriseBloc, mentionsBloc } from './entreprise-html';
+import { ENTREPRISE_CSS, mentionsBloc } from './entreprise-html';
 
 import { SIGNATAIRE_LABELS } from './attestation';
-import { formatAdresse, formatEuro, formatPhoneFr, lineTotalHT } from './format';
+import { formatAdresse, formatPhoneFr } from './format';
 
 export type PdfPhoto = { kind: PhotoKind; src: string; legende?: string };
 
@@ -36,19 +37,37 @@ export function attestationFileName(r: Pick<Report, 'locataire' | 'residence' | 
 }
 
 const PHOTO_TITLES: Record<PhotoKind, string> = {
-  defaut: 'Défauts constatés au préalable',
-  avant: "Avant l'intervention",
-  apres: "Après l'intervention",
+  avant: 'Photos avant intervention',
+  defaut: 'Photos des défauts existants',
+  apres: 'Photos après intervention',
 };
+
+/** Ordre des photos : avant, puis défauts déjà présents, puis après. */
+const PHOTO_ORDRE: PhotoKind[] = ['avant', 'defaut', 'apres'];
 
 function photosBlock(photos: PdfPhoto[], kind: PhotoKind): string {
   const list = photos.filter((p) => p.kind === kind);
   if (!list.length) return '';
-  return `<div class="photos">${list.map((p) => `<img src="${esc(p.src)}" alt="">`).join('')}</div>`;
+  return `<h3>${PHOTO_TITLES[kind]}</h3><div class="photos">${list
+    .map((p) => `<figure><img src="${esc(p.src)}" alt="">${p.legende?.trim() ? `<figcaption>${esc(p.legende.trim())}</figcaption>` : ''}</figure>`)
+    .join('')}</div>`;
 }
 
-const row = (label: string, value: string) => (value.trim() ? `<tr><th>${esc(label)}</th><td>${value}</td></tr>` : '');
+const champ = (label: string, value: string | undefined | null) =>
+  value?.trim() ? `<div class="champ"><div class="l">${esc(label)}</div><div class="v">${esc(value.trim())}</div></div>` : '';
 
+const coord = (nom?: string | null, tel?: string | null) => [nom, tel ? formatPhoneFr(tel) : ''].filter(Boolean).join(' · ');
+
+/** Bandeau bleu (sigle et nom à gauche, titre à droite) puis ligne de coordonnées. */
+function bandeau(ent: Entreprise, titre: string, sousTitre: string): string {
+  const coords = [ent.adresse, ent.telIntervention && `Intervention ${ent.telIntervention}`, ent.telFacturation && `Facturation ${ent.telFacturation}`, ent.email]
+    .filter(Boolean)
+    .map(esc)
+    .join(' · ');
+  return `<div class="bande"><div><div class="sigle">${esc(ent.sigle)}</div><div class="nom">${esc(ent.nom)}</div></div><div class="titre"><div class="t1">${esc(titre)}</div>${sousTitre ? `<div class="t2">${esc(sousTitre)}</div>` : ''}</div></div>${coords ? `<div class="coords">${coords}</div>` : ''}`;
+}
+
+/** Attestation : en-tête bandeau bleu, colonne d'infos à gauche, contenu à droite, signatures en bas. */
 export function attestationHtml(r: Report, opts: { photos?: PdfPhoto[]; cachet?: string | null; entreprise?: Entreprise } = {}): string {
   const ent = opts.entreprise ?? ENTREPRISE_DEFAUT;
   const photos = opts.photos ?? [];
@@ -59,82 +78,98 @@ export function attestationHtml(r: Report, opts: { photos?: PdfPhoto[]; cachet?:
   const lignes = r.lignes ?? [];
   const mesures = (r.mesures ?? []).filter((m) => m.element?.trim() || m.largeur || m.hauteur || m.note?.trim());
   const terminee = r.etatIntervention !== 'a_reprendre';
-  const devis = r.type === 'devis';
-  const totalHT = lignes.reduce((t, l) => t + lineTotalHT(l), 0);
+  const date = dateFr(r.dateIntervention);
 
-  const infos = [
-    row('Bailleur', esc(r.bailleur)),
-    row('N° de bon', esc(r.numeroBon)),
-    row('Résidence', esc(r.residence)),
-    row('Adresse', esc(formatAdresse(r.adresse))),
-    row('Locataire', esc([loc?.nom, loc?.telephone ? formatPhoneFr(loc.telephone) : ''].filter(Boolean).join(' · '))),
-    row('Gestionnaire', esc([gest?.nom, gest?.telephone ? formatPhoneFr(gest.telephone) : ''].filter(Boolean).join(' · '))),
-    row('Intervenant', esc(inter?.nom ?? '')),
-    row(devis ? 'Date du devis' : "Date d'intervention", esc(dateFr(r.dateIntervention))),
+  const colonne = [
+    champ('Bailleur', r.bailleur),
+    champ('N° de bon', r.numeroBon),
+    champ('Résidence', r.residence),
+    champ('Adresse', formatAdresse(r.adresse)),
+    champ('Locataire', coord(loc?.nom, loc?.telephone)),
+    champ('Gestionnaire', coord(gest?.nom, gest?.telephone)),
+    champ('Intervenant', inter?.nom),
+    champ("Date d'intervention", date),
   ].join('');
 
-  const lignesHtml = devis && lignes.length
-    ? `<table class="grille"><thead><tr><th>Code</th><th>Désignation</th><th class="n">Qté</th><th>Unité</th><th class="n">PU HT</th><th class="n">Total HT</th></tr></thead><tbody>${lignes
-        .map((l) => `<tr><td class="code">${esc(l.code ?? '')}</td><td>${esc(l.designation)}</td><td class="n">${esc(l.quantite)}</td><td>${esc(l.unite ?? '')}</td><td class="n">${esc(formatEuro(l.prixUnitaireHT))}</td><td class="n">${esc(formatEuro(lineTotalHT(l)))}</td></tr>`)
-        .join('')}</tbody><tfoot><tr><th colspan="5" class="n">Total HT</th><td class="n">${esc(formatEuro(totalHT))}</td></tr><tr><th colspan="5" class="n">TVA ${esc(r.tauxTVA)} %</th><td class="n">${esc(formatEuro(totalHT * r.tauxTVA / 100))}</td></tr><tr><th colspan="5" class="n">Total TTC</th><td class="n"><b>${esc(formatEuro(totalHT * (1 + r.tauxTVA / 100)))}</b></td></tr></tfoot></table>`
-    : lignes.length
+  const etat = `<div class="etat ${terminee ? 'ok' : 'ko'}">${terminee ? 'Intervention terminée' : 'Intervention à reprendre'}</div>${
+    !terminee && r.resteAFaire?.trim() ? `<div class="reste"><b>Reste à faire :</b> ${para(r.resteAFaire)}</div>` : ''
+  }`;
+
+  const mesuresHtml = mesures.length
+    ? `<div class="champ"><div class="l">Mesures</div>${mesures
+        .map((m) => {
+          const dims = [m.largeur, m.hauteur].filter((x) => x !== undefined && x !== null && String(x) !== '').join(' × ');
+          return `<div class="v">${esc(m.element || 'Élément')}${dims ? ` : ${esc(dims)} cm` : ''}${m.note?.trim() ? ` (${esc(m.note.trim())})` : ''}</div>`;
+        })
+        .join('')}</div>`
+    : '';
+
+  const lignesHtml = lignes.length
     ? `<table class="grille"><thead><tr><th>Code</th><th>Désignation</th><th class="n">Qté</th><th>Unité</th></tr></thead><tbody>${lignes
         .map((l) => `<tr><td class="code">${esc(l.code ?? '')}</td><td>${esc(l.designation)}</td><td class="n">${esc(l.quantite)}</td><td>${esc(l.unite ?? '')}</td></tr>`)
         .join('')}</tbody></table>`
     : '';
 
-  const mesuresHtml = mesures.length
-    ? `<table class="grille"><thead><tr><th>Élément</th><th class="n">Largeur (cm)</th><th class="n">Hauteur (cm)</th><th>Note</th></tr></thead><tbody>${mesures
-        .map((m) => `<tr><td>${esc(m.element)}</td><td class="n">${esc(m.largeur ?? '')}</td><td class="n">${esc(m.hauteur ?? '')}</td><td>${esc(m.note ?? '')}</td></tr>`)
-        .join('')}</tbody></table>`
-    : '';
+  const section = (titre: string, corps: string) => `<h2>${esc(titre)}</h2>${corps}`;
+  const aDefauts = !!r.defautsConstates?.trim();
 
   const sigQui = sig ? [sig.qualite?.trim() || SIGNATAIRE_LABELS[sig.signataire], sig.nom].filter(Boolean).join(' : ') : '';
   const sigCoord = sig ? [sig.telephone ? formatPhoneFr(sig.telephone) : '', sig.mail ?? ''].filter(Boolean).join(' · ') : '';
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(attestationFileName(r))}</title><style>
-@page { size: A4; margin: 14mm 13mm; }
-* { box-sizing: border-box; }
-body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #111827; font-size: 11pt; line-height: 1.4; margin: 0; }
-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111827; padding-bottom: 6px; margin-bottom: 12px; }
-h1 { font-size: 15pt; margin: 0; text-align: right; letter-spacing: .5px; }
-h1 small { display: block; font-size: 10pt; font-weight: 500; color: #4b5563; letter-spacing: 0; }
-h2 { font-size: 11.5pt; margin: 14px 0 5px; padding-bottom: 2px; border-bottom: 1px solid #d1d5db; break-after: avoid; }
-table.infos { width: 100%; border-collapse: collapse; }
-table.infos th { text-align: left; width: 34%; font-weight: 600; color: #374151; padding: 2px 8px 2px 0; vertical-align: top; }
-table.infos td { padding: 2px 0; }
-table.grille { width: 100%; border-collapse: collapse; font-size: 10pt; }
-table.grille th, table.grille td { border: 1px solid #d1d5db; padding: 4px 6px; text-align: left; vertical-align: top; }
-table.grille th { background: #f3f4f6; }
-.n { text-align: right !important; white-space: nowrap; }
-.code { white-space: nowrap; font-weight: 600; }
-.etat { padding: 6px 10px; border-radius: 6px; font-weight: 600; }
+@page { size: A4; margin: 12mm 12mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.42; margin: 0; }
+.bande { background: #1f3a8a; color: #fff; border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bande .sigle { font-family: "Times New Roman", Georgia, serif; font-weight: 800; font-size: 22pt; line-height: 1; }
+.bande .nom { font-family: "Times New Roman", Georgia, serif; font-size: 10pt; opacity: .9; }
+.bande .titre { text-align: right; }
+.bande .t1 { font-weight: 800; font-size: 13pt; letter-spacing: .4px; }
+.bande .t2 { font-size: 9pt; opacity: .9; margin-top: 2px; }
+.coords { font-size: 8.5pt; color: #4b5563; text-align: center; margin: 5px 0 12px; }
+.corps { display: flex; gap: 14px; align-items: flex-start; }
+.gauche { width: 32%; flex-shrink: 0; background: #f3f4f6; border-radius: 8px; padding: 10px; font-size: 9.5pt; }
+.champ { margin-bottom: 8px; break-inside: avoid; }
+.champ .l { color: #6b7280; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .6px; }
+.champ .v { font-weight: 600; }
+.etat { border-radius: 5px; padding: 4px 8px; font-weight: 700; text-align: center; margin: 4px 0 8px; }
 .ok { background: #ecfdf5; color: #065f46; }
 .ko { background: #fff7ed; color: #9a3412; }
+.reste { margin-bottom: 8px; }
+.droite { flex: 1; min-width: 0; }
+h2 { font-size: 11pt; color: #1f3a8a; border-bottom: 1.5px solid #1f3a8a; padding-bottom: 2px; margin: 0 0 5px; break-after: avoid; }
+h2 ~ h2 { margin-top: 12px; }
+h3 { font-size: 10pt; color: #1f3a8a; margin: 12px 0 5px; break-after: avoid; }
 .vide { color: #9ca3af; }
-.photos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.photos img { width: 31%; height: 150px; object-fit: cover; border-radius: 4px; border: 1px solid #e5e7eb; }
-.signatures { display: flex; gap: 14px; margin-top: 8px; break-inside: avoid; }
-.sig { flex: 1; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; min-height: 150px; }
+table.grille { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+table.grille th, table.grille td { border: 1px solid #d1d5db; padding: 3px 6px; text-align: left; vertical-align: top; }
+table.grille th { background: #eef2ff; }
+.n { text-align: right !important; white-space: nowrap; }
+.code { white-space: nowrap; font-weight: 600; }
+.photos { display: flex; flex-wrap: wrap; gap: 6px; }
+.photos figure { margin: 0; width: calc(33.33% - 4px); break-inside: avoid; }
+.photos img { width: 100%; height: 115px; object-fit: cover; border-radius: 4px; border: 1px solid #e5e7eb; display: block; }
+.photos figcaption { font-size: 8pt; color: #4b5563; margin-top: 2px; }
+.signatures { display: flex; gap: 12px; margin-top: 14px; break-inside: avoid; }
+.sig { flex: 1; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; min-height: 140px; }
 .sig .t { font-weight: 700; font-size: 10pt; }
-.sig .c { font-size: 9pt; color: #4b5563; }
-.sig img.trace { display: block; max-width: 100%; height: 80px; object-fit: contain; margin-top: 4px; }
-.sig img.cachet { display: block; max-width: 100%; max-height: 95px; object-fit: contain; margin-top: 6px; }
+.sig .c { font-size: 8.5pt; color: #4b5563; }
+.sig img.trace { display: block; max-width: 100%; height: 70px; object-fit: contain; margin-top: 4px; }
+.sig img.cachet { display: block; max-width: 100%; max-height: 90px; object-fit: contain; margin-top: 4px; }
 ${ENTREPRISE_CSS}
-footer { margin-top: 12px; font-size: 8.5pt; color: #6b7280; }
 </style></head><body>
-<header><div>${entrepriseBloc(ent)}</div><h1>${devis ? 'DEVIS' : "ATTESTATION D'INTERVENTION"}<small>${esc(inter?.nom ? `Intervenant : ${inter.nom}` : '')}</small></h1></header>
-<table class="infos">${infos}</table>
-${r.objet?.trim() ? `<h2>Objet de la demande</h2><div>${para(r.objet)}</div>` : ''}
-<h2>Constat</h2><div>${para(r.constat)}</div>
-${r.defautsConstates?.trim() || photos.some((p) => p.kind === 'defaut') ? `<h2>${PHOTO_TITLES.defaut}</h2><div>${para(r.defautsConstates)}</div>${photosBlock(photos, 'defaut')}` : ''}
-<h2>${devis ? 'Travaux proposés' : "Compte-rendu de l'intervention"}</h2><div>${para(r.travauxRealises)}</div>
-${devis ? '' : `<div class="etat ${terminee ? 'ok' : 'ko'}" style="margin-top:8px">${terminee ? 'Intervention terminée' : `Intervention à reprendre — reste à faire : ${esc(r.resteAFaire ?? '')}`}</div>`}
-${lignesHtml ? `<h2>${devis ? 'Détail du devis' : 'Pièces remplacées et prestations'}</h2>${lignesHtml}` : ''}
-${mesuresHtml ? `<h2>Mesures</h2>${mesuresHtml}` : ''}
-${photos.some((p) => p.kind === 'avant') ? `<h2>Photos ${PHOTO_TITLES.avant.toLowerCase()}</h2>${photosBlock(photos, 'avant')}` : ''}
-${photos.some((p) => p.kind === 'apres') ? `<h2>Photos ${PHOTO_TITLES.apres.toLowerCase()}</h2>${photosBlock(photos, 'apres')}` : ''}
-${devis ? `<div class="signatures"><div class="sig"><div class="t">L'entreprise</div>${opts.cachet ? `<img class="cachet" src="${esc(opts.cachet)}" alt="Cachet de l'entreprise">` : ''}</div><div class="sig"><div class="t">Bon pour accord</div><div class="c">Date et signature</div></div></div>` : `<h2>Signatures</h2>
+${bandeau(ent, "ATTESTATION D'INTERVENTION", [date, inter?.nom ? `Intervenant : ${inter.nom}` : ''].filter(Boolean).join(' · '))}
+<div class="corps">
+<div class="gauche">${colonne}${etat}${mesuresHtml}</div>
+<div class="droite">
+${r.objet?.trim() ? section('Objet de la demande', `<div>${para(r.objet)}</div>`) : ''}
+${section('Constat', `<div>${para(r.constat)}</div>`)}
+${aDefauts ? section('Défauts constatés au préalable', `<div>${para(r.defautsConstates)}</div>`) : ''}
+${section("Compte-rendu de l'intervention", `<div>${para(r.travauxRealises)}</div>`)}
+${lignesHtml ? section('Pièces remplacées et prestations', lignesHtml) : ''}
+${PHOTO_ORDRE.map((k) => photosBlock(photos, k)).join('')}
+</div>
+</div>
 <div class="signatures">
   <div class="sig"><div class="t">L'intervenant${inter?.nom ? ` : ${esc(inter.nom)}` : ''}</div>
     ${inter?.image ? `<img class="trace" src="${esc(inter.image)}" alt="">` : '<div class="c">Non signé</div>'}
@@ -144,8 +179,7 @@ ${devis ? `<div class="signatures"><div class="sig"><div class="t">L'entreprise<
     ${sig?.image ? `<img class="trace" src="${esc(sig.image)}" alt="">` : '<div class="c">Non signé</div>'}
     ${sig?.signedAt ? `<div class="c">Signé le ${esc(dateFr(sig.signedAt))}</div>` : ''}
   </div>
-</div>`}
-<footer>Document établi le ${esc(dateFr(Date.now()))}.</footer>
+</div>
 ${mentionsBloc(ent)}
 </body></html>`;
 }
