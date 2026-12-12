@@ -42,7 +42,7 @@ export default function Documents() {
   const { colors } = useDesign();
   const desktop = useIsDesktop();
   const { user, role } = useAuth();
-  const { data: userList } = useUsers(role !== 'ouvrier');
+  const { data: userList } = useUsers();
   const equipe = useMemo(() => {
     const m = new Map((userList ?? []).map((u) => [u.uid, u]));
     if (user && !m.has(user.uid)) m.set(user.uid, user);
@@ -257,7 +257,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
   const { data: bons } = useAllWorkOrders();
   const { user, role } = useAuth();
-  const { data: users } = useUsers(role !== 'ouvrier');
+  const { data: users } = useUsers();
   const equipe = useMemo(() => {
     const m = new Map((users ?? []).map((u) => [u.uid, u]));
     if (user && !m.has(user.uid)) m.set(user.uid, user);

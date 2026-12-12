@@ -46,7 +46,7 @@ export default function BonScreen() {
   const { data: wo, loading } = useWorkOrder(id);
   const { data: reports } = useReports();
   const { data: contacts } = useContacts();
-  const { data: users } = useUsers(role !== 'ouvrier');
+  const { data: users } = useUsers();
 
   const docs = useMemo(() => (wo && reports ? documentsDuBon(wo, reports) : []), [wo, reports]);
   const gest = useMemo(() => (wo ? (wo.contactSurPlace ?? (contacts ? findGestionnaire(wo, contacts) : null)) : null), [wo, contacts]);

@@ -77,9 +77,9 @@ service cloud.firestore {
 
     // ---------- Utilisateurs ----------
     match /users/{uid} {
-      // Chacun lit sa fiche ; admin et secrétaires lisent tout (noms des ouvriers)
-      allow read: if (isSignedIn() && request.auth.uid == uid)
-                  || isAdmin() || isSecretaire();
+      // Chacun lit sa fiche ; toute l'équipe lit les fiches de l'équipe
+      // (noms et couleurs des techniciens sur les bons)
+      allow read: if (isSignedIn() && request.auth.uid == uid) || isStaff() || isSecretaire();
 
       // Écriture réservée à l'admin (en pratique via Cloud Functions / Admin SDK)
       allow create, delete: if isAdmin();

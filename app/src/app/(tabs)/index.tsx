@@ -87,7 +87,7 @@ function AccueilAdmin() {
   const { colors } = useDesign();
   const desktop = useIsDesktop();
   const { data, loading, error } = useOpenWorkOrders();
-  const { data: userList } = useUsers(role !== 'ouvrier');
+  const { data: userList } = useUsers();
   const [ville, setVille] = useState<string | null>(null);
   const [liste, setListe] = useState<'retard' | 'jour' | 'planifier' | null>(null);
 
