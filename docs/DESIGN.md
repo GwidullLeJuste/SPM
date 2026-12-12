@@ -1,0 +1,135 @@
+# SPM Bons — Système de design
+
+Inspiré de l'app « Missel 1962 » du gérant, mais seulement pour ses deux styles **Verre** et **Classique**.
+Interdits : textures parchemin, cadres ou bordures dorés, polices à empattement anciennes, vitraux, tout motif religieux, **tout emoji** (règle du gérant). Police : police système moderne uniquement. Icônes : icônes au trait via `components/ui/icon.tsx` (`<Icon name={Icons.xxx} />`).
+
+## 1. Règle des 4 versions
+
+Chaque écran et chaque composant doit être correct dans les **2 styles × 2 schémas** :
+
+| | Clair | Sombre |
+|---|---|---|
+| **Verre** (défaut) | surfaces translucides, fond dégradé doux | idem en sombre |
+| **Classique** | surfaces opaques plates, bordure fine, fond uni | idem en sombre |
+
+- Le style est choisi par l'utilisateur dans la feuille « Compte et affichage » (bouton compte de l'en-tête ou de la barre latérale). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style`) : `const { style, setStyle } = useAppStyle()` (`'verre' | 'classique'`).
+- Le schéma clair / sombre suit **le système**.
+- Les couleurs passent **uniquement par les jetons** : `const { colors, isGlass, elevation, scheme } = useDesign()` (ou `useTheme()` pour les couleurs seules). Aucune couleur en dur dans les écrans.
+- Ne dessinez pas vous-même de verre : utilisez `GlassSurface`, `Card`, `ListGroup` ou `useSurface()`.
+
+## 2. Jetons (`src/constants/theme.ts`)
+
+### Couleurs (`Colors.light` / `Colors.dark`)
+
+| Jeton | Usage |
+|---|---|
+| `text`, `textSecondary` | texte principal / secondaire |
+| `background` | fond uni (Classique, base du dégradé Verre) |
+| `backgroundElement`, `backgroundSelected` | champs en Classique, survol / appui |
+| `card`, `border`, `separator` | cartes Classique, bordure fine, traits de liste |
+| `primary`, `primaryPressed`, `onPrimary`, `primarySoft` | accent unique bleu SPM ; `primarySoft` = pilule active (onglet, filtre, segment) |
+| `danger`, `onDanger`, `dangerSoft` | **en retard**, erreurs, suppression |
+| `success`, `successSoft` | terminé, confirmé |
+| `warning`, `warningSoft` | à planifier, attention |
+| `glass`, `glassStrong`, `glassVeil`, `glassHi`, `glassEdge` | verre (cartes / barres / voile / liseré clair 1 px / bord) |
+| `bgTint1`, `bgTint2` | teintes du fond dégradé Verre |
+| `scrim` | voile derrière une feuille modale |
+
+### Autres jetons
+
+- `Elevation[scheme]` : `glass` (ombre douce des cartes), `bar` (bulle, barre d'onglets, feuilles), `accent` (halo du bouton principal). Utilisés seulement en Verre.
+- `Type` : `caption 14` (badges, onglets uniquement), `small 15` (sous-titres, aide), **`body 17` (minimum du texte courant)**, `bodyLarge 18` (champs, boutons), `section 20`, `header 22`, `title 28`.
+- `Spacing` : 2, 4, 8, 16, 24, 32, 64.
+- `Radius` : `card 22` (Verre) / `cardClassic 14`, `control 16`, `bubble 22`, `tabBar 28`, `sheet 28`, `pill`.
+- `MinTouchSize = 52` : **toute zone tactile ≥ 52 px** (gants, chantier). Les boutons ronds font 44 px visibles avec une marge tactile (`hitSlop`) jusqu'à 52.
+- `Layout` : `desktopBreakpoint 1024`, `sidebarBreakpoint 700`, `sidebarWidth 264`, `sidebarCompactWidth 88`, `desktopMaxWidth 1100`, `chromeMargin 12`, `headerButton 44`, `tabBarHeight 66`.
+- `Motion` : `bezier [.3,.7,.2,1]`, durées `fast 300` / `normal 380` / `slow 450`, `stagger 45`, `pressedScale 0.97`, `slide 12`.
+
+## 3. Les deux styles
+
+**Verre**
+- Fond : dégradés radiaux doux aux teintes de l'accent (`AppBackground`, dessiné par `<Screen>`).
+- Cartes et contrôles : fond translucide `glass`, bord 1 px `glassEdge`, **liseré clair 1 px en haut** `glassHi`, ombre `Elevation.glass`. Sans flou (pour que les listes restent fluides).
+- Éléments flottants (bulle d'en-tête, barre d'onglets, barre latérale, feuilles) : flou.
+  - iOS 26+ : Liquid Glass natif (`expo-glass-effect`, `GlassView`) ;
+  - autres iOS et web : `expo-blur` (`BlurView`, `backdrop-filter` sur le web) + voile `glassVeil` ;
+  - Android : `glassStrong` translucide, sans flou.
+- Boutons et puces en pilule ; le bouton principal a un léger halo.
+
+**Classique**
+- Fond uni `background`, surfaces opaques `card`, bordure fine `border`, aucune ombre, aucun flou, angles 12–14 px.
+
+## 4. Mises en page
+
+L'app est **verrouillée en portrait** sur téléphone et tablette. Il n'y a que deux formats (`useLayoutFormat()`) :
+
+### Mobile (`'mobile'` : iOS, Android, et web < 700 px)
+- **Bulle d'en-tête flottante** en haut (`AppHeader`, rayon 22, à 12 px des bords, sous la zone sûre) : titre de l'écran + boutons ronds 44 px (`IconButton`) à droite. Le bouton compte (`Icons.account`) ouvre « Compte et affichage ».
+- **Barre d'onglets flottante** en bas (rayon 28, marges 12 px, ombre) : icône au-dessus d'un libellé court ; onglet actif = pilule `primarySoft`.
+- Le contenu défile **sous** la bulle et la barre : `<Screen>` réserve la place tout seul.
+
+### Ordinateur (web uniquement, souris + clavier, secrétaires)
+- `'desktop'` (≥ 1024 px) : **barre latérale** à gauche (verre ou classique), logo « SPM », onglets en lignes (icône + libellé), actif en pilule accent, compte en bas.
+- `'desktop-compact'` (700–1024 px) : barre latérale réduite aux icônes.
+- Pas de barre en bas. La bulle du haut devient l'en-tête de page (titre 28 px), alignée sur une **colonne centrée de 1100 px max**.
+- Les listes peuvent passer sur 2 colonnes ou en lignes de type tableau (`useIsDesktop()`).
+- Toutes les surfaces pressables du kit (`PressableScale`) ont un **état survol**, un **curseur main** et un **anneau de focus** accent (2,5 px), visible seulement au clavier. L'ordre de tabulation suit l'ordre visuel. Échap ferme les feuilles.
+
+### Règles pour les écrans
+- Envelopper chaque écran dans `<Screen>` : fond, largeur max et place de l'en-tête et de la barre sont gérés.
+- Pour une `FlatList` / `SectionList` plein écran : `<Screen scroll={false} padded={false}>` + `const { top, bottom } = useChromeInsets()` → `contentContainerStyle={{ paddingTop: top + 16, paddingBottom: bottom + 32, paddingHorizontal: 16 }}`.
+- Titre de l'en-tête : `options.title` (Stack.Screen / Tabs.Screen) ; boutons supplémentaires : `options.headerRight` (rendu dans la bulle, à mettre dans des `IconButton`).
+- Les écrans empilés (fiche bon, document, contact) ont la même bulle avec un bouton Retour.
+
+## 5. Composants (`import { … } from '@/components/ui'`)
+
+Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultatives.
+
+| Composant | Props principales |
+|---|---|
+| `Screen` | `scroll?`, `edges?`, `keyboardAvoiding?`, `refreshControl?`, `padded?`, `contentStyle?` |
+| `Card` | `onPress?`, `accessibilityLabel?`, `accent?: 'primary'\|'danger'\|'success'\|'warning'` (liseré à gauche ; `danger` = en retard), `style?`, `index?` (apparition en cascade) |
+| `Button` | `title`, `onPress?`, `variant?: 'primary'\|'secondary'\|'danger'\|'ghost'`, `loading?`, `disabled?`, `icon?`, `size?: 'large'(56)\|'medium'(52)`, `fullWidth?` |
+| `Badge` | `label`, `tone?: 'neutral'\|'primary'\|'danger'\|'success'\|'warning'` |
+| `TextField` | props de `TextInput` + `label`, `error?`, `hint?`, `required?`, `secureToggle?`, `containerStyle?` |
+| `EmptyState` | `title`, `message?`, `icon?`, `actionLabel?`, `onAction?` |
+| `LoadingView` | `message?` |
+| `Collapsible` | `title`, `children` |
+| `GlassSurface` | `variant?: 'card'\|'control'\|'bubble'\|'bar'\|'sheet'`, `radius?`, `flat?` + props de `View` |
+| `useSurface({variant, radius, flat})` | `{ style, layers, radius }` pour faire d'un `Pressable` une surface (`layers` en premiers enfants) |
+| `AppHeader` | `title`, `subtitle?`, `onBack?`, `left?`, `right?`, `bottom?` (ex. `SearchField`, rangée de `Chip`), `safeTop?` |
+| `Bubble` | `children`, `safeTop?`, `style?` (bulle flottante seule) |
+| `IconButton` | `icon`, `accessibilityLabel` (obligatoire), `onPress?`, `variant?: 'glass'\|'tinted'\|'filled'\|'plain'`, `size?` (44), `active?`, `color?`, `dot?` (pastille rouge), `disabled?` |
+| `SectionTitle` | `title`, `count?`, `tone?` (`'danger'` pour « En retard »), `actionLabel?`, `onAction?` |
+| `Chip` | `label`, `selected?`, `onPress?`, `icon?`, `count?`, `tone?: 'primary'\|'danger'` (filtre bascule) |
+| `SearchField` | `value`, `onChangeText`, `placeholder?` (« Rechercher… »), `onClear?` + props de `TextInput` |
+| `ListRow` | `title`, `subtitle?`, `icon?`, `iconTone?`, `left?`, `right?`, `chevron?`, `onPress?`, `destructive?`, `separator?` |
+| `ListGroup` | `children` (des `ListRow`) : surface + séparateurs automatiques |
+| `ListSeparator` | `inset?` (pour `ItemSeparatorComponent`) |
+| `SegmentedControl` | `options: {value,label,icon?}[]`, `value`, `onChange`, `accessibilityLabel?` |
+| `Sheet` | `visible`, `onClose`, `title?`, `children` (en bas sur mobile, centrée sur ordinateur) |
+| `SettingsSheet` | `visible`, `onClose`, `userName?`, `userEmail?`, `roleLabel?`, `onSignOut?` (contient « Style d'affichage : Verre / Classique ») |
+| `TabBar`, `Sidebar` | utilisés par `app/(tabs)/_layout.tsx` uniquement |
+| `PressableScale` | props de `Pressable` ; `style` / `children` peuvent être des fonctions de `{ pressed, hovered, focused }` |
+| `Appear` / `appearAnimation(i)` | apparition en fondu + glissement, en cascade selon l'index |
+| `AppBackground` | fond (dégradé Verre / uni Classique) |
+
+Hooks : `useAppStyle`, `useDesign`, `useTheme`, `useLayoutFormat`, `useIsDesktop`, `useChromeInsets`, `useReduceMotion`, `useKeyboardNavigation`.
+
+Conventions : « en retard » = `danger` (Card `accent="danger"`, Badge `tone="danger"`, SectionTitle `tone="danger"`) ; terminé = `success` ; à planifier = `warning`.
+
+## 6. Animations
+
+- Courbe `cubic-bezier(.3,.7,.2,1)`, durées de 300 à 450 ms.
+- Changement d'onglet : fondu + glissement de 12 px (380 ms).
+- Cartes en liste : `<Card index={i}>` ou `<Appear index={i}>`, avec un décalage de 45 ms par carte (plafonné à 12 cartes).
+- Appui : réduction à 0,97 (`PressableScale`, déjà inclus dans `Card`, `Button`, `Chip`, `IconButton`, `ListRow` et les onglets).
+- Pilule active : fondu de 300 ms. Feuille : montée de 450 ms.
+- Si l'OS demande de « réduire les animations », tout est désactivé (`ReduceMotion.System`, `useReduceMotion()`).
+- Sur le web, les animations d'entrée (cartes, feuilles) sont coupées, parce qu'elles faussent la mise en page de react-native-web. Le changement d'onglet et l'appui restent animés.
+
+## 7. Accessibilité
+
+- Texte courant 17 px minimum, zones tactiles de 52 px minimum, contrastes conformes dans les 4 versions.
+- Chaque `IconButton` a un `accessibilityLabel` en français. Les onglets ont `accessibilityRole="tab"` et l'état `selected`.
+- Pas d'emoji, ni dans l'interface, ni dans les libellés, ni dans les messages.
