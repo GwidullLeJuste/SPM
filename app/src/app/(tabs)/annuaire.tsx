@@ -135,7 +135,7 @@ export default function AnnuaireScreen() {
         <Button title={`Afficher plus (${results.length - limit} restantes)`} variant="secondary" onPress={() => setLimit(limit + PAGE * 2)} />
       ) : null}
 
-      <FicheEdition visible={edition && open !== null} onClose={() => setEdition(false)} fiche={open} />
+      <FicheEdition visible={edition && open !== null} onClose={() => setEdition(false)} fiche={open} bons={bons ?? []} docs={docs ?? []} />
 
       <Sheet visible={open !== null && !edition} onClose={() => setOpen(null)} title={open?.nom ?? ''}>
         {open ? (

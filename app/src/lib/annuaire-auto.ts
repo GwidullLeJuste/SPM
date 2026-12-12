@@ -139,7 +139,7 @@ export function planAnnuaire(src: Source, contacts: Contact[], residenceId?: str
  * Bons, attestations et devis d'une fiche (locataire ou résidence), calculés en direct :
  * même locataire (nom + résidence), même résidence, ou n° de bon rangé dans la fiche.
  */
-type DocFiche = Pick<Report, 'id' | 'workOrderId' | 'updatedAt' | 'numeroBon' | 'bailleur' | 'residence' | 'adresse' | 'lieuType' | 'locataire' | 'objet'>;
+export type DocFiche = Pick<Report, 'id' | 'workOrderId' | 'updatedAt' | 'numeroBon' | 'bailleur' | 'residence' | 'adresse' | 'lieuType' | 'locataire' | 'objet'>;
 
 export function interventionsDeFiche<W extends WorkOrder, R extends DocFiche>(
   fiche: Contact,

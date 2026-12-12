@@ -144,7 +144,11 @@ service cloud.firestore {
                     || (isOuvrier() && resource.data.createdBy == request.auth.uid
                         && doesNotChange(serverFields().concat(['createdBy'])))
                     || (isOuvrier() && onlyChanges(['rdv', 'assignedTo', 'contactSurPlace', 'status', 'notes', 'updatedAt'])
-                        && request.resource.data.status in ['a_planifier', 'planifie', 'en_cours', 'termine']);
+                        && request.resource.data.status in ['a_planifier', 'planifie', 'en_cours', 'termine'])
+                    // Fiche locataire corrigée dans l'annuaire : nom et téléphone reportés sur le bon
+                    || (isOuvrier() && onlyChanges(['locataire', 'updatedAt'])
+                        && request.resource.data.locataire is map
+                        && isNonEmptyString(request.resource.data.locataire.nom));
 
       // Suppression du bon (pas du rendez-vous) : patron et secrétaires
       allow delete: if isEditor();
@@ -177,7 +181,12 @@ service cloud.firestore {
       allow update: if (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())
-                        && doesNotChange(serverFields().concat(['authorId'])));
+                        && doesNotChange(serverFields().concat(['authorId'])))
+                    // Fiche locataire corrigée dans l'annuaire : reportée sur les documents pas encore envoyés
+                    || (isOuvrier() && resource.data.status != 'envoye'
+                        && onlyChanges(['locataire', 'updatedAt'])
+                        && request.resource.data.locataire is map
+                        && isNonEmptyString(request.resource.data.locataire.nom));
 
       allow delete: if isEditor();
     }

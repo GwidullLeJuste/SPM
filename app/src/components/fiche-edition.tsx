@@ -15,12 +15,22 @@ import { Spacing, Type } from '@/constants/theme';
 import { useDesign } from '@/hooks/use-design';
 import { contactSearchText, villeOf } from '@/lib/annuaire';
 import { showToast } from '@/lib/toast';
+import { planPropagation } from '@/lib/propagation-locataire';
 import { updateContact } from '@/services/contacts';
-import type { AccessCode, Contact, ContactPhone } from '@/types/models';
+import { updateReport } from '@/services/reports';
+import { updateWorkOrder } from '@/services/workOrders';
+import type { AccessCode, Contact, ContactPhone, Report, WorkOrder } from '@/types/models';
 
-type Props = { visible: boolean; onClose: () => void; fiche: Contact | null };
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  fiche: Contact | null;
+  /** Bons et documents, pour reporter les nouvelles infos du locataire */
+  bons?: readonly WorkOrder[];
+  docs?: readonly Report[];
+};
 
-export function FicheEdition({ visible, onClose, fiche }: Props) {
+export function FicheEdition({ visible, onClose, fiche, bons = [], docs = [] }: Props) {
   const { colors } = useDesign();
   const [nom, setNom] = useState('');
   const [sub, setSub] = useState('');
@@ -66,7 +76,20 @@ export function FicheEdition({ visible, onClose, fiche }: Props) {
         codes: lesCodes,
       };
       await updateContact(fiche.id, { ...patch, searchText: contactSearchText({ ...fiche, ...patch }) });
-      showToast('Fiche enregistrée');
+      // Reporte le nom et le téléphone sur les bons, le planning et les documents pas encore envoyés
+      const plan = planPropagation(fiche, { ...fiche, ...patch }, bons, docs);
+      const res = await Promise.allSettled([
+        ...plan.bons.map((b) => updateWorkOrder(b.id, { locataire: b.locataire })),
+        ...plan.docs.map((d) => updateReport(d.id, { locataire: d.locataire })),
+      ]);
+      const ok = (from: number, n: number) => res.slice(from, from + n).filter((r) => r.status === 'fulfilled').length;
+      const nb = ok(0, plan.bons.length);
+      const nd = ok(plan.bons.length, plan.docs.length);
+      const echecs = res.length - nb - nd;
+      const parts = [nb ? `${nb} bon${nb > 1 ? 's' : ''}` : '', nd ? `${nd} document${nd > 1 ? 's' : ''}` : ''].filter(Boolean);
+      showToast(
+        `Fiche enregistrée${parts.length ? ` · ${parts.join(' et ')} mis à jour` : ''}${echecs ? ` · ${echecs} non modifiable${echecs > 1 ? 's' : ''}` : ''}`,
+      );
       onClose();
     } catch {
       showToast("La fiche n'a pas pu être enregistrée.");
