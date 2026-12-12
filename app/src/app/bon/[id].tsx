@@ -25,6 +25,7 @@ import { formatAdresse, formatDateLongFr, formatPhoneFr, formatTime, statusLabel
 import { findGestionnaire } from '@/lib/gestionnaire';
 import { documentsDuBon } from '@/lib/liens';
 import { exportBon } from '@/lib/export-bon';
+import { couleurBon, techsDuBon } from '@/lib/technicien';
 import { showToast } from '@/lib/toast';
 import type { WorkOrder } from '@/types/models';
 
@@ -41,7 +42,7 @@ const TON: Record<WorkOrder['status'], BadgeTone> = {
 export default function BonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useDesign();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const { data: wo, loading } = useWorkOrder(id);
   const { data: reports } = useReports();
   const { data: contacts } = useContacts();
@@ -61,13 +62,16 @@ export default function BonScreen() {
 
   const n = wo.numeroBon.trim();
   const titre = wo.urgence ? 'Urgence' : /^bt\b/i.test(n) ? n : `BT ${n}`;
-  const noms = (users ?? []).filter((u) => wo.assignedTo.includes(u.uid)).map((u) => u.displayName);
+  const equipe = new Map((users ?? []).map((u) => [u.uid, u]));
+  if (user && !equipe.has(user.uid)) equipe.set(user.uid, user);
+  const techs = techsDuBon(wo.assignedTo, equipe);
+  const noms = techs.map((u) => u.displayName);
   const nouveau = (type: 'attestation' | 'devis') => router.push({ pathname: '/document/nouveau', params: { wo: wo.id, type, nouveau: '1' } });
 
   return (
     <Screen testID="fiche-bon">
       <Stack.Screen options={{ title: titre }} />
-      <Card>
+      <Card accentColor={couleurBon(wo.assignedTo, equipe) ?? undefined} testID="carte-bon">
         <Text style={[styles.h1, { color: colors.text }]}>{titre}</Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>{wo.bailleur}</Text>
         <View style={styles.badges}>
@@ -77,7 +81,18 @@ export default function BonScreen() {
         </View>
         <Text style={[styles.objet, { color: colors.text }]}>{wo.objet}</Text>
         {wo.dateEcheance ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Échéance : {formatDateLongFr(wo.dateEcheance)}</Text> : null}
-        {noms.length ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Assigné à : {noms.join(', ')}</Text> : null}
+        {techs.length ? (
+          <View style={styles.badges} testID="assignes">
+            {techs.map((t) => (
+              <View key={t.uid} style={[styles.puce, { borderColor: t.color ?? colors.primary }]}>
+                <View style={[styles.point, { backgroundColor: t.color ?? colors.primary }]} />
+                <Text style={[styles.meta, { color: colors.text }]}>{t.displayName}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>{wo.assignedTo.length ? 'Assigné à un collègue' : 'Non assigné'}</Text>
+        )}
         {wo.notes?.trim() ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Note : {wo.notes.trim()}</Text> : null}
         <Button
           title={wo.sourceFilePath ? (wo.urgence ? 'Voir la pièce jointe' : 'Voir le bon (PDF)') : 'PDF du bon'}
@@ -135,6 +150,8 @@ export default function BonScreen() {
 }
 
 const styles = StyleSheet.create({
+  puce: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  point: { width: 10, height: 10, borderRadius: 5 },
   h1: { fontSize: Type.title ?? 22, fontWeight: '700' },
   meta: { fontSize: Type.small },
   objet: { fontSize: Type.body, marginTop: Spacing.one },

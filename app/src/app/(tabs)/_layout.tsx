@@ -181,6 +181,7 @@ export default function TabsLayout() {
           onClose={() => setAccountOpen(false)}
           userName={user?.displayName}
           userEmail={user?.email}
+          couleursEquipe={user?.role === 'admin'}
           roleLabel={user ? (user.droitsSecretaire ? 'Technicien · droits de secrétaire' : ROLE_LABELS[user.role]) : undefined}
           onCalendar={() => {
             setAccountOpen(false);

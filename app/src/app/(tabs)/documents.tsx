@@ -28,10 +28,10 @@ import { formatAdresse, formatDateShortFr, formatEuro, statusLabel } from '@/lib
 import { isEditorRole } from '@/lib/permissions';
 import { Card } from '@/components/ui/card';
 import { BoutonPdf } from '@/components/bouton-pdf';
+import { AvatarTech } from '@/components/avatar-tech';
 import { exportAttestation } from '@/lib/export-attestation';
 import { exportBon } from '@/lib/export-bon';
 import { SectionTitle } from '@/components/ui/section-title';
-import type { BadgeTone } from '@/components/ui/badge';
 import type { Report, ReportType, WorkOrder } from '@/types/models';
 
 type Onglet = ReportType | 'facture' | 'bt';
@@ -41,7 +41,13 @@ const STATUT: Record<Report['status'], string> = { brouillon: 'Brouillon', final
 export default function Documents() {
   const { colors } = useDesign();
   const desktop = useIsDesktop();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const { data: userList } = useUsers(role !== 'ouvrier');
+  const equipe = useMemo(() => {
+    const m = new Map((userList ?? []).map((u) => [u.uid, u]));
+    if (user && !m.has(user.uid)) m.set(user.uid, user);
+    return m;
+  }, [userList, user]);
   const [onglet, setOnglet] = useState<Onglet>('attestation');
   const [q, setQ] = useState('');
   const { data: reports } = useReports(onglet === 'facture' || onglet === 'bt' ? { type: 'attestation' } : { type: onglet });
@@ -102,8 +108,7 @@ export default function Documents() {
                     {items.map((r, i) => (
                       <ListRow
                         key={r.id}
-                        icon={r.type === 'devis' ? Icons.pdf : Icons.documents}
-                        iconTone={r.status === 'brouillon' ? 'warning' : 'success'}
+                        left={<AvatarTech assignedTo={r.intervenant?.uid ? [r.intervenant.uid] : []} users={equipe} testID={`tech-${r.id}`} />}
                         title={r.locataire?.nom || r.residence || r.adresse?.rue || 'Sans nom'}
                         subtitle={[
                           formatDateShortFr(r.dateIntervention),
@@ -246,22 +251,19 @@ const PAGE_BT = 50;
 /** « BT 123 », sans doubler le préfixe quand le n° commence déjà par BT. */
 const libelleBon = (n: string) => (!n.trim() ? 'Sans n°' : /^bt\b/i.test(n.trim()) ? n.trim() : `BT ${n.trim()}`);
 
-const TON_STATUT: Record<WorkOrder['status'], Exclude<BadgeTone, 'neutral'>> = {
-  a_planifier: 'danger',
-  planifie: 'primary',
-  en_cours: 'warning',
-  termine: 'success',
-  devis_a_faire: 'primary',
-  facture: 'success',
-  annule: 'danger',
-};
 
 /** Tous les bons de travaux, du plus récent au plus ancien, avec recherche. */
 function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
   const { data: bons } = useAllWorkOrders();
-  const { data: users } = useUsers();
-  const nomDe = useMemo(() => new Map((users ?? []).map((u) => [u.uid, u.displayName])), [users]);
+  const { user, role } = useAuth();
+  const { data: users } = useUsers(role !== 'ouvrier');
+  const equipe = useMemo(() => {
+    const m = new Map((users ?? []).map((u) => [u.uid, u]));
+    if (user && !m.has(user.uid)) m.set(user.uid, user);
+    return m;
+  }, [users, user]);
+  const nomDe = useMemo(() => new Map([...equipe.values()].map((u) => [u.uid, u.displayName])), [equipe]);
   const [max, setMax] = useState(PAGE_BT);
   const list = useMemo(() => filtrerBons(bons ?? [], q), [bons, q]);
   const shown = list.slice(0, max);
@@ -292,8 +294,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           {shown.map((w, i) => (
             <ListRow
               key={w.id}
-              icon={Icons.documents}
-              iconTone={TON_STATUT[w.status]}
+              left={<AvatarTech assignedTo={w.assignedTo} users={equipe} testID={`tech-${w.id}`} />}
               title={[libelleBon(w.numeroBon), w.locataire?.nom || w.residence].filter(Boolean).join(' · ')}
               subtitle={[w.bailleur, w.objet, w.residence && w.locataire?.nom ? w.residence : formatAdresse(w.adresse), formatDateShortFr(w.dateEmission), statusLabel(w.status)]
                 .filter(Boolean)

@@ -15,6 +15,8 @@ export type CardProps = PropsWithChildren<{
   accessibilityLabel?: string;
   /** Liseré coloré à gauche (ex. 'danger' pour un bon en retard) */
   accent?: 'primary' | 'danger' | 'success' | 'warning';
+  /** Liseré d'une couleur libre (ex. couleur du technicien assigné) ; prioritaire sur accent */
+  accentColor?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   /**
@@ -25,22 +27,22 @@ export type CardProps = PropsWithChildren<{
 }>;
 
 /** Carte de contenu : verre translucide ou carte plate bordée, selon le style d'affichage. */
-export function Card({ children, onPress, accessibilityLabel, accent, style, testID, index }: CardProps) {
+export function Card({ children, onPress, accessibilityLabel, accent, accentColor, style, testID, index }: CardProps) {
   const { colors, isGlass } = useDesign();
   const surface = useSurface({ variant: 'card' });
 
-  const stripe = accent ? (
+  const stripe = accentColor || accent ? (
     <View
       pointerEvents="none"
       style={[
         styles.stripe,
         {
-          backgroundColor: colors[accent],
+          backgroundColor: accentColor ?? colors[accent!],
         },
       ]}
     />
   ) : null;
-  const base = [styles.card, surface.style, accent && styles.withStripe];
+  const base = [styles.card, surface.style, (accent || accentColor) && styles.withStripe];
 
   const content = onPress ? (
     <PressableScale

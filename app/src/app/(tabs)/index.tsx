@@ -28,6 +28,7 @@ import { daysLate, daysUntilDue, isOverdue, toIsoDate } from '@/lib/dates';
 import { formatDateLongFr, formatTime } from '@/lib/format';
 import { dueSoon, groupOverdueByCity } from '@/lib/overdue';
 import type { AppUser, WorkOrder } from '@/types/models';
+import { AvatarTech } from '@/components/avatar-tech';
 
 const LISTE_TITRE = { retard: 'Bons en retard', jour: 'Rendez-vous du jour', planifier: 'Bons à planifier' } as const;
 
@@ -94,6 +95,9 @@ function AccueilAdmin() {
   const todayIso = toIsoDate(today);
 
   const users = useMemo(() => new Map((userList ?? []).map((u) => [u.uid, u])), [userList]);
+  /** Équipe pour les pastilles de couleur (l'ouvrier ne lit que son propre profil) */
+  const equipe = useMemo(() => (user && !users.has(user.uid) ? new Map(users).set(user.uid, user) : users), [users, user]);
+  const pastille = (wo: WorkOrder) => <AvatarTech assignedTo={wo.assignedTo} users={equipe} testID={`tech-${wo.id}`} />;
 
   const mine = useMemo(() => {
     const all = data ?? [];
@@ -166,6 +170,7 @@ function AccueilAdmin() {
                 {bons.map((wo, i) => (
                   <ListRow
                     key={wo.id}
+                    left={pastille(wo)}
                     icon={Icons.documents}
                     iconTone={liste === 'retard' ? 'danger' : liste === 'jour' ? 'primary' : 'warning'}
                     title={bonTitle(wo)}
@@ -223,6 +228,7 @@ function AccueilAdmin() {
                 {g.items.map((wo) => (
                   <ListRow
                     key={wo.id}
+                    left={pastille(wo)}
                     title={bonTitle(wo)}
                     subtitle={bonSub(wo)}
                     right={<Badge label={desktop ? `${daysLate(wo, todayIso)} j de retard` : `+${daysLate(wo, todayIso)} j`} tone="danger" />}
@@ -256,6 +262,7 @@ function AccueilAdmin() {
             return (
               <ListRow
                 key={wo.id}
+                left={pastille(wo)}
                 icon={Icons.calendar}
                 title={`${formatTime(wo.rdv!.start)} · ${bonTitle(wo)}`}
                 subtitle={bonSub(wo, who ? `\n${who}` : '')}
@@ -276,6 +283,7 @@ function AccueilAdmin() {
               return (
                 <ListRow
                   key={wo.id}
+                  left={pastille(wo)}
                   icon={Icons.warning}
                   iconTone="warning"
                   title={bonTitle(wo)}
@@ -304,6 +312,7 @@ function AccueilAdmin() {
           {toPlan.map((wo) => (
             <ListRow
               key={wo.id}
+              left={pastille(wo)}
               title={bonTitle(wo)}
               subtitle={bonSub(wo)}
               onPress={() => openBon(wo.id)}
