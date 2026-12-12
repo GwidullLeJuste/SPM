@@ -38,7 +38,7 @@ import {
 } from '@/lib/calendar';
 import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime, mapsLink, telLink } from '@/lib/format';
-import { locataireLabel, numeroBonCourt, objetCourt } from '@/lib/bonLabels';
+import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
 import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
 import type { AppUser, WorkOrder } from '@/types/models';
@@ -68,7 +68,7 @@ function confirm(title: string, message: string, ok: string, run: () => void) {
 }
 
 function bonLabel(wo: WorkOrder): string {
-  return `${wo.bailleur} · ${numeroBonCourt(wo.numeroBon)}`;
+  return `${wo.bailleur} · ${bonRef(wo)}`;
 }
 
 /** « Résidence · Ville » (la ville seule si pas de résidence). */
@@ -93,7 +93,7 @@ function EventItem({
 }) {
   const { colors } = useDesign();
   const time = !wo.rdv ? '' : compact ? formatTime(wo.rdv.start) : `${formatTime(wo.rdv.start)}–${formatTime(wo.rdv.end)}`;
-  const numero = numeroBonCourt(wo.numeroBon);
+  const numero = bonRef(wo);
   const locataire = locataireLabel(wo);
   const objet = objetCourt(wo.objet, compact ? 40 : 48);
   return (
@@ -109,7 +109,9 @@ function EventItem({
         <Text style={[styles.eventTime, { color }]} numberOfLines={1}>
           {time}
         </Text>
-        <Text style={[styles.eventNum, compact && styles.eventNumCompact, { color: colors.textSecondary }]} numberOfLines={1}>
+        <Text
+          style={[styles.eventNum, compact && styles.eventNumCompact, { color: wo.urgence ? colors.danger : colors.textSecondary }, wo.urgence && styles.eventUrgent]}
+          numberOfLines={1}>
           {numero}
         </Text>
       </View>
@@ -234,7 +236,7 @@ export default function AgendaScreen() {
   }
 
   function removeRdv(wo: WorkOrder) {
-    confirm('Retirer du planning', `Le bon ${wo.numeroBon} retournera dans « À planifier ».`, 'Retirer', () => {
+    confirm('Retirer du planning', `${wo.urgence ? "L'urgence" : `Le bon ${wo.numeroBon}`} retournera dans « À planifier ».`, 'Retirer', () => {
       setDetails(null);
       setRdv(wo.id, null, wo.assignedTo).catch((e: unknown) => notify('Erreur', e instanceof Error ? e.message : 'Échec.'));
     });
@@ -260,6 +262,7 @@ export default function AgendaScreen() {
   }
 
   const addBon = () => router.push({ pathname: '/bon/nouveau', params: { date: day } });
+  const addUrgence = () => router.push({ pathname: '/bon/nouveau', params: { date: day, urgence: '1' } });
 
   /* ---------------- vues ---------------- */
 
@@ -396,8 +399,9 @@ export default function AgendaScreen() {
           <IconButton icon={Icons.chevronRight} accessibilityLabel="Suivant" onPress={() => setDay(shift(day, view, 1))} />
         </View>
         <View style={styles.actions}>
-          <Button title="Aujourd'hui" variant="secondary" size="medium" onPress={() => setDay(today)} />
-          <Button title="Ajouter un bon" icon={Icons.add} size="medium" onPress={addBon} testID="agenda-ajouter" />
+          <Button title="Aujourd'hui" variant="secondary" size="medium" onPress={() => setDay(today)} style={!desktop && styles.actionBtn} />
+          <Button title={desktop ? 'Ajouter un bon' : 'Bon'} icon={Icons.add} size="medium" onPress={addBon} testID="agenda-ajouter" style={!desktop && styles.actionBtn} />
+          <Button title="Urgence" icon={Icons.urgent} variant="danger" size="medium" onPress={addUrgence} testID="agenda-urgence" style={!desktop && styles.actionBtn} />
         </View>
       </View>
 
@@ -519,7 +523,7 @@ export default function AgendaScreen() {
             {aPlanifier.map((wo) => (
               <ListRow
                 key={wo.id}
-                title={`${locataireLabel(wo)} · ${numeroBonCourt(wo.numeroBon)}`}
+                title={`${locataireLabel(wo)} · ${bonRef(wo)}`}
                 subtitle={`${objetCourt(wo.objet)}\n${residenceVille(wo)}${wo.dateEcheance ? ` · avant le ${formatDateShortFr(wo.dateEcheance)}` : ''}`}
                 right={isOverdue(wo) ? <Badge label={`+${daysLate(wo)} j`} tone="danger" /> : undefined}
                 onPress={() => openPlanning(wo)}
@@ -553,6 +557,7 @@ const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 260 },
   title: { flex: 1, textAlign: 'center', fontSize: Type.section, fontWeight: '700', textTransform: 'capitalize' },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end' },
+  actionBtn: { flex: 1, paddingHorizontal: Spacing.two },
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
   bannerText: { flex: 1, fontSize: Type.body, fontWeight: '600' },
@@ -578,6 +583,7 @@ const styles = StyleSheet.create({
   eventHeadCompact: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   eventNum: { fontSize: Type.caption, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
   eventNumCompact: { textAlign: 'left' },
+  eventUrgent: { fontWeight: '800', textTransform: 'uppercase' },
   eventTitleCompact: { fontSize: Type.small },
   eventTitle: { fontSize: Type.body, fontWeight: '700' },
   eventSub: { fontSize: Type.small },

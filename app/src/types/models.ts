@@ -92,6 +92,8 @@ export interface WorkOrder {
   adresse: Adresse;
   lieuType: LieuType;
   locataire: Locataire | null;
+  /** Urgence sans bon de travaux (SMS, mail ou appel du gestionnaire) : numeroBon généré « URG-… » */
+  urgence?: boolean;
   objet: string;
   dateEmission: string; // ISO yyyy-mm-dd (date de réception/émission du bon)
   delaiJours: number | null; // durée d'exécution

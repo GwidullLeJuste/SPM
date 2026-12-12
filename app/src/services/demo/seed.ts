@@ -148,6 +148,13 @@ export function buildSeed(): DemoState {
   });
   // Retire les notes vides (undefined)
   workOrders.forEach((w) => w.notes === undefined && delete w.notes);
+  // Une urgence sans bon (message du gestionnaire)
+  const urg = workOrders.find((w) => w.objet === 'Vitrage porte hall fissuré');
+  if (urg) {
+    urg.urgence = true;
+    urg.numeroBon = `URG-${urg.dateEmission.replace(/-/g, '')}-0815`;
+    urg.notes = 'Appel du gestionnaire : vitrage fissuré, sécuriser dans la journée.';
+  }
 
   /* ---------------- Attestations & devis ---------------- */
   const L = (code: string, designation: string, quantite: number, prixUnitaireHT: number, unite = 'u'): ReportLine => ({ code, designation, quantite, unite, prixUnitaireHT });

@@ -10,6 +10,17 @@ export function numeroBonCourt(numeroBon: string): string {
   return /^[A-Za-z]/.test(n) ? n : `BT ${n}`;
 }
 
+/** Référence affichée : « Urgence » pour une urgence sans bon, sinon le n° de bon. */
+export function bonRef(wo: Pick<WorkOrder, 'numeroBon' | 'urgence'>): string {
+  return wo.urgence ? 'Urgence' : numeroBonCourt(wo.numeroBon);
+}
+
+/** Numéro interne d'une urgence (pas de bon) : « URG-20261212-1430 ». */
+export function numeroUrgence(d: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `URG-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
 /** Nom du locataire, sinon « Logement vide » / « Parties communes ». */
 export function locataireLabel(wo: Pick<WorkOrder, 'locataire' | 'lieuType'>): string {
   const nom = wo.locataire?.nom?.trim();

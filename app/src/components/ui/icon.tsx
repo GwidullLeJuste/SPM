@@ -44,6 +44,8 @@ export const Icons = {
   pdf: { ios: 'doc.richtext', android: 'picture_as_pdf', web: 'picture_as_pdf' },
   key: { ios: 'key', android: 'key', web: 'key' },
   copy: { ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' },
+  image: { ios: 'photo', android: 'image', web: 'image' },
+  urgent: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
   magic: { ios: 'text.viewfinder', android: 'document_scanner', web: 'document_scanner' },
 } as const satisfies Record<string, IconName>;
 

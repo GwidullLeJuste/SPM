@@ -1,9 +1,10 @@
 /**
  * Saisie d'un bon reçu par mail : bailleur, n°, résidence, adresse, locataire, objet, délai,
  * et rendez-vous facultatif (il apparaît alors dans l'Agenda).
- * Paramètres : ?date=yyyy-mm-dd&time=HH:mm (depuis l'Agenda).
+ * Paramètres : ?date=yyyy-mm-dd&time=HH:mm (depuis l'Agenda) ; ?urgence=1 pour une urgence
+ * sans bon de travaux (message du gestionnaire joint en photo, formulaire rempli à la main).
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -23,6 +24,7 @@ import { useUsers } from '@/hooks/use-collection';
 import { useDesign } from '@/hooks/use-design';
 import { TIME_OPTIONS, parseDateFr } from '@/lib/calendar';
 import { computeDateEcheance, isIsoDate } from '@/lib/dates';
+import { numeroUrgence } from '@/lib/bonLabels';
 import { formatDateLongFr, formatDateShortFr } from '@/lib/format';
 import { moveUploadToSource } from '@/services/uploads';
 import { createWorkOrder, findByNumeroBon, updateWorkOrder } from '@/services/workOrders';
@@ -48,7 +50,8 @@ function notify(title: string, message: string) {
 }
 
 export default function SaisieBonScreen() {
-  const params = useLocalSearchParams<{ date?: string; time?: string }>();
+  const params = useLocalSearchParams<{ date?: string; time?: string; urgence?: string }>();
+  const urgence = params.urgence === '1';
   const { user, role } = useAuth();
   const { colors } = useDesign();
   const { data: users } = useUsers(role !== 'ouvrier');
@@ -69,7 +72,7 @@ export default function SaisieBonScreen() {
   const [locTel, setLocTel] = useState('');
   const [objet, setObjet] = useState('');
   const [emission, setEmission] = useState(formatDateShortFr(new Date()));
-  const [delai, setDelai] = useState('');
+  const [delai, setDelai] = useState(urgence ? '1' : '');
   const [avecRdv, setAvecRdv] = useState<'non' | 'oui'>(params.date ? 'oui' : 'non');
   const [rdv, setRdv] = useState<RdvValue>({
     dateText: params.date && isIsoDate(params.date) ? formatDateShortFr(params.date) : '',
@@ -129,7 +132,7 @@ export default function SaisieBonScreen() {
 
   const errors = {
     bailleur: !bailleur.trim() ? 'Choisissez le bailleur' : null,
-    numero: !numero.trim() ? 'Numéro obligatoire' : null,
+    numero: !urgence && !numero.trim() ? 'Numéro obligatoire' : null,
     ville: !ville.trim() ? 'Ville obligatoire (sert au tri par secteur)' : null,
     objet: !objet.trim() ? "Objet de l'intervention obligatoire" : null,
     emission: !emissionIso ? 'Date invalide (jj/mm/aaaa)' : null,
@@ -141,26 +144,27 @@ export default function SaisieBonScreen() {
   function pickBailleur(nom: string, d: number) {
     setAutreBailleur(false);
     setBailleur(nom);
-    if (!delai) setDelai(String(d));
+    if (!delai && !urgence) setDelai(String(d));
   }
 
   async function save() {
     setTried(true);
     const first = Object.values(errors).find(Boolean);
     if (first) {
-      notify('Bon incomplet', first);
+      notify(urgence ? 'Urgence incomplète' : 'Bon incomplet', first);
       return;
     }
     setSaving(true);
     try {
-      const existing = await findByNumeroBon(numero);
+      const existing = urgence ? null : await findByNumeroBon(numero);
       if (existing) {
         notify('Bon déjà saisi', `Le bon ${existing.numeroBon} (${existing.bailleur}) existe déjà.`);
         return;
       }
       const slot = avecRdv === 'oui' ? rdvSlot(rdv) : null;
       const id = await createWorkOrder({
-        numeroBon: numero.trim(),
+        numeroBon: urgence ? numeroUrgence() : numero.trim(),
+        ...(urgence ? { urgence: true } : {}),
         bailleur: bailleur.trim(),
         residence: residence.trim(),
         adresse: { rue: rue.trim(), codePostal: codePostal.trim() || undefined, ville: ville.trim() },
@@ -179,7 +183,10 @@ export default function SaisieBonScreen() {
           const sourceFilePath = await moveUploadToSource(file.uploadPath, id, file.name, file.uri);
           await updateWorkOrder(id, { sourceFilePath });
         } catch {
-          notify('Bon enregistré', "Le bon est enregistré, mais le fichier n'a pas pu être joint.");
+          notify(
+            urgence ? 'Urgence enregistrée' : 'Bon enregistré',
+            `${urgence ? "L'urgence est enregistrée" : 'Le bon est enregistré'}, mais le fichier n'a pas pu être joint.`,
+          );
         }
       }
       if (router.canGoBack()) router.back();
@@ -193,7 +200,14 @@ export default function SaisieBonScreen() {
 
   return (
     <Screen keyboardAvoiding testID="saisie-bon">
-      <BonAttachment file={file} onRead={applyFields} onRemove={removeFile} summary={summary} />
+      {urgence ? <Stack.Screen options={{ title: 'Nouvelle urgence' }} /> : null}
+      <BonAttachment
+        file={file}
+        onRead={urgence ? (_f, attached) => setFile(attached) : applyFields}
+        onRemove={removeFile}
+        summary={summary}
+        mode={urgence ? 'piece' : 'bon'}
+      />
       <SectionTitle title="Bailleur" />
       <View style={styles.wrapRow}>
         {BAILLEURS.map((b) => (
@@ -211,8 +225,14 @@ export default function SaisieBonScreen() {
       {autreBailleur ? <TextField label="Nom du bailleur" value={bailleur} onChangeText={setBailleur} required /> : null}
       {show('bailleur') ? <Text style={{ color: colors.danger }}>{errors.bailleur}</Text> : null}
 
-      <SectionTitle title="Bon de travaux" />
-      <TextField label="N° du bon" value={numero} onChangeText={setNumero} required error={show('numero')} autoCapitalize="characters" />
+      <SectionTitle title={urgence ? 'Urgence' : 'Bon de travaux'} />
+      {urgence ? (
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          Pas de bon de travaux : elle apparaîtra comme « Urgence » dans l&apos;agenda.
+        </Text>
+      ) : (
+        <TextField label="N° du bon" value={numero} onChangeText={setNumero} required error={show('numero')} autoCapitalize="characters" />
+      )}
       <TextField
         label="Objet de l'intervention"
         value={objet}
@@ -224,7 +244,7 @@ export default function SaisieBonScreen() {
       />
       <View style={styles.row}>
         <TextField
-          label="Émis le"
+          label={urgence ? 'Reçue le' : 'Émis le'}
           value={emission}
           onChangeText={(t) => {
             setEmission(t);
@@ -285,10 +305,10 @@ export default function SaisieBonScreen() {
           {show('rdv') ? <Text style={{ color: colors.danger }}>{errors.rdv}</Text> : null}
         </Card>
       ) : (
-        <Text style={[styles.info, { color: colors.textSecondary }]}>Le bon ira dans « À planifier ».</Text>
+        <Text style={[styles.info, { color: colors.textSecondary }]}>{urgence ? "L'urgence" : 'Le bon'} ira dans « À planifier ».</Text>
       )}
 
-      <Button title="Enregistrer le bon" icon={Icons.check} onPress={save} loading={saving} fullWidth style={styles.save} testID="enregistrer-bon" />
+      <Button title={urgence ? "Enregistrer l'urgence" : 'Enregistrer le bon'} icon={Icons.check} onPress={save} loading={saving} fullWidth style={styles.save} testID="enregistrer-bon" />
     </Screen>
   );
 }

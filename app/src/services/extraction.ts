@@ -25,6 +25,15 @@ export interface ExtractFileResult {
   uploadPath: string;
 }
 
+/** Joint un fichier sans le lire (photo ou capture d'un message pour une urgence). */
+export async function attachFile({ localUri, mimeType, fileName }: Omit<ExtractFileInput, 'kind' | 'onProgress'>): Promise<string> {
+  const uid = requireUid();
+  const name = safeFileName(fileName || localUri.split('/').pop() || 'piece-jointe');
+  const uploadPath = `uploads/${uid}/${Date.now()}-${name}`;
+  await uploadLocalFile(localUri, uploadPath, mimeType || guessContentType(name));
+  return uploadPath;
+}
+
 /**
  * Lit le document et l'envoie en parallèle. Si la lecture échoue, les champs sont vides
  * (avec un avertissement) mais le fichier reste joint.

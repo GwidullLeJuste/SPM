@@ -22,7 +22,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useOpenWorkOrders, useUsers } from '@/hooks/use-collection';
 import { useDesign } from '@/hooks/use-design';
 import { useIsDesktop } from '@/hooks/use-layout-format';
-import { locataireLabel, numeroBonCourt, objetCourt } from '@/lib/bonLabels';
+import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
 import { daysLate, daysUntilDue, isOverdue, toIsoDate } from '@/lib/dates';
 import { formatDateLongFr, formatTime } from '@/lib/format';
 import { dueSoon, groupOverdueByCity } from '@/lib/overdue';
@@ -40,7 +40,7 @@ function lieu(wo: WorkOrder): string {
 
 /** « Locataire · BT 2026 130400 » */
 function bonTitle(wo: WorkOrder): string {
-  return `${locataireLabel(wo)} · ${numeroBonCourt(wo.numeroBon)}`;
+  return `${locataireLabel(wo)} · ${bonRef(wo)}`;
 }
 
 /** « Objet court » puis « Résidence · Ville » */

@@ -1,9 +1,15 @@
-import { locataireLabel, numeroBonCourt, objetCourt } from './bonLabels';
+import { bonRef, locataireLabel, numeroBonCourt, numeroUrgence, objetCourt } from './bonLabels';
 
 describe('bonLabels', () => {
   it('numéro de bon', () => {
     expect(numeroBonCourt('2026 130400')).toBe('BT 2026 130400');
     expect(numeroBonCourt('OS-26-130659')).toBe('OS-26-130659');
+  });
+
+  it('urgence', () => {
+    expect(bonRef({ numeroBon: 'URG-20261212-143000', urgence: true })).toBe('Urgence');
+    expect(bonRef({ numeroBon: '2026 1' })).toBe('BT 2026 1');
+    expect(numeroUrgence(new Date(2026, 11, 12, 14, 30, 5))).toBe('URG-20261212-143005');
   });
 
   it('locataire ou type de lieu', () => {
