@@ -4,7 +4,6 @@ import { Alert, Animated, Easing, Platform, StyleSheet, View } from 'react-nativ
 
 import { CalendarLinkSheet } from '@/components/calendar-link-sheet';
 import { AppBackground, BackgroundProvidedContext } from '@/components/ui/app-background';
-import { AppHeader } from '@/components/ui/app-header';
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { ListRow } from '@/components/ui/list-row';
@@ -80,7 +79,19 @@ function AppTabBar({ props, onAccount }: { props: BottomTabBarProps; onAccount: 
     if (format !== 'mobile') setHeight?.(0);
   }, [format, setHeight]);
 
-  if (format === 'mobile') return <TabBar items={items} onHeight={(h) => setHeight?.(h)} />;
+  if (format === 'mobile') {
+    const compte: TabItem = {
+      key: 'compte',
+      label: 'Compte',
+      icon: Icons.account,
+      focused: false,
+      accessibilityLabel: 'Compte et affichage',
+      testID: 'account-button',
+      onPress: onAccount,
+      onLongPress: () => {},
+    };
+    return <TabBar items={[...items, compte]} onHeight={(h) => setHeight?.(h)} />;
+  }
 
   const compact = format === 'desktop-compact';
   return (
@@ -102,25 +113,6 @@ function AppTabBar({ props, onAccount }: { props: BottomTabBarProps; onAccount: 
             style={styles.accountRow}
           />
         )
-      }
-    />
-  );
-}
-
-function TabHeader({ options, route, onAccount }: BottomTabHeaderProps & { onAccount: () => void }) {
-  const { colors } = useDesign();
-  const desktop = useLayoutFormat() !== 'mobile';
-  const title = typeof options.title === 'string' ? options.title : route.name;
-  return (
-    <AppHeader
-      title={title}
-      right={
-        <>
-          {options.headerRight?.({ tintColor: colors.primary, canGoBack: false })}
-          {desktop ? null : (
-            <IconButton icon={Icons.account} accessibilityLabel="Compte et affichage" onPress={onAccount} testID="account-button" />
-          )}
-        </>
       }
     />
   );
@@ -157,8 +149,8 @@ export default function TabsLayout() {
         <Tabs
           tabBar={(props) => <AppTabBar props={props} onAccount={openAccount} />}
           screenOptions={{
-            headerTransparent: true,
-            header: (props) => <TabHeader {...props} onAccount={openAccount} />,
+            // Pas d'en-tête sur les onglets : le compte s'ouvre depuis la barre d'onglets
+            headerShown: false,
             tabBarPosition: desktop ? 'left' : 'bottom',
             sceneStyle: desktop ? styles.transparent : undefined,
             ...(reduceMotion
