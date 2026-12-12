@@ -7,131 +7,218 @@
  * Le schéma clair / sombre suit le système. Les couleurs passent UNIQUEMENT par ces jetons.
  */
 
-import '@/global.css';
+import "@/global.css";
 
-import { Platform } from 'react-native';
+import { Platform } from "react-native";
 
 export const Colors = {
   light: {
-    text: '#111418',
-    background: '#F2F4F8',
-    backgroundElement: '#E8EBF1',
-    backgroundSelected: '#DCE1EA',
-    textSecondary: '#596171',
+    text: "#111418",
+    background: "#F2F4F8",
+    backgroundElement: "#E8EBF1",
+    backgroundSelected: "#DCE1EA",
+    textSecondary: "#596171",
     // Palette SPM (accent unique : bleu SPM)
-    primary: '#1F3A93',
-    primaryPressed: '#172C70',
-    onPrimary: '#ffffff',
-    primarySoft: '#DFE6F7',
-    danger: '#C62828',
-    onDanger: '#ffffff',
-    dangerSoft: '#FCE8E8',
-    success: '#2E7D32',
-    successSoft: '#E3F2E4',
-    warning: '#A15C00',
-    warningSoft: '#FFF0D9',
-    border: '#D3D8E1',
-    card: '#ffffff',
+    primary: "#1F3A93",
+    primaryPressed: "#172C70",
+    onPrimary: "#ffffff",
+    primarySoft: "#DFE6F7",
+    danger: "#C62828",
+    onDanger: "#ffffff",
+    dangerSoft: "#FCE8E8",
+    success: "#2E7D32",
+    successSoft: "#E3F2E4",
+    warning: "#A15C00",
+    warningSoft: "#FFF0D9",
+    border: "#D3D8E1",
+    card: "#ffffff",
     // Séparateurs fins (listes)
-    separator: 'rgba(17, 20, 24, 0.09)',
+    separator: "rgba(17, 20, 24, 0.09)",
     // Verre (repris de Missel : --glass, --glass-strong, --glass-hi, --glass-edge)
-    glass: 'rgba(255, 255, 255, 0.55)',
-    glassStrong: 'rgba(255, 255, 255, 0.74)',
-    glassVeil: 'rgba(255, 255, 255, 0.30)',
-    glassHi: 'rgba(255, 255, 255, 0.90)',
-    glassEdge: 'rgba(20, 32, 70, 0.09)',
+    glass: "rgba(255, 255, 255, 0.55)",
+    glassStrong: "rgba(255, 255, 255, 0.74)",
+    glassVeil: "rgba(255, 255, 255, 0.30)",
+    glassHi: "rgba(255, 255, 255, 0.90)",
+    glassEdge: "rgba(20, 32, 70, 0.09)",
     // Fond dégradé du style Verre (teintes de l'accent)
-    bgTint1: 'rgba(31, 58, 147, 0.20)',
-    bgTint2: 'rgba(91, 123, 224, 0.16)',
+    bgTint1: "rgba(31, 58, 147, 0.20)",
+    bgTint2: "rgba(91, 123, 224, 0.16)",
     // Voile derrière les feuilles / modales
-    scrim: 'rgba(10, 14, 24, 0.35)',
+    scrim: "rgba(10, 14, 24, 0.35)",
   },
   dark: {
-    text: '#F2F4F8',
-    background: '#0B0E14',
-    backgroundElement: '#1A1E27',
-    backgroundSelected: '#272C37',
-    textSecondary: '#A6ADBB',
+    text: "#F2F4F8",
+    background: "#0B0E14",
+    backgroundElement: "#1A1E27",
+    backgroundSelected: "#272C37",
+    textSecondary: "#A6ADBB",
     // Palette SPM
-    primary: '#6F8CEB',
-    primaryPressed: '#5B7BE0',
-    onPrimary: '#0B0E14',
-    primarySoft: '#1F2B52',
-    danger: '#E5534B',
-    onDanger: '#ffffff',
-    dangerSoft: '#3A1719',
-    success: '#6CC070',
-    successSoft: '#16301B',
-    warning: '#FFB74D',
-    warningSoft: '#3A2A10',
-    border: '#2F3542',
-    card: '#151922',
-    separator: 'rgba(255, 255, 255, 0.08)',
-    glass: 'rgba(32, 38, 52, 0.52)',
-    glassStrong: 'rgba(22, 26, 36, 0.74)',
-    glassVeil: 'rgba(16, 20, 28, 0.25)',
-    glassHi: 'rgba(255, 255, 255, 0.10)',
-    glassEdge: 'rgba(255, 255, 255, 0.07)',
-    bgTint1: 'rgba(91, 123, 224, 0.30)',
-    bgTint2: 'rgba(91, 123, 224, 0.18)',
-    scrim: 'rgba(0, 0, 0, 0.5)',
+    primary: "#6F8CEB",
+    primaryPressed: "#5B7BE0",
+    onPrimary: "#0B0E14",
+    primarySoft: "#1F2B52",
+    danger: "#E5534B",
+    onDanger: "#ffffff",
+    dangerSoft: "#3A1719",
+    success: "#6CC070",
+    successSoft: "#16301B",
+    warning: "#FFB74D",
+    warningSoft: "#3A2A10",
+    border: "#2F3542",
+    card: "#151922",
+    separator: "rgba(255, 255, 255, 0.08)",
+    glass: "rgba(32, 38, 52, 0.52)",
+    glassStrong: "rgba(22, 26, 36, 0.74)",
+    glassVeil: "rgba(16, 20, 28, 0.25)",
+    glassHi: "rgba(255, 255, 255, 0.10)",
+    glassEdge: "rgba(255, 255, 255, 0.07)",
+    bgTint1: "rgba(91, 123, 224, 0.30)",
+    bgTint2: "rgba(91, 123, 224, 0.18)",
+    scrim: "rgba(0, 0, 0, 0.5)",
   },
 } as const;
 
 /**
- * Couleurs de fond au choix (Compte et affichage). Ne change que le fond de l'app :
- * cartes, textes et boutons gardent les couleurs SPM. « bleu » = fond d'origine.
+ * Thèmes de couleur au choix (Compte et affichage) : fond et couleur d'accent (boutons,
+ * onglet actif, liens). Rouge / vert / orange d'état et PDF restent inchangés. « bleu » = SPM d'origine.
+ * Accent clair assez foncé pour du texte blanc (contraste AA), accent sombre clair sous texte foncé.
  */
-export type FondId = 'bleu' | 'sable' | 'vert' | 'lavande' | 'rose' | 'gris';
-type Fond = { background: string; bgTint1: string; bgTint2: string };
-export const FONDS: Record<FondId, { label: string; pastille: string; light: Fond; dark: Fond }> = {
-  bleu: {
-    label: 'Bleu',
-    pastille: '#5B7BE0',
-    light: { background: '#F2F4F8', bgTint1: 'rgba(31, 58, 147, 0.20)', bgTint2: 'rgba(91, 123, 224, 0.16)' },
-    dark: { background: '#0B0E14', bgTint1: 'rgba(91, 123, 224, 0.30)', bgTint2: 'rgba(91, 123, 224, 0.18)' },
-  },
-  sable: {
-    label: 'Sable',
-    pastille: '#C9A06A',
-    light: { background: '#F6F1E9', bgTint1: 'rgba(196, 150, 90, 0.24)', bgTint2: 'rgba(232, 196, 140, 0.22)' },
-    dark: { background: '#13110D', bgTint1: 'rgba(196, 150, 90, 0.26)', bgTint2: 'rgba(196, 150, 90, 0.14)' },
-  },
-  vert: {
-    label: 'Vert',
-    pastille: '#4E9A6A',
-    light: { background: '#EEF4F0', bgTint1: 'rgba(46, 125, 80, 0.20)', bgTint2: 'rgba(120, 190, 140, 0.20)' },
-    dark: { background: '#0B120E', bgTint1: 'rgba(80, 170, 110, 0.24)', bgTint2: 'rgba(80, 170, 110, 0.14)' },
-  },
-  lavande: {
-    label: 'Lavande',
-    pastille: '#8C72D6',
-    light: { background: '#F2F0F8', bgTint1: 'rgba(110, 80, 190, 0.18)', bgTint2: 'rgba(170, 140, 230, 0.20)' },
-    dark: { background: '#100E18', bgTint1: 'rgba(140, 110, 230, 0.26)', bgTint2: 'rgba(140, 110, 230, 0.16)' },
-  },
-  rose: {
-    label: 'Rose',
-    pastille: '#D9809A',
-    light: { background: '#F8F0F2', bgTint1: 'rgba(190, 80, 110, 0.16)', bgTint2: 'rgba(240, 150, 170, 0.20)' },
-    dark: { background: '#150D10', bgTint1: 'rgba(220, 100, 140, 0.24)', bgTint2: 'rgba(220, 100, 140, 0.14)' },
-  },
-  gris: {
-    label: 'Gris',
-    pastille: '#8A93A3',
-    light: { background: '#F1F2F4', bgTint1: 'rgba(90, 100, 120, 0.14)', bgTint2: 'rgba(150, 160, 175, 0.16)' },
-    dark: { background: '#0E0F12', bgTint1: 'rgba(140, 150, 170, 0.16)', bgTint2: 'rgba(140, 150, 170, 0.10)' },
-  },
+export type FondId = "bleu" | "sable" | "vert" | "lavande" | "rose" | "gris";
+type Fond = {
+  background: string;
+  bgTint1: string;
+  bgTint2: string;
+  primary: string;
+  primaryPressed: string;
+  primarySoft: string;
 };
+export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
+  {
+    bleu: {
+      label: "Bleu",
+      light: {
+        background: "#F2F4F8",
+        bgTint1: "rgba(31, 58, 147, 0.20)",
+        bgTint2: "rgba(91, 123, 224, 0.16)",
+        primary: "#1F3A93",
+        primaryPressed: "#172C70",
+        primarySoft: "#DFE6F7",
+      },
+      dark: {
+        background: "#0B0E14",
+        bgTint1: "rgba(91, 123, 224, 0.30)",
+        bgTint2: "rgba(91, 123, 224, 0.18)",
+        primary: "#6F8CEB",
+        primaryPressed: "#5B7BE0",
+        primarySoft: "#1F2B52",
+      },
+    },
+    sable: {
+      label: "Sable",
+      light: {
+        background: "#F6F1E9",
+        bgTint1: "rgba(196, 150, 90, 0.24)",
+        bgTint2: "rgba(232, 196, 140, 0.22)",
+        primary: "#8A5A1E",
+        primaryPressed: "#6E4815",
+        primarySoft: "#F3E6D2",
+      },
+      dark: {
+        background: "#13110D",
+        bgTint1: "rgba(196, 150, 90, 0.26)",
+        bgTint2: "rgba(196, 150, 90, 0.14)",
+        primary: "#D9A866",
+        primaryPressed: "#C8954F",
+        primarySoft: "#3A2C18",
+      },
+    },
+    vert: {
+      label: "Vert",
+      light: {
+        background: "#EEF4F0",
+        bgTint1: "rgba(46, 125, 80, 0.20)",
+        bgTint2: "rgba(120, 190, 140, 0.20)",
+        primary: "#1E6B43",
+        primaryPressed: "#165434",
+        primarySoft: "#DCEFE3",
+      },
+      dark: {
+        background: "#0B120E",
+        bgTint1: "rgba(80, 170, 110, 0.24)",
+        bgTint2: "rgba(80, 170, 110, 0.14)",
+        primary: "#6CC08E",
+        primaryPressed: "#55AD7A",
+        primarySoft: "#173424",
+      },
+    },
+    lavande: {
+      label: "Lavande",
+      light: {
+        background: "#F2F0F8",
+        bgTint1: "rgba(110, 80, 190, 0.18)",
+        bgTint2: "rgba(170, 140, 230, 0.20)",
+        primary: "#5B3FB0",
+        primaryPressed: "#48318E",
+        primarySoft: "#E8E2F7",
+      },
+      dark: {
+        background: "#100E18",
+        bgTint1: "rgba(140, 110, 230, 0.26)",
+        bgTint2: "rgba(140, 110, 230, 0.16)",
+        primary: "#A891F0",
+        primaryPressed: "#9479E6",
+        primarySoft: "#2A2150",
+      },
+    },
+    rose: {
+      label: "Rose",
+      light: {
+        background: "#F8F0F2",
+        bgTint1: "rgba(190, 80, 110, 0.16)",
+        bgTint2: "rgba(240, 150, 170, 0.20)",
+        primary: "#A3305A",
+        primaryPressed: "#852447",
+        primarySoft: "#F7E0E8",
+      },
+      dark: {
+        background: "#150D10",
+        bgTint1: "rgba(220, 100, 140, 0.24)",
+        bgTint2: "rgba(220, 100, 140, 0.14)",
+        primary: "#EC8FAE",
+        primaryPressed: "#E0739A",
+        primarySoft: "#45192A",
+      },
+    },
+    gris: {
+      label: "Gris",
+      light: {
+        background: "#F1F2F4",
+        bgTint1: "rgba(90, 100, 120, 0.14)",
+        bgTint2: "rgba(150, 160, 175, 0.16)",
+        primary: "#3F4A5C",
+        primaryPressed: "#2F3847",
+        primarySoft: "#E3E6EB",
+      },
+      dark: {
+        background: "#0E0F12",
+        bgTint1: "rgba(140, 150, 170, 0.16)",
+        bgTint2: "rgba(140, 150, 170, 0.10)",
+        primary: "#A9B4C6",
+        primaryPressed: "#94A0B4",
+        primarySoft: "#262C36",
+      },
+    },
+  };
 export const FOND_IDS = Object.keys(FONDS) as FondId[];
 
 /** Couleurs de marque fixes (indépendantes du thème), ex. logo. */
 export const Brand = {
-  primary: '#1F3A93',
-  danger: '#C62828',
-  success: '#2E7D32',
+  primary: "#1F3A93",
+  danger: "#C62828",
+  success: "#2E7D32",
 } as const;
 
-export type ColorScheme = 'light' | 'dark';
+export type ColorScheme = "light" | "dark";
 export type ThemeColors = { [K in keyof typeof Colors.light]: string };
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
@@ -139,16 +226,17 @@ export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 export const Elevation = {
   light: {
     /** Cartes en verre (--glass-shadow) */
-    glass: '0px 6px 24px rgba(20, 32, 70, 0.08), 0px 1px 2px rgba(20, 32, 70, 0.06)',
+    glass:
+      "0px 6px 24px rgba(20, 32, 70, 0.08), 0px 1px 2px rgba(20, 32, 70, 0.06)",
     /** Bulle d'en-tête, barre d'onglets, feuilles */
-    bar: '0px 12px 36px rgba(10, 14, 24, 0.16), 0px 2px 6px rgba(10, 14, 24, 0.06)',
+    bar: "0px 12px 36px rgba(10, 14, 24, 0.16), 0px 2px 6px rgba(10, 14, 24, 0.06)",
     /** Bouton principal (halo de l'accent) */
-    accent: '0px 4px 12px rgba(31, 58, 147, 0.30)',
+    accent: "0px 4px 12px rgba(31, 58, 147, 0.30)",
   },
   dark: {
-    glass: '0px 8px 30px rgba(0, 0, 0, 0.35)',
-    bar: '0px 12px 36px rgba(0, 0, 0, 0.45)',
-    accent: '0px 4px 12px rgba(0, 0, 0, 0.35)',
+    glass: "0px 8px 30px rgba(0, 0, 0, 0.35)",
+    bar: "0px 12px 36px rgba(0, 0, 0, 0.45)",
+    accent: "0px 4px 12px rgba(0, 0, 0, 0.35)",
   },
 } as const;
 
@@ -156,25 +244,25 @@ export const Elevation = {
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
+    sans: "system-ui",
     /** iOS `UIFontDescriptorSystemDesignSerif` (non utilisé dans l'interface) */
-    serif: 'ui-serif',
+    serif: "ui-serif",
     /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
+    rounded: "ui-rounded",
     /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
+    mono: "ui-monospace",
   },
   default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
+    sans: "normal",
+    serif: "serif",
+    rounded: "normal",
+    mono: "monospace",
   },
   web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
+    sans: "var(--font-display)",
+    serif: "var(--font-serif)",
+    rounded: "var(--font-rounded)",
+    mono: "var(--font-mono)",
   },
 });
 

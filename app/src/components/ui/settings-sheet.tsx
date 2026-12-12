@@ -57,8 +57,8 @@ export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel
       </View>
 
       <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>Couleur de fond</Text>
-        <View style={styles.fonds} accessibilityRole="radiogroup" accessibilityLabel="Couleur de fond">
+        <Text style={[styles.label, { color: colors.text }]}>Couleurs</Text>
+        <View style={styles.fonds} accessibilityRole="radiogroup" accessibilityLabel="Couleurs">
           {FOND_IDS.map((id) => {
             const f = FONDS[id];
             const actif = fond === id;
@@ -76,7 +76,7 @@ export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel
                     styles.pastille,
                     { backgroundColor: f[scheme].background, borderColor: actif ? colors.primary : colors.border, borderWidth: actif ? 3 : 1 },
                   ]}>
-                  <View style={[styles.pastilleCoeur, { backgroundColor: f.pastille }]} />
+                  <View style={[styles.pastilleCoeur, { backgroundColor: f[scheme].primary }]} />
                 </View>
                 <Text style={[styles.fondLabel, { color: actif ? colors.primary : colors.textSecondary, fontWeight: actif ? '700' : '500' }]}>
                   {f.label}
