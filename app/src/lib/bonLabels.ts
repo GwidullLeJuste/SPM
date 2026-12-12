@@ -56,9 +56,10 @@ export function objetCourt(objet: string | null | undefined, max = 42): string {
  * Qui ou où : le locataire, sinon l'endroit (« Parties communes · Bât A », « Logement vide · Bât B, Apt 12 »),
  * repris de l'adresse après la rue.
  */
-export function quiOuOu(wo: Pick<WorkOrder, 'locataire' | 'lieuType' | 'adresse'>): string {
+export function quiOuOu(wo: Pick<WorkOrder, 'locataire' | 'lieuType' | 'adresse' | 'endroit'>): string {
   const nom = wo.locataire?.nom?.trim();
   if (nom) return nom;
-  const precision = (wo.adresse?.rue ?? '').split(',').slice(1).map((s) => s.trim()).filter(Boolean).join(', ');
+  // L'endroit saisi sur le bon, sinon ce qui suit la rue dans l'adresse
+  const precision = wo.endroit?.trim() || (wo.adresse?.rue ?? '').split(',').slice(1).map((s) => s.trim()).filter(Boolean).join(', ');
   return [locataireLabel(wo), precision].filter(Boolean).join(' · ');
 }

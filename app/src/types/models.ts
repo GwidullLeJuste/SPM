@@ -104,6 +104,8 @@ export interface WorkOrder {
   adresse: Adresse;
   lieuType: LieuType;
   locataire: Locataire | null;
+  /** Parties communes : où intervenir (hall bât A, local poubelles, parking, portail…) */
+  endroit?: string;
   /** Urgence sans bon de travaux (SMS, mail ou appel du gestionnaire) : numeroBon généré « URG-… » */
   urgence?: boolean;
   /** Gestionnaire de la résidence (copie au moment du rendez-vous, avec ou sans locataire) */

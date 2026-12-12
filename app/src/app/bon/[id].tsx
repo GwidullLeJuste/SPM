@@ -2,41 +2,63 @@
  * Fiche d'un bon de travaux : infos, locataire, gestionnaire, fichier d'origine,
  * et ses attestations / devis associés (création directe depuis le bon).
  */
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useMemo, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { DocumentsLies } from '@/components/documents-lies';
-import { Badge, type BadgeTone } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Icons } from '@/components/ui/icon';
-import { ListGroup, ListRow } from '@/components/ui/list-row';
-import { Screen } from '@/components/ui/screen';
-import { SectionTitle } from '@/components/ui/section-title';
-import { Spacing, Type } from '@/constants/theme';
-import { useContacts, useReports, useUsers, useWorkOrder } from '@/hooks/use-collection';
-import { useAuth } from '@/hooks/use-auth';
-import { useDesign } from '@/hooks/use-design';
-import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
-import { daysLate, isOverdue } from '@/lib/dates';
-import { formatAdresse, formatDateLongFr, formatPhoneFr, formatTime, statusLabel } from '@/lib/format';
-import { findGestionnaire } from '@/lib/gestionnaire';
-import { documentsDuBon } from '@/lib/liens';
-import { exportBon } from '@/lib/export-bon';
-import { couleurBon, techsDuBon } from '@/lib/technicien';
-import { showToast } from '@/lib/toast';
-import type { WorkOrder } from '@/types/models';
+import { DocumentsLies } from "@/components/documents-lies";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icons } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { Screen } from "@/components/ui/screen";
+import { Sheet } from "@/components/ui/sheet";
+import { TextField } from "@/components/ui/text-field";
+import { updateWorkOrder } from "@/services/workOrders";
+import { SectionTitle } from "@/components/ui/section-title";
+import { Spacing, Type } from "@/constants/theme";
+import {
+  useContacts,
+  useReports,
+  useUsers,
+  useWorkOrder,
+} from "@/hooks/use-collection";
+import { useAuth } from "@/hooks/use-auth";
+import { useDesign } from "@/hooks/use-design";
+import {
+  contactMail,
+  contactPhone,
+  copyAdresse,
+  copyMail,
+  copyPhone,
+  openItinerary,
+} from "@/lib/contact-actions";
+import { quiOuOu } from "@/lib/bonLabels";
+import { daysLate, isOverdue } from "@/lib/dates";
+import {
+  formatAdresse,
+  formatDateLongFr,
+  formatPhoneFr,
+  formatTime,
+  statusLabel,
+} from "@/lib/format";
+import { findGestionnaire } from "@/lib/gestionnaire";
+import { documentsDuBon } from "@/lib/liens";
+import { exportBon } from "@/lib/export-bon";
+import { couleurBon, techsDuBon } from "@/lib/technicien";
+import { showToast } from "@/lib/toast";
+import type { WorkOrder } from "@/types/models";
 
-const TON: Record<WorkOrder['status'], BadgeTone> = {
-  a_planifier: 'danger',
-  planifie: 'primary',
-  en_cours: 'warning',
-  termine: 'success',
-  devis_a_faire: 'primary',
-  facture: 'success',
-  annule: 'neutral',
+const TON: Record<WorkOrder["status"], BadgeTone> = {
+  a_planifier: "danger",
+  planifie: "primary",
+  en_cours: "warning",
+  termine: "success",
+  devis_a_faire: "primary",
+  facture: "success",
+  annule: "neutral",
 };
 
 export default function BonScreen() {
@@ -47,58 +69,132 @@ export default function BonScreen() {
   const { data: reports } = useReports();
   const { data: contacts } = useContacts();
   const { data: users } = useUsers();
+  const [endroitOuvert, setEndroitOuvert] = useState(false);
+  const [endroit, setEndroit] = useState("");
+  const [enregistre, setEnregistre] = useState(false);
 
-  const docs = useMemo(() => (wo && reports ? documentsDuBon(wo, reports) : []), [wo, reports]);
-  const gest = useMemo(() => (wo ? (wo.contactSurPlace ?? (contacts ? findGestionnaire(wo, contacts) : null)) : null), [wo, contacts]);
+  const docs = useMemo(
+    () => (wo && reports ? documentsDuBon(wo, reports) : []),
+    [wo, reports],
+  );
+  const gest = useMemo(
+    () =>
+      wo
+        ? (wo.contactSurPlace ??
+          (contacts ? findGestionnaire(wo, contacts) : null))
+        : null,
+    [wo, contacts],
+  );
 
   if (!wo) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Bon de travaux' }} />
-        {loading ? <ActivityIndicator color={colors.primary} /> : <EmptyState icon={Icons.documents} title="Bon introuvable" message="Ce bon n'existe plus." />}
+        <Stack.Screen options={{ title: "Bon de travaux" }} />
+        {loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <EmptyState
+            icon={Icons.documents}
+            title="Bon introuvable"
+            message="Ce bon n'existe plus."
+          />
+        )}
       </Screen>
     );
   }
 
   const n = wo.numeroBon.trim();
-  const titre = wo.urgence ? 'Urgence' : /^bt\b/i.test(n) ? n : `BT ${n}`;
+  const titre = wo.urgence ? "Urgence" : /^bt\b/i.test(n) ? n : `BT ${n}`;
   const equipe = new Map((users ?? []).map((u) => [u.uid, u]));
   if (user && !equipe.has(user.uid)) equipe.set(user.uid, user);
   const techs = techsDuBon(wo.assignedTo, equipe);
   const noms = techs.map((u) => u.displayName);
-  const nouveau = (type: 'attestation' | 'devis') => router.push({ pathname: '/document/nouveau', params: { wo: wo.id, type, nouveau: '1' } });
+  const nouveau = (type: "attestation" | "devis") =>
+    router.push({
+      pathname: "/document/nouveau",
+      params: { wo: wo.id, type, nouveau: "1" },
+    });
 
   return (
     <Screen testID="fiche-bon">
       <Stack.Screen options={{ title: titre }} />
-      <Card accentColor={couleurBon(wo.assignedTo, equipe) ?? undefined} testID="carte-bon">
+      <Card
+        accentColor={couleurBon(wo.assignedTo, equipe) ?? undefined}
+        testID="carte-bon"
+      >
         <Text style={[styles.h1, { color: colors.text }]}>{titre}</Text>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>{wo.bailleur}</Text>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          {wo.bailleur}
+        </Text>
         <View style={styles.badges}>
           <Badge label={statusLabel(wo.status)} tone={TON[wo.status]} />
-          {wo.rdv ? <Badge label={`${formatDateLongFr(wo.rdv.start)} · ${formatTime(wo.rdv.start)}`} tone="primary" /> : null}
-          {isOverdue(wo) ? <Badge label={`${daysLate(wo)} j de retard`} tone="danger" /> : null}
+          {wo.rdv ? (
+            <Badge
+              label={`${formatDateLongFr(wo.rdv.start)} · ${formatTime(wo.rdv.start)}`}
+              tone="primary"
+            />
+          ) : null}
+          {isOverdue(wo) ? (
+            <Badge label={`${daysLate(wo)} j de retard`} tone="danger" />
+          ) : null}
         </View>
         <Text style={[styles.objet, { color: colors.text }]}>{wo.objet}</Text>
-        {wo.dateEcheance ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Échéance : {formatDateLongFr(wo.dateEcheance)}</Text> : null}
+        {wo.dateEcheance ? (
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            Échéance : {formatDateLongFr(wo.dateEcheance)}
+          </Text>
+        ) : null}
         {techs.length ? (
           <View style={styles.badges} testID="assignes">
             {techs.map((t) => (
-              <View key={t.uid} style={[styles.puce, { borderColor: t.color ?? colors.primary }]}>
-                <View style={[styles.point, { backgroundColor: t.color ?? colors.primary }]} />
-                <Text style={[styles.meta, { color: colors.text }]}>{t.displayName}</Text>
+              <View
+                key={t.uid}
+                style={[
+                  styles.puce,
+                  { borderColor: t.color ?? colors.primary },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.point,
+                    { backgroundColor: t.color ?? colors.primary },
+                  ]}
+                />
+                <Text style={[styles.meta, { color: colors.text }]}>
+                  {t.displayName}
+                </Text>
               </View>
             ))}
           </View>
         ) : (
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>{wo.assignedTo.length ? 'Assigné à un collègue' : 'Non assigné'}</Text>
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            {wo.assignedTo.length ? "Assigné à un collègue" : "Non assigné"}
+          </Text>
         )}
-        {wo.notes?.trim() ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Note : {wo.notes.trim()}</Text> : null}
+        {wo.notes?.trim() ? (
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            Note : {wo.notes.trim()}
+          </Text>
+        ) : null}
         <Button
-          title={wo.sourceFilePath ? (wo.urgence ? 'Voir la pièce jointe' : 'Voir le bon (PDF)') : 'PDF du bon'}
-          icon={!wo.sourceFilePath || /\.pdf$/i.test(wo.sourceFilePath) ? Icons.pdf : Icons.image}
+          title={
+            wo.sourceFilePath
+              ? wo.urgence
+                ? "Voir la pièce jointe"
+                : "Voir le bon (PDF)"
+              : "PDF du bon"
+          }
+          icon={
+            !wo.sourceFilePath || /\.pdf$/i.test(wo.sourceFilePath)
+              ? Icons.pdf
+              : Icons.image
+          }
           variant="secondary"
-          onPress={() => exportBon(wo, { noms }).catch(() => showToast("Le fichier n'a pas pu être ouvert."))}
+          onPress={() =>
+            exportBon(wo, { noms }).catch(() =>
+              showToast("Le fichier n'a pas pu être ouvert."),
+            )
+          }
           testID="voir-fichier"
         />
       </Card>
@@ -116,47 +212,164 @@ export default function BonScreen() {
           <ListRow
             icon={Icons.phone}
             title={wo.locataire.nom}
-            subtitle={['Locataire', wo.locataire.telephone ? formatPhoneFr(wo.locataire.telephone) : 'pas de téléphone'].join(' · ')}
-            onPress={wo.locataire.telephone ? () => contactPhone(wo.locataire!.telephone, wo.locataire!.nom) : undefined}
-            onLongPress={wo.locataire.telephone ? () => copyPhone(wo.locataire!.telephone) : undefined}
+            subtitle={[
+              "Locataire",
+              wo.locataire.telephone
+                ? formatPhoneFr(wo.locataire.telephone)
+                : "pas de téléphone",
+            ].join(" · ")}
+            onPress={
+              wo.locataire.telephone
+                ? () => contactPhone(wo.locataire!.telephone, wo.locataire!.nom)
+                : undefined
+            }
+            onLongPress={
+              wo.locataire.telephone
+                ? () => copyPhone(wo.locataire!.telephone)
+                : undefined
+            }
           />
         ) : (
-          <ListRow icon={Icons.person} title={wo.lieuType === 'parties_communes' ? 'Parties communes' : 'Logement vide'} subtitle="Pas de locataire" />
+          <ListRow
+            icon={Icons.person}
+            title={quiOuOu(wo)}
+            subtitle={
+              wo.lieuType === "parties_communes"
+                ? "Pas de locataire · toucher pour modifier l'endroit"
+                : "Pas de locataire"
+            }
+            onPress={
+              wo.lieuType === "parties_communes"
+                ? () => {
+                    setEndroit(wo.endroit ?? "");
+                    setEndroitOuvert(true);
+                  }
+                : undefined
+            }
+            testID="modifier-endroit"
+          />
         )}
         {gest ? (
           <ListRow
             icon={Icons.phone}
             title={gest.nom}
-            subtitle={[`${gest.role} de la résidence`, gest.telephone ? formatPhoneFr(gest.telephone) : 'Pas de téléphone'].join(' · ')}
-            onPress={gest.telephone ? () => contactPhone(gest.telephone, gest.nom) : undefined}
-            onLongPress={gest.telephone ? () => copyPhone(gest.telephone) : undefined}
+            subtitle={[
+              `${gest.role} de la résidence`,
+              gest.telephone
+                ? formatPhoneFr(gest.telephone)
+                : "Pas de téléphone",
+            ].join(" · ")}
+            onPress={
+              gest.telephone
+                ? () => contactPhone(gest.telephone, gest.nom)
+                : undefined
+            }
+            onLongPress={
+              gest.telephone ? () => copyPhone(gest.telephone) : undefined
+            }
           />
         ) : null}
         {gest?.mail ? (
-          <ListRow icon={Icons.mail} title={gest.mail} subtitle="E-mail · appui long pour copier" onPress={() => contactMail(gest.mail, gest.nom)} onLongPress={() => copyMail(gest.mail)} />
+          <ListRow
+            icon={Icons.mail}
+            title={gest.mail}
+            subtitle="E-mail · appui long pour copier"
+            onPress={() => contactMail(gest.mail, gest.nom)}
+            onLongPress={() => copyMail(gest.mail)}
+          />
         ) : null}
       </ListGroup>
 
       <View style={styles.section} testID="documents-associes">
-        <SectionTitle title="Attestations et devis associés" count={docs.length} />
-        {!reports ? <ActivityIndicator color={colors.primary} /> : <DocumentsLies reports={docs} vide="Aucune attestation ni devis pour ce bon." />}
+        <SectionTitle
+          title="Attestations et devis associés"
+          count={docs.length}
+        />
+        {!reports ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <DocumentsLies
+            reports={docs}
+            vide="Aucune attestation ni devis pour ce bon."
+          />
+        )}
         <View style={styles.row}>
-          <Button title="Attestation" icon={Icons.add} variant="secondary" onPress={() => nouveau('attestation')} style={styles.flex} testID="bon-nouvelle-attestation" />
-          <Button title="Devis" icon={Icons.add} variant="secondary" onPress={() => nouveau('devis')} style={styles.flex} testID="bon-nouveau-devis" />
+          <Button
+            title="Attestation"
+            icon={Icons.add}
+            variant="secondary"
+            onPress={() => nouveau("attestation")}
+            style={styles.flex}
+            testID="bon-nouvelle-attestation"
+          />
+          <Button
+            title="Devis"
+            icon={Icons.add}
+            variant="secondary"
+            onPress={() => nouveau("devis")}
+            style={styles.flex}
+            testID="bon-nouveau-devis"
+          />
         </View>
       </View>
+      <Sheet
+        visible={endroitOuvert}
+        onClose={() => setEndroitOuvert(false)}
+        title="Endroit"
+      >
+        <View style={{ gap: Spacing.three }}>
+          <TextField
+            label="Endroit dans les parties communes"
+            value={endroit}
+            onChangeText={setEndroit}
+            placeholder="Ex. : hall bât A, local poubelles, parking, portail"
+            testID="champ-endroit"
+          />
+          <Button
+            title="Enregistrer"
+            icon={Icons.check}
+            loading={enregistre}
+            onPress={async () => {
+              setEnregistre(true);
+              try {
+                await updateWorkOrder(wo.id, { endroit: endroit.trim() });
+                showToast("Endroit enregistré");
+                setEndroitOuvert(false);
+              } catch {
+                showToast("L'endroit n'a pas pu être enregistré.");
+              } finally {
+                setEnregistre(false);
+              }
+            }}
+            testID="enregistrer-endroit"
+          />
+        </View>
+      </Sheet>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  puce: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  puce: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
   point: { width: 10, height: 10, borderRadius: 5 },
-  h1: { fontSize: Type.title ?? 22, fontWeight: '700' },
+  h1: { fontSize: Type.title ?? 22, fontWeight: "700" },
   meta: { fontSize: Type.small },
   objet: { fontSize: Type.body, marginTop: Spacing.one },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one, marginVertical: Spacing.one },
+  badges: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.one,
+    marginVertical: Spacing.one,
+  },
   section: { gap: Spacing.two },
-  row: { flexDirection: 'row', gap: Spacing.two },
+  row: { flexDirection: "row", gap: Spacing.two },
   flex: { flex: 1 },
 });

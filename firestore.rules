@@ -145,6 +145,8 @@ service cloud.firestore {
                         && doesNotChange(serverFields().concat(['createdBy'])))
                     || (isOuvrier() && onlyChanges(['rdv', 'assignedTo', 'contactSurPlace', 'status', 'notes', 'updatedAt'])
                         && request.resource.data.status in ['a_planifier', 'planifie', 'en_cours', 'termine'])
+                    // Endroit dans les parties communes (hall, local poubelles…), corrigé par tout technicien
+                    || (isOuvrier() && onlyChanges(['endroit', 'updatedAt']))
                     // Fiche locataire corrigée dans l'annuaire : nom et téléphone reportés sur le bon
                     || (isOuvrier() && onlyChanges(['locataire', 'updatedAt'])
                         && request.resource.data.locataire is map

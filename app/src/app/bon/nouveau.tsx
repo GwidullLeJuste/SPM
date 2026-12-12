@@ -88,6 +88,7 @@ export default function SaisieBonScreen() {
   const [codePostal, setCodePostal] = useState("");
   const [ville, setVille] = useState("");
   const [lieu, setLieu] = useState<LieuType>("logement_occupe");
+  const [endroit, setEndroit] = useState("");
   const [locNom, setLocNom] = useState("");
   const [locTel, setLocTel] = useState("");
   const [objet, setObjet] = useState("");
@@ -215,6 +216,9 @@ export default function SaisieBonScreen() {
           ville: ville.trim(),
         },
         lieuType: lieu,
+        ...(lieu === "parties_communes" && endroit.trim()
+          ? { endroit: endroit.trim() }
+          : {}),
         locataire:
           lieu === "logement_occupe" && locNom.trim()
             ? { nom: locNom.trim(), telephone: locTel.trim() || undefined }
@@ -432,6 +436,14 @@ export default function SaisieBonScreen() {
             keyboardType="phone-pad"
           />
         </>
+      ) : lieu === "parties_communes" ? (
+        <TextField
+          label="Endroit"
+          value={endroit}
+          onChangeText={setEndroit}
+          placeholder="Ex. : hall bât A, local poubelles, parking, portail"
+          testID="champ-endroit"
+        />
       ) : (
         <Text style={[styles.info, { color: colors.textSecondary }]}>
           Pas de locataire à prévenir.

@@ -1,16 +1,15 @@
 /**
  * Accueil : boutons des choses à faire (bons non intervenus, interventions non faites,
  * attestations et devis non traités, notes de frais), puis sections repliées
- * (retards par ville, rendez-vous du jour, échéances, à planifier).
+ * puis « En ce moment » : l'intervention de chaque technicien d'après le planning.
  * Un technicien ne voit que ses bons et ses documents.
  */
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { LoadingView } from "@/components/ui/loading-view";
@@ -21,15 +20,20 @@ import { useAuth } from "@/hooks/use-auth";
 import { useOpenWorkOrders, useUsers } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
-import { locataireLabel, objetCourt } from "@/lib/bonLabels";
-import { daysLate, daysUntilDue, isOverdue, toIsoDate } from "@/lib/dates";
+import { objetCourt } from "@/lib/bonLabels";
+import { daysLate, daysUntilDue, toIsoDate } from "@/lib/dates";
 import { formatDateLongFr, formatTime } from "@/lib/format";
-import { dueSoon, groupOverdueByCity } from "@/lib/overdue";
 import type { AppUser, WorkOrder } from "@/types/models";
 import { AvatarTech } from "@/components/avatar-tech";
 import { BoutonPdf } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
+import { SearchField } from "@/components/ui/search-field";
+import { Select } from "@/components/ui/select";
 import { SectionRepliable } from "@/components/ui/section-repliable";
+import { normalizeSearch } from "@/lib/annuaire";
+import { grouper } from "@/lib/grouper";
+import { cleMois, libelleMois } from "@/lib/par-mois";
+import { enCeMoment } from "@/lib/en-ce-moment";
 import { useExpenses, useReports } from "@/hooks/use-collection";
 import {
   bonsNonIntervenus,
@@ -42,15 +46,37 @@ import { exportBon } from "@/lib/export-bon";
 import { formatDateFr } from "@/lib/format";
 import type { Expense, Report } from "@/types/models";
 
-type ListeId =
-  | "bons"
-  | "interventions"
-  | "attestations"
-  | "devis"
-  | "frais"
-  | "retard"
-  | "jour"
-  | "planifier";
+type ListeId = "bons" | "interventions" | "attestations" | "devis" | "frais";
+
+/** Tris proposés pour chaque bouton (le premier est celui par défaut) */
+const TRIS: Record<ListeId, { value: string; label: string }[]> = {
+  bons: [
+    { value: "priorite", label: "Priorité" },
+    { value: "technicien", label: "Technicien" },
+    { value: "bailleur", label: "Bailleur" },
+    { value: "ville", label: "Ville" },
+  ],
+  interventions: [
+    { value: "date", label: "Date du rendez-vous" },
+    { value: "technicien", label: "Technicien" },
+    { value: "ville", label: "Ville" },
+  ],
+  attestations: [
+    { value: "bailleur", label: "Bailleur" },
+    { value: "date", label: "Date de validation" },
+    { value: "technicien", label: "Technicien" },
+  ],
+  devis: [
+    { value: "bailleur", label: "Bailleur" },
+    { value: "date", label: "Date de validation" },
+    { value: "montant", label: "Montant" },
+  ],
+  frais: [
+    { value: "personne", label: "Personne qui l'a envoyée" },
+    { value: "date", label: "Date" },
+    { value: "fournisseur", label: "Fournisseur" },
+  ],
+};
 
 const LISTE_TITRE: Record<ListeId, string> = {
   bons: "Bons non intervenus",
@@ -58,9 +84,6 @@ const LISTE_TITRE: Record<ListeId, string> = {
   attestations: "Attestations non traitées",
   devis: "Devis non traités",
   frais: "Factures à traiter",
-  retard: "Bons en retard",
-  jour: "Rendez-vous du jour",
-  planifier: "Bons à planifier",
 };
 
 function openBon(id: string) {
@@ -72,10 +95,6 @@ function names(wo: WorkOrder, users: Map<string, AppUser>): string {
     .map((uid) => users.get(uid)?.displayName.split(" ")[0])
     .filter(Boolean)
     .join(", ");
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n > 1 ? "s" : ""}`;
 }
 
 /** Badge d'une ligne de bon : à droite sur ordinateur, en tête du sous-titre sur téléphone */
@@ -141,8 +160,15 @@ function AccueilAdmin() {
   const { data: reports } = useReports();
   const editeur = role === "admin" || role === "secretaire";
   const { data: expenses } = useExpenses(null, editeur);
-  const [ville, setVille] = useState<string | null>(null);
+  // Heure actuelle, mise à jour chaque minute pour « En ce moment »
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
   const [liste, setListe] = useState<ListeId | null>(null);
+  const [tri, setTri] = useState("priorite");
+  const [rech, setRech] = useState("");
 
   const today = new Date();
   const todayIso = toIsoDate(today);
@@ -185,39 +211,6 @@ function AccueilAdmin() {
     return all.filter((wo) => wo.assignedTo.includes(user.uid));
   }, [data, technicien, user]);
 
-  const overdueGroups = useMemo(
-    () => groupOverdueByCity(mine, todayIso),
-    [mine, todayIso],
-  );
-  const overdueCount = overdueGroups.reduce((n, g) => n + g.count, 0);
-  const shownGroups = ville
-    ? overdueGroups.filter((g) => g.key === ville)
-    : overdueGroups;
-
-  const todayRdv = useMemo(
-    () =>
-      mine
-        .filter((wo) => wo.rdv && toIsoDate(wo.rdv.start) === todayIso)
-        .sort((a, b) => (a.rdv?.start ?? 0) - (b.rdv?.start ?? 0)),
-    [mine, todayIso],
-  );
-  const soon = useMemo(() => dueSoon(mine, todayIso, 3), [mine, todayIso]);
-  const toPlan = useMemo(
-    () =>
-      mine.filter(
-        (wo) =>
-          wo.status === "a_planifier" && !wo.rdv && !isOverdue(wo, todayIso),
-      ),
-    [mine, todayIso],
-  );
-  const enRetard = useMemo(
-    () =>
-      mine
-        .filter((wo) => isOverdue(wo, todayIso))
-        .sort((a, b) => daysLate(b, todayIso) - daysLate(a, todayIso)),
-    [mine, todayIso],
-  );
-
   const nonIntervenus = useMemo(
     () => bonsNonIntervenus(mine, todayIso),
     [mine, todayIso],
@@ -236,6 +229,14 @@ function AccueilAdmin() {
     () => (editeur ? fraisATraiter(expenses ?? []) : []),
     [expenses, editeur],
   );
+
+  /** Patron et secrétaires : toute l'équipe qui intervient ; technicien : lui seul */
+  const techsSuivis = useMemo(() => {
+    if (technicien) return user ? [user] : [];
+    return (userList ?? [])
+      .filter((u) => u.active && u.role !== "secretaire")
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }, [technicien, user, userList]);
 
   if (loading && !data) return <LoadingView message="Chargement des bons…" />;
 
@@ -318,55 +319,215 @@ function AccueilAdmin() {
     />
   );
 
+  const nomTech = (uid?: string | null) =>
+    uid ? equipe.get(uid)?.displayName : undefined;
+  const nomsBon = (wo: WorkOrder) => names(wo, users) || "Non assigné";
+  const SANS = "zzzz"; // trie « Non assigné », « Sans … » en dernier
+
+  /** Groupe d'un bon selon le tri choisi */
+  const cleBon = (wo: WorkOrder) => {
+    switch (tri) {
+      case "technicien": {
+        const n = nomTech(wo.assignedTo[0]);
+        return n
+          ? { key: n, label: n }
+          : { key: "aucun", label: "Non assigné", ordre: SANS };
+      }
+      case "bailleur":
+        return {
+          key: wo.bailleur || "?",
+          label: wo.bailleur || "Sans bailleur",
+        };
+      case "ville":
+        return {
+          key: wo.adresse?.ville || "?",
+          label: wo.adresse?.ville || "Sans ville",
+        };
+      case "date": {
+        const iso = wo.rdv ? toIsoDate(wo.rdv.start) : "";
+        const passee = iso && iso < todayIso;
+        return {
+          key: iso,
+          label: iso
+            ? `${formatDateLongFr(iso)}${passee ? " (passée)" : ""}`
+            : "Sans date",
+          ordre: iso || SANS,
+        };
+      }
+      default: {
+        const late = daysLate(wo, todayIso);
+        const d = daysUntilDue(wo, todayIso);
+        if (wo.urgence) return { key: "urg", label: "Urgences", ordre: 0 };
+        if (late > 0) return { key: "ret", label: "En retard", ordre: 1 };
+        if (d !== null && d <= 3)
+          return { key: "ech", label: "Échéance dans 3 jours", ordre: 2 };
+        return { key: "autres", label: "Autres bons", ordre: 3 };
+      }
+    }
+  };
+
+  /** Groupe d'une attestation ou d'un devis */
+  const cleDoc = (r: Report) => {
+    switch (tri) {
+      case "date": {
+        const k = cleMois(r.updatedAt);
+        return {
+          key: k,
+          label: `Validés en ${libelleMois(k).toLowerCase()}`,
+          ordre: k,
+        };
+      }
+      case "technicien": {
+        const n = r.intervenant?.nom || nomTech(r.authorId);
+        return n
+          ? { key: n, label: n }
+          : { key: "aucun", label: "Sans intervenant", ordre: SANS };
+      }
+      case "montant": {
+        const t = r.totalTTC || 0;
+        return t >= 2000
+          ? { key: "3", label: "Plus de 2 000 € TTC", ordre: 0 }
+          : t >= 500
+            ? { key: "2", label: "De 500 à 2 000 € TTC", ordre: 1 }
+            : { key: "1", label: "Moins de 500 € TTC", ordre: 2 };
+      }
+      default:
+        return { key: r.bailleur || "?", label: r.bailleur || "Sans bailleur" };
+    }
+  };
+
+  /** Groupe d'une facture */
+  const cleFrais = (e: Expense) => {
+    switch (tri) {
+      case "date": {
+        const k = cleMois(e.date);
+        return { key: k, label: libelleMois(k), ordre: k };
+      }
+      case "fournisseur":
+        return {
+          key: e.fournisseur || "?",
+          label: e.fournisseur || "Sans fournisseur",
+        };
+      default:
+        return { key: e.authorId, label: e.authorName || "Inconnu" };
+    }
+  };
+
+  const mots = normalizeSearch(rech).split(/\s+/).filter(Boolean);
+  const trouve = (...parts: (string | undefined | null)[]) => {
+    if (!mots.length) return true;
+    const t = normalizeSearch(...parts);
+    return mots.every((w) => t.includes(w));
+  };
+
+  const groupesListe = (
+    g: { key: string; label: string; items: unknown[] }[],
+    rendu: (items: any[]) => React.ReactNode,
+  ) =>
+    g.map((x) => (
+      <SectionRepliable
+        key={`${liste}-${tri}-${x.key}-${mots.length ? "r" : ""}`}
+        title={x.label}
+        count={x.items.length}
+        initialOpen={g.length === 1 || mots.length > 0}
+        testID={`groupe-liste-${x.key}`}
+      >
+        <ListGroup>{rendu(x.items)}</ListGroup>
+      </SectionRepliable>
+    ));
+
   const contenuListe = (id: ListeId) => {
     const vide = (
-      <Text style={{ color: colors.textSecondary }}>Rien à traiter.</Text>
+      <Text style={{ color: colors.textSecondary }}>
+        {mots.length ? "Aucun résultat." : "Rien à traiter."}
+      </Text>
     );
+    let corps: React.ReactNode;
     if (id === "attestations" || id === "devis") {
-      const l = id === "devis" ? devis : attestations;
-      return l.length ? (
-        <ListGroup>{l.map((r, i) => ligneDoc(r, i, l.length))}</ListGroup>
-      ) : (
-        vide
+      let l = (id === "devis" ? devis : attestations).filter((r) =>
+        trouve(
+          r.numeroBon,
+          r.locataire?.nom,
+          r.residence,
+          r.adresse?.ville,
+          r.bailleur,
+          r.objet,
+          r.intervenant?.nom,
+        ),
       );
+      if (tri === "montant")
+        l = [...l].sort((x, y) => (y.totalTTC || 0) - (x.totalTTC || 0));
+      corps = l.length
+        ? groupesListe(grouper(l, cleDoc), (items: Report[]) =>
+            items.map((r, i) => ligneDoc(r, i, items.length)),
+          )
+        : vide;
+    } else if (id === "frais") {
+      const l = frais.filter((e) =>
+        trouve(e.fournisseur, e.authorName, e.numeroBon, e.notes),
+      );
+      corps = l.length
+        ? groupesListe(grouper(l, cleFrais), (items: Expense[]) =>
+            items.map((e, i) => ligneFrais(e, i, items.length)),
+          )
+        : vide;
+    } else {
+      const l = (id === "bons" ? nonIntervenus : nonFaites).filter((wo) =>
+        trouve(
+          wo.numeroBon,
+          wo.locataire?.nom,
+          wo.endroit,
+          wo.residence,
+          wo.adresse?.ville,
+          wo.adresse?.rue,
+          wo.bailleur,
+          wo.objet,
+          nomsBon(wo),
+        ),
+      );
+      corps = l.length
+        ? groupesListe(grouper(l, cleBon), (items: WorkOrder[]) =>
+            items.map((wo, i) =>
+              ligneBon(wo, i, items.length, {
+                badge:
+                  id === "interventions" && wo.rdv && wo.rdv.start < Date.now()
+                    ? { label: "Date passée", tone: "danger" }
+                    : id === "bons"
+                      ? badgeBon(wo)
+                      : null,
+                avant:
+                  id === "interventions" && wo.rdv
+                    ? `${tri === "date" ? "" : `${formatDateFr(toIsoDate(wo.rdv.start))} `}${formatTime(wo.rdv.start)} · `
+                    : "",
+              }),
+            ),
+          )
+        : vide;
     }
-    if (id === "frais")
-      return frais.length ? (
-        <ListGroup>
-          {frais.map((e, i) => ligneFrais(e, i, frais.length))}
-        </ListGroup>
-      ) : (
-        vide
-      );
-    const bons =
-      id === "bons"
-        ? nonIntervenus
-        : id === "interventions"
-          ? nonFaites
-          : id === "retard"
-            ? enRetard
-            : id === "jour"
-              ? todayRdv
-              : toPlan;
-    if (!bons.length) return vide;
     return (
-      <ListGroup>
-        {bons.map((wo, i) =>
-          ligneBon(wo, i, bons.length, {
-            badge:
-              id === "interventions" && wo.rdv && wo.rdv.start < Date.now()
-                ? { label: "Date passée", tone: "danger" }
-                : id === "bons" || id === "retard"
-                  ? badgeBon(wo)
-                  : null,
-            avant:
-              (id === "interventions" || id === "jour") && wo.rdv
-                ? `${id === "jour" ? "" : `${formatDateFr(toIsoDate(wo.rdv.start))} `}${formatTime(wo.rdv.start)} · `
-                : "",
-          }),
-        )}
-      </ListGroup>
+      <View style={styles.liste}>
+        <SearchField
+          value={rech}
+          onChangeText={setRech}
+          onClear={() => setRech("")}
+          placeholder="N°, locataire, résidence, objet…"
+        />
+        <Select
+          label="Trier par"
+          value={tri}
+          options={TRIS[id]}
+          onChange={setTri}
+          testID="trier-par"
+        />
+        {corps}
+      </View>
     );
+  };
+
+  const ouvrirListe = (id: ListeId) => {
+    setTri(TRIS[id][0].value);
+    setRech("");
+    setListe(id);
   };
 
   return (
@@ -402,28 +563,28 @@ function AccueilAdmin() {
           label="Bons non intervenus"
           value={nonIntervenus.length}
           tone="danger"
-          onPress={() => setListe("bons")}
+          onPress={() => ouvrirListe("bons")}
           testID="stat-bons"
         />
         <Bouton
           label="Interventions non faites"
           value={nonFaites.length}
           tone="primary"
-          onPress={() => setListe("interventions")}
+          onPress={() => ouvrirListe("interventions")}
           testID="stat-interventions"
         />
         <Bouton
           label="Attestations non traitées"
           value={attestations.length}
           tone="warning"
-          onPress={() => setListe("attestations")}
+          onPress={() => ouvrirListe("attestations")}
           testID="stat-attestations"
         />
         <Bouton
           label="Devis non traités"
           value={devis.length}
           tone="warning"
-          onPress={() => setListe("devis")}
+          onPress={() => ouvrirListe("devis")}
           testID="stat-devis"
         />
         {editeur ? (
@@ -431,7 +592,7 @@ function AccueilAdmin() {
             label="Factures à traiter"
             value={frais.length}
             tone="primary"
-            onPress={() => setListe("frais")}
+            onPress={() => ouvrirListe("frais")}
             testID="stat-frais"
           />
         ) : null}
@@ -445,173 +606,108 @@ function AccueilAdmin() {
         {liste ? contenuListe(liste) : null}
       </Sheet>
 
-      {/* ---------- Sections repliées ---------- */}
-      <SectionRepliable
-        title="En retard"
-        count={overdueCount}
-        tone="danger"
-        resume={
-          overdueCount
-            ? overdueGroups.map((g) => `${g.ville} (${g.count})`).join(" · ")
-            : "Aucun bon en retard"
-        }
-        testID="section-retard"
-      >
-        {overdueCount === 0 ? (
-          <Card>
-            <ListRow
-              icon={Icons.success}
-              iconTone="success"
-              title="Aucun bon en retard"
-              subtitle="Tous les délais d'exécution sont tenus."
-            />
-          </Card>
-        ) : (
-          <>
-            {overdueGroups.length > 1 ? (
-              <Select
-                label="Ville"
-                value={ville ?? "__toutes__"}
-                options={[
-                  {
-                    value: "__toutes__",
-                    label: `Toutes les villes (${overdueCount})`,
-                  },
-                  ...overdueGroups.map((g) => ({
-                    value: g.key,
-                    label: `${g.ville} (${g.count})`,
-                  })),
-                ]}
-                onChange={(v) => setVille(v === "__toutes__" ? null : v)}
-                testID="filtre-ville"
-              />
-            ) : null}
-            {shownGroups.map((g) => (
-              <View key={g.key} style={styles.group}>
-                <Text
-                  style={[styles.city, { color: colors.textSecondary }]}
-                  accessibilityRole="header"
-                >
-                  {g.ville.toUpperCase()} · {plural(g.count, "bon")}
-                </Text>
-                <ListGroup>
-                  {g.items.map((wo, i) =>
-                    ligneBon(wo, i, g.items.length, {
-                      badge: {
-                        label: `${daysLate(wo, todayIso)} j de retard`,
-                        tone: "danger",
-                      },
-                    }),
-                  )}
-                </ListGroup>
-              </View>
-            ))}
-          </>
-        )}
-      </SectionRepliable>
-
-      <SectionRepliable
-        title="Rendez-vous du jour"
-        count={todayRdv.length}
-        tone="primary"
-        resume={
-          todayRdv.length
-            ? todayRdv
-                .slice(0, 3)
-                .map(
-                  (w) =>
-                    `${formatTime(w.rdv!.start)} ${w.residence || locataireLabel(w)}`,
-                )
-                .join(" · ")
-            : "Aucun rendez-vous aujourd'hui"
-        }
-        testID="section-jour"
-      >
-        {todayRdv.length === 0 ? (
-          <Card>
-            <ListRow
-              icon={Icons.calendar}
-              title="Aucun rendez-vous aujourd'hui"
-            />
-          </Card>
-        ) : (
-          <ListGroup>
-            {todayRdv.map((wo, i) =>
-              ligneBon(wo, i, todayRdv.length, {
-                avant: `${formatTime(wo.rdv!.start)} · `,
-              }),
-            )}
-          </ListGroup>
-        )}
-        <Button
-          title="Ouvrir l'agenda"
-          icon={Icons.calendar}
-          variant="ghost"
-          onPress={() => router.push("/calendrier")}
-        />
-      </SectionRepliable>
-
-      {soon.length > 0 ? (
-        <SectionRepliable
-          title="Échéance dans 3 jours"
-          count={soon.length}
-          tone="warning"
-          resume={soon
-            .slice(0, 3)
-            .map((w) => w.residence || locataireLabel(w))
-            .join(" · ")}
-          testID="section-echeance"
+      {/* ---------- En ce moment : l'intervention de chaque technicien d'après le planning ---------- */}
+      <View style={styles.moment} testID="en-ce-moment">
+        <Text
+          style={[styles.momentTitre, { color: colors.text }]}
+          accessibilityRole="header"
         >
-          <ListGroup>
-            {soon.map((wo, i) => {
-              const d = daysUntilDue(wo, todayIso) ?? 0;
-              return ligneBon(wo, i, soon.length, {
-                badge: {
-                  label:
-                    d === 0
-                      ? "Aujourd'hui"
-                      : d === 1
-                        ? "Demain"
-                        : `Dans ${d} j`,
-                  tone: "warning",
-                },
-              });
-            })}
-          </ListGroup>
-        </SectionRepliable>
-      ) : null}
-
-      {technicien ? null : (
-        <SectionRepliable
-          title="À planifier"
-          count={toPlan.length}
-          resume={
-            toPlan.length
-              ? `${plural(toPlan.length, "bon")} sans rendez-vous`
-              : "Tous les bons ont un rendez-vous"
-          }
-          testID="section-planifier"
-        >
-          {toPlan.length === 0 ? (
-            <Card>
-              <ListRow
-                icon={Icons.success}
-                iconTone="success"
-                title="Tous les bons ont un rendez-vous"
-              />
-            </Card>
-          ) : (
-            <ListGroup>
-              {toPlan.map((wo, i) => ligneBon(wo, i, toPlan.length))}
-            </ListGroup>
-          )}
-        </SectionRepliable>
-      )}
+          En ce moment
+        </Text>
+        {techsSuivis.length === 0 ? (
+          <Text style={{ color: colors.textSecondary }}>Aucun technicien.</Text>
+        ) : (
+          techsSuivis.map((t) => {
+            const { actuel, prochain } = enCeMoment(mine, t.uid, now);
+            const couleur = t.color ?? colors.primary;
+            return (
+              <Card
+                key={t.uid}
+                accentColor={couleur}
+                style={styles.momentCarte}
+                testID={`moment-${t.uid}`}
+              >
+                <View style={styles.momentTete}>
+                  <View
+                    style={[styles.momentPoint, { backgroundColor: couleur }]}
+                  />
+                  <Text style={[styles.momentNom, { color: colors.text }]}>
+                    {technicien ? "Mon intervention" : t.displayName}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.momentEtat,
+                      { color: actuel ? colors.success : colors.textSecondary },
+                    ]}
+                  >
+                    {actuel
+                      ? actuel.rdv!.start <= now && now < actuel.rdv!.end
+                        ? `En intervention · ${formatTime(actuel.rdv!.start)}–${formatTime(actuel.rdv!.end)}`
+                        : `Marqué en cours · prévu ${formatTime(actuel.rdv!.start)}–${formatTime(actuel.rdv!.end)}`
+                      : prochain
+                        ? "Pas d'intervention en ce moment"
+                        : "Plus rien aujourd'hui"}
+                  </Text>
+                </View>
+                {actuel ? (
+                  <ListGroup>
+                    <LigneBon
+                      wo={actuel}
+                      right={pdfBon(actuel)}
+                      onPress={() => openBon(actuel.id)}
+                      testID={`moment-actuel-${actuel.id}`}
+                    />
+                  </ListGroup>
+                ) : null}
+                {prochain ? (
+                  <>
+                    <Text
+                      style={[
+                        styles.momentSous,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      Prochaine à {formatTime(prochain.rdv!.start)}
+                    </Text>
+                    <ListGroup>
+                      <LigneBon
+                        wo={prochain}
+                        right={pdfBon(prochain)}
+                        onPress={() => openBon(prochain.id)}
+                        testID={`moment-prochain-${prochain.id}`}
+                      />
+                    </ListGroup>
+                  </>
+                ) : null}
+              </Card>
+            );
+          })
+        )}
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  liste: { gap: Spacing.two },
+  moment: { gap: Spacing.two, marginTop: Spacing.two },
+  momentTitre: { fontSize: Type.section, fontWeight: "700" },
+  momentCarte: { gap: Spacing.two },
+  momentTete: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: Spacing.two,
+  },
+  momentPoint: { width: 12, height: 12, borderRadius: 6 },
+  momentNom: { fontSize: Type.body, fontWeight: "700" },
+  momentEtat: { fontSize: Type.small, fontWeight: "600" },
+  momentSous: {
+    fontSize: Type.caption,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
   flex: { flex: 1 },
   hello: { gap: Spacing.three },
   helloDesktop: { flexDirection: "row", alignItems: "center" },

@@ -40,6 +40,7 @@ export function bonHtml(wo: WorkOrder, opts: { entreprise?: Entreprise; noms?: s
     champ('Résidence', wo.residence),
     champ('Adresse', formatAdresse(wo.adresse)),
     champ('Lieu', lieuTypeLabel(wo.lieuType)),
+    wo.endroit ? champ('Endroit', wo.endroit) : '',
     wo.locataire ? champ('Locataire', [wo.locataire.nom, wo.locataire.telephone && formatPhoneFr(wo.locataire.telephone)].filter(Boolean).join(' · ')) : '',
     g ? champ(g.role, [g.nom, g.telephone && formatPhoneFr(g.telephone), g.mail].filter(Boolean).join(' · ')) : '',
     champ('Émis le', wo.dateEmission ? formatDateLongFr(wo.dateEmission) : ''),
