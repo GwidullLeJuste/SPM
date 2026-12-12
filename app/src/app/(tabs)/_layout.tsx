@@ -169,7 +169,7 @@ export default function TabsLayout() {
                 }),
           }}>
           <Tabs.Screen name="index" options={{ title: 'Accueil' }} />
-          <Tabs.Screen name="calendrier" options={{ title: 'Calendrier', tabBarLabel: 'Agenda' }} />
+          <Tabs.Screen name="calendrier" options={{ title: 'Agenda' }} />
           <Tabs.Screen
             name="documents"
             options={{

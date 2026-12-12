@@ -116,7 +116,7 @@ export default function AccueilScreen() {
         </View>
         {canCreate ? (
           <Button
-            title="Nouveau bon"
+            title="Saisir un bon"
             icon={Icons.add}
             onPress={() => router.push('/bon/nouveau')}
             fullWidth={!desktop}

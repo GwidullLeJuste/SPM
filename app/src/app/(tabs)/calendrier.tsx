@@ -1,10 +1,490 @@
-// PLACEHOLDER — à implémenter (voir docs/PLAN.md)
-import { Text, View } from 'react-native';
+/**
+ * Agenda : vrai calendrier (mois / semaine / jour) des rendez-vous de bons.
+ * - Admin / secrétaire : tous les ouvriers (filtre par ouvrier), un ouvrier : ses rendez-vous.
+ * - Toucher un rendez-vous : fiche (adresse, locataire, itinéraire, appel, déplacer, retirer).
+ * - « Ajouter un bon » : saisie d'un bon reçu par mail, avec rendez-vous ce jour-là.
+ * - « À planifier » : placer un bon déjà saisi dans le calendrier.
+ */
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-export default function Screen() {
+import { Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
+import { Icon, Icons } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
+import { ListGroup, ListRow } from '@/components/ui/list-row';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { Screen } from '@/components/ui/screen';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Sheet } from '@/components/ui/sheet';
+import { Radius, Spacing, Type } from '@/constants/theme';
+import { useAuth } from '@/hooks/use-auth';
+import { useOpenWorkOrders, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
+import { useDesign } from '@/hooks/use-design';
+import { useIsDesktop } from '@/hooks/use-layout-format';
+import {
+  WEEKDAYS,
+  WEEKDAYS_SHORT,
+  monthGrid,
+  monthTitle,
+  rangeFor,
+  shift,
+  weekDays,
+  weekTitle,
+} from '@/lib/calendar';
+import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
+import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime, mapsLink, telLink } from '@/lib/format';
+import { setRdv } from '@/services/workOrders';
+import type { AppUser, WorkOrder } from '@/types/models';
+
+type View3 = 'mois' | 'semaine' | 'jour';
+
+const VIEWS = [
+  { value: 'mois', label: 'Mois' },
+  { value: 'semaine', label: 'Semaine' },
+  { value: 'jour', label: 'Jour' },
+] as const;
+
+function notify(title: string, message: string) {
+  if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
+  else Alert.alert(title, message);
+}
+
+function confirm(title: string, message: string, ok: string, run: () => void) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`${title}\n\n${message}`)) run();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Annuler', style: 'cancel' },
+    { text: ok, style: 'destructive', onPress: run },
+  ]);
+}
+
+function bonLabel(wo: WorkOrder): string {
+  const num = /^[A-Za-z]/.test(wo.numeroBon) ? wo.numeroBon : `BT ${wo.numeroBon}`;
+  return `${wo.bailleur} · ${num}`;
+}
+
+/* ------------------------------------------------------------------ */
+
+function EventItem({
+  wo,
+  color,
+  who,
+  compact = false,
+  onPress,
+}: {
+  wo: WorkOrder;
+  color: string;
+  who?: string;
+  compact?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useDesign();
+  const time = !wo.rdv ? '' : compact ? formatTime(wo.rdv.start) : `${formatTime(wo.rdv.start)}–${formatTime(wo.rdv.end)}`;
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>(tabs)/calendrier</Text>
-    </View>
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${time}, ${bonLabel(wo)}, ${wo.objet}, ${wo.adresse.ville}`}
+      style={({ hovered, pressed }) => [
+        styles.event,
+        { backgroundColor: hovered || pressed ? colors.backgroundSelected : colors.backgroundElement, borderLeftColor: color },
+      ]}>
+      <Text style={[styles.eventTime, { color }]} numberOfLines={1}>
+        {time}
+      </Text>
+      <Text style={[styles.eventTitle, { color: colors.text }]} numberOfLines={compact ? 2 : 1}>
+        {compact ? wo.adresse.ville : `${wo.adresse.ville} · ${wo.objet}`}
+      </Text>
+      {!compact ? (
+        <Text style={[styles.eventSub, { color: colors.textSecondary }]} numberOfLines={1}>
+          {[bonLabel(wo), wo.residence, who].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
+    </PressableScale>
   );
 }
+
+/* ------------------------------------------------------------------ */
+
+export default function AgendaScreen() {
+  const { user, role } = useAuth();
+  const { colors } = useDesign();
+  const desktop = useIsDesktop();
+  const isOuvrier = role === 'ouvrier';
+
+  const [view, setView] = useState<View3>(desktop ? 'semaine' : 'mois');
+  const [day, setDay] = useState(todayIso());
+  const [filtre, setFiltre] = useState<string | null>(null);
+  const [details, setDetails] = useState<WorkOrder | null>(null);
+  const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
+  const [planning, setPlanning] = useState<WorkOrder | null>(null);
+  const [rdv, setRdvValue] = useState<RdvValue | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const [start, end] = rangeFor(day, view);
+  const who = isOuvrier ? (user?.uid ?? null) : filtre;
+  const { data: events } = useWorkOrdersForRange(start, end, who);
+  const { data: open } = useOpenWorkOrders();
+  const { data: userList } = useUsers(!isOuvrier);
+
+  const users = useMemo(() => new Map((userList ?? []).map((u) => [u.uid, u])), [userList]);
+  const ouvriers = useMemo(
+    () => (userList ?? []).filter((u) => u.active && u.role !== 'secretaire').sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    [userList],
+  );
+
+  const byDay = useMemo(() => {
+    const m = new Map<string, WorkOrder[]>();
+    for (const wo of events ?? []) {
+      if (!wo.rdv) continue;
+      const k = toIsoDate(wo.rdv.start);
+      m.set(k, [...(m.get(k) ?? []), wo]);
+    }
+    return m;
+  }, [events]);
+
+  const aPlanifier = useMemo(
+    () =>
+      (open ?? [])
+        .filter((wo) => !wo.rdv && (!isOuvrier || wo.assignedTo.includes(user?.uid ?? '')))
+        .sort((a, b) => (a.dateEcheance ?? '9').localeCompare(b.dateEcheance ?? '9')),
+    [open, isOuvrier, user],
+  );
+
+  const colorOf = (wo: WorkOrder) => users.get(wo.assignedTo[0])?.color ?? (isOuvrier ? user?.color : undefined) ?? colors.primary;
+  const namesOf = (wo: WorkOrder) =>
+    isOuvrier ? '' : wo.assignedTo.map((u) => users.get(u)?.displayName.split(' ')[0]).filter(Boolean).join(', ');
+
+  const title = view === 'mois' ? monthTitle(day) : view === 'semaine' ? weekTitle(day) : formatDateLongFr(day);
+  const today = todayIso();
+
+  function openPlanning(wo: WorkOrder) {
+    setDetails(null);
+    setAPlanifierOpen(false);
+    setPlanning(wo);
+    setRdvValue({
+      dateText: formatDateShortFr(wo.rdv ? wo.rdv.start : day),
+      time: wo.rdv ? formatTime(wo.rdv.start) : '08:00',
+      duration: wo.rdv ? (String(Math.round((wo.rdv.end - wo.rdv.start) / 60000)) as RdvValue['duration']) : '60',
+      assignedTo: wo.assignedTo.length ? wo.assignedTo : isOuvrier && user ? [user.uid] : [],
+    });
+  }
+
+  async function savePlanning() {
+    if (!planning || !rdv) return;
+    const slot = rdvSlot(rdv);
+    if (!slot) {
+      notify('Date invalide', 'Saisissez la date au format jj/mm/aaaa.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await setRdv(planning.id, slot, rdv.assignedTo);
+      setDay(toIsoDate(slot.start));
+      setPlanning(null);
+    } catch (e) {
+      notify('Erreur', e instanceof Error ? e.message : "Le rendez-vous n'a pas pu être enregistré.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function removeRdv(wo: WorkOrder) {
+    confirm('Retirer du planning', `Le bon ${wo.numeroBon} retournera dans « À planifier ».`, 'Retirer', () => {
+      setDetails(null);
+      setRdv(wo.id, null, wo.assignedTo).catch((e: unknown) => notify('Erreur', e instanceof Error ? e.message : 'Échec.'));
+    });
+  }
+
+  const addBon = () => router.push({ pathname: '/bon/nouveau', params: { date: day } });
+
+  /* ---------------- vues ---------------- */
+
+  const dayList = (iso: string) => {
+    const list = byDay.get(iso) ?? [];
+    return list.length === 0 ? (
+      <Text style={[styles.empty, { color: colors.textSecondary }]}>Aucun rendez-vous</Text>
+    ) : (
+      <View style={styles.list}>
+        {list.map((wo) => (
+          <EventItem key={wo.id} wo={wo} color={colorOf(wo)} who={namesOf(wo)} onPress={() => setDetails(wo)} />
+        ))}
+      </View>
+    );
+  };
+
+  const monthView = (
+    <>
+      <Card style={styles.monthCard}>
+        <View style={styles.weekRow}>
+          {(desktop ? WEEKDAYS : WEEKDAYS_SHORT).map((d, i) => (
+            <Text key={i} style={[styles.weekday, { color: colors.textSecondary }]}>
+              {d}
+            </Text>
+          ))}
+        </View>
+        {monthGrid(day).map((week) => (
+          <View key={week[0].iso} style={styles.weekRow}>
+            {week.map((c) => {
+              const list = byDay.get(c.iso) ?? [];
+              const selected = c.iso === day;
+              const isToday = c.iso === today;
+              return (
+                <PressableScale
+                  key={c.iso}
+                  pressedScale={0.96}
+                  onPress={() => setDay(c.iso)}
+                  onLongPress={() => {
+                    setDay(c.iso);
+                    setView('jour');
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${formatDateLongFr(c.iso)}, ${list.length} rendez-vous`}
+                  style={({ hovered }) => [
+                    styles.cell,
+                    desktop && styles.cellDesktop,
+                    (selected || hovered) && { backgroundColor: selected ? colors.primarySoft : colors.backgroundSelected },
+                  ]}>
+                  <View style={[styles.dayNum, isToday && { backgroundColor: colors.primary }]}>
+                    <Text
+                      style={[
+                        styles.dayText,
+                        { color: isToday ? '#fff' : c.inMonth ? colors.text : colors.textSecondary },
+                        !c.inMonth && styles.dim,
+                      ]}>
+                      {c.day}
+                    </Text>
+                  </View>
+                  {desktop ? (
+                    <View style={styles.cellEvents}>
+                      {list.slice(0, 3).map((wo) => (
+                        <Text
+                          key={wo.id}
+                          numberOfLines={1}
+                          onPress={() => setDetails(wo)}
+                          style={[styles.cellEvent, { backgroundColor: colorOf(wo) + '22', color: colors.text, borderLeftColor: colorOf(wo) }]}>
+                          {formatTime(wo.rdv!.start)} {wo.adresse.ville}
+                        </Text>
+                      ))}
+                      {list.length > 3 ? (
+                        <Text style={[styles.more, { color: colors.textSecondary }]}>+{list.length - 3}</Text>
+                      ) : null}
+                    </View>
+                  ) : (
+                    <View style={styles.dots}>
+                      {list.slice(0, 4).map((wo) => (
+                        <View key={wo.id} style={[styles.dot, { backgroundColor: colorOf(wo) }]} />
+                      ))}
+                    </View>
+                  )}
+                </PressableScale>
+              );
+            })}
+          </View>
+        ))}
+      </Card>
+      <Text style={[styles.dayTitle, { color: colors.text }]}>{formatDateLongFr(day)}</Text>
+      {dayList(day)}
+    </>
+  );
+
+  const weekView = desktop ? (
+    <View style={styles.weekColumns}>
+      {weekDays(day).map((iso, i) => {
+        const isToday = iso === today;
+        return (
+          <Card key={iso} style={[styles.weekCol, iso === day && { borderColor: colors.primary, borderWidth: 1.5 }]}>
+            <Pressable onPress={() => setDay(iso)} accessibilityRole="button">
+              <Text style={[styles.colHead, { color: isToday ? colors.primary : colors.textSecondary }]}>
+                {WEEKDAYS[i]} {toDate(iso).getDate()}
+              </Text>
+            </Pressable>
+            {(byDay.get(iso) ?? []).map((wo) => (
+              <EventItem key={wo.id} wo={wo} color={colorOf(wo)} compact onPress={() => setDetails(wo)} />
+            ))}
+          </Card>
+        );
+      })}
+    </View>
+  ) : (
+    <View style={styles.list}>
+      {weekDays(day).map((iso) => (
+        <View key={iso} style={styles.list}>
+          <Pressable onPress={() => setDay(iso)}>
+            <Text style={[styles.dayTitle, { color: iso === today ? colors.primary : colors.text }]}>{formatDateLongFr(iso)}</Text>
+          </Pressable>
+          {dayList(iso)}
+        </View>
+      ))}
+    </View>
+  );
+
+  return (
+    <Screen testID="agenda">
+      {/* ---------- barre d'outils ---------- */}
+      <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
+        <SegmentedControl options={VIEWS} value={view} onChange={setView} accessibilityLabel="Vue" style={desktop ? styles.views : undefined} />
+        <View style={styles.nav}>
+          <IconButton icon={Icons.chevronLeft} accessibilityLabel="Précédent" onPress={() => setDay(shift(day, view, -1))} />
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+          <IconButton icon={Icons.chevronRight} accessibilityLabel="Suivant" onPress={() => setDay(shift(day, view, 1))} />
+        </View>
+        <View style={styles.actions}>
+          <Button title="Aujourd'hui" variant="secondary" size="medium" onPress={() => setDay(today)} />
+          <Button title="Ajouter un bon" icon={Icons.add} size="medium" onPress={addBon} testID="agenda-ajouter" />
+        </View>
+      </View>
+
+      {!isOuvrier && ouvriers.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <Chip label="Tous" selected={filtre === null} onPress={() => setFiltre(null)} />
+          {ouvriers.map((u) => (
+            <Chip key={u.uid} label={u.displayName.split(' ')[0]} selected={filtre === u.uid} onPress={() => setFiltre(filtre === u.uid ? null : u.uid)} />
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {aPlanifier.length > 0 ? (
+        <Card onPress={() => setAPlanifierOpen(true)} accent="warning" accessibilityLabel={`${aPlanifier.length} bons à planifier`}>
+          <View style={styles.banner}>
+            <Icon name={Icons.calendar} size={22} color={colors.warning} />
+            <Text style={[styles.bannerText, { color: colors.text }]}>
+              {aPlanifier.length} bon{aPlanifier.length > 1 ? 's' : ''} à planifier
+            </Text>
+            <Icon name={Icons.chevronRight} size={16} color={colors.textSecondary} />
+          </View>
+        </Card>
+      ) : null}
+
+      {view === 'mois' ? monthView : view === 'semaine' ? weekView : (
+        <>
+          {dayList(day)}
+        </>
+      )}
+
+      {/* ---------- fiche d'un rendez-vous ---------- */}
+      <Sheet visible={details !== null} onClose={() => setDetails(null)} title={details ? bonLabel(details) : ''}>
+        {details ? (
+          <View style={styles.sheet}>
+            <Text style={[styles.objet, { color: colors.text }]}>{details.objet}</Text>
+            {details.rdv ? (
+              <Badge label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`} tone="primary" />
+            ) : null}
+            {isOverdue(details) ? <Badge label={`${daysLate(details)} j de retard`} tone="danger" /> : null}
+            <ListGroup>
+              <ListRow
+                icon={Icons.location}
+                title={details.residence || details.adresse.ville}
+                subtitle={formatAdresse(details.adresse)}
+                onPress={() => Linking.openURL(mapsLink(details.adresse, Platform.OS))}
+                accessibilityHint="Ouvre l'itinéraire"
+              />
+              {details.locataire ? (
+                <ListRow
+                  icon={Icons.phone}
+                  title={details.locataire.nom}
+                  subtitle={details.locataire.telephone ? formatPhoneFr(details.locataire.telephone) : 'Pas de téléphone'}
+                  onPress={details.locataire.telephone ? () => Linking.openURL(telLink(details.locataire!.telephone)) : undefined}
+                />
+              ) : (
+                <ListRow
+                  icon={Icons.person}
+                  title={details.lieuType === 'parties_communes' ? 'Parties communes' : 'Logement vide'}
+                  subtitle="Pas de locataire"
+                />
+              )}
+              {!isOuvrier ? <ListRow icon={Icons.account} title="Ouvriers" subtitle={namesOf(details) || 'Aucun'} /> : null}
+            </ListGroup>
+            {details.dateEcheance ? (
+              <Text style={[styles.info, { color: colors.textSecondary }]}>
+                Échéance : {formatDateLongFr(details.dateEcheance)}
+              </Text>
+            ) : null}
+            <Button title="Déplacer le rendez-vous" icon={Icons.calendar} variant="secondary" fullWidth onPress={() => openPlanning(details)} />
+            <Button title="Retirer du planning" variant="ghost" fullWidth onPress={() => removeRdv(details)} />
+          </View>
+        ) : null}
+      </Sheet>
+
+      {/* ---------- liste des bons à planifier ---------- */}
+      <Sheet visible={aPlanifierOpen} onClose={() => setAPlanifierOpen(false)} title="Bons à planifier">
+        <ScrollView style={styles.sheetScroll}>
+          <ListGroup>
+            {aPlanifier.map((wo) => (
+              <ListRow
+                key={wo.id}
+                title={bonLabel(wo)}
+                subtitle={`${wo.objet}\n${wo.adresse.ville}${wo.dateEcheance ? ` · avant le ${formatDateShortFr(wo.dateEcheance)}` : ''}`}
+                right={isOverdue(wo) ? <Badge label={`+${daysLate(wo)} j`} tone="danger" /> : undefined}
+                onPress={() => openPlanning(wo)}
+              />
+            ))}
+          </ListGroup>
+        </ScrollView>
+      </Sheet>
+
+      {/* ---------- placer / déplacer un rendez-vous ---------- */}
+      <Sheet visible={planning !== null} onClose={() => setPlanning(null)} title={planning ? bonLabel(planning) : ''}>
+        {planning && rdv ? (
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet}>
+            <Text style={[styles.info, { color: colors.textSecondary }]}>
+              {planning.objet} · {planning.adresse.ville}
+            </Text>
+            <RdvPicker value={rdv} onChange={setRdvValue} ouvriers={isOuvrier ? [] : ouvriers} />
+            <Label> </Label>
+            <Button title="Enregistrer le rendez-vous" icon={Icons.check} fullWidth loading={saving} onPress={savePlanning} />
+          </ScrollView>
+        ) : null}
+      </Sheet>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  toolbar: { gap: Spacing.two },
+  toolbarDesktop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
+  views: { width: 300 },
+  nav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 260 },
+  title: { flex: 1, textAlign: 'center', fontSize: Type.section, fontWeight: '700', textTransform: 'capitalize' },
+  actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end' },
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
+  bannerText: { flex: 1, fontSize: Type.body, fontWeight: '600' },
+  monthCard: { padding: Spacing.two },
+  weekRow: { flexDirection: 'row' },
+  weekday: { flex: 1, textAlign: 'center', fontSize: Type.caption, fontWeight: '700', paddingVertical: Spacing.two },
+  cell: { flex: 1, minHeight: 52, alignItems: 'center', paddingVertical: Spacing.one, borderRadius: Radius.medium, gap: 3 },
+  cellDesktop: { minHeight: 104, alignItems: 'stretch', paddingHorizontal: Spacing.one },
+  dayNum: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  dayText: { fontSize: Type.small, fontWeight: '600' },
+  dim: { opacity: 0.5 },
+  dots: { flexDirection: 'row', gap: 3 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  cellEvents: { gap: 2 },
+  cellEvent: { fontSize: 12, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4, borderLeftWidth: 3, overflow: 'hidden' },
+  more: { fontSize: 12, textAlign: 'center' },
+  dayTitle: { fontSize: Type.body, fontWeight: '700', textTransform: 'capitalize', marginTop: Spacing.two, paddingHorizontal: Spacing.one },
+  list: { gap: Spacing.two },
+  empty: { fontSize: Type.small, paddingHorizontal: Spacing.one },
+  event: { borderLeftWidth: 4, borderRadius: Radius.medium, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 2 },
+  eventTime: { fontSize: Type.caption, fontWeight: '700' },
+  eventTitle: { fontSize: Type.body, fontWeight: '600' },
+  eventSub: { fontSize: Type.small },
+  weekColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'stretch' },
+  weekCol: { flex: 1, minHeight: 360, padding: Spacing.two, gap: Spacing.two },
+  colHead: { fontSize: Type.small, fontWeight: '700', textTransform: 'capitalize', textAlign: 'center', paddingVertical: Spacing.one },
+  sheet: { gap: Spacing.three },
+  sheetScroll: { maxHeight: 560 },
+  objet: { fontSize: Type.bodyLarge, fontWeight: '600' },
+  info: { fontSize: Type.small },
+});

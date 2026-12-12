@@ -67,7 +67,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="bon/nouveau"
-          options={{ title: 'Nouveau bon', presentation: 'modal' }}
+          options={{ title: 'Saisir un bon', presentation: 'modal' }}
         />
         <Stack.Screen name="bon/[id]" options={{ title: 'Bon de travaux' }} />
         <Stack.Screen
