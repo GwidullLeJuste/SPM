@@ -6,7 +6,7 @@
  * - « À planifier » : placer un bon déjà saisi dans le calendrier.
  */
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Platform,
@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 
 import { BonPicker } from "@/components/bon-picker";
@@ -142,6 +143,21 @@ export default function AgendaScreen() {
 
   const [view, setView] = useState<View3>("jour");
   const [day, setDay] = useState(todayIso());
+  // Aujourd'hui : la page descend toute seule jusqu'au trait de l'heure actuelle
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [grilleY, setGrilleY] = useState<number | null>(null);
+  const [nowY, setNowY] = useState<number | null>(null);
+  const dejaDefile = useRef("");
+  useEffect(() => {
+    if (grilleY === null || nowY === null || day !== todayIso()) return;
+    const cle = `${view}|${day}`;
+    if (dejaDefile.current === cle) return;
+    dejaDefile.current = cle;
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, grilleY + nowY - 220),
+      animated: true,
+    });
+  }, [grilleY, nowY, view, day]);
   const [filtre, setFiltre] = useState<string | null>(null);
   const [details, setDetails] = useState<WorkOrder | null>(null);
   const { data: allReports } = useReports();
@@ -451,14 +467,17 @@ export default function AgendaScreen() {
   ];
 
   const grilleJour = (
-    <Card style={styles.grilleCard}>
-      <DayTimeline
-        day={day}
-        isToday={day === today}
-        items={itemsDuJour(day)}
-        onPressHour={(time) => addEvenement(time)}
-      />
-    </Card>
+    <View onLayout={(e) => setGrilleY(e.nativeEvent.layout.y)}>
+      <Card style={styles.grilleCard}>
+        <DayTimeline
+          day={day}
+          isToday={day === today}
+          items={itemsDuJour(day)}
+          onPressHour={(time) => addEvenement(time)}
+          onMaintenant={setNowY}
+        />
+      </Card>
+    </View>
   );
 
   const monthView = (
@@ -587,7 +606,7 @@ export default function AgendaScreen() {
   );
 
   return (
-    <Screen testID="agenda">
+    <Screen testID="agenda" scrollRef={scrollRef}>
       {/* ---------- barre d'outils ---------- */}
       <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
         <SegmentedControl

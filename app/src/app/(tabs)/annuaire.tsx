@@ -42,7 +42,7 @@ import {
   openItinerary,
 } from "@/lib/contact-actions";
 import { openStoredFile } from "@/lib/open-file";
-import type { Contact, ContactCategory } from "@/types/models";
+import type { Contact, ContactCategory, ContactDoc } from "@/types/models";
 
 const BAILLEURS = ["Erilia", "CDC Habitat", "Batigère"];
 /** Nombre de fiches affichées avant « Afficher plus » */
@@ -90,6 +90,17 @@ export default function AnnuaireScreen() {
     () => (cat ? base.filter((c) => c.cat === cat) : base),
     [base, cat],
   );
+  // Les BPU n'ont pas de fiche : chacun de leurs documents est une ligne qui ouvre le PDF
+  const lignes = useMemo(
+    () =>
+      results.flatMap(
+        (c): { c: Contact; d: ContactDoc | null; key: string }[] =>
+          c.cat === "BPU" && c.docs.length
+            ? c.docs.map((d, i) => ({ c, d, key: `${c.id}-${i}` }))
+            : [{ c, d: null, key: c.id }],
+      ),
+    [results],
+  );
   const counts = useMemo(() => {
     const m = new Map<ContactCategory, number>();
     for (const c of base) m.set(c.cat, (m.get(c.cat) ?? 0) + 1);
@@ -131,11 +142,13 @@ export default function AnnuaireScreen() {
           label="Catégorie"
           value={cat ?? TOUS}
           options={[
-            { value: TOUS, label: `Tout (${base.length})` },
-            ...CATEGORIES.filter((c) => counts.get(c)).map((c) => ({
-              value: c as string,
-              label: `${c} (${counts.get(c)})`,
-            })),
+            { value: TOUS, label: "Tout" },
+            ...CATEGORIES.filter((c) => c !== "BPU" && counts.get(c)).map(
+              (c) => ({
+                value: c as string,
+                label: `${c} (${counts.get(c)})`,
+              }),
+            ),
           ]}
           onChange={(v) =>
             reset(() => setCat(v === TOUS ? null : (v as typeof cat)))
@@ -145,7 +158,7 @@ export default function AnnuaireScreen() {
         />
       </View>
 
-      {results.length === 0 ? (
+      {lignes.length === 0 ? (
         <EmptyState
           icon={Icons.search}
           title={all.length ? "Aucune fiche trouvée" : "Annuaire vide"}
@@ -157,33 +170,53 @@ export default function AnnuaireScreen() {
         />
       ) : (
         <ListGroup>
-          {results.slice(0, limit).map((c) => (
-            <ListRow
-              key={c.id}
-              title={c.nom}
-              subtitle={[c.sub, c.ville].filter(Boolean).join(" · ") || c.cat}
-              onPress={() => setOpen(c)}
-              chevron={false}
-              right={
-                c.tels[0] ? (
-                  <IconButton
-                    icon={Icons.phone}
-                    variant="tinted"
-                    color={colors.success}
-                    accessibilityLabel={`Appeler ou écrire à ${c.nom}`}
-                    onPress={() => call(c.tels[0].numero, c.nom)}
-                  />
-                ) : c.codes.length ? (
-                  <Badge label={c.codes[0].code} tone="warning" />
-                ) : undefined
-              }
-            />
-          ))}
+          {lignes
+            .slice(0, limit)
+            .map(({ c, d, key }) =>
+              d ? (
+                <ListRow
+                  key={key}
+                  icon={Icons.pdf}
+                  iconTone="danger"
+                  title={d.numero}
+                  subtitle={d.objet || (d.type === "BPU" ? "BPU" : "Document")}
+                  onPress={() =>
+                    openStoredFile(d.storagePath).catch(() =>
+                      notifyWeb("Le document n'a pas pu être ouvert."),
+                    )
+                  }
+                  testID={`doc-bpu-${key}`}
+                />
+              ) : (
+                <ListRow
+                  key={key}
+                  title={c.nom}
+                  subtitle={
+                    [c.sub, c.ville].filter(Boolean).join(" · ") || c.cat
+                  }
+                  onPress={() => setOpen(c)}
+                  chevron={false}
+                  right={
+                    c.tels[0] ? (
+                      <IconButton
+                        icon={Icons.phone}
+                        variant="tinted"
+                        color={colors.success}
+                        accessibilityLabel={`Appeler ou écrire à ${c.nom}`}
+                        onPress={() => call(c.tels[0].numero, c.nom)}
+                      />
+                    ) : c.codes.length ? (
+                      <Badge label={c.codes[0].code} tone="warning" />
+                    ) : undefined
+                  }
+                />
+              ),
+            )}
         </ListGroup>
       )}
-      {results.length > limit ? (
+      {lignes.length > limit ? (
         <Button
-          title={`Afficher plus (${results.length - limit} restantes)`}
+          title={`Afficher plus (${lignes.length - limit} restantes)`}
           variant="secondary"
           onPress={() => setLimit(limit + PAGE * 2)}
         />

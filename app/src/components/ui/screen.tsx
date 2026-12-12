@@ -1,4 +1,9 @@
-import { use, type PropsWithChildren, type ReactElement, type Ref } from 'react';
+import {
+  use,
+  type PropsWithChildren,
+  type ReactElement,
+  type Ref,
+} from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,13 +14,20 @@ import {
   type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
-} from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+} from "react-native";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+  type Edge,
+} from "react-native-safe-area-context";
 
-import { AppBackground, BackgroundProvidedContext } from '@/components/ui/app-background';
-import { Layout, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useChromeInsets } from '@/hooks/use-chrome-insets';
-import { useIsDesktop } from '@/hooks/use-layout-format';
+import {
+  AppBackground,
+  BackgroundProvidedContext,
+} from "@/components/ui/app-background";
+import { Layout, MaxContentWidth, Spacing } from "@/constants/theme";
+import { useChromeInsets } from "@/hooks/use-chrome-insets";
+import { useIsDesktop, useIsPaysage } from "@/hooks/use-layout-format";
 
 export type ScreenProps = PropsWithChildren<{
   /** Contenu défilant (défaut true). Mettre false pour une FlatList / SectionList enfant. */
@@ -55,12 +67,26 @@ export function Screen({
 }: ScreenProps) {
   const chrome = useChromeInsets();
   const desktop = useIsDesktop();
+  const paysage = useIsPaysage();
+  const safe = useSafeAreaInsets();
   const backgroundProvided = use(BackgroundProvidedContext);
   const inner = [
     styles.content,
     padded && styles.padded,
-    desktop && { maxWidth: Layout.desktopMaxWidth, paddingHorizontal: padded ? Spacing.four : 0 },
-    { paddingTop: chrome.top + (padded ? Spacing.three : 0), paddingBottom: chrome.bottom + (padded ? Spacing.five : 0) },
+    desktop && {
+      maxWidth: Layout.desktopMaxWidth,
+      paddingHorizontal: padded ? Spacing.four : 0,
+    },
+    {
+      paddingTop: chrome.top + (padded ? Spacing.three : 0),
+      paddingBottom: chrome.bottom + (padded ? Spacing.five : 0),
+    },
+    // Téléphone en paysage : contenu plus large, à l'écart de l'encoche
+    paysage && {
+      maxWidth: 1100,
+      paddingLeft: Math.max(safe.left, padded ? Spacing.three : 0),
+      paddingRight: Math.max(safe.right, padded ? Spacing.three : 0),
+    },
     contentStyle,
   ];
 
@@ -71,7 +97,8 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       scrollEnabled={scrollEnabled}
       scrollIndicatorInsets={{ top: chrome.top, bottom: chrome.bottom }}
-      refreshControl={refreshControl}>
+      refreshControl={refreshControl}
+    >
       {children}
     </ScrollView>
   ) : (
@@ -82,7 +109,10 @@ export function Screen({
     <SafeAreaView testID={testID} edges={edges} style={styles.flex}>
       {backgroundProvided ? null : <AppBackground />}
       {keyboardAvoiding ? (
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
           {body}
         </KeyboardAvoidingView>
       ) : (
@@ -95,9 +125,9 @@ export function Screen({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: {
-    width: '100%',
+    width: "100%",
     maxWidth: MaxContentWidth,
-    alignSelf: 'center',
+    alignSelf: "center",
     gap: Spacing.three,
   },
   padded: { paddingHorizontal: Spacing.three },

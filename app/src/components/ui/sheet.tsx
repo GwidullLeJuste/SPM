@@ -105,6 +105,8 @@ export function Sheet({
                 !desktop && {
                   paddingTop: insets.top + Spacing.two,
                   paddingBottom: insets.bottom + Spacing.two,
+                  paddingLeft: insets.left,
+                  paddingRight: insets.right,
                   backgroundColor: colors.background,
                 },
             ]}
