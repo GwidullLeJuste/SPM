@@ -45,7 +45,7 @@ import { contactPhone, openItinerary } from '@/lib/contact-actions';
 import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
 import { contactFromFiche, syncAnnuaire } from '@/lib/annuaire-update';
 import { gestionnaireSuggestions, residenceHasGestionnaire } from '@/lib/annuaireSync';
-import { findGestionnaire, findResidence, needsGestionnaire } from '@/lib/gestionnaire';
+import { findGestionnaire, findResidence } from '@/lib/gestionnaire';
 import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
 import type { AppUser, ContactSurPlace, WorkOrder } from '@/types/models';
@@ -183,16 +183,15 @@ export default function AgendaScreen() {
   const { data: userList } = useUsers(!isOuvrier);
   const { data: contacts } = useContacts();
 
-  /** Contact sur place sans locataire : celui du rendez-vous, sinon le gestionnaire de la résidence (annuaire). */
+  /** Gestionnaire de la résidence : celui enregistré avec le rendez-vous, sinon celui de l'annuaire. */
   const contactCache = useMemo(() => new Map<string, ContactSurPlace | null>(), [contacts]);
   const contactOf = (wo: WorkOrder): ContactSurPlace | null => {
-    if (!needsGestionnaire(wo)) return null;
     if (wo.contactSurPlace) return wo.contactSurPlace;
     if (!contactCache.has(wo.id)) contactCache.set(wo.id, contacts?.length ? findGestionnaire(wo, contacts) : null);
     return contactCache.get(wo.id) ?? null;
   };
   /** Copie gardée sur le bon (pour le calendrier du téléphone) ; undefined = ne rien changer */
-  const contactToSave = (wo: WorkOrder) => (needsGestionnaire(wo) ? contactOf(wo) : undefined);
+  const contactToSave = (wo: WorkOrder) => contactOf(wo) ?? undefined;
 
   /** Bons proposés par « + Bon » : pas encore faits (ouvrier : les siens et les non assignés) */
   const pickable = useMemo(
@@ -256,7 +255,7 @@ export default function AgendaScreen() {
 
   /** Résidence du bon dans l'annuaire, et faut-il choisir son gestionnaire ? */
   const planResidence = useMemo(() => (planning && contacts ? findResidence(planning, contacts) : null), [planning, contacts]);
-  const askGestionnaire = !!planning && !!contacts?.length && needsGestionnaire(planning) && !planning.contactSurPlace && !residenceHasGestionnaire(planResidence, contacts);
+  const askGestionnaire = !!planning && !!contacts?.length && !planning.contactSurPlace && !residenceHasGestionnaire(planResidence, contacts);
   const gestOptions = useMemo(
     () =>
       askGestionnaire && planning && contacts
@@ -551,7 +550,7 @@ export default function AgendaScreen() {
                 <ListRow
                   icon={Icons.phone}
                   title={details.locataire.nom}
-                  subtitle={details.locataire.telephone ? formatPhoneFr(details.locataire.telephone) : 'Pas de téléphone'}
+                  subtitle={['Locataire', details.locataire.telephone ? formatPhoneFr(details.locataire.telephone) : 'pas de téléphone'].join(' · ')}
                   onPress={details.locataire.telephone ? () => contactPhone(details.locataire!.telephone, details.locataire!.nom) : undefined}
                 />
               ) : (

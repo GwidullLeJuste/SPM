@@ -1,6 +1,6 @@
 /**
- * Contact sur place quand il n'y a pas de locataire (parties communes, logement vide,
- * état des lieux…) : on retrouve la résidence du bon dans l'annuaire, puis son
+ * Gestionnaire de la résidence du bon (affiché avec ou sans locataire ; seul contact pour les parties communes,
+ * logement vide, état des lieux…) : on retrouve la résidence du bon dans l'annuaire, puis son
  * gestionnaire (« Gest. … », sinon « Émetteur … ») et ses coordonnées.
  * Règles simples, sans IA, sur l'appareil.
  */

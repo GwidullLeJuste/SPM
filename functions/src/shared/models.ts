@@ -84,7 +84,7 @@ export interface CalendarSlot {
   end: number; // epoch ms
 }
 
-/** Contact sur place sans locataire : gestionnaire (ou émetteur) de la résidence, trouvé dans l'annuaire. */
+/** Gestionnaire (ou émetteur) de la résidence, trouvé dans l'annuaire. */
 export interface ContactSurPlace {
   nom: string;
   role: 'Gestionnaire' | 'Émetteur';
@@ -104,7 +104,7 @@ export interface WorkOrder {
   locataire: Locataire | null;
   /** Urgence sans bon de travaux (SMS, mail ou appel du gestionnaire) : numeroBon généré « URG-… » */
   urgence?: boolean;
-  /** Gestionnaire de la résidence (copie au moment du rendez-vous), quand il n'y a pas de locataire */
+  /** Gestionnaire de la résidence (copie au moment du rendez-vous, avec ou sans locataire) */
   contactSurPlace?: ContactSurPlace | null;
   objet: string;
   dateEmission: string; // ISO yyyy-mm-dd (date de réception/émission du bon)
