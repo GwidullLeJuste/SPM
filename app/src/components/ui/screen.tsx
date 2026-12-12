@@ -58,8 +58,7 @@ export function Screen({
       contentContainerStyle={inner}
       keyboardShouldPersistTaps="handled"
       scrollIndicatorInsets={{ top: chrome.top, bottom: chrome.bottom }}
-      refreshControl={refreshControl}
-      progressViewOffset={chrome.top}>
+      refreshControl={refreshControl}>
       {children}
     </ScrollView>
   ) : (
