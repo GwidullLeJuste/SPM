@@ -45,11 +45,13 @@ function confirmSignOut(signOut: () => Promise<void>) {
 }
 
 function tabItems({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps): TabItem[] {
-  return state.routes.map((route, index) => {
+  return state.routes.flatMap((route, index) => {
     const { options } = descriptors[route.key];
+    // Onglet masqué (href: null → display: 'none'), ex. Accueil pour un non-admin
+    if ((options.tabBarItemStyle as { display?: string } | undefined)?.display === 'none') return [];
     const focused = index === state.index;
     const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : (options.title ?? route.name);
-    return {
+    return [{
       key: route.key,
       label,
       icon: TAB_ICONS[route.name] ?? Icons.home,
@@ -63,7 +65,7 @@ function tabItems({ state, descriptors, emitter, navigateToTab }: BottomTabBarPr
       onLongPress: () => {
         emitter.emit({ type: 'tabLongPress', target: route.key });
       },
-    };
+    }];
   });
 }
 
@@ -168,7 +170,8 @@ export default function TabsLayout() {
                   },
                 }),
           }}>
-          <Tabs.Screen name="index" options={{ title: 'Accueil' }} />
+          {/* Accueil (retards, du jour, à planifier) : réservé aux admins ; les autres arrivent sur l'Agenda */}
+          <Tabs.Screen name="index" options={{ title: 'Accueil', href: isAdmin ? undefined : null }} />
           <Tabs.Screen name="calendrier" options={{ title: 'Agenda' }} />
           <Tabs.Screen
             name="documents"

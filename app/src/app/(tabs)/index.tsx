@@ -3,7 +3,7 @@
  * échéances proches, rendez-vous du jour et bons à planifier.
  * Un ouvrier ne voit que les bons qui lui sont attribués.
  */
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -66,7 +66,13 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: 'dan
   );
 }
 
+/** Accueil réservé aux admins : ouvriers et secrétaires arrivent sur l'Agenda. */
 export default function AccueilScreen() {
+  const { isAdmin } = useAuth();
+  return isAdmin ? <AccueilAdmin /> : <Redirect href="/calendrier" />;
+}
+
+function AccueilAdmin() {
   const { user, role } = useAuth();
   const { colors } = useDesign();
   const desktop = useIsDesktop();
