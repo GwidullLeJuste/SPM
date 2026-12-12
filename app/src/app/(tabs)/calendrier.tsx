@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { BonPicker } from '@/components/bon-picker';
 import { CalendarLinkSheet } from '@/components/calendar-link-sheet';
 import { AssigneePicker, Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +25,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet } from '@/components/ui/sheet';
 import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useOpenWorkOrders, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
+import { useContacts, useOpenWorkOrders, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
 import { useDesign } from '@/hooks/use-design';
 import { useIsDesktop } from '@/hooks/use-layout-format';
 import {
@@ -40,9 +41,10 @@ import {
 import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime, mapsLink, telLink } from '@/lib/format';
 import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
+import { findGestionnaire, needsGestionnaire } from '@/lib/gestionnaire';
 import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
-import type { AppUser, WorkOrder } from '@/types/models';
+import type { AppUser, ContactSurPlace, WorkOrder } from '@/types/models';
 
 type View3 = 'mois' | 'semaine' | 'jour';
 
@@ -83,12 +85,15 @@ function EventItem({
   wo,
   color,
   who,
+  contact,
   compact = false,
   onPress,
 }: {
   wo: WorkOrder;
   color: string;
   who?: string;
+  /** Gestionnaire quand il n'y a pas de locataire */
+  contact?: ContactSurPlace | null;
   compact?: boolean;
   onPress: () => void;
 }) {
@@ -101,7 +106,7 @@ function EventItem({
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[time, locataire, wo.residence, numero, objet, who].filter(Boolean).join(', ')}
+      accessibilityLabel={[time, locataire, wo.residence, numero, objet, contact ? `gestionnaire ${contact.nom}` : '', who].filter(Boolean).join(', ')}
       style={({ hovered, pressed }) => [
         styles.event,
         { backgroundColor: hovered || pressed ? colors.backgroundSelected : colors.backgroundElement, borderLeftColor: color },
@@ -125,6 +130,11 @@ function EventItem({
       <Text style={[styles.eventObjet, { color: colors.text }]} numberOfLines={compact ? 3 : 1}>
         {objet}
       </Text>
+      {contact ? (
+        <Text style={[styles.eventSub, { color: colors.textSecondary }]} numberOfLines={1}>
+          {compact ? `Gest. ${contact.nom}` : [`${contact.role === 'Émetteur' ? 'Émetteur' : 'Gest.'} ${contact.nom}`, contact.telephone].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
       {!compact && who ? (
         <Text style={[styles.eventWho, { color }]} numberOfLines={1}>
           {who}
@@ -151,6 +161,7 @@ export default function AgendaScreen() {
   const [details, setDetails] = useState<WorkOrder | null>(null);
   const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
   const [phoneCal, setPhoneCal] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   const [rdv, setRdvValue] = useState<RdvValue | null>(null);
   const [saving, setSaving] = useState(false);
@@ -164,6 +175,24 @@ export default function AgendaScreen() {
   const { data: events } = useWorkOrdersForRange(start, end, who);
   const { data: open } = useOpenWorkOrders();
   const { data: userList } = useUsers(!isOuvrier);
+  const { data: contacts } = useContacts();
+
+  /** Contact sur place sans locataire : celui du rendez-vous, sinon le gestionnaire de la résidence (annuaire). */
+  const contactCache = useMemo(() => new Map<string, ContactSurPlace | null>(), [contacts]);
+  const contactOf = (wo: WorkOrder): ContactSurPlace | null => {
+    if (!needsGestionnaire(wo)) return null;
+    if (wo.contactSurPlace) return wo.contactSurPlace;
+    if (!contactCache.has(wo.id)) contactCache.set(wo.id, contacts?.length ? findGestionnaire(wo, contacts) : null);
+    return contactCache.get(wo.id) ?? null;
+  };
+  /** Copie gardée sur le bon (pour le calendrier du téléphone) ; undefined = ne rien changer */
+  const contactToSave = (wo: WorkOrder) => (needsGestionnaire(wo) ? contactOf(wo) : undefined);
+
+  /** Bons proposés par « + Bon » : pas encore faits (ouvrier : les siens et les non assignés) */
+  const pickable = useMemo(
+    () => (open ?? []).filter((wo) => !isOuvrier || wo.assignedTo.length === 0 || wo.assignedTo.includes(user?.uid ?? '')),
+    [open, isOuvrier, user],
+  );
 
   const users = useMemo(() => new Map((userList ?? []).map((u) => [u.uid, u])), [userList]);
   const ouvriers = useMemo(
@@ -227,7 +256,7 @@ export default function AgendaScreen() {
     }
     setSaving(true);
     try {
-      await setRdv(planning.id, slot, rdv.assignedTo);
+      await setRdv(planning.id, slot, rdv.assignedTo, contactToSave(planning));
       setDay(toIsoDate(slot.start));
       setPlanning(null);
     } catch (e) {
@@ -263,7 +292,11 @@ export default function AgendaScreen() {
     }
   }
 
-  const addBon = () => router.push({ pathname: '/bon/nouveau', params: { date: day } });
+  const addBon = () => setPickerOpen(true);
+  const newBon = () => {
+    setPickerOpen(false);
+    router.push({ pathname: '/bon/nouveau', params: { date: day } });
+  };
   const addUrgence = () => router.push({ pathname: '/bon/nouveau', params: { date: day, urgence: '1' } });
 
   /* ---------------- vues ---------------- */
@@ -275,7 +308,7 @@ export default function AgendaScreen() {
     ) : (
       <View style={styles.list}>
         {list.map((wo) => (
-          <EventItem key={wo.id} wo={wo} color={colorOf(wo)} who={namesOf(wo)} onPress={() => setDetails(wo)} />
+          <EventItem key={wo.id} wo={wo} color={colorOf(wo)} who={namesOf(wo)} contact={contactOf(wo)} onPress={() => setDetails(wo)} />
         ))}
       </View>
     );
@@ -369,7 +402,7 @@ export default function AgendaScreen() {
               </Text>
             </Pressable>
             {(byDay.get(iso) ?? []).map((wo) => (
-              <EventItem key={wo.id} wo={wo} color={colorOf(wo)} compact onPress={() => setDetails(wo)} />
+              <EventItem key={wo.id} wo={wo} color={colorOf(wo)} compact contact={contactOf(wo)} onPress={() => setDetails(wo)} />
             ))}
           </Card>
         );
@@ -445,6 +478,16 @@ export default function AgendaScreen() {
         />
       </ListGroup>
       <CalendarLinkSheet visible={phoneCal} onClose={() => setPhoneCal(false)} />
+      <BonPicker
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        bons={pickable}
+        onPick={(wo) => {
+          setPickerOpen(false);
+          openPlanning(wo);
+        }}
+        onNew={newBon}
+      />
 
       {/* ---------- fiche d'un rendez-vous ---------- */}
       <Sheet visible={details !== null} onClose={() => setDetails(null)} title={details ? bonLabel(details) : ''}>
@@ -494,6 +537,24 @@ export default function AgendaScreen() {
                   subtitle="Pas de locataire"
                 />
               )}
+              {(() => {
+                const g = contactOf(details);
+                if (!g) return null;
+                return (
+                  <>
+                    <ListRow
+                      icon={Icons.phone}
+                      title={g.nom}
+                      subtitle={[`${g.role} de la résidence`, g.telephone ? formatPhoneFr(g.telephone) : 'Pas de téléphone'].join(' · ')}
+                      onPress={g.telephone ? () => Linking.openURL(telLink(g.telephone)) : undefined}
+                      testID="contact-gestionnaire"
+                    />
+                    {g.mail ? (
+                      <ListRow icon={Icons.mail} title={g.mail} subtitle="E-mail" onPress={() => Linking.openURL(`mailto:${g.mail}`)} />
+                    ) : null}
+                  </>
+                );
+              })()}
               {!isOuvrier ? (
                 <ListRow
                   icon={Icons.account}

@@ -1,4 +1,4 @@
-import { buildIcs, escapeText, eventSummary, foldLine, icsDate } from './ics';
+import { buildIcs, escapeText, eventDescription, eventSummary, foldLine, icsDate } from './ics';
 
 const base = {
   id: 'wo-1',
@@ -25,6 +25,11 @@ describe('ics', () => {
   it('titre lisible', () => {
     expect(eventSummary(base)).toBe('Mme Martin Claire · Les Oliviers Fictifs · BT 2026 000001');
     expect(eventSummary({ ...base, urgence: true })).toBe('URGENCE · Mme Martin Claire · Les Oliviers Fictifs');
+  });
+
+  it("gestionnaire quand il n'y a pas de locataire", () => {
+    const d = eventDescription({ ...base, locataire: null, lieuType: 'parties_communes', contactSurPlace: { nom: 'Bruno Exemple', role: 'Gestionnaire', telephone: '06 00 00 00 06' } });
+    expect(d).toContain('Gestionnaire : Bruno Exemple · 06 00 00 00 06');
   });
 
   it('calendrier complet, sans les bons annulés ni sans rendez-vous', () => {

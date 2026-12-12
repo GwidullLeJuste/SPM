@@ -22,7 +22,7 @@ import {
 } from 'firebase/firestore';
 
 import { computeDateEcheance, OPEN_STATUSES } from '@/lib/dates';
-import type { CalendarSlot, WorkOrder } from '@/types/models';
+import type { CalendarSlot, ContactSurPlace, WorkOrder } from '@/types/models';
 
 import { auth, db } from './firebase';
 
@@ -173,10 +173,16 @@ export async function updateWorkOrder(id: string, patch: WorkOrderPatch): Promis
  * Fixe (ou supprime avec `null`) le rendez-vous et les ouvriers affectés.
  * Statut : 'planifie' si RDV, sinon 'a_planifier'.
  */
-export async function setRdv(id: string, slot: CalendarSlot | null, assignedTo: string[]): Promise<void> {
+export async function setRdv(
+  id: string,
+  slot: CalendarSlot | null,
+  assignedTo: string[],
+  contactSurPlace?: ContactSurPlace | null,
+): Promise<void> {
   await updateDoc(doc(db, WORK_ORDERS, id), {
     rdv: slot ? { start: slot.start, end: slot.end } : null,
     assignedTo,
+    ...(contactSurPlace !== undefined ? { contactSurPlace: contactSurPlace ? stripUndefined(contactSurPlace) : null } : {}),
     status: slot ? 'planifie' : 'a_planifier',
     updatedAt: Date.now(),
   });

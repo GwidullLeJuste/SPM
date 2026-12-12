@@ -7,7 +7,7 @@ import type { WorkOrder } from '../shared/models';
 type Bon = Pick<
   WorkOrder,
   'id' | 'numeroBon' | 'bailleur' | 'residence' | 'adresse' | 'lieuType' | 'locataire' | 'objet' | 'status' | 'rdv' | 'updatedAt'
-> & { urgence?: boolean; notes?: string };
+> & { urgence?: boolean; notes?: string; contactSurPlace?: WorkOrder['contactSurPlace'] };
 
 /** Échappement des textes iCalendar (RFC 5545 §3.3.11). */
 export function escapeText(s: string): string {
@@ -62,6 +62,9 @@ export function eventDescription(wo: Bon): string {
     wo.objet?.trim(),
     `${wo.bailleur} · ${ref(wo)}`,
     tel ? `Tél. ${who(wo)} : ${tel}` : '',
+    wo.contactSurPlace
+      ? `${wo.contactSurPlace.role} : ${[wo.contactSurPlace.nom, wo.contactSurPlace.telephone, wo.contactSurPlace.mail].filter(Boolean).join(' · ')}`
+      : '',
     wo.notes?.trim() ? `Note : ${wo.notes.trim()}` : '',
   ]
     .filter(Boolean)
