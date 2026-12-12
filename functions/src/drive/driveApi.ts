@@ -157,6 +157,8 @@ export interface UploadArgs {
   body: Readable;
   /** Si fourni, remplace le contenu de ce fichier au lieu d'en créer un nouveau. */
   existingFileId?: string;
+  /** Avec existingFileId : déplace aussi le fichier dans parentId s'il est ailleurs. */
+  moveIfNeeded?: boolean;
 }
 
 /**
@@ -170,9 +172,22 @@ export async function uploadFile(
 ): Promise<{ id: string; url: string }> {
   if (args.existingFileId) {
     try {
+      let addParents: string | undefined;
+      let removeParents: string | undefined;
+      if (args.moveIfNeeded) {
+        const cur = await drive.files.get({ fileId: args.existingFileId, fields: 'id,parents,trashed', supportsAllDrives: true });
+        if (cur.data.trashed) throw Object.assign(new Error('Fichier à la corbeille'), { response: { status: 404 } });
+        const parents = cur.data.parents ?? [];
+        if (!parents.includes(args.parentId)) {
+          addParents = args.parentId;
+          removeParents = parents.length ? parents.join(',') : undefined;
+        }
+      }
       const res = await drive.files.update({
         fileId: args.existingFileId,
         requestBody: { name: args.name },
+        addParents,
+        removeParents,
         media: { mimeType: args.mimeType, body: args.body },
         fields: 'id,webViewLink',
         supportsAllDrives: true,
@@ -194,4 +209,13 @@ export async function uploadFile(
   const id = res.data.id;
   if (!id) throw new Error(`Upload Drive de "${args.name}" sans ID retourné`);
   return { id, url: res.data.webViewLink ?? driveFileUrl(id) };
+}
+
+/** Met un fichier à la corbeille (ignore un fichier déjà supprimé). */
+export async function trashFile(drive: Drive, fileId: string): Promise<void> {
+  try {
+    await drive.files.update({ fileId, requestBody: { trashed: true }, supportsAllDrives: true });
+  } catch (err) {
+    if (httpStatus(err) !== 404) throw err;
+  }
 }

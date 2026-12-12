@@ -379,3 +379,179 @@ export function isTransientError(err: unknown): boolean {
   if (typeof e.message === 'string' && /socket hang up|network timeout/i.test(e.message)) return true;
   return false;
 }
+
+// ---------------------------------------------------------------------------
+// Notes de frais
+// ---------------------------------------------------------------------------
+
+export const EXPENSE_ROOT = 'Notes de frais';
+export const EXPENSE_TAB = 'Frais';
+
+export const EXPENSE_SERVER_FIELDS = ['driveFileId', 'driveFileUrl', 'driveFileIds', 'updatedAt'] as const;
+
+/** Champs qui changent l'emplacement / le nom des fichiers Drive d'une note de frais. */
+export const EXPENSE_DRIVE_FIELDS = [
+  'photoPaths',
+  'date',
+  'montantTTC',
+  'fournisseur',
+  'paymentMethod',
+  'authorName',
+] as const;
+
+/** Champs serveur ajoutés au contrat Expense par la synchro Drive. */
+export interface ExpenseDriveFields {
+  driveFileId?: string;
+  driveFileUrl?: string;
+  /** IDs Drive des copies, dans l'ordre de photoPaths (mise à jour sans doublon) */
+  driveFileIds?: string[];
+}
+
+export const MOIS_FR = [
+  'Janvier',
+  'Février',
+  'Mars',
+  'Avril',
+  'Mai',
+  'Juin',
+  'Juillet',
+  'Août',
+  'Septembre',
+  'Octobre',
+  'Novembre',
+  'Décembre',
+] as const;
+
+/** ["Notes de frais", "2026", "03 - Mars"] d'après la date du ticket. */
+export function expenseFolderPath(date: unknown, now: Date = new Date()): string[] {
+  const iso = isoDateOrToday(date, now);
+  const month = Math.min(12, Math.max(1, Number(iso.slice(5, 7)) || 1));
+  return [EXPENSE_ROOT, iso.slice(0, 4), `${String(month).padStart(2, '0')} - ${MOIS_FR[month - 1]}`];
+}
+
+/** 12.5 -> "12,50" */
+export function formatMontant(value: unknown): string {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '0,00';
+}
+
+export function paymentTag(method: unknown): string {
+  return method === 'avance_ouvrier' ? 'A-REMBOURSER' : 'CARTE';
+}
+
+interface ExpenseNameSource {
+  date?: string;
+  authorName?: string;
+  fournisseur?: string;
+  montantTTC?: number;
+  paymentMethod?: string;
+}
+
+/**
+ * `<yyyy-mm-dd>_<Ouvrier>_<Fournisseur>_<montant>€_<CARTE|A-REMBOURSER>[_<n>].<ext>`
+ * (`_<n>` seulement s'il y a plusieurs fichiers ; n commence à 1).
+ */
+export function expenseFileName(
+  e: ExpenseNameSource,
+  path: string,
+  index: number,
+  total: number,
+  contentType?: string | null,
+  now: Date = new Date(),
+): string {
+  const part = (v: unknown, fb: string) => sanitizeName(v, fb).slice(0, 30).trim();
+  const ext = fileExtension(path, contentType || 'image/jpeg');
+  const base = [
+    isoDateOrToday(e.date, now),
+    part(e.authorName, 'Ouvrier'),
+    part(e.fournisseur, 'Fournisseur'),
+    `${formatMontant(e.montantTTC)}€`,
+    paymentTag(e.paymentMethod),
+  ].join('_');
+  const suffix = total > 1 ? `_${index + 1}` : '';
+  return sanitizeName(`${base}${suffix}.${ext}`);
+}
+
+export const EXPENSE_SHEET_HEADERS = [
+  'Date',
+  'Ouvrier',
+  'Fournisseur',
+  'Catégorie',
+  'Montant TTC',
+  'TVA',
+  'Payé par',
+  'À rembourser',
+  'Statut',
+  'Remboursé le',
+  'N° bon',
+  'Notes',
+  'Lien Drive',
+  'ID',
+] as const;
+
+export const EXPENSE_COL = { statut: 8, id: 13 } as const;
+
+export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
+  materiel: 'Matériel',
+  carburant: 'Carburant',
+  peage_parking: 'Péage / parking',
+  repas: 'Repas',
+  outillage: 'Outillage',
+  autre: 'Autre',
+};
+
+export const EXPENSE_STATUS_LABELS: Record<string, string> = {
+  a_traiter: 'À traiter',
+  valide: 'Validé',
+  rembourse: 'Remboursé',
+  refuse: 'Refusé',
+};
+
+export const PAYMENT_LABELS: Record<string, string> = {
+  carte_societe: 'Carte société',
+  avance_ouvrier: "Avancé par l'ouvrier",
+};
+
+function num(v: unknown): number | '' {
+  return typeof v === 'number' && Number.isFinite(v) ? v : '';
+}
+
+/** Montant restant à rembourser à l'ouvrier. */
+export function montantARembourser(e: { paymentMethod?: string; status?: string; montantTTC?: number }): number {
+  if (e.paymentMethod !== 'avance_ouvrier' || e.status === 'rembourse' || e.status === 'refuse') return 0;
+  return typeof e.montantTTC === 'number' && Number.isFinite(e.montantTTC) ? e.montantTTC : 0;
+}
+
+/**
+ * Ligne de l'onglet "Frais". Les montants sont des nombres (pas des chaînes)
+ * pour rester des nombres quel que soit le format régional du classeur.
+ */
+export function buildExpenseRow(
+  id: string,
+  e: ExpenseNameSource & {
+    categorie?: string;
+    montantTVA?: number;
+    status?: string;
+    rembourseLe?: string;
+    numeroBon?: string;
+    notes?: string;
+  },
+  driveUrl: string | undefined,
+): (string | number)[] {
+  return [
+    dateCell(e.date),
+    textCell(e.authorName),
+    textCell(e.fournisseur),
+    EXPENSE_CATEGORY_LABELS[String(e.categorie)] ?? textCell(e.categorie),
+    num(e.montantTTC),
+    num(e.montantTVA),
+    PAYMENT_LABELS[String(e.paymentMethod)] ?? textCell(e.paymentMethod),
+    montantARembourser(e),
+    EXPENSE_STATUS_LABELS[String(e.status)] ?? textCell(e.status),
+    dateCell(e.rembourseLe),
+    textCell(e.numeroBon),
+    textCell(e.notes),
+    driveUrl ?? '',
+    textCell(id),
+  ];
+}
