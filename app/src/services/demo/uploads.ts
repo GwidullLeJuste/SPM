@@ -69,6 +69,8 @@ export async function getDownloadUrl(path: string): Promise<string> {
   const uri = getState().files[path];
   if (uri) return uri;
   if (/^(file|content|blob|data|https?):/.test(path)) return path;
+  // PDF de l'annuaire servis avec la démo
+  if (path.startsWith('annuaire/')) return `${(globalThis as { __B?: string }).__B ?? '/'}${path}`;
   return placeholder(path);
 }
 

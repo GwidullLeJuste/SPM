@@ -237,6 +237,13 @@ export interface ContactDoc {
   reportId?: string;
 }
 
+/** Bon cité dans une fiche sans PDF joint (n° seulement). */
+export interface ContactRef {
+  type: string; // "BT", "RT", "DT"…
+  numero: string;
+  objet?: string;
+}
+
 export interface Contact {
   id: string;
   cat: ContactCategory;
@@ -253,6 +260,8 @@ export interface Contact {
   mail?: string;
   codes: AccessCode[];
   docs: ContactDoc[];
+  /** Bons connus sans PDF (n° de BT / RT) */
+  bons?: ContactRef[];
   /** Champ normalisé (minuscules sans accents) pour la recherche : nom, sub, adresse, téléphones, codes, n° de docs */
   searchText: string;
   createdAt: number;

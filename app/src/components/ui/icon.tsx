@@ -42,6 +42,8 @@ export const Icons = {
   attach: { ios: 'paperclip', android: 'attach_file', web: 'attach_file' },
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
   pdf: { ios: 'doc.richtext', android: 'picture_as_pdf', web: 'picture_as_pdf' },
+  key: { ios: 'key', android: 'key', web: 'key' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' },
   magic: { ios: 'text.viewfinder', android: 'document_scanner', web: 'document_scanner' },
 } as const satisfies Record<string, IconName>;
 

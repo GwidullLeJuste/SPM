@@ -1,10 +1,201 @@
-// PLACEHOLDER — à implémenter (voir docs/PLAN.md)
-import { Text, View } from 'react-native';
+/**
+ * Annuaire : locataires, résidences, gestionnaires, fournisseurs et BPU.
+ * Recherche sur le nom, la résidence, l'adresse, les téléphones, les codes d'accès et les n° de bons.
+ * Fiche : appeler, itinéraire, mail, codes d'accès, documents (BT, devis, BPU — jamais d'attestation).
+ */
+import { useMemo, useState } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-export default function Screen() {
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Icons } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
+import { ListGroup, ListRow } from '@/components/ui/list-row';
+import { LoadingView } from '@/components/ui/loading-view';
+import { Screen } from '@/components/ui/screen';
+import { SearchField } from '@/components/ui/search-field';
+import { Sheet } from '@/components/ui/sheet';
+import { Radius, Spacing, Type } from '@/constants/theme';
+import { useContacts } from '@/hooks/use-collection';
+import { useDesign } from '@/hooks/use-design';
+import { CATEGORIES, filterContacts } from '@/lib/annuaire';
+import { formatDateShortFr, formatPhoneFr, mapsLink, telLink } from '@/lib/format';
+import { openStoredFile } from '@/lib/open-file';
+import type { Contact, ContactCategory } from '@/types/models';
+
+const BAILLEURS = ['Erilia', 'CDC Habitat', 'Batigère'];
+/** Nombre de fiches affichées avant « Afficher plus » */
+const PAGE = 60;
+
+const notifyWeb = (m: string) => (Platform.OS === 'web' ? window.alert(m) : undefined);
+
+export default function AnnuaireScreen() {
+  const { colors } = useDesign();
+  const { data, loading } = useContacts();
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<ContactCategory | null>(null);
+  const [bailleur, setBailleur] = useState<string | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+  const [open, setOpen] = useState<Contact | null>(null);
+
+  const all = useMemo(() => data ?? [], [data]);
+  // Compteurs par catégorie, selon la recherche et le bailleur en cours
+  const base = useMemo(() => filterContacts(all, { q, bailleur }), [all, q, bailleur]);
+  const results = useMemo(() => (cat ? base.filter((c) => c.cat === cat) : base), [base, cat]);
+  const counts = useMemo(() => {
+    const m = new Map<ContactCategory, number>();
+    for (const c of base) m.set(c.cat, (m.get(c.cat) ?? 0) + 1);
+    return m;
+  }, [base]);
+
+  const reset = (fn: () => void) => {
+    fn();
+    setLimit(PAGE);
+  };
+
+  const call = (numero: string) => Linking.openURL(telLink(numero)).catch(() => notifyWeb(numero));
+  const go = (adresse: string) => Linking.openURL(mapsLink(adresse, Platform.OS));
+
+  if (loading && !data) return <LoadingView />;
+
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>(tabs)/annuaire</Text>
-    </View>
+    <Screen>
+      <SearchField
+        value={q}
+        onChangeText={(t) => reset(() => setQ(t))}
+        onClear={() => reset(() => setQ(''))}
+        placeholder="Nom, téléphone, code, résidence, rue, n° de bon…"
+      />
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <Chip label="Tous bailleurs" selected={bailleur === null} onPress={() => reset(() => setBailleur(null))} />
+        {BAILLEURS.map((b) => (
+          <Chip key={b} label={b} selected={bailleur === b} onPress={() => reset(() => setBailleur(bailleur === b ? null : b))} />
+        ))}
+      </ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <Chip label="Tout" count={base.length} selected={cat === null} onPress={() => reset(() => setCat(null))} />
+        {CATEGORIES.filter((c) => counts.get(c)).map((c) => (
+          <Chip key={c} label={c} count={counts.get(c)} selected={cat === c} onPress={() => reset(() => setCat(cat === c ? null : c))} />
+        ))}
+      </ScrollView>
+
+      {results.length === 0 ? (
+        <EmptyState
+          icon={Icons.search}
+          title={all.length ? 'Aucune fiche trouvée' : 'Annuaire vide'}
+          message={all.length ? 'Essayez un autre mot : nom, numéro, code, résidence…' : "Aucune fiche pour l'instant."}
+        />
+      ) : (
+        <ListGroup>
+          {results.slice(0, limit).map((c) => (
+            <ListRow
+              key={c.id}
+              title={c.nom}
+              subtitle={[c.sub, c.ville].filter(Boolean).join(' · ') || c.cat}
+              onPress={() => setOpen(c)}
+              chevron={false}
+              right={
+                c.tels[0] ? (
+                  <IconButton
+                    icon={Icons.phone}
+                    variant="tinted"
+                    color={colors.success}
+                    accessibilityLabel={`Appeler ${c.nom}`}
+                    onPress={() => call(c.tels[0].numero)}
+                  />
+                ) : c.codes.length ? (
+                  <Badge label={c.codes[0].code} tone="warning" />
+                ) : undefined
+              }
+            />
+          ))}
+        </ListGroup>
+      )}
+      {results.length > limit ? (
+        <Button title={`Afficher plus (${results.length - limit} restantes)`} variant="secondary" onPress={() => setLimit(limit + PAGE * 2)} />
+      ) : null}
+
+      <Sheet visible={open !== null} onClose={() => setOpen(null)} title={open?.nom ?? ''}>
+        {open ? (
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet}>
+            <View style={styles.badges}>
+              <Badge label={open.cat} tone="primary" />
+              {open.bailleur ? <Badge label={open.bailleur} /> : null}
+            </View>
+            {open.sub ? <Text style={[styles.sub, { color: colors.textSecondary }]}>{open.sub}</Text> : null}
+
+            {open.codes.length ? (
+              <View style={styles.codes}>
+                {open.codes.map((k, i) => (
+                  <View key={i} style={[styles.code, { backgroundColor: colors.warning + '1F', borderColor: colors.warning + '55' }]}>
+                    <Text style={[styles.codeLabel, { color: colors.textSecondary }]}>{k.label}</Text>
+                    <Text selectable style={[styles.codeValue, { color: colors.text }]}>
+                      {k.code}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            <ListGroup>
+              {open.adresse ? (
+                <ListRow icon={Icons.location} title={open.adresse} subtitle="Itinéraire" onPress={() => go(open.adresse)} />
+              ) : null}
+              {open.tels.map((t, i) => (
+                <ListRow key={i} icon={Icons.phone} iconTone="success" title={formatPhoneFr(t.numero) || t.numero} subtitle={t.label} onPress={() => call(t.numero)} />
+              ))}
+              {open.mail ? (
+                <ListRow icon={Icons.mail} title={open.mail} subtitle="Écrire" onPress={() => Linking.openURL(`mailto:${open.mail}`)} />
+              ) : null}
+            </ListGroup>
+
+            {open.docs.length ? (
+              <>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>Documents</Text>
+                <ListGroup>
+                  {open.docs.map((d, i) => (
+                    <ListRow
+                      key={i}
+                      icon={Icons.pdf}
+                      iconTone="danger"
+                      title={`${d.type === 'Devis' ? 'Devis · ' : ''}${d.numero}`}
+                      subtitle={[d.date ? formatDateShortFr(d.date) : '', d.objet].filter(Boolean).join(' · ')}
+                      onPress={() => openStoredFile(d.storagePath).catch(() => notifyWeb("Le document n'a pas pu être ouvert."))}
+                    />
+                  ))}
+                </ListGroup>
+              </>
+            ) : null}
+
+            {open.bons?.length ? (
+              <>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>Bons (sans PDF)</Text>
+                <ListGroup>
+                  {open.bons.map((b, i) => (
+                    <ListRow key={i} icon={Icons.documents} title={b.numero} subtitle={b.objet} />
+                  ))}
+                </ListGroup>
+              </>
+            ) : null}
+          </ScrollView>
+        ) : null}
+      </Sheet>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
+  sheetScroll: { maxHeight: 620 },
+  sheet: { gap: Spacing.three, paddingBottom: Spacing.three },
+  badges: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
+  sub: { fontSize: Type.body, lineHeight: 22 },
+  codes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  code: { borderWidth: 1, borderRadius: Radius.medium, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, minWidth: 110 },
+  codeLabel: { fontSize: Type.small, fontWeight: '600' },
+  codeValue: { fontSize: Type.section, fontWeight: '800', letterSpacing: 1, fontVariant: ['tabular-nums'] },
+  section: { fontSize: Type.caption, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
+});
