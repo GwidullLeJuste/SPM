@@ -9,5 +9,5 @@ initializeApp();
 setGlobalOptions({ region: 'europe-west1' });
 
 export { inviteUser, updateUser, resendInvite } from './users';
-export { onWorkOrderWritten, onReportWritten } from './drive';
+export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from './drive';
 export { onWorkOrderForAnnuaire, onReportForAnnuaire } from './annuaire';

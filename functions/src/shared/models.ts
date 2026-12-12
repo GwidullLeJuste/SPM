@@ -11,6 +11,7 @@
  *   reports/{id}           -> Report            (attestations / comptes rendus & devis)
  *   bailleurs/{id}         -> Bailleur          (liste des bailleurs sociaux)
  *   contacts/{id}          -> Contact           (annuaire : locataires, résidences, gestionnaires…)
+ *   expenses/{id}          -> Expense           (notes de frais / tickets de caisse)
  *
  * Firebase Storage :
  *   sources/{workOrderId}/{fileName}     fichier d'origine du bon (PDF / photo)
@@ -256,4 +257,69 @@ export interface Contact {
   searchText: string;
   createdAt: number;
   updatedAt: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* NOTES DE FRAIS (tickets de caisse pour la comptabilité)             */
+/* Collection Firestore : expenses/{id} -> Expense                      */
+/* Storage : expenses/{uid}/{expenseId}/{n}.jpg|pdf                     */
+/* Drive : SPM Interventions/Notes de frais/<Année>/<MM - Mois>/        */
+/*   <yyyy-mm-dd>_<Ouvrier>_<Fournisseur>_<montant>€_<CARTE|A-REMBOURSER>.jpg */
+/* + onglet "Frais" du Google Sheet "Suivi SPM"                         */
+/* ------------------------------------------------------------------ */
+
+/** Qui a payé : carte de la société, ou l'ouvrier a avancé les frais (à lui rembourser) */
+export type PaymentMethod = 'carte_societe' | 'avance_ouvrier';
+
+export type ExpenseCategory =
+  | 'materiel' // quincaillerie, fournitures chantier
+  | 'carburant'
+  | 'peage_parking'
+  | 'repas'
+  | 'outillage'
+  | 'autre';
+
+export type ExpenseStatus =
+  | 'a_traiter' // envoyé, pas encore vu par la compta
+  | 'valide' // vu par la compta (carte société : terminé)
+  | 'rembourse' // avance ouvrier remboursée
+  | 'refuse';
+
+export interface Expense {
+  id: string;
+  authorId: string; // ouvrier qui envoie le ticket
+  authorName: string;
+  date: string; // ISO yyyy-mm-dd (date du ticket)
+  fournisseur: string; // ex: "Leroy Merlin", "Total"
+  categorie: ExpenseCategory;
+  montantTTC: number;
+  montantTVA?: number;
+  tauxTVA?: number;
+  paymentMethod: PaymentMethod;
+  /** Bon de travaux concerné (optionnel) */
+  workOrderId?: string | null;
+  numeroBon?: string;
+  notes?: string;
+  photoPaths: string[]; // chemins Storage (photos du ticket / PDF de facture)
+  status: ExpenseStatus;
+  /** Remboursement (seulement si paymentMethod = 'avance_ouvrier') */
+  rembourseLe?: string; // ISO yyyy-mm-dd
+  rembourseParId?: string;
+  /** Champs serveur (Drive) */
+  driveFileId?: string;
+  driveFileUrl?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Champs lus automatiquement sur la photo du ticket (OCR sur le téléphone, sans IA) */
+export interface ExtractedReceipt {
+  fournisseur?: string;
+  date?: string; // ISO
+  montantTTC?: number;
+  montantTVA?: number;
+  tauxTVA?: number;
+  categorie?: ExpenseCategory;
+  confidence?: number;
+  warnings?: string[];
 }

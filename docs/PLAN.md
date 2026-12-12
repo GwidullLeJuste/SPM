@@ -24,6 +24,7 @@ Contrat de données : `app/src/types/models.ts` (copie : `functions/src/shared/m
 - **Calendrier** : RDV par jour/semaine, filtre par ouvrier ; bouton « Ajouter à mon agenda »
 - **Attestations & Devis** : liste, création pré-remplie depuis un bon ou depuis un PDF/photo, génération PDF
 - **Annuaire** : recherche unique (bon de travaux, locataire, résidence, gestionnaire, devis, code d'accès, téléphone) ; fiches avec Waze, Appeler/SMS, codes à copier, documents (BT et devis, jamais d'attestation). Alimenté automatiquement à chaque nouveau bon et devis finalisé ; import de l'« Annuaire SPM » existant
+- **Notes de frais** : photo du ticket de caisse (montant, date, fournisseur pré-remplis sans IA), choix « Carte de la société » ou « Avancé par l'ouvrier – à rembourser », lien optionnel vers un bon ; la compta voit tout, valide et marque « remboursé » ; classement Drive par mois + onglet « Frais » du tableau Suivi SPM
 - **Admin** (admin seulement) : utilisateurs, invitations, rôles
 - Fiches : détail d'un bon, création d'un bon, détail / édition d'un document
 
@@ -45,6 +46,9 @@ Vague 2 (après la vague 1)
 - T11 Écran Admin
 - T13 Écran Annuaire + fiche contact
 - T14 Fonction annuaire (alimentation automatique) + script d'import de l'Annuaire SPM existant
+- T16 Lecteur de tickets de caisse sans IA (`app/src/lib/receiptParser/**`)
+- T17 Écrans Notes de frais (envoi + suivi compta)
+- T18 Fonction Drive : notes de frais (dossier par mois + onglet Frais)
 - T12 Documentation (installation, guide secrétaires, guide ouvriers)
 
 Vague 3 : revue de code et intégration (chef de projet).
