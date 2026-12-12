@@ -1,10 +1,147 @@
-// PLACEHOLDER — à implémenter (voir docs/PLAN.md)
-import { Text, View } from 'react-native';
+/**
+ * Fiche d'un bon de travaux : infos, locataire, gestionnaire, fichier d'origine,
+ * et ses attestations / devis associés (création directe depuis le bon).
+ */
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-export default function Screen() {
+import { DocumentsLies } from '@/components/documents-lies';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Icons } from '@/components/ui/icon';
+import { ListGroup, ListRow } from '@/components/ui/list-row';
+import { Screen } from '@/components/ui/screen';
+import { SectionTitle } from '@/components/ui/section-title';
+import { Spacing, Type } from '@/constants/theme';
+import { useContacts, useReports, useUsers, useWorkOrder } from '@/hooks/use-collection';
+import { useAuth } from '@/hooks/use-auth';
+import { useDesign } from '@/hooks/use-design';
+import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
+import { daysLate, isOverdue } from '@/lib/dates';
+import { formatAdresse, formatDateLongFr, formatPhoneFr, formatTime, statusLabel } from '@/lib/format';
+import { findGestionnaire } from '@/lib/gestionnaire';
+import { documentsDuBon } from '@/lib/liens';
+import { openStoredFile } from '@/lib/open-file';
+import { showToast } from '@/lib/toast';
+import type { WorkOrder } from '@/types/models';
+
+const TON: Record<WorkOrder['status'], BadgeTone> = {
+  a_planifier: 'danger',
+  planifie: 'primary',
+  en_cours: 'warning',
+  termine: 'success',
+  devis_a_faire: 'primary',
+  facture: 'success',
+  annule: 'neutral',
+};
+
+export default function BonScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useDesign();
+  const { role } = useAuth();
+  const { data: wo, loading } = useWorkOrder(id);
+  const { data: reports } = useReports();
+  const { data: contacts } = useContacts();
+  const { data: users } = useUsers(role !== 'ouvrier');
+
+  const docs = useMemo(() => (wo && reports ? documentsDuBon(wo, reports) : []), [wo, reports]);
+  const gest = useMemo(() => (wo ? (wo.contactSurPlace ?? (contacts ? findGestionnaire(wo, contacts) : null)) : null), [wo, contacts]);
+
+  if (!wo) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'Bon de travaux' }} />
+        {loading ? <ActivityIndicator color={colors.primary} /> : <EmptyState icon={Icons.documents} title="Bon introuvable" message="Ce bon n'existe plus." />}
+      </Screen>
+    );
+  }
+
+  const n = wo.numeroBon.trim();
+  const titre = wo.urgence ? 'Urgence' : /^bt\b/i.test(n) ? n : `BT ${n}`;
+  const noms = (users ?? []).filter((u) => wo.assignedTo.includes(u.uid)).map((u) => u.displayName);
+  const nouveau = (type: 'attestation' | 'devis') => router.push({ pathname: '/document/nouveau', params: { wo: wo.id, type, nouveau: '1' } });
+
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>bon/[id]</Text>
-    </View>
+    <Screen testID="fiche-bon">
+      <Stack.Screen options={{ title: titre }} />
+      <Card>
+        <Text style={[styles.h1, { color: colors.text }]}>{titre}</Text>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>{wo.bailleur}</Text>
+        <View style={styles.badges}>
+          <Badge label={statusLabel(wo.status)} tone={TON[wo.status]} />
+          {wo.rdv ? <Badge label={`${formatDateLongFr(wo.rdv.start)} · ${formatTime(wo.rdv.start)}`} tone="primary" /> : null}
+          {isOverdue(wo) ? <Badge label={`${daysLate(wo)} j de retard`} tone="danger" /> : null}
+        </View>
+        <Text style={[styles.objet, { color: colors.text }]}>{wo.objet}</Text>
+        {wo.dateEcheance ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Échéance : {formatDateLongFr(wo.dateEcheance)}</Text> : null}
+        {noms.length ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Assigné à : {noms.join(', ')}</Text> : null}
+        {wo.notes?.trim() ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Note : {wo.notes.trim()}</Text> : null}
+        {wo.sourceFilePath ? (
+          <Button
+            title={wo.urgence ? 'Voir la pièce jointe' : 'Voir le bon (PDF)'}
+            icon={/\.pdf$/i.test(wo.sourceFilePath) ? Icons.pdf : Icons.image}
+            variant="secondary"
+            onPress={() => openStoredFile(wo.sourceFilePath!).catch(() => showToast("Le fichier n'a pas pu être ouvert."))}
+            testID="voir-fichier"
+          />
+        ) : null}
+      </Card>
+
+      <ListGroup>
+        <ListRow
+          icon={Icons.location}
+          title={wo.residence || wo.adresse.ville}
+          subtitle={formatAdresse(wo.adresse)}
+          onPress={() => openItinerary(wo.adresse)}
+          onLongPress={() => copyAdresse(wo.adresse)}
+          accessibilityHint="Ouvre l'itinéraire"
+        />
+        {wo.locataire ? (
+          <ListRow
+            icon={Icons.phone}
+            title={wo.locataire.nom}
+            subtitle={['Locataire', wo.locataire.telephone ? formatPhoneFr(wo.locataire.telephone) : 'pas de téléphone'].join(' · ')}
+            onPress={wo.locataire.telephone ? () => contactPhone(wo.locataire!.telephone, wo.locataire!.nom) : undefined}
+            onLongPress={wo.locataire.telephone ? () => copyPhone(wo.locataire!.telephone) : undefined}
+          />
+        ) : (
+          <ListRow icon={Icons.person} title={wo.lieuType === 'parties_communes' ? 'Parties communes' : 'Logement vide'} subtitle="Pas de locataire" />
+        )}
+        {gest ? (
+          <ListRow
+            icon={Icons.phone}
+            title={gest.nom}
+            subtitle={[`${gest.role} de la résidence`, gest.telephone ? formatPhoneFr(gest.telephone) : 'Pas de téléphone'].join(' · ')}
+            onPress={gest.telephone ? () => contactPhone(gest.telephone, gest.nom) : undefined}
+            onLongPress={gest.telephone ? () => copyPhone(gest.telephone) : undefined}
+          />
+        ) : null}
+        {gest?.mail ? (
+          <ListRow icon={Icons.mail} title={gest.mail} subtitle="E-mail · appui long pour copier" onPress={() => contactMail(gest.mail, gest.nom)} onLongPress={() => copyMail(gest.mail)} />
+        ) : null}
+      </ListGroup>
+
+      <View style={styles.section} testID="documents-associes">
+        <SectionTitle title="Attestations et devis associés" count={docs.length} />
+        {!reports ? <ActivityIndicator color={colors.primary} /> : <DocumentsLies reports={docs} vide="Aucune attestation ni devis pour ce bon." />}
+        <View style={styles.row}>
+          <Button title="Attestation" icon={Icons.add} variant="secondary" onPress={() => nouveau('attestation')} style={styles.flex} testID="bon-nouvelle-attestation" />
+          <Button title="Devis" icon={Icons.add} variant="secondary" onPress={() => nouveau('devis')} style={styles.flex} testID="bon-nouveau-devis" />
+        </View>
+      </View>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  h1: { fontSize: Type.title ?? 22, fontWeight: '700' },
+  meta: { fontSize: Type.small },
+  objet: { fontSize: Type.body, marginTop: Spacing.one },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one, marginVertical: Spacing.one },
+  section: { gap: Spacing.two },
+  row: { flexDirection: 'row', gap: Spacing.two },
+  flex: { flex: 1 },
+});

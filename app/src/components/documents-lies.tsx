@@ -1,0 +1,42 @@
+/** Liste des attestations / devis liés à un bon, avec accès direct. */
+import { router } from 'expo-router';
+import { Text } from 'react-native';
+
+import { Icons } from '@/components/ui/icon';
+import { ListGroup, ListRow } from '@/components/ui/list-row';
+import { useDesign } from '@/hooks/use-design';
+import { formatDateShortFr, formatEuro } from '@/lib/format';
+import type { Report } from '@/types/models';
+
+const STATUT: Record<Report['status'], string> = { brouillon: 'Brouillon', finalise: 'Terminé', envoye: 'Envoyé' };
+
+export function DocumentsLies({ reports, vide, onOpen }: { reports: Report[]; vide?: string; onOpen?: () => void }) {
+  const { colors } = useDesign();
+  if (!reports.length) return vide ? <Text style={{ color: colors.textSecondary }}>{vide}</Text> : null;
+  return (
+    <ListGroup>
+      {reports.map((r, i) => (
+        <ListRow
+          key={r.id}
+          icon={r.type === 'devis' ? Icons.pdf : Icons.documents}
+          iconTone={r.status === 'brouillon' ? 'warning' : 'success'}
+          title={`${r.type === 'devis' ? 'Devis' : 'Attestation'}${r.type === 'devis' && r.numeroDevis ? ` ${r.numeroDevis}` : ''} · ${STATUT[r.status]}`}
+          subtitle={[
+            formatDateShortFr(r.dateIntervention),
+            r.type === 'devis' && r.totalHT ? `${formatEuro(r.totalHT)} HT` : r.intervenant?.nom ?? '',
+            r.locataire?.nom ?? '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          chevron
+          separator={i < reports.length - 1}
+          onPress={() => {
+            onOpen?.();
+            router.push(`/document/${r.id}`);
+          }}
+          testID={`lie-${r.id}`}
+        />
+      ))}
+    </ListGroup>
+  );
+}

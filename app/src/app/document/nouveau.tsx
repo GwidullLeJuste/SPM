@@ -1,6 +1,6 @@
 /**
  * Nouvelle attestation ou nouveau devis (?type=devis).
- *  - ?wo=<id> (depuis l'agenda) : créé à partir du rendez-vous (ou ouvre celui qui existe déjà) ;
+ *  - ?wo=<id> (depuis l'agenda) : créé à partir du rendez-vous (ou ouvre celui qui existe déjà, sauf ?nouveau=1) ;
  *  - ?contact=<id> (devis depuis l'annuaire) : créé à partir de la fiche résidence / locataire ;
  *  - sinon : choix dans l'agenda (rendez-vous du jour d'abord) ou, pour un devis, dans l'annuaire.
  */
@@ -32,7 +32,7 @@ import type { ReportType, WorkOrder } from '@/types/models';
 const DAY = 86_400_000;
 const LABEL: Record<ReportType, string> = { attestation: "l'attestation", devis: 'le devis' };
 
-function useCreate(type: ReportType, woId: string | undefined, contactId: string | undefined) {
+function useCreate(type: ReportType, woId: string | undefined, contactId: string | undefined, force = false) {
   const { user } = useAuth();
   const { data: wo } = useWorkOrder(woId);
   const { data: existing } = useReports(woId ? { workOrderId: woId, type } : {});
@@ -47,7 +47,7 @@ function useCreate(type: ReportType, woId: string | undefined, contactId: string
     if (woId) {
       if (!wo || !existing) return;
       started.current = true;
-      if (existing.length) {
+      if (existing.length && !force) {
         router.replace(`/document/${existing[0].id}`);
         return;
       }
@@ -84,11 +84,11 @@ function useCreate(type: ReportType, woId: string | undefined, contactId: string
 }
 
 export default function NouveauDocument() {
-  const params = useLocalSearchParams<{ wo?: string; contact?: string; type?: string }>();
+  const params = useLocalSearchParams<{ wo?: string; contact?: string; type?: string; nouveau?: string }>();
   const type: ReportType = params.type === 'devis' ? 'devis' : 'attestation';
   const { colors } = useDesign();
   const { user, role } = useAuth();
-  const error = useCreate(type, params.wo, params.contact);
+  const error = useCreate(type, params.wo, params.contact, params.nouveau === '1');
   const [q, setQ] = useState('');
   const [source, setSource] = useState<'agenda' | 'annuaire'>('agenda');
   const title = type === 'devis' ? 'Nouveau devis' : 'Nouvelle attestation';

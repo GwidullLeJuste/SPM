@@ -25,7 +25,10 @@ import { Sheet } from '@/components/ui/sheet';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useBpus, useReport, useReportVersions, useUsers } from '@/hooks/use-collection';
+import { useAllWorkOrders, useBpus, useReport, useReports, useReportVersions, useUsers, useWorkOrder } from '@/hooks/use-collection';
+import { DocumentsLies } from '@/components/documents-lies';
+import { ListGroup, ListRow } from '@/components/ui/list-row';
+import { bonDuDocument, documentsAssocies } from '@/lib/liens';
 import { useDesign } from '@/hooks/use-design';
 import {
   PHOTO_KINDS,
@@ -161,6 +164,12 @@ function Editor({ report }: { report: Report }) {
   const { data: bpus } = useBpus();
   const { data: users } = useUsers(role !== 'ouvrier');
   const { data: versions } = useReportVersions(report.id, showVersions);
+  // Bon et autres documents associés (par le bon, sinon par le n° de bon)
+  const { data: bonDirect } = useWorkOrder(report.workOrderId);
+  const { data: tousBons } = useAllWorkOrders(!report.workOrderId && !!report.numeroBon?.trim());
+  const { data: tousDocs } = useReports();
+  const bon = bonDirect ?? (tousBons ? bonDuDocument(report, tousBons) : null);
+  const associes = useMemo(() => (tousDocs ? documentsAssocies(report, bon, tousDocs) : []), [tousDocs, report, bon]);
 
   const [f, setF] = useState<Form>(() => {
     const init = formFrom(report);
@@ -461,6 +470,24 @@ function Editor({ report }: { report: Report }) {
           <Text style={[styles.meta, { color: colors.text }]}>Intervenant : {f.intervenant.nom}</Text>
         ) : null}
       </Card>
+      {bon || associes.length ? (
+        <Card testID="associes">
+          <SectionTitle title="Associés" count={(bon ? 1 : 0) + associes.length} />
+          {bon ? (
+            <ListGroup>
+              <ListRow
+                icon={Icons.documents}
+                title={bon.urgence ? 'Urgence' : /^bt\b/i.test(bon.numeroBon.trim()) ? bon.numeroBon.trim() : `BT ${bon.numeroBon.trim()}`}
+                subtitle={['Bon de travaux', bon.bailleur, bon.objet].filter(Boolean).join(' · ')}
+                chevron
+                onPress={() => router.push({ pathname: '/bon/[id]', params: { id: bon.id } })}
+                testID="associe-bon"
+              />
+            </ListGroup>
+          ) : null}
+          <DocumentsLies reports={associes} />
+        </Card>
+      ) : null}
 
       {devis ? null : (
       <Card>

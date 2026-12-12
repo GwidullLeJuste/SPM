@@ -24,7 +24,9 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet } from '@/components/ui/sheet';
 import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useContacts, useOpenWorkOrders, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
+import { useContacts, useOpenWorkOrders, useReports, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
+import { DocumentsLies } from '@/components/documents-lies';
+import { documentsDuBon } from '@/lib/liens';
 import { useDesign } from '@/hooks/use-design';
 import { useIsDesktop } from '@/hooks/use-layout-format';
 import {
@@ -163,6 +165,7 @@ export default function AgendaScreen() {
   const [day, setDay] = useState(todayIso());
   const [filtre, setFiltre] = useState<string | null>(null);
   const [details, setDetails] = useState<WorkOrder | null>(null);
+  const { data: allReports } = useReports();
   const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
@@ -584,6 +587,15 @@ export default function AgendaScreen() {
                 />
               ) : null}
             </ListGroup>
+            {(() => {
+              const docs = documentsDuBon(details, allReports ?? []);
+              return docs.length ? (
+                <View style={{ gap: Spacing.one }} testID="agenda-docs-lies">
+                  <Text style={[styles.info, { color: colors.textSecondary }]}>Attestations et devis associés</Text>
+                  <DocumentsLies reports={docs} onOpen={() => setDetails(null)} />
+                </View>
+              ) : null;
+            })()}
             {details.dateEcheance ? (
               <Text style={[styles.info, { color: colors.textSecondary }]}>
                 Échéance : {formatDateLongFr(details.dateEcheance)}
@@ -608,6 +620,18 @@ export default function AgendaScreen() {
                 router.push({ pathname: '/document/nouveau', params: { wo: woId } });
               }}
               testID="faire-attestation"
+            />
+            <Button
+              title="Fiche du bon"
+              icon={Icons.documents}
+              variant="secondary"
+              fullWidth
+              onPress={() => {
+                const woId = details.id;
+                setDetails(null);
+                router.push({ pathname: '/bon/[id]', params: { id: woId } });
+              }}
+              testID="ouvrir-fiche-bon"
             />
             <Button title="Déplacer le rendez-vous" icon={Icons.calendar} variant="secondary" fullWidth onPress={() => openPlanning(details)} />
             <Button title="Retirer du planning" variant="ghost" fullWidth onPress={() => removeRdv(details)} />
