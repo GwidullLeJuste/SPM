@@ -1,13 +1,13 @@
 /**
- * Devis → page HTML A4 (PDF) à la mise en page SPM :
- * titre = nom du fichier, cadre entreprise / bailleur, localisation, constat,
- * détail des prestations par poste (codes BPU), récapitulatif, puis photos légendées.
+ * Devis → page HTML A4 (PDF) au style SPM des attestations : bandeau bleu, colonne
+ * d'infos (bailleur, localisation, occupant), objet et constat, détail des prestations
+ * par poste (codes BPU), récapitulatif, RIB, puis photos légendées.
  */
 import { ENTREPRISE_DEFAUT, type Entreprise } from '@/constants/entreprise';
 import type { Report, ReportLine } from '@/types/models';
 
 import type { PdfPhoto } from './attestation-pdf';
-import { ENTREPRISE_CSS, entrepriseBloc, mentionsBloc, ribBloc } from './entreprise-html';
+import { bandeau, champ, ENTREPRISE_CSS, mentionsBloc, ribBloc, STYLE_SPM } from './entreprise-html';
 import { formatAdresse, formatEuro, formatPhoneFr, lineTotalHT } from './format';
 
 /** jj/mm/aaaa */
@@ -49,6 +49,7 @@ export function devisGroupes(r: Pick<Report, 'postes' | 'lignes'>): { titre: str
 
 const lignesTotal = (ls: ReportLine[]) => ls.reduce((t, l) => t + lineTotalHT(l), 0);
 
+/** Devis : même style que les attestations (bandeau bleu, colonne d'infos), puis prestations, récapitulatif, RIB et photos. */
 export function devisHtml(r: Report, opts: { photos?: PdfPhoto[]; etabliPar?: string; entreprise?: Entreprise } = {}): string {
   const ent = opts.entreprise ?? ENTREPRISE_DEFAUT;
   const title = devisFileName(r);
@@ -57,8 +58,19 @@ export function devisHtml(r: Report, opts: { photos?: PdfPhoto[]; etabliPar?: st
   const groupes = devisGroupes(r);
   const totalHT = lignesTotal(r.lignes);
   const photos = opts.photos ?? [];
+  const tel = (t?: string | null) => (t ? formatPhoneFr(t) : '');
 
-  const locRow = (label: string, value: string) => (value.trim() ? `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>` : '');
+  const colonne = [
+    champ('Bailleur', r.bailleur),
+    champ(gest?.role === 'Émetteur' ? 'Émetteur' : 'Gestionnaire', [gest?.nom, tel(gest?.telephone)].filter(Boolean).join(' · ')),
+    champ('N° de bon', r.numeroBon),
+    champ('Résidence', r.residence),
+    champ('Adresse', formatAdresse(r.adresse)),
+    champ('Bâtiment / Escalier / Étage', r.batiment),
+    champ('Logement', r.logement),
+    champ('Occupant', [loc?.nom, tel(loc?.telephone)].filter(Boolean).join(' · ')),
+  ].join('');
+
   const constat = (r.constat ?? '')
     .split('\n')
     .map((l) => l.trim())
@@ -74,7 +86,7 @@ export function devisHtml(r: Report, opts: { photos?: PdfPhoto[]; etabliPar?: st
       const lines = g.lignes
         .map(
           (l) =>
-            `<tr><td></td><td>${esc(l.code ?? '')}</td><td>${esc(l.designation)}</td><td class="n">${esc(l.quantite)}${l.unite && !/^(u|unite|unité|forfait|ens)$/i.test(l.unite) ? ` ${esc(l.unite)}` : ''}</td><td class="n">${esc(formatEuro(l.prixUnitaireHT))}</td><td class="n">${esc(formatEuro(lineTotalHT(l)))}</td></tr>`,
+            `<tr><td></td><td class="code">${esc(l.code ?? '')}</td><td>${esc(l.designation)}</td><td class="n">${esc(l.quantite)}${l.unite && !/^(u|unite|unité|forfait|ens)$/i.test(l.unite) ? ` ${esc(l.unite)}` : ''}</td><td class="n">${esc(formatEuro(l.prixUnitaireHT))}</td><td class="n">${esc(formatEuro(lineTotalHT(l)))}</td></tr>`,
         )
         .join('');
       return head + lines;
@@ -82,55 +94,44 @@ export function devisHtml(r: Report, opts: { photos?: PdfPhoto[]; etabliPar?: st
     .join('');
 
   const photosHtml = photos.length
-    ? `<div class="photos">${photos
-        .map((p) => `<figure><figcaption>Photo – ${esc(p.legende || 'état actuel')}</figcaption><img src="${esc(p.src)}" alt=""></figure>`)
-        .join('')}</div>`
+    ? `<div class="pagephotos"><h2>Photos</h2><div class="photos">${photos
+        .map((p) => `<figure><img src="${esc(p.src)}" alt=""><figcaption>${esc(p.legende || 'État actuel')}</figcaption></figure>`)
+        .join('')}</div></div>`
     : '';
 
+  const sousTitre = [r.numeroDevis ? `N° ${r.numeroDevis}` : '', `${ent.ville || 'Nice'}, le ${dateFr(r.dateIntervention)}`, opts.etabliPar ? `Établi par : ${opts.etabliPar}` : '']
+    .filter(Boolean)
+    .join(' · ');
+
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-@page { size: A4; margin: 15mm 14mm; }
-* { box-sizing: border-box; }
-body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #000; font-size: 9.5pt; line-height: 1.35; margin: 0; }
-h1 { text-align: center; font-size: 14pt; margin: 4px 0 16px; }
-h2 { font-size: 12pt; margin: 14px 0 8px 6px; break-after: avoid; }
-table { width: 100%; border-collapse: collapse; }
-td, th { border: 1px solid #777; padding: 4px 6px; vertical-align: top; text-align: left; }
-.entete td { width: 50%; padding: 5px 7px; }
-.loc th { width: 27%; background: #eee; }
-.presta th { background: #ddd; }
-.presta td:nth-child(1) { width: 5%; } .presta td:nth-child(2) { width: 9%; }
-.presta td:nth-child(4), .presta td:nth-child(5), .presta td:nth-child(6) { width: 10%; }
-.n { text-align: right !important; white-space: nowrap; }
-.constat { margin: 0 6px; }
-.recap { width: 39%; margin-left: auto; margin-top: 10px; }
-.recap td { font-size: 11pt; font-weight: 700; border: 1.5px solid #000; }
-.recap td.fin { font-weight: 400; font-size: 10pt; }
-.photos { break-before: page; display: flex; flex-wrap: wrap; gap: 12px 30px; padding: 0 4px; }
-figure { margin: 0; width: 46%; break-inside: avoid; }
-figcaption { font-weight: 700; font-size: 9pt; margin-bottom: 6px; }
+@page { size: A4; margin: 12mm 12mm; }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.42; margin: 0; }
+${STYLE_SPM}
 ${ENTREPRISE_CSS}
-.entete .droite p { margin: 0 0 3px; }
-figure img { display: block; width: 80%; height: 330px; object-fit: cover; margin: 0 auto; }
+.sec { margin-top: 14px; }
+.presta td:nth-child(1) { width: 5%; } .presta td:nth-child(2) { width: 10%; }
+.presta td:nth-child(4), .presta td:nth-child(5), .presta td:nth-child(6) { width: 11%; }
+.presta tr.poste td { background: #f3f4f6; }
+.recap { width: 42%; margin: 10px 0 0 auto; border-collapse: collapse; }
+.recap td { padding: 5px 8px; border: 1px solid #d1d5db; }
+.recap tr.ttc td { background: #1f3a8a; color: #fff; font-weight: 800; font-size: 11.5pt; border-color: #1f3a8a; }
+.recap tr.ht td { font-weight: 700; }
+.pagephotos { break-before: page; }
+.pagephotos .photos figure { width: calc(50% - 3px); }
+.pagephotos .photos img { height: 230px; }
 </style></head><body>
-<h1>${esc(title)}</h1>
-<table class="entete"><tr>
-<td>${entrepriseBloc(ent)}</td>
-<td class="droite">${r.numeroDevis ? `<p><b>Devis N° :</b> ${esc(r.numeroDevis)}</p>` : ''}<p><b>${esc(ent.ville || 'Nice')} le,</b> ${esc(dateFr(r.dateIntervention))}</p>${opts.etabliPar ? `<p>Établi par : ${esc(opts.etabliPar)}</p>` : ''}<br><b>${esc((r.bailleur || '').toUpperCase())}</b>${gest?.nom ? `<br>${esc(gest.role === 'Émetteur' ? 'Émetteur' : 'Gestionnaire')} : ${esc(gest.nom)}${gest.telephone ? ` – ${esc(formatPhoneFr(gest.telephone))}` : ''}` : ''}${r.numeroBon ? `<br>Bon de travaux n° : ${esc(r.numeroBon)}` : ''}</td>
-</tr></table>
-<h2>Localisation</h2>
-<table class="loc">
-${locRow('Résidence', r.residence)}
-${locRow('Adresse du logement', formatAdresse(r.adresse))}
-${locRow('Bâtiment / Escalier / Étage', r.batiment ?? '')}
-${locRow('Logement', r.logement ?? '')}
-${locRow('Occupant', [loc?.nom, loc?.telephone ? formatPhoneFr(loc.telephone) : ''].filter(Boolean).join(' – '))}
-${locRow('Objet', r.objet ?? '')}
-</table>
-${constat ? `<h2>Constat</h2><div class="constat">${constat}</div>` : ''}
-<h2>Détail des prestations</h2>
-<table class="presta"><thead><tr><th>N°</th><th>Code</th><th>Désignation</th><th class="n">Qté</th><th class="n">PU HT</th><th class="n">Total HT</th></tr></thead><tbody>${rows}</tbody></table>
-<h2>Récapitulatif</h2>
-<table class="recap"><tr><td>Total H.T.</td><td class="n">${esc(formatEuro(totalHT))}</td></tr><tr><td class="fin">TVA ${esc(r.tauxTVA)} %</td><td class="n fin">${esc(formatEuro(totalHT * r.tauxTVA / 100))}</td></tr><tr><td>Total T.T.C.</td><td class="n">${esc(formatEuro(totalHT * (1 + r.tauxTVA / 100)))}</td></tr></table>
+${bandeau(ent, 'DEVIS', sousTitre)}
+<div class="corps">
+<div class="gauche">${colonne}</div>
+<div class="droite">
+${r.objet?.trim() ? `<h2>Objet</h2><div>${esc(r.objet.trim()).replace(/\n/g, '<br>')}</div>` : ''}
+${constat ? `<h2>Constat</h2><div>${constat}</div>` : ''}
+</div>
+</div>
+<div class="sec"><h2>Détail des prestations</h2>
+<table class="grille presta"><thead><tr><th>N°</th><th>Code</th><th>Désignation</th><th class="n">Qté</th><th class="n">PU HT</th><th class="n">Total HT</th></tr></thead><tbody>${rows}</tbody></table>
+<table class="recap"><tr class="ht"><td>Total H.T.</td><td class="n">${esc(formatEuro(totalHT))}</td></tr><tr><td>TVA ${esc(r.tauxTVA)} %</td><td class="n">${esc(formatEuro(totalHT * r.tauxTVA / 100))}</td></tr><tr class="ttc"><td>Total T.T.C.</td><td class="n">${esc(formatEuro(totalHT * (1 + r.tauxTVA / 100)))}</td></tr></table>
+</div>
 ${ribBloc(ent)}
 ${mentionsBloc(ent)}
 ${photosHtml}

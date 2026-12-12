@@ -26,5 +26,6 @@ it('regroupe les lignes par poste et totalise', () => {
   expect(html).toContain('<b>Volet cuisine</b>');
   expect(html).toContain('Établi par : Marc Test');
   expect(html).toContain('• Treuil HS');
+  expect(html).toContain('class="bande"');
   expect(html).toMatch(/Total H.T.<\/td><td class="n">644,00/);
 });
