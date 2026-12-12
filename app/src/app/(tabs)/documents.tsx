@@ -4,7 +4,7 @@
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -13,10 +13,18 @@ import { ListGroup, ListRow } from '@/components/ui/list-row';
 import { Screen } from '@/components/ui/screen';
 import { SearchField } from '@/components/ui/search-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { useReports } from '@/hooks/use-collection';
+import { useAuth } from '@/hooks/use-auth';
+import { useExpenses, useReports } from '@/hooks/use-collection';
 import { useDesign } from '@/hooks/use-design';
 import { normalizeSearch } from '@/lib/annuaire';
+import { CATEGORIE_LABELS, dettesParOuvrier, montantDu, statutFacture } from '@/lib/factures';
+import { todayIso } from '@/lib/dates';
+import { showToast } from '@/lib/toast';
+import { updateExpense } from '@/services/expenses';
 import { formatDateShortFr, formatEuro } from '@/lib/format';
+import { isEditorRole } from '@/lib/permissions';
+import { Card } from '@/components/ui/card';
+import { SectionTitle } from '@/components/ui/section-title';
 import type { Report, ReportType } from '@/types/models';
 
 type Onglet = ReportType | 'facture';
@@ -51,7 +59,7 @@ export default function Documents() {
           testID="onglet-documents"
         />
         {onglet === 'facture' ? (
-          <EmptyState icon={Icons.camera} title="Factures" message="Scanner une facture fournisseur ou d'essence : prochaine étape." />
+          <Factures q={q} setQ={setQ} />
         ) : (
           <>
             <Button
@@ -99,3 +107,102 @@ export default function Documents() {
   );
 }
 
+
+function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
+  const { colors } = useDesign();
+  const { user, role } = useAuth();
+  const gestion = isEditorRole(role);
+  const [qui, setQui] = useState<string | null>(null);
+  // L'ouvrier ne voit que les siennes ; patron et secrétaires voient tout
+  const { data: all } = useExpenses(gestion ? null : user?.uid, !!user);
+  const dettes = useMemo(() => dettesParOuvrier(all ?? []), [all]);
+  const list = useMemo(() => {
+    const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
+    return (all ?? []).filter((e) => {
+      if (qui && (e.authorId !== qui || !montantDu(e))) return false;
+      if (!words.length) return true;
+      const t = normalizeSearch(e.fournisseur, e.authorName, CATEGORIE_LABELS[e.categorie], e.numeroBon, e.notes);
+      return words.every((w) => t.includes(w));
+    });
+  }, [all, q, qui]);
+  const moi = dettes.find((d) => d.authorId === user?.uid);
+
+  return (
+    <>
+      <Button title="Ajouter une facture" icon={Icons.camera} onPress={() => router.push('/facture/nouvelle')} testID="ajouter-facture" />
+      {gestion ? (
+        dettes.length ? (
+          <Card testID="a-rembourser">
+            <SectionTitle title="À rembourser aux ouvriers" />
+            <ListGroup>
+              {dettes.map((d, i) => (
+                <ListRow
+                  key={d.authorId}
+                  icon={Icons.person}
+                  title={`${d.nom} · ${formatEuro(d.total)}`}
+                  subtitle={`${d.nombre} facture${d.nombre > 1 ? 's' : ''} payée${d.nombre > 1 ? 's' : ''} de sa poche${qui === d.authorId ? ' · affichées' : ''}`}
+                  chevron
+                  separator={i < dettes.length - 1}
+                  onPress={() => setQui(qui === d.authorId ? null : d.authorId)}
+                  testID={`dette-${d.authorId}`}
+                />
+              ))}
+            </ListGroup>
+            {qui && dettes.some((d) => d.authorId === qui) ? (
+              <Button
+                title={`Tout marquer remboursé (${formatEuro(dettes.find((d) => d.authorId === qui)!.total)})`}
+                icon={Icons.check}
+                onPress={async () => {
+                  const aPayer = (all ?? []).filter((e) => e.authorId === qui && montantDu(e));
+                  try {
+                    await Promise.all(aPayer.map((e) => updateExpense(e.id, { status: 'rembourse', rembourseLe: todayIso(), rembourseParId: user?.uid })));
+                    showToast('Remboursement enregistré');
+                    setQui(null);
+                  } catch {
+                    showToast("Le remboursement n'a pas pu être enregistré.");
+                  }
+                }}
+                testID="tout-rembourser"
+              />
+            ) : (
+              <Text style={{ color: colors.textSecondary }}>Touchez un ouvrier pour voir ses factures et tout marquer remboursé.</Text>
+            )}
+          </Card>
+        ) : null
+      ) : moi ? (
+        <Card testID="on-me-doit">
+          <SectionTitle title={`On vous doit ${formatEuro(moi.total)}`} />
+        </Card>
+      ) : null}
+      <SearchField value={q} onChangeText={setQ} placeholder="Fournisseur, ouvrier, type…" onClear={() => setQ('')} />
+      {!all ? <ActivityIndicator /> : null}
+      {all && !list.length ? <EmptyState icon={Icons.documents} title="Aucune facture" message="Scannez ou importez une facture fournisseur ou d'essence." /> : null}
+      {list.length ? (
+        <ListGroup>
+          {list.map((e, i) => {
+            const du = montantDu(e);
+            return (
+              <ListRow
+                key={e.id}
+                icon={e.categorie === 'carburant' ? Icons.navigate : Icons.documents}
+                title={`${e.fournisseur} · ${formatEuro(e.montantTTC)}`}
+                subtitle={[
+                  formatDateShortFr(e.date),
+                  CATEGORIE_LABELS[e.categorie],
+                  gestion ? e.authorName : '',
+                  du ? `À rembourser ${formatEuro(du)}` : statutFacture(e),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                chevron
+                separator={i < list.length - 1}
+                onPress={() => router.push(`/facture/${e.id}`)}
+                testID={`facture-${e.id}`}
+              />
+            );
+          })}
+        </ListGroup>
+      ) : null}
+    </>
+  );
+}

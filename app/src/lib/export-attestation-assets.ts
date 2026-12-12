@@ -8,7 +8,7 @@ import type { Report } from '@/types/models';
 import type { PdfPhoto } from './attestation-pdf';
 
 /** Image distante → data URI (le PDF est créé hors ligne). */
-async function asDataUri(url: string): Promise<string> {
+export async function asDataUri(url: string): Promise<string> {
   const blob = await (await fetch(url)).blob();
   return new Promise((ok, ko) => {
     const reader = new FileReader();

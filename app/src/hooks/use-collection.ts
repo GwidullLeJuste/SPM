@@ -5,10 +5,11 @@ import { type DependencyList, useEffect, useState } from 'react';
 
 import { subscribeBpus } from '@/services/bpu';
 import { subscribeContacts } from '@/services/contacts';
+import { subscribeExpense, subscribeExpenses } from '@/services/expenses';
 import { subscribeReport, subscribeReports, subscribeReportVersions } from '@/services/reports';
 import { subscribeUsers } from '@/services/users';
 import { subscribeOpenWorkOrders, subscribeWorkOrder, subscribeWorkOrdersForRange } from '@/services/workOrders';
-import type { AppUser, Bpu, Contact, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
+import type { AppUser, Bpu, Contact, Expense, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
 
 /**
  * Fonction d'abonnement : reçoit les callbacks données / erreur et retourne la
@@ -106,4 +107,13 @@ export function useContacts(): SubscriptionState<Contact[]> {
 /** BPU des bailleurs (codes et prix). */
 export function useBpus(): SubscriptionState<Bpu[]> {
   return useSubscription<Bpu[]>((ok, ko) => subscribeBpus(ok, ko), []);
+}
+
+/** Factures et tickets ; `authorId` : seulement les siennes (ouvrier). `enabled` faux => pas d'abonnement. */
+export function useExpenses(authorId: string | null | undefined, enabled = true): SubscriptionState<Expense[]> {
+  return useSubscription<Expense[]>((ok, ko) => (enabled ? subscribeExpenses({ authorId }, ok, ko) : null), [authorId, enabled]);
+}
+
+export function useExpense(id: string | null | undefined): SubscriptionState<Expense | null> {
+  return useSubscription<Expense | null>((ok, ko) => (id ? subscribeExpense(id, ok, ko) : null), [id]);
 }

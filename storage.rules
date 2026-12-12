@@ -70,6 +70,12 @@ service firebase.storage {
       allow delete: if hasRole() && request.auth.uid == uid;
     }
 
+    // Cachet de l'entreprise (PDF des attestations et devis) : déposé par le patron
+    match /parametres/{fileName} {
+      allow read: if hasRole();
+      allow write: if role() == 'admin' && isValidFile();
+    }
+
     // Tout le reste est refusé
     match /{allPaths=**} {
       allow read, write: if false;

@@ -219,16 +219,15 @@ service cloud.firestore {
       // (les requêtes côté ouvrier doivent filtrer sur authorId == uid)
       allow read: if isAdmin() || isSecretaire() || (isOuvrier() && isOwner());
 
-      // Création : ouvrier (ou admin pour ses propres frais)
-      allow create: if isStaff() && validNewExpense();
+      // Création : tout le monde, pour soi (factures fournisseur, essence, avances)
+      allow create: if hasRole() && validNewExpense();
 
       // Mise à jour :
       //  - admin : tout sauf champs Drive
-      //  - secrétaire (compta) : statut, remboursement, notes
+      //  - secrétaire : tout sauf champs Drive
       //  - auteur : tant que la note est « à traiter », sans toucher statut / remboursement / Drive
       allow update: if (isAdmin() && doesNotChange(serverFields()))
-                    || (isSecretaire()
-                        && onlyChanges(['status', 'rembourseLe', 'rembourseParId', 'notes', 'updatedAt']))
+                    || (isSecretaire() && doesNotChange(serverFields()))
                     || (isOuvrier() && isOwner()
                         && resource.data.status == 'a_traiter'
                         && doesNotChange(lockedForAuthor())
@@ -238,7 +237,7 @@ service cloud.firestore {
                         && request.resource.data.paymentMethod in ['carte_societe', 'avance_ouvrier']);
 
       // Suppression : admin, ou l'auteur tant que la note est « à traiter »
-      allow delete: if isAdmin()
+      allow delete: if isAdmin() || isSecretaire()
                     || (hasRole() && isOwner() && resource.data.status == 'a_traiter');
     }
 

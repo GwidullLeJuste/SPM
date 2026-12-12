@@ -48,6 +48,10 @@
         {
           "faceIDPermission": "Face ID permet de vous connecter à SPM Bons sans retaper votre mot de passe."
         }
+      ],
+      [
+        "react-native-document-scanner-plugin",
+        { "cameraPermission": "L'appareil photo sert à scanner les factures et les tickets." }
       ]
     ],
     "experiments": {

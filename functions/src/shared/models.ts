@@ -424,6 +424,8 @@ export interface Expense {
   montantTVA?: number;
   tauxTVA?: number;
   paymentMethod: PaymentMethod;
+  /** Avance de l'ouvrier : somme qu'on lui doit (par défaut le montant TTC) */
+  montantDu?: number;
   /** Bon de travaux concerné (optionnel) */
   workOrderId?: string | null;
   numeroBon?: string;

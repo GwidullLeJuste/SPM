@@ -177,7 +177,7 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="documents"
             options={{
-              title: 'Attestations & Devis',
+              title: 'Documents',
               tabBarLabel: 'Docs',
               tabBarAccessibilityLabel: 'Attestations et devis',
             }}
