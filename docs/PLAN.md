@@ -23,6 +23,7 @@ Contrat de données : `app/src/types/models.ts` (copie : `functions/src/shared/m
 - **Accueil** : bons en retard, regroupés par ville (secteur d'intervention), puis bons du jour / à planifier ; bouton « Nouveau bon » (import PDF / photo / appareil photo)
 - **Calendrier** : RDV par jour/semaine, filtre par ouvrier ; bouton « Ajouter à mon agenda »
 - **Attestations & Devis** : liste, création pré-remplie depuis un bon ou depuis un PDF/photo, génération PDF
+- **Annuaire** : recherche unique (bon de travaux, locataire, résidence, gestionnaire, devis, code d'accès, téléphone) ; fiches avec Waze, Appeler/SMS, codes à copier, documents (BT et devis, jamais d'attestation). Alimenté automatiquement à chaque nouveau bon et devis finalisé ; import de l'« Annuaire SPM » existant
 - **Admin** (admin seulement) : utilisateurs, invitations, rôles
 - Fiches : détail d'un bon, création d'un bon, détail / édition d'un document
 
@@ -42,6 +43,8 @@ Vague 2 (après la vague 1)
 - T9 Calendrier + synchronisation agenda du téléphone
 - T10 Attestations & Devis + génération PDF
 - T11 Écran Admin
+- T13 Écran Annuaire + fiche contact
+- T14 Fonction annuaire (alimentation automatique) + script d'import de l'Annuaire SPM existant
 - T12 Documentation (installation, guide secrétaires, guide ouvriers)
 
 Vague 3 : revue de code et intégration (chef de projet).

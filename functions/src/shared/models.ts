@@ -10,6 +10,7 @@
  *   workOrders/{id}        -> WorkOrder         (bons de travaux)
  *   reports/{id}           -> Report            (attestations / comptes rendus & devis)
  *   bailleurs/{id}         -> Bailleur          (liste des bailleurs sociaux)
+ *   contacts/{id}          -> Contact           (annuaire : locataires, résidences, gestionnaires…)
  *
  * Firebase Storage :
  *   sources/{workOrderId}/{fileName}     fichier d'origine du bon (PDF / photo)
@@ -207,4 +208,55 @@ export interface UpdateUserRequest {
   displayName?: string;
   phone?: string;
   color?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* ANNUAIRE (repris de l'« Annuaire SPM » existant)                     */
+/* Collection Firestore : contacts/{id} -> Contact                      */
+/* Storage : annuaire/{contactId}/{fileName}.pdf                        */
+/* ------------------------------------------------------------------ */
+
+export type ContactCategory = 'Locataires' | 'Résidences' | 'Gestionnaires' | 'Fournisseurs' | 'BPU';
+
+export interface ContactPhone {
+  label: string; // "Appeler", "Gardien", "Fixe"…
+  numero: string; // "06 12 34 56 78"
+}
+
+export interface AccessCode {
+  label: string; // "Bât A", "Portillon piéton"
+  code: string; // "9178"
+}
+
+/** Document rangé dans une fiche. Jamais d'attestation dans l'annuaire. */
+export interface ContactDoc {
+  type: 'BT' | 'Devis' | 'BPU' | 'Autre';
+  numero: string; // "BT 2026 124537"
+  date?: string; // ISO yyyy-mm-dd
+  objet?: string;
+  storagePath: string;
+  workOrderId?: string;
+  reportId?: string;
+}
+
+export interface Contact {
+  id: string;
+  cat: ContactCategory;
+  nom: string;
+  /** Identité de la fiche uniquement (agence, bât/étage/logt, gestionnaire, gardien…). Jamais d'historique d'interventions. */
+  sub: string;
+  adresse: string; // adresse complète "12 av X, 06400 Cannes"
+  ville: string;
+  bailleur?: string;
+  residence?: string; // nom de la résidence (pour un locataire)
+  residenceContactId?: string;
+  gestionnaireContactId?: string;
+  tels: ContactPhone[];
+  mail?: string;
+  codes: AccessCode[];
+  docs: ContactDoc[];
+  /** Champ normalisé (minuscules sans accents) pour la recherche : nom, sub, adresse, téléphones, codes, n° de docs */
+  searchText: string;
+  createdAt: number;
+  updatedAt: number;
 }
