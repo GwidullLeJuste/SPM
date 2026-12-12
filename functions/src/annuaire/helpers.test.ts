@@ -179,7 +179,8 @@ describe('findMatch', () => {
     expect(findMatch([a], { cat: 'Résidences', nom: 'Les Pins', ville: 'Ville-A', bailleur: 'BAILLEUR UN SA' })?.id).toBe('a');
   });
   it('ville inconnue : seulement si candidat unique', () => {
-    expect(findMatch([a], { cat: 'Résidences', nom: 'Les Pins' })).toBeNull(); // a a une ville, requête sans ville
+    expect(findMatch([a], { cat: 'Résidences', nom: 'Les Pins' })?.id).toBe('a');
+    expect(findMatch([a, b], { cat: 'Résidences', nom: 'Les Pins' })).toBeNull();
     const noVille = contact({ id: 'n', nom: 'Les Pins', ville: '' });
     expect(findMatch([noVille], { cat: 'Résidences', nom: 'Les Pins', ville: 'Ville-A' })?.id).toBe('n');
   });

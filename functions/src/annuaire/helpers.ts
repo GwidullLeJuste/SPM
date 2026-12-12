@@ -276,12 +276,10 @@ export function buildSearchText(c: SearchSource): string {
     const digits = d.numero.replace(/\D+/g, '');
     if (digits) parts.push(digits);
   }
-  const words = stripAccents(parts.filter(Boolean).join(' '))
+  return stripAccents(parts.filter(Boolean).join(' '))
     .replace(/[^a-z0-9@.+\-' ]+/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-  // Dédoublonne les mots en gardant l'ordre.
-  return Array.from(new Set(words)).join(' ');
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /* ------------------------------------------------------------------ */
