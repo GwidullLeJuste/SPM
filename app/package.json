@@ -55,7 +55,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "jest"
+    "test": "jest",
+    "demo": "EXPO_PUBLIC_DEMO=1 expo start",
+    "demo:web": "EXPO_PUBLIC_DEMO=1 expo export -p web"
   },
   "private": true
 }
