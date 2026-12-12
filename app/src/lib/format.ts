@@ -88,6 +88,12 @@ export function telLink(phone: string | null | undefined): string {
   return p.replace('+', '') ? `tel:${p}` : '';
 }
 
+/** Lien SMS (message) vers le numéro. */
+export function smsLink(phone: string | null | undefined): string {
+  const t = telLink(phone);
+  return t ? `sms:${t.slice(4)}` : '';
+}
+
 /** « 12 avenue des Fleurs, 06000 Nice » */
 export function formatAdresse(adresse: Partial<Adresse> | null | undefined): string {
   if (!adresse) return '';

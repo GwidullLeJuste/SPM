@@ -27,6 +27,8 @@ import { computeDateEcheance, isIsoDate } from '@/lib/dates';
 import { numeroUrgence } from '@/lib/bonLabels';
 import { formatDateLongFr, formatDateShortFr } from '@/lib/format';
 import { moveUploadToSource } from '@/services/uploads';
+import { useContacts } from '@/hooks/use-collection';
+import { syncAnnuaire } from '@/lib/annuaire-update';
 import { createWorkOrder, findByNumeroBon, updateWorkOrder } from '@/services/workOrders';
 import type { ExtractedFields, LieuType } from '@/types/models';
 
@@ -53,6 +55,7 @@ export default function SaisieBonScreen() {
   const params = useLocalSearchParams<{ date?: string; time?: string; urgence?: string }>();
   const urgence = params.urgence === '1';
   const { user, role } = useAuth();
+  const { data: contacts } = useContacts();
   const { colors } = useDesign();
   const { data: users } = useUsers(role !== 'ouvrier');
   const ouvriers = useMemo(
@@ -189,6 +192,11 @@ export default function SaisieBonScreen() {
           );
         }
       }
+      // Résidence absente de l'annuaire : fiche ajoutée (sans attendre)
+      void syncAnnuaire(
+        { residence: residence.trim(), bailleur: bailleur.trim(), adresse: { rue: rue.trim(), codePostal: codePostal.trim() || undefined, ville: ville.trim() }, lieuType: lieu, locataire: null, objet: objet.trim() },
+        contacts,
+      );
       if (router.canGoBack()) router.back();
       else router.replace('/calendrier');
     } catch (e) {

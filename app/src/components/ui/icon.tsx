@@ -38,6 +38,8 @@ export const Icons = {
   filter: { ios: 'line.3.horizontal.decrease', android: 'filter_list', web: 'filter_list' },
   more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
   phone: { ios: 'phone', android: 'call', web: 'call' },
+  message: { ios: 'message', android: 'sms', web: 'sms' },
+  navigate: { ios: 'arrow.triangle.turn.up.right.diamond', android: 'directions', web: 'directions' },
   location: { ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' },
   attach: { ios: 'paperclip', android: 'attach_file', web: 'attach_file' },
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },

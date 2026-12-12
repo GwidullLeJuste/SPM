@@ -19,6 +19,7 @@ import { Chip } from '@/components/ui/chip';
 import { Icon, Icons } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { ListGroup, ListRow } from '@/components/ui/list-row';
+import { Select } from '@/components/ui/select';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Screen } from '@/components/ui/screen';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -39,9 +40,12 @@ import {
   weekTitle,
 } from '@/lib/calendar';
 import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
-import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime, mapsLink, telLink } from '@/lib/format';
+import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime } from '@/lib/format';
+import { contactPhone, openItinerary } from '@/lib/contact-actions';
 import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
-import { findGestionnaire, needsGestionnaire } from '@/lib/gestionnaire';
+import { contactFromFiche, syncAnnuaire } from '@/lib/annuaire-update';
+import { gestionnaireSuggestions, residenceHasGestionnaire } from '@/lib/annuaireSync';
+import { findGestionnaire, findResidence, needsGestionnaire } from '@/lib/gestionnaire';
 import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
 import type { AppUser, ContactSurPlace, WorkOrder } from '@/types/models';
@@ -163,6 +167,8 @@ export default function AgendaScreen() {
   const [phoneCal, setPhoneCal] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
+  /** Gestionnaire choisi pour une résidence qui n'en a pas dans l'annuaire */
+  const [gestChoisi, setGestChoisi] = useState<string | null>(null);
   const [rdv, setRdvValue] = useState<RdvValue | null>(null);
   const [saving, setSaving] = useState(false);
   /** Bon dont on change l'assignation (sans toucher à l'heure) */
@@ -238,6 +244,7 @@ export default function AgendaScreen() {
   function openPlanning(wo: WorkOrder) {
     setDetails(null);
     setAPlanifierOpen(false);
+    setGestChoisi(null);
     setPlanning(wo);
     setRdvValue({
       dateText: formatDateShortFr(wo.rdv ? wo.rdv.start : day),
@@ -246,6 +253,20 @@ export default function AgendaScreen() {
       assignedTo: wo.assignedTo.length ? wo.assignedTo : isOuvrier && user ? [user.uid] : [],
     });
   }
+
+  /** Résidence du bon dans l'annuaire, et faut-il choisir son gestionnaire ? */
+  const planResidence = useMemo(() => (planning && contacts ? findResidence(planning, contacts) : null), [planning, contacts]);
+  const askGestionnaire = !!planning && !!contacts?.length && needsGestionnaire(planning) && !planning.contactSurPlace && !residenceHasGestionnaire(planResidence, contacts);
+  const gestOptions = useMemo(
+    () =>
+      askGestionnaire && planning && contacts
+        ? gestionnaireSuggestions(planning, contacts).map(({ contact, secteur }) => ({
+            value: contact.id,
+            label: secteur ? `${contact.nom} · ${secteur} résidence${secteur > 1 ? 's' : ''} à ${planning.adresse.ville}` : contact.nom,
+          }))
+        : [],
+    [askGestionnaire, planning, contacts],
+  );
 
   async function savePlanning() {
     if (!planning || !rdv) return;
@@ -256,9 +277,12 @@ export default function AgendaScreen() {
     }
     setSaving(true);
     try {
-      await setRdv(planning.id, slot, rdv.assignedTo, contactToSave(planning));
+      const choisi = gestChoisi ? contacts?.find((c) => c.id === gestChoisi) ?? null : null;
+      const fait = await syncAnnuaire(planning, contacts, choisi);
+      await setRdv(planning.id, slot, rdv.assignedTo, choisi ? contactFromFiche(choisi, planning.residence) : contactToSave(planning));
       setDay(toIsoDate(slot.start));
       setPlanning(null);
+      if (fait) notify('Annuaire mis à jour', fait);
     } catch (e) {
       notify('Erreur', e instanceof Error ? e.message : "Le rendez-vous n'a pas pu être enregistré.");
     } finally {
@@ -520,7 +544,7 @@ export default function AgendaScreen() {
                 icon={Icons.location}
                 title={details.residence || details.adresse.ville}
                 subtitle={formatAdresse(details.adresse)}
-                onPress={() => Linking.openURL(mapsLink(details.adresse, Platform.OS))}
+                onPress={() => openItinerary(details.adresse)}
                 accessibilityHint="Ouvre l'itinéraire"
               />
               {details.locataire ? (
@@ -528,7 +552,7 @@ export default function AgendaScreen() {
                   icon={Icons.phone}
                   title={details.locataire.nom}
                   subtitle={details.locataire.telephone ? formatPhoneFr(details.locataire.telephone) : 'Pas de téléphone'}
-                  onPress={details.locataire.telephone ? () => Linking.openURL(telLink(details.locataire!.telephone)) : undefined}
+                  onPress={details.locataire.telephone ? () => contactPhone(details.locataire!.telephone, details.locataire!.nom) : undefined}
                 />
               ) : (
                 <ListRow
@@ -546,7 +570,7 @@ export default function AgendaScreen() {
                       icon={Icons.phone}
                       title={g.nom}
                       subtitle={[`${g.role} de la résidence`, g.telephone ? formatPhoneFr(g.telephone) : 'Pas de téléphone'].join(' · ')}
-                      onPress={g.telephone ? () => Linking.openURL(telLink(g.telephone)) : undefined}
+                      onPress={g.telephone ? () => contactPhone(g.telephone, g.nom) : undefined}
                       testID="contact-gestionnaire"
                     />
                     {g.mail ? (
@@ -623,6 +647,23 @@ export default function AgendaScreen() {
               {planning.objet} · {planning.adresse.ville}
             </Text>
             <RdvPicker value={rdv} onChange={setRdvValue} ouvriers={isOuvrier ? [] : ouvriers} />
+            {askGestionnaire && gestOptions.length ? (
+              <Select
+                label="Gestionnaire de la résidence"
+                value={gestChoisi}
+                options={gestOptions}
+                onChange={setGestChoisi}
+                placeholder="Choisir dans l'annuaire"
+                hint={
+                  planResidence
+                    ? "Pas de gestionnaire dans la fiche de la résidence : votre choix y sera enregistré."
+                    : "Résidence absente de l'annuaire : elle sera ajoutée, avec ce gestionnaire."
+                }
+                testID="choisir-gestionnaire"
+              />
+            ) : !planResidence && planning.residence.trim() && contacts?.length ? (
+              <Text style={[styles.info, { color: colors.textSecondary }]}>Résidence absente de l'annuaire : elle sera ajoutée.</Text>
+            ) : null}
             <Label> </Label>
             <Button title="Enregistrer le rendez-vous" icon={Icons.check} fullWidth loading={saving} onPress={savePlanning} />
           </ScrollView>

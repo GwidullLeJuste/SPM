@@ -160,9 +160,9 @@ service cloud.firestore {
 
       // Mise à jour :
       //  - admin / ouvrier : tout
-      //  - secrétaire : uniquement les coordonnées (tels, mail, sub) et champs dérivés
+      //  - secrétaire : uniquement les coordonnées (tels, mail, sub), le gestionnaire lié et champs dérivés
       allow update: if isStaff()
-                    || (isSecretaire() && onlyChanges(['tels', 'mail', 'sub', 'updatedAt', 'searchText']));
+                    || (isSecretaire() && onlyChanges(['tels', 'mail', 'sub', 'gestionnaireContactId', 'updatedAt', 'searchText']));
 
       allow delete: if isAdmin();
     }

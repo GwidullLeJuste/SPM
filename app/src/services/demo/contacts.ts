@@ -6,9 +6,10 @@
 import type { Unsubscribe } from 'firebase/firestore';
 
 import { fromLegacy, type LegacyEntry, sortContacts } from '@/lib/annuaire';
+import type { ContactPatch, NewContact } from '@/lib/annuaireSync';
 import type { Contact } from '@/types/models';
 
-import { watch } from './store';
+import { mutate, newId, watch } from './store';
 import type { ErrorCallback } from './workOrders';
 
 export const CONTACTS = 'contacts';
@@ -24,16 +25,48 @@ function loadReal(): Promise<Contact[] | null> {
   return realPromise;
 }
 
+/**
+ * Fiches ajoutées ou modifiées dans la démo (id « auto-… » ou fiche de l'annuaire chargé) :
+ * gardées dans l'état de la démo, appliquées par-dessus l'annuaire chargé.
+ */
 export function subscribeContacts(cb: (contacts: Contact[]) => void, _onError?: ErrorCallback): Unsubscribe {
   let active = true;
   let stop: (() => void) | null = null;
   loadReal().then((real) => {
     if (!active) return;
-    if (real) cb(real);
-    else stop = watch((s) => sortContacts(Object.values(s.contacts)), cb);
+    if (real) {
+      const ids = new Set(real.map((c) => c.id));
+      stop = watch(
+        (s) => {
+          const edits = Object.values(s.contacts).filter((c) => c.id.startsWith('auto-') || ids.has(c.id));
+          const byId = new Map(real.map((c) => [c.id, c]));
+          edits.forEach((c) => byId.set(c.id, c));
+          return sortContacts([...byId.values()]);
+        },
+        cb,
+      );
+    } else stop = watch((s) => sortContacts(Object.values(s.contacts)), cb);
   });
   return () => {
     active = false;
     stop?.();
   };
+}
+
+export async function createContact(data: NewContact): Promise<string> {
+  const id = newId('auto');
+  const now = Date.now();
+  await mutate((s) => {
+    s.contacts[id] = { ...data, id, createdAt: now, updatedAt: now };
+  });
+  return id;
+}
+
+export async function updateContact(id: string, patch: ContactPatch): Promise<void> {
+  const real = await loadReal();
+  await mutate((s) => {
+    const base = s.contacts[id] ?? real?.find((c) => c.id === id);
+    if (!base) throw new Error('Fiche introuvable dans l’annuaire.');
+    s.contacts[id] = { ...base, ...patch, updatedAt: Date.now() };
+  });
 }

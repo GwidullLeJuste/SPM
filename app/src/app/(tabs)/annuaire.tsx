@@ -21,7 +21,8 @@ import { Radius, Spacing, Type } from '@/constants/theme';
 import { useContacts } from '@/hooks/use-collection';
 import { useDesign } from '@/hooks/use-design';
 import { CATEGORIES, filterContacts } from '@/lib/annuaire';
-import { formatDateShortFr, formatPhoneFr, mapsLink, telLink } from '@/lib/format';
+import { formatDateShortFr, formatPhoneFr } from '@/lib/format';
+import { contactPhone, openItinerary } from '@/lib/contact-actions';
 import { openStoredFile } from '@/lib/open-file';
 import type { Contact, ContactCategory } from '@/types/models';
 
@@ -55,8 +56,8 @@ export default function AnnuaireScreen() {
     setLimit(PAGE);
   };
 
-  const call = (numero: string) => Linking.openURL(telLink(numero)).catch(() => notifyWeb(numero));
-  const go = (adresse: string) => Linking.openURL(mapsLink(adresse, Platform.OS));
+  const call = (numero: string, nom?: string) => contactPhone(numero, nom);
+  const go = (adresse: string) => openItinerary(adresse);
 
   if (loading && !data) return <LoadingView />;
 
@@ -103,8 +104,8 @@ export default function AnnuaireScreen() {
                     icon={Icons.phone}
                     variant="tinted"
                     color={colors.success}
-                    accessibilityLabel={`Appeler ${c.nom}`}
-                    onPress={() => call(c.tels[0].numero)}
+                    accessibilityLabel={`Appeler ou écrire à ${c.nom}`}
+                    onPress={() => call(c.tels[0].numero, c.nom)}
                   />
                 ) : c.codes.length ? (
                   <Badge label={c.codes[0].code} tone="warning" />
@@ -145,7 +146,7 @@ export default function AnnuaireScreen() {
                 <ListRow icon={Icons.location} title={open.adresse} subtitle="Itinéraire" onPress={() => go(open.adresse)} />
               ) : null}
               {open.tels.map((t, i) => (
-                <ListRow key={i} icon={Icons.phone} iconTone="success" title={formatPhoneFr(t.numero) || t.numero} subtitle={t.label} onPress={() => call(t.numero)} />
+                <ListRow key={i} icon={Icons.phone} iconTone="success" title={formatPhoneFr(t.numero) || t.numero} subtitle={t.label} onPress={() => call(t.numero, open.nom)} />
               ))}
               {open.mail ? (
                 <ListRow icon={Icons.mail} title={open.mail} subtitle="Écrire" onPress={() => Linking.openURL(`mailto:${open.mail}`)} />

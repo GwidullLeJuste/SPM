@@ -64,9 +64,9 @@ export function gestionnaireNames(sub: string): { nom: string; role: ContactSurP
   return gest.at(-1) ?? found.at(-1) ?? null;
 }
 
-const nameKey = (s: string) => normalizeSearch(s).replace(/[^a-z ]+/g, ' ').split(' ').filter(Boolean).sort().join(' ');
+export const nameKey = (s: string) => normalizeSearch(s).replace(/[^a-z ]+/g, ' ').split(' ').filter(Boolean).sort().join(' ');
 
-const mobileFirst = (tels: Contact['tels']) =>
+export const mobileFirst = (tels: Contact['tels']) =>
   tels.find((t) => /portable|mobile/i.test(t.label) || /^0[67]/.test(t.numero.replace(/\s/g, '')))?.numero ?? tels[0]?.numero;
 
 /** Gestionnaire (ou émetteur) de la résidence du bon, avec téléphone et e-mail ; null si introuvable. */
