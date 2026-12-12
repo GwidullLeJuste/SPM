@@ -1,4 +1,4 @@
-import { use, type PropsWithChildren, type ReactElement } from 'react';
+import { use, type PropsWithChildren, type ReactElement, type Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -6,6 +6,7 @@ import {
   StyleSheet,
   View,
   type RefreshControlProps,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -31,6 +32,8 @@ export type ScreenProps = PropsWithChildren<{
   testID?: string;
   /** false : défilement bloqué (pendant une signature) */
   scrollEnabled?: boolean;
+  /** Référence du ScrollView (pour remonter en haut de page) */
+  scrollRef?: Ref<ScrollViewInstance>;
 }>;
 
 /**
@@ -48,6 +51,7 @@ export function Screen({
   contentStyle,
   testID,
   scrollEnabled = true,
+  scrollRef,
 }: ScreenProps) {
   const chrome = useChromeInsets();
   const desktop = useIsDesktop();
@@ -62,6 +66,7 @@ export function Screen({
 
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={inner}
       keyboardShouldPersistTaps="handled"
       scrollEnabled={scrollEnabled}

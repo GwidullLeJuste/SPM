@@ -5,9 +5,9 @@
  * Enregistrement automatique ; chaque modification garde la version précédente
  * (historique visible par le patron et les secrétaires).
  */
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 
 import { BpuPicker } from '@/components/bpu-picker';
 import { PhotoSection, type NewPhoto } from '@/components/photo-section';
@@ -154,6 +154,8 @@ function Editor({ report }: { report: Report }) {
   const { user, role } = useAuth();
   const uid = user?.uid ?? null;
   const editable = canEditReport(role, uid, report);
+  // Un document validé est verrouillé ; on le déverrouille à la main pour le modifier
+  const verrouille = report.status !== 'brouillon';
   const showVersions = canSeeVersions(role);
   const devis = report.type === 'devis';
   const { data: bpus } = useBpus();
@@ -172,7 +174,8 @@ function Editor({ report }: { report: Report }) {
   const [posteCible, setPosteCible] = useState<number | null>(null);
   const [prixText, setPrixText] = useState<Record<number, string>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [busy, setBusy] = useState<'pdf' | 'valider' | null>(null);
+  const [busy, setBusy] = useState<'pdf' | 'valider' | 'brouillon' | 'deverrouiller' | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const firstChange = useRef(true);
   const dirty = useRef(false);
   const latest = useRef(report);
@@ -180,7 +183,7 @@ function Editor({ report }: { report: Report }) {
   const [dateText, setDateText] = useState(isoToFr(report.dateIntervention));
 
   const set = (p: Partial<Form>) => {
-    if (!editable) return;
+    if (!editable || verrouille) return;
     dirty.current = true;
     setF((cur) => ({ ...cur, ...p }));
   };
@@ -264,8 +267,36 @@ function Editor({ report }: { report: Report }) {
         await updateWorkOrder(report.workOrderId, { status: f.etatIntervention === 'terminee' ? 'termine' : 'en_cours' }).catch(() => undefined);
       }
       showToast(devis ? 'Devis validé' : 'Attestation validée');
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
     } catch {
       showToast("L'attestation n'a pas pu être validée.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const enregistrerBrouillon = async () => {
+    setBusy('brouillon');
+    try {
+      await updateReport(report.id, patchFrom(f));
+      dirty.current = false;
+      setSaved('ok');
+      showToast('Brouillon enregistré');
+      if (router.canGoBack()) router.back();
+    } catch {
+      showToast("Le brouillon n'a pas pu être enregistré.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const deverrouiller = async () => {
+    setBusy('deverrouiller');
+    try {
+      await updateReport(report.id, { status: 'brouillon' });
+      showToast('Déverrouillé : validez à nouveau quand c’est fini');
+    } catch {
+      showToast("Impossible de déverrouiller.");
     } finally {
       setBusy(null);
     }
@@ -284,7 +315,7 @@ function Editor({ report }: { report: Report }) {
 
   const total = f.lignes.reduce((s, l) => s + lineTotalHT(l), 0);
   const options = signataireOptions(report);
-  const ro = !editable;
+  const ro = !editable || verrouille;
 
   const lineRow = (l: ReportLine, i: number) => (
     <View key={`ligne-${i}`} style={[styles.line, { borderColor: colors.separator }]} testID={`ligne-${i}`}>
@@ -335,8 +366,41 @@ function Editor({ report }: { report: Report }) {
   );
 
   return (
-    <Screen keyboardAvoiding scrollEnabled={!scrollLock} testID="attestation">
+    <Screen keyboardAvoiding scrollEnabled={!scrollLock} scrollRef={scrollRef} testID="attestation">
       <Stack.Screen options={{ title: devis ? 'Devis' : 'Attestation' }} />
+      {verrouille ? (
+        <Card testID="bloc-valide">
+          <View style={styles.headRow}>
+            <Icon name={Icons.check} color={colors.success} size={20} />
+            <Text style={[styles.valideTitre, { color: colors.success }]}>
+              {devis ? 'Devis terminé' : 'Attestation terminée'} — verrouillé
+            </Text>
+          </View>
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            Validé le {new Date(report.updatedAt).toLocaleDateString('fr-FR')}. Les champs sont bloqués ; déverrouillez pour modifier.
+          </Text>
+          <Button title="Exporter en PDF" icon={Icons.pdf} variant="secondary" loading={busy === 'pdf'} onPress={exporter} testID="exporter-pdf" />
+          {editable ? (
+            <Button
+              title="Déverrouiller pour modifier"
+              icon={Icons.lock}
+              variant="ghost"
+              loading={busy === 'deverrouiller'}
+              onPress={deverrouiller}
+              testID="deverrouiller"
+            />
+          ) : null}
+    {showVersions ? (
+            <Button
+              title={`Historique des versions${versions?.length ? ` (${versions.length})` : ''}`}
+              icon={Icons.documents}
+              variant="ghost"
+              onPress={() => setHistoryOpen(true)}
+              testID="historique"
+            />
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card>
         <View style={styles.headRow}>
@@ -344,7 +408,7 @@ function Editor({ report }: { report: Report }) {
             {report.locataire?.nom || report.residence || 'Attestation'}
           </Text>
           <Text style={[styles.saved, { color: saved === 'error' ? colors.danger : colors.textSecondary }]} testID="etat-enregistrement">
-            {ro ? 'Lecture seule' : saved === 'saving' ? 'Enregistrement…' : saved === 'error' ? 'Non enregistré' : 'Enregistré'}
+            {verrouille ? 'Verrouillé' : ro ? 'Lecture seule' : saved === 'saving' ? 'Enregistrement…' : saved === 'error' ? 'Non enregistré' : 'Enregistré'}
           </Text>
         </View>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
@@ -360,9 +424,6 @@ function Editor({ report }: { report: Report }) {
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
             Gestionnaire : {[report.gestionnaire.nom, report.gestionnaire.telephone ? formatPhoneFr(report.gestionnaire.telephone) : ''].filter(Boolean).join(' · ')}
           </Text>
-        ) : null}
-        {report.status !== 'brouillon' ? (
-          <Text style={[styles.meta, { color: colors.success }]}>{devis ? 'Devis validé' : 'Attestation validée'}</Text>
         ) : null}
         <TextField
           label={devis ? 'Date du devis' : "Date d'intervention"}
@@ -645,14 +706,14 @@ function Editor({ report }: { report: Report }) {
       </>
       )}
 
-      {manques.length ? (
+      {!verrouille && manques.length ? (
         <Text style={[styles.manques, { color: colors.warning }]} testID="manques">
           Il manque : {manques.join(', ')}.
         </Text>
       ) : null}
       {ro ? null : (
         <Button
-          title={report.status === 'brouillon' ? `Valider ${devis ? 'le devis' : "l'attestation"}` : 'Valider à nouveau'}
+          title={versions?.some((v) => v.motif === 'validation') ? 'Valider à nouveau' : `Valider ${devis ? 'le devis' : "l'attestation"}`}
           icon={Icons.check}
           disabled={!!manques.length}
           loading={busy === 'valider'}
@@ -660,7 +721,19 @@ function Editor({ report }: { report: Report }) {
           testID="valider-attestation"
         />
       )}
-      <Button title="Exporter en PDF" icon={Icons.pdf} variant="secondary" loading={busy === 'pdf'} onPress={exporter} testID="exporter-pdf" />
+      {ro ? null : (
+        <Button
+          title="Enregistrer le brouillon"
+          icon={Icons.documents}
+          variant="secondary"
+          loading={busy === 'brouillon'}
+          onPress={enregistrerBrouillon}
+          testID="enregistrer-brouillon"
+        />
+      )}
+      {verrouille ? null : (
+        <>
+          <Button title="Exporter en PDF" icon={Icons.pdf} variant="secondary" loading={busy === 'pdf'} onPress={exporter} testID="exporter-pdf" />
       {showVersions ? (
         <Button
           title={`Historique des versions${versions?.length ? ` (${versions.length})` : ''}`}
@@ -670,6 +743,8 @@ function Editor({ report }: { report: Report }) {
           testID="historique"
         />
       ) : null}
+        </>
+      )}
 
       <BpuPicker
         visible={bpuOpen}
@@ -740,6 +815,7 @@ const styles = StyleSheet.create({
   h1: { flex: 1, fontSize: Type.section, fontWeight: '700' },
   saved: { fontSize: Type.caption },
   meta: { fontSize: Type.small },
+  valideTitre: { fontSize: Type.body, fontWeight: '700', flex: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: Spacing.two },
   lineTitle: { fontSize: Type.body, fontWeight: '600' },
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },

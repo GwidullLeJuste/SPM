@@ -4,7 +4,7 @@
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -43,11 +43,13 @@ export default function Documents() {
 
   const list = useMemo(() => {
     const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
-    return (reports ?? []).filter((r) => {
-      if (!words.length) return true;
-      const t = normalizeSearch(r.numeroBon, r.residence, r.adresse?.ville, r.adresse?.rue, r.locataire?.nom, r.bailleur, r.intervenant?.nom);
-      return words.every((w) => t.includes(w));
-    });
+    return (reports ?? [])
+      .filter((r) => {
+        if (!words.length) return true;
+        const t = normalizeSearch(r.numeroBon, r.residence, r.adresse?.ville, r.adresse?.rue, r.locataire?.nom, r.bailleur, r.intervenant?.nom);
+        return words.every((w) => t.includes(w));
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [reports, q]);
 
   return (
@@ -84,30 +86,39 @@ export default function Documents() {
                 message={q ? 'Aucun résultat pour cette recherche.' : 'Créez-en une depuis un rendez-vous de l’agenda.'}
               />
             ) : null}
-            {list.length ? (
-              <ListGroup>
-                {list.map((r, i) => (
-                  <ListRow
-                    key={r.id}
-                    icon={r.type === 'devis' ? Icons.pdf : Icons.documents}
-                    title={r.locataire?.nom || r.residence || r.adresse?.rue || 'Sans nom'}
-                    subtitle={[
-                      formatDateShortFr(r.dateIntervention),
-                      r.numeroBon ? `BT ${r.numeroBon}` : '',
-                      r.residence && r.locataire?.nom ? r.residence : '',
-                      r.type === 'devis' && r.totalHT ? `${formatEuro(r.totalHT)} HT` : r.intervenant?.nom ?? '',
-                      STATUT[r.status],
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    chevron
-                    separator={i < list.length - 1}
-                    onPress={() => router.push(`/document/${r.id}`)}
-                    testID={`doc-${r.id}`}
-                  />
-                ))}
-              </ListGroup>
-            ) : null}
+            {[
+              { titre: 'Brouillons', items: list.filter((r) => r.status === 'brouillon'), id: 'brouillons' },
+              { titre: onglet === 'devis' ? 'Devis terminés' : 'Attestations terminées', items: list.filter((r) => r.status !== 'brouillon'), id: 'termines' },
+            ].map(({ titre, items, id }) =>
+              items.length ? (
+                <View key={id} testID={`groupe-${id}`} style={{ gap: 8 }}>
+                  <SectionTitle title={titre} count={items.length} tone={id === 'brouillons' ? 'warning' : 'success'} />
+                  <ListGroup>
+                    {items.map((r, i) => (
+                      <ListRow
+                        key={r.id}
+                        icon={r.type === 'devis' ? Icons.pdf : Icons.documents}
+                        iconTone={r.status === 'brouillon' ? 'warning' : 'success'}
+                        title={r.locataire?.nom || r.residence || r.adresse?.rue || 'Sans nom'}
+                        subtitle={[
+                          formatDateShortFr(r.dateIntervention),
+                          r.numeroBon ? libelleBon(r.numeroBon) : '',
+                          r.residence && r.locataire?.nom ? r.residence : '',
+                          r.type === 'devis' && r.totalHT ? `${formatEuro(r.totalHT)} HT` : r.intervenant?.nom ?? '',
+                          STATUT[r.status],
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        chevron
+                        separator={i < items.length - 1}
+                        onPress={() => router.push(`/document/${r.id}`)}
+                        testID={`doc-${r.id}`}
+                      />
+                    ))}
+                  </ListGroup>
+                </View>
+              ) : null,
+            )}
           </>
         )}
       </Screen>
