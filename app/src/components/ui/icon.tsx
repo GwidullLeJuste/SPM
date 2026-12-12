@@ -39,6 +39,10 @@ export const Icons = {
   more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
   phone: { ios: 'phone', android: 'call', web: 'call' },
   location: { ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' },
+  attach: { ios: 'paperclip', android: 'attach_file', web: 'attach_file' },
+  camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  pdf: { ios: 'doc.richtext', android: 'picture_as_pdf', web: 'picture_as_pdf' },
+  magic: { ios: 'text.viewfinder', android: 'document_scanner', web: 'document_scanner' },
 } as const satisfies Record<string, IconName>;
 
 export type IconProps = {

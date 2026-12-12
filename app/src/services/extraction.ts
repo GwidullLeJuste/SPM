@@ -1,12 +1,13 @@
 /**
- * Extraction automatique des champs d'un bon / devis (PDF ou photo)
- * via la Cloud Function extractDocument.
+ * Lecture automatique d'un bon (PDF ou photo) pour pré-remplir la saisie.
+ * 100 % sur l'appareil, sans IA : texte du PDF ou reconnaissance de caractères,
+ * puis règles de mise en page par bailleur (lib/bonParser). Le fichier est aussi
+ * envoyé dans uploads/{uid}/… pour être rattaché au bon à l'enregistrement.
  */
-import { httpsCallable } from 'firebase/functions';
+import { parseBon } from '@/lib/bonParser';
+import { readDocument } from '@/lib/bonReader/read';
+import type { ExtractedFields } from '@/types/models';
 
-import { type ExtractedFields, type ExtractRequest, FUNCTIONS } from '@/types/models';
-
-import { functions } from './firebase';
 import { guessContentType, safeFileName, uploadLocalFile } from './uploads';
 import { requireUid } from './workOrders';
 
@@ -15,6 +16,7 @@ export interface ExtractFileInput {
   mimeType?: string | null;
   fileName?: string | null;
   kind: 'bon' | 'devis';
+  onProgress?: (message: string) => void;
 }
 
 export interface ExtractFileResult {
@@ -23,45 +25,24 @@ export interface ExtractFileResult {
   uploadPath: string;
 }
 
-function extractionErrorMessage(e: unknown): string {
-  const code = ((e as { code?: string })?.code ?? '').replace(/^functions\//, '');
-  switch (code) {
-    case 'unauthenticated':
-      return 'Session expirée : veuillez vous reconnecter.';
-    case 'permission-denied':
-      return "Vous n'avez pas les droits pour importer un document.";
-    case 'invalid-argument':
-      return 'Format de fichier non pris en charge (PDF, JPEG, PNG ou HEIC).';
-    case 'deadline-exceeded':
-      return "La lecture du document a pris trop de temps. Réessayez ou saisissez le bon manuellement.";
-    case 'unavailable':
-      return 'Serveur injoignable : vérifiez la connexion internet et réessayez.';
-    case 'resource-exhausted':
-      return 'Trop de demandes de lecture : réessayez dans quelques minutes.';
-    default:
-      return "Le document n'a pas pu être lu automatiquement. Vous pouvez saisir les informations à la main.";
-  }
-}
-
 /**
- * Envoie le fichier dans uploads/{uid}/{timestamp}-{fileName}, puis demande
- * l'extraction des champs. Les erreurs sont levées avec un message français.
+ * Lit le document et l'envoie en parallèle. Si la lecture échoue, les champs sont vides
+ * (avec un avertissement) mais le fichier reste joint.
  */
-export async function extractFromFile({ localUri, mimeType, fileName, kind }: ExtractFileInput): Promise<ExtractFileResult> {
+export async function extractFromFile({ localUri, mimeType, fileName, onProgress }: ExtractFileInput): Promise<ExtractFileResult> {
   const uid = requireUid();
   const name = safeFileName(fileName || localUri.split('/').pop() || 'document');
   const type = mimeType || guessContentType(name);
   const uploadPath = `uploads/${uid}/${Date.now()}-${name}`;
 
-  await uploadLocalFile(localUri, uploadPath, type);
-
+  const upload = uploadLocalFile(localUri, uploadPath, type);
+  let fields: ExtractedFields;
   try {
-    const callable = httpsCallable<ExtractRequest, ExtractedFields>(functions, FUNCTIONS.extractDocument, {
-      timeout: 120_000,
-    });
-    const res = await callable({ storagePath: uploadPath, mimeType: type, kind });
-    return { fields: res.data ?? {}, uploadPath };
-  } catch (e) {
-    throw new Error(extractionErrorMessage(e), { cause: e });
+    const ocr = await readDocument({ uri: localUri, mimeType: type, name: fileName ?? name, onProgress });
+    fields = parseBon(ocr, fileName ?? name);
+  } catch {
+    fields = { confidence: 0, warnings: ["Le document n'a pas pu être lu automatiquement : complétez les champs à la main."] };
   }
+  await upload;
+  return { fields, uploadPath };
 }

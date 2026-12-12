@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 
+import { BonAttachment, type AttachedFile } from '@/components/bon-attachment';
 import { Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -23,8 +24,9 @@ import { useDesign } from '@/hooks/use-design';
 import { TIME_OPTIONS, parseDateFr } from '@/lib/calendar';
 import { computeDateEcheance, isIsoDate } from '@/lib/dates';
 import { formatDateLongFr, formatDateShortFr } from '@/lib/format';
-import { createWorkOrder, findByNumeroBon } from '@/services/workOrders';
-import type { LieuType } from '@/types/models';
+import { moveUploadToSource } from '@/services/uploads';
+import { createWorkOrder, findByNumeroBon, updateWorkOrder } from '@/services/workOrders';
+import type { ExtractedFields, LieuType } from '@/types/models';
 
 const BAILLEURS = [
   { nom: 'Erilia', delai: 15 },
@@ -75,12 +77,55 @@ export default function SaisieBonScreen() {
     duration: '60',
     assignedTo: role === 'ouvrier' && user ? [user.uid] : [],
   });
+  const [echeanceLue, setEcheanceLue] = useState<string | null>(null);
+  const [file, setFile] = useState<AttachedFile | null>(null);
+  const [summary, setSummary] = useState<{ filled: number; warnings: string[] } | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const emissionIso = parseDateFr(emission);
   const delaiJours = delai.trim() === '' ? null : Number(delai);
-  const echeance = emissionIso && delaiJours != null && delaiJours >= 0 ? computeDateEcheance(emissionIso, delaiJours) : null;
+  const echeance =
+    echeanceLue ?? (emissionIso && delaiJours != null && delaiJours >= 0 ? computeDateEcheance(emissionIso, delaiJours) : null);
+
+  /** Pré-remplit le formulaire avec les champs lus sur le bon. */
+  function applyFields(f: ExtractedFields, attached: AttachedFile) {
+    setFile(attached);
+    let filled = 0;
+    const put = (v: string | undefined | null, set: (s: string) => void) => {
+      if (v && v.trim()) {
+        set(v.trim());
+        filled++;
+      }
+    };
+    if (f.bailleur) {
+      const known = BAILLEURS.find((b) => b.nom === f.bailleur);
+      setAutreBailleur(!known);
+      setBailleur(f.bailleur);
+      filled++;
+    }
+    put(f.numeroBon, setNumero);
+    put(f.objet, setObjet);
+    put(f.residence, setResidence);
+    put(f.adresse?.rue, setRue);
+    put(f.adresse?.codePostal, setCodePostal);
+    put(f.adresse?.ville, setVille);
+    if (f.lieuType) setLieu(f.lieuType);
+    if (f.locataire) {
+      put(f.locataire.nom, setLocNom);
+      put(f.locataire.telephone, setLocTel);
+    }
+    if (f.dateEmission) put(formatDateShortFr(f.dateEmission), setEmission);
+    if (f.delaiJours != null) put(String(f.delaiJours), setDelai);
+    setEcheanceLue(f.dateEcheance ?? null);
+    if (f.dateEcheance) filled++;
+    setSummary({ filled, warnings: f.warnings ?? [] });
+  }
+
+  function removeFile() {
+    setFile(null);
+    setSummary(null);
+  }
 
   const errors = {
     bailleur: !bailleur.trim() ? 'Choisissez le bailleur' : null,
@@ -114,7 +159,7 @@ export default function SaisieBonScreen() {
         return;
       }
       const slot = avecRdv === 'oui' ? rdvSlot(rdv) : null;
-      await createWorkOrder({
+      const id = await createWorkOrder({
         numeroBon: numero.trim(),
         bailleur: bailleur.trim(),
         residence: residence.trim(),
@@ -129,6 +174,14 @@ export default function SaisieBonScreen() {
         assignedTo: slot ? rdv.assignedTo : [],
         rdv: slot,
       });
+      if (file) {
+        try {
+          const sourceFilePath = await moveUploadToSource(file.uploadPath, id, file.name, file.uri);
+          await updateWorkOrder(id, { sourceFilePath });
+        } catch {
+          notify('Bon enregistré', "Le bon est enregistré, mais le fichier n'a pas pu être joint.");
+        }
+      }
       if (router.canGoBack()) router.back();
       else router.replace('/calendrier');
     } catch (e) {
@@ -140,6 +193,7 @@ export default function SaisieBonScreen() {
 
   return (
     <Screen keyboardAvoiding testID="saisie-bon">
+      <BonAttachment file={file} onRead={applyFields} onRemove={removeFile} summary={summary} />
       <SectionTitle title="Bailleur" />
       <View style={styles.wrapRow}>
         {BAILLEURS.map((b) => (
@@ -172,7 +226,10 @@ export default function SaisieBonScreen() {
         <TextField
           label="Émis le"
           value={emission}
-          onChangeText={setEmission}
+          onChangeText={(t) => {
+            setEmission(t);
+            setEcheanceLue(null);
+          }}
           placeholder="jj/mm/aaaa"
           keyboardType="numbers-and-punctuation"
           error={show('emission')}
@@ -181,7 +238,10 @@ export default function SaisieBonScreen() {
         <TextField
           label="Délai (jours)"
           value={delai}
-          onChangeText={setDelai}
+          onChangeText={(t) => {
+            setDelai(t);
+            setEcheanceLue(null);
+          }}
           keyboardType="number-pad"
           error={show('delai')}
           containerStyle={styles.flex}

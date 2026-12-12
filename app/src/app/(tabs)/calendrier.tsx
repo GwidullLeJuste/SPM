@@ -38,6 +38,7 @@ import {
 } from '@/lib/calendar';
 import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime, mapsLink, telLink } from '@/lib/format';
+import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
 import type { AppUser, WorkOrder } from '@/types/models';
 
@@ -381,6 +382,15 @@ export default function AgendaScreen() {
               <Badge label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`} tone="primary" />
             ) : null}
             {isOverdue(details) ? <Badge label={`${daysLate(details)} j de retard`} tone="danger" /> : null}
+            {details.sourceFilePath ? (
+              <Button
+                title="Voir le bon (PDF)"
+                icon={Icons.pdf}
+                variant="secondary"
+                fullWidth
+                onPress={() => openStoredFile(details.sourceFilePath!).catch(() => notify('Fichier', "Le bon n'a pas pu être ouvert."))}
+              />
+            ) : null}
             <ListGroup>
               <ListRow
                 icon={Icons.location}

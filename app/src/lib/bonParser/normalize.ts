@@ -129,30 +129,30 @@ export function simplifySpaces(s: string): string {
 /* Téléphones                                                          */
 /* ------------------------------------------------------------------ */
 
-const DIGIT_LIKE: Record<string, string> = { O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', i: '1', Z: '2', S: '5', B: '8' };
+const DIGIT_LIKE: Record<string, string> = { '©': '0', O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', i: '1', Z: '2', S: '5', B: '8' };
 
-/** Formate 10 chiffres en "06 12 34 56 78". */
+/** Formate 10 chiffres en "06 00 00 00 01". */
 export function formatPhone(digits: string): string {
   return digits.replace(/(\d{2})(?=\d)/g, '$1 ').trim();
 }
 
 /**
  * Trouve les numéros de téléphone français dans un texte.
- * Accepte "06.18.69.70.83", "0612635708", "06 12 34 56 78", "+33 6 12 34 56 78",
- * des groupes irréguliers ("061 263 57 08") et quelques confusions OCR (O/0, l/1).
+ * Accepte "06.00.00.00.01", "0600000001", "06 00 00 00 01", "+33 6 00 00 00 01",
+ * des groupes irréguliers ("060 000 00 01") et quelques confusions OCR (O/0, l/1).
  */
 export function findPhones(text: string): string[] {
   const out: string[] = [];
   // séquences candidates : chiffres et confusions, séparées par espaces . - /
-  const re = /(?:\+\s?33\s?\(?0?\)?\s?|0)[\dOoIl|SBZDQ](?:[\s./\-]{0,2}[\dOoIl|SBZDQ]){7,10}/g;
+  const re = /(?:\+\s?33\s?\(?0?\)?\s?|[0©])[\dOoIl|SBZDQ©](?:[\s./\-]{0,2}[\dOoIl|SBZDQ©]){7,10}/g;
   for (const m of text.matchAll(re)) {
     let raw = m[0];
     const plus = /^\+\s?33/.test(raw);
     raw = raw.replace(/^\+\s?33\s?\(?0?\)?\s?/, plus ? '0' : '');
-    const digits = raw.replace(/[OoIl|SBZDQ]/g, (c) => DIGIT_LIKE[c] ?? c).replace(/\D/g, '');
+    const digits = raw.replace(/[OoIl|SBZDQ©]/g, (c) => DIGIT_LIKE[c] ?? c).replace(/\D/g, '');
     // Combien de "vraies" lettres ont été corrigées ? Au plus 2.
     const letters = (raw.match(/[OoIl|SBZDQ]/g) ?? []).length;
-    if (letters > 2) continue;
+    if (letters > 3) continue;
     if (digits.length < 10) continue;
     const d = digits.slice(0, 10);
     if (!/^0[1-9]/.test(d)) continue;
@@ -254,7 +254,7 @@ export function capitalizeCity(s: string): string {
 }
 
 /** Civilités reconnues en tête d'un nom d'occupant. */
-export const CIVILITY_RE = /^(MME|MADAME|MLLE|MADEMOISELLE|MR|M\.|M|MONSIEUR|MRS|MM|M\.\s?ET\s?MME|M\s?ET\s?MME|MR\s?ET\s?MME|MME\s?ET\s?M)\b\.?\s+/i;
+export const CIVILITY_RE = /^(M\.?\s?OU\s?MME|MR\s?OU\s?MME|MME|MADAME|MLLE|MADEMOISELLE|MR|M\.|M|MONSIEUR|MRS|MM|M\.\s?ET\s?MME|M\s?ET\s?MME|MR\s?ET\s?MME|MME\s?ET\s?M)\b\.?\s+/i;
 
 /** "MME DUPONT MARIE" → "Mme Dupont Marie" */
 export function formatPersonName(s: string): string {
@@ -269,14 +269,14 @@ export function formatPersonName(s: string): string {
         ? 'Mme'
         : c === 'MLLE' || c === 'MADEMOISELLE'
           ? 'Mlle'
-          : c.includes('ET')
-            ? 'M. et Mme'
+          : c.includes('ET') || c.includes('OU')
+            ? (c.includes('OU') ? 'M. ou Mme' : 'M. et Mme')
             : c === 'MM' || c === 'MRS'
               ? 'MM.'
               : 'M.';
     rest = t.slice(m[0].length);
   }
-  const name = titleCase(rest);
+  const name = titleCase(rest.toUpperCase());
   return civ ? `${civ} ${name}` : name;
 }
 
@@ -320,5 +320,5 @@ export function looksLikeStreet(s: string): boolean {
 
 /** Retire la ponctuation parasite en début/fin. */
 export function trimJunk(s: string): string {
-  return s.replace(/^[\s:;.,\-_|=>»*]+/, '').replace(/[\s:;,\-_|=<«*]+$/, '').replace(/\s+/g, ' ').trim();
+  return s.replace(/^[\s:;.,\-_|=<>»*]+/, '').replace(/[\s:;,\-_|=<«*]+$/, '').replace(/\s+/g, ' ').trim();
 }
