@@ -36,8 +36,6 @@ export function Card({ children, onPress, accessibilityLabel, accent, style, tes
         styles.stripe,
         {
           backgroundColor: colors[accent],
-          borderTopLeftRadius: surface.radius,
-          borderBottomLeftRadius: surface.radius,
         },
       ]}
     />
@@ -77,6 +75,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  withStripe: { paddingLeft: Spacing.three + 6 },
-  stripe: { position: 'absolute', left: -1, top: -1, bottom: -1, width: 6 },
+  // overflow caché : la bande suit l'arrondi de la carte au lieu de dépasser
+  withStripe: { paddingLeft: Spacing.three + 6, overflow: 'hidden' },
+  stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
 });

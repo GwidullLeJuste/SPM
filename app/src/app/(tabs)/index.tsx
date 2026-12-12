@@ -17,6 +17,7 @@ import { ListGroup, ListRow } from '@/components/ui/list-row';
 import { LoadingView } from '@/components/ui/loading-view';
 import { Screen } from '@/components/ui/screen';
 import { SectionTitle } from '@/components/ui/section-title';
+import { Sheet } from '@/components/ui/sheet';
 import { Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useOpenWorkOrders, useUsers } from '@/hooks/use-collection';
@@ -27,6 +28,8 @@ import { daysLate, daysUntilDue, isOverdue, toIsoDate } from '@/lib/dates';
 import { formatDateLongFr, formatTime } from '@/lib/format';
 import { dueSoon, groupOverdueByCity } from '@/lib/overdue';
 import type { AppUser, WorkOrder } from '@/types/models';
+
+const LISTE_TITRE = { retard: 'Bons en retard', jour: 'Rendez-vous du jour', planifier: 'Bons à planifier' } as const;
 
 function openBon(id: string) {
   router.push({ pathname: '/bon/[id]', params: { id } });
@@ -59,10 +62,10 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n > 1 ? 's' : ''}`;
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone: 'danger' | 'primary' | 'warning' }) {
+function Stat({ label, value, tone, onPress, testID }: { label: string; value: number; tone: 'danger' | 'primary' | 'warning'; onPress: () => void; testID?: string }) {
   const { colors } = useDesign();
   return (
-    <Card style={styles.stat} accent={value > 0 ? tone : undefined}>
+    <Card style={styles.stat} accent={value > 0 ? tone : undefined} onPress={onPress} accessibilityLabel={`${label} : ${value} bon${value > 1 ? 's' : ''}, voir la liste`} testID={testID}>
       <Text style={[styles.statValue, { color: value > 0 ? colors[tone] : colors.text }]}>{value}</Text>
       <Text style={[styles.statLabel, { color: colors.textSecondary }]} numberOfLines={1}>
         {label}
@@ -85,6 +88,7 @@ function AccueilAdmin() {
   const { data, loading, error } = useOpenWorkOrders();
   const { data: userList } = useUsers(role !== 'ouvrier');
   const [ville, setVille] = useState<string | null>(null);
+  const [liste, setListe] = useState<'retard' | 'jour' | 'planifier' | null>(null);
 
   const today = new Date();
   const todayIso = toIsoDate(today);
@@ -113,6 +117,9 @@ function AccueilAdmin() {
     () => mine.filter((wo) => wo.status === 'a_planifier' && !wo.rdv && !isOverdue(wo, todayIso)),
     [mine, todayIso],
   );
+
+  const enRetard = mine.filter((wo) => isOverdue(wo, todayIso)).sort((a, b) => daysLate(b, todayIso) - daysLate(a, todayIso));
+  const aPlanifier = mine.filter((w) => w.status === 'a_planifier');
 
   if (loading && !data) return <LoadingView message="Chargement des bons…" />;
 
@@ -144,10 +151,45 @@ function AccueilAdmin() {
       ) : null}
 
       <View style={styles.stats}>
-        <Stat label="En retard" value={overdueCount} tone="danger" />
-        <Stat label="Du jour" value={todayRdv.length} tone="primary" />
-        <Stat label="À planifier" value={mine.filter((w) => w.status === 'a_planifier').length} tone="warning" />
+        <Stat label="En retard" value={overdueCount} tone="danger" onPress={() => setListe('retard')} testID="stat-retard" />
+        <Stat label="Du jour" value={todayRdv.length} tone="primary" onPress={() => setListe('jour')} testID="stat-jour" />
+        <Stat label="À planifier" value={aPlanifier.length} tone="warning" onPress={() => setListe('planifier')} testID="stat-planifier" />
       </View>
+
+      <Sheet visible={liste !== null} onClose={() => setListe(null)} title={liste ? LISTE_TITRE[liste] : ''}>
+        {liste ? (
+          (() => {
+            const bons = liste === 'retard' ? enRetard : liste === 'jour' ? todayRdv : aPlanifier;
+            if (!bons.length) return <Text style={{ color: colors.textSecondary }}>Aucun bon.</Text>;
+            return (
+              <ListGroup>
+                {bons.map((wo, i) => (
+                  <ListRow
+                    key={wo.id}
+                    icon={Icons.documents}
+                    iconTone={liste === 'retard' ? 'danger' : liste === 'jour' ? 'primary' : 'warning'}
+                    title={bonTitle(wo)}
+                    subtitle={`${[
+                      liste === 'retard' ? `${daysLate(wo, todayIso)} j de retard` : '',
+                      liste === 'jour' && wo.rdv ? formatTime(wo.rdv.start) : '',
+                      objetCourt(wo.objet),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}\n${[lieu(wo), names(wo, users)].filter(Boolean).join(' · ')}`}
+                    chevron
+                    separator={i < bons.length - 1}
+                    onPress={() => {
+                      setListe(null);
+                      openBon(wo.id);
+                    }}
+                    testID={`liste-${wo.id}`}
+                  />
+                ))}
+              </ListGroup>
+            );
+          })()
+        ) : null}
+      </Sheet>
 
       {/* ---------- En retard, par ville ---------- */}
       <SectionTitle title="En retard" count={overdueCount} tone={overdueCount ? 'danger' : 'neutral'} />
