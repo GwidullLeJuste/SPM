@@ -1,3 +1,4 @@
+import { createContext } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useDesign } from '@/hooks/use-design';
@@ -27,3 +28,9 @@ export function AppBackground({ style }: AppBackgroundProps) {
     />
   );
 }
+
+/**
+ * Vrai quand un parent (ex. la mise en page ordinateur des onglets) dessine déjà le fond :
+ * <Screen> ne le redessine pas, pour un dégradé continu derrière la barre latérale.
+ */
+export const BackgroundProvidedContext = createContext(false);

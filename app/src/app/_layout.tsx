@@ -1,11 +1,17 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import type { NativeStackHeaderProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AppHeader } from '@/components/ui/app-header';
 import { LoadingView } from '@/components/ui/loading-view';
 import { Colors } from '@/constants/theme';
+import { AppStyleProvider } from '@/hooks/use-app-style';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useDesign } from '@/hooks/use-design';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 
 function navigationTheme(dark: boolean) {
   const base = dark ? DarkTheme : DefaultTheme;
@@ -24,15 +30,38 @@ function navigationTheme(dark: boolean) {
   };
 }
 
+/** En-tête des écrans empilés (fiche bon, document…) : bulle flottante avec bouton Retour. */
+function StackHeader({ back, options, route, navigation }: NativeStackHeaderProps) {
+  const { colors } = useDesign();
+  const title = typeof options.title === 'string' ? options.title : route.name;
+  const modal = options.presentation === 'modal' || options.presentation === 'formSheet';
+  return (
+    <AppHeader
+      title={title}
+      onBack={back ? () => navigation.goBack() : undefined}
+      right={options.headerRight?.({ tintColor: colors.primary, canGoBack: Boolean(back) })}
+      safeTop={!(modal && Platform.OS === 'ios')}
+    />
+  );
+}
+
 function RootNavigator() {
   const { user, loading } = useAuth();
+  const reduceMotion = useReduceMotion();
 
   if (loading) return <LoadingView message="Connexion…" />;
 
   const signedIn = user !== null;
 
   return (
-    <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+    <Stack
+      screenOptions={{
+        headerBackButtonDisplayMode: 'minimal',
+        // En-tête flottant : le contenu défile dessous (<Screen> réserve la place)
+        headerTransparent: true,
+        header: (props) => <StackHeader {...props} />,
+        animation: reduceMotion ? 'none' : 'default',
+      }}>
       {/* Écrans réservés aux utilisateurs connectés ; sinon redirection vers /login */}
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -64,10 +93,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={navigationTheme(dark)}>
-        <AuthProvider>
-          <RootNavigator />
-          <StatusBar style={dark ? 'light' : 'dark'} />
-        </AuthProvider>
+        <AppStyleProvider>
+          <AuthProvider>
+            <RootNavigator />
+            <StatusBar style={dark ? 'light' : 'dark'} />
+          </AuthProvider>
+        </AppStyleProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );

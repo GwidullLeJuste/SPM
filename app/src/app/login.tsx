@@ -1,18 +1,19 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
+import { Appear } from '@/components/ui/appear';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { GlassSurface } from '@/components/ui/glass-surface';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
-import { Brand, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
+import { useDesign } from '@/hooks/use-design';
 import { authErrorMessage } from '@/services/auth';
 
 export default function LoginScreen() {
-  const theme = useTheme();
+  const { colors: theme } = useDesign();
   const { signIn, sendPasswordReset, error: sessionError, clearError } = useAuth();
   const passwordRef = useRef<TextInputInstance>(null);
 
@@ -62,78 +63,86 @@ export default function LoginScreen() {
 
   return (
     <Screen keyboardAvoiding edges={['top', 'bottom']} contentStyle={styles.content}>
-      <View style={styles.brand} accessibilityRole="header">
-        <View style={styles.logo}>
-          <Text style={styles.logoText}>SPM</Text>
+      <Appear index={0} style={styles.brand}>
+        <View accessibilityRole="header" accessibilityLabel="SPM Bons" style={styles.brand}>
+          <Text style={[styles.wordmark, { color: theme.primary }]}>SPM</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Bons de travaux</Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Attestations, devis et annuaire
+          </Text>
         </View>
-        <Text style={[styles.title, { color: theme.text }]}>SPM Bons</Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Bons de travaux, attestations et devis
-        </Text>
-      </View>
+      </Appear>
 
-      <Card style={styles.form}>
-        <TextField
-          label="Adresse e-mail"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="prenom.nom@exemple.fr"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="email"
-          textContentType="username"
-          keyboardType="email-address"
-          inputMode="email"
-          returnKeyType="next"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          submitBehavior="submit"
-          editable={!busy}
-        />
-        <TextField
-          ref={passwordRef}
-          label="Mot de passe"
-          value={password}
-          onChangeText={setPassword}
-          secureToggle
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={handleSignIn}
-          editable={!busy}
-        />
+      <Appear index={1}>
+        <GlassSurface variant="sheet" style={styles.form}>
+          <TextField
+            label="Adresse e-mail"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="prenom.nom@exemple.fr"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="username"
+            keyboardType="email-address"
+            inputMode="email"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            submitBehavior="submit"
+            editable={!busy}
+          />
+          <TextField
+            ref={passwordRef}
+            label="Mot de passe"
+            value={password}
+            onChangeText={setPassword}
+            secureToggle
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={handleSignIn}
+            editable={!busy}
+          />
 
-        {shownError ? (
-          <View
-            style={[styles.message, { backgroundColor: theme.dangerSoft }]}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive">
-            <Icon name={Icons.warning} size={22} color={theme.danger} />
-            <Text style={[styles.messageText, { color: theme.danger }]}>{shownError}</Text>
-          </View>
-        ) : null}
-        {info ? (
-          <View
-            style={[styles.message, { backgroundColor: theme.successSoft }]}
-            accessibilityLiveRegion="polite">
-            <Icon name={Icons.success} size={22} color={theme.success} />
-            <Text style={[styles.messageText, { color: theme.success }]}>{info}</Text>
-          </View>
-        ) : null}
+          {shownError ? (
+            <View
+              style={[styles.message, { backgroundColor: theme.dangerSoft }]}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive">
+              <Icon name={Icons.warning} size={22} color={theme.danger} />
+              <Text style={[styles.messageText, { color: theme.danger }]}>{shownError}</Text>
+            </View>
+          ) : null}
+          {info ? (
+            <View
+              style={[styles.message, { backgroundColor: theme.successSoft }]}
+              accessibilityLiveRegion="polite">
+              <Icon name={Icons.success} size={22} color={theme.success} />
+              <Text style={[styles.messageText, { color: theme.success }]}>{info}</Text>
+            </View>
+          ) : null}
 
-        <Button title="Se connecter" onPress={handleSignIn} loading={submitting} disabled={busy} fullWidth />
-        <Button
-          title="Mot de passe oublié ?"
-          variant="ghost"
-          size="medium"
-          onPress={handleReset}
-          loading={resetting}
-          disabled={busy}
-          accessibilityHint="Envoie un lien de réinitialisation à l'adresse e-mail saisie"
-          fullWidth
-        />
-      </Card>
+          <Button
+            title="Se connecter"
+            onPress={handleSignIn}
+            loading={submitting}
+            disabled={busy}
+            fullWidth
+          />
+          <Button
+            title="Mot de passe oublié ?"
+            variant="ghost"
+            size="medium"
+            onPress={handleReset}
+            loading={resetting}
+            disabled={busy}
+            accessibilityHint="Envoie un lien de réinitialisation à l'adresse e-mail saisie"
+            fullWidth
+          />
+        </GlassSurface>
+      </Appear>
 
       <Text style={[styles.footer, { color: theme.textSecondary }]}>
         Pas de compte ? Demandez une invitation à l&apos;administrateur.
@@ -143,19 +152,11 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center', maxWidth: 480, gap: Spacing.four },
-  brand: { alignItems: 'center', gap: Spacing.two },
-  logo: {
-    width: 96,
-    height: 96,
-    borderRadius: Radius.large + 8,
-    backgroundColor: Brand.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoText: { color: '#ffffff', fontSize: 34, fontWeight: '800', letterSpacing: 2 },
-  title: { fontSize: 30, fontWeight: '700' },
-  subtitle: { fontSize: 16, textAlign: 'center' },
+  content: { flexGrow: 1, justifyContent: 'center', maxWidth: 460, gap: Spacing.four },
+  brand: { alignItems: 'center', gap: Spacing.one },
+  wordmark: { fontSize: 64, lineHeight: 70, fontWeight: '900', letterSpacing: 6 },
+  title: { fontSize: Type.title, fontWeight: '700', letterSpacing: -0.3 },
+  subtitle: { fontSize: Type.body, textAlign: 'center' },
   form: { gap: Spacing.three, padding: Spacing.four },
   message: {
     flexDirection: 'row',
@@ -164,6 +165,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: Radius.medium,
   },
-  messageText: { flex: 1, fontSize: 15, fontWeight: '600' },
-  footer: { textAlign: 'center', fontSize: 14 },
+  messageText: { flex: 1, fontSize: Type.small + 1, fontWeight: '600' },
+  footer: { textAlign: 'center', fontSize: Type.small },
 });

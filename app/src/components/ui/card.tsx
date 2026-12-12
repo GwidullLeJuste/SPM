@@ -26,7 +26,7 @@ export type CardProps = PropsWithChildren<{
 
 /** Carte de contenu : verre translucide ou carte plate bordée, selon le style d'affichage. */
 export function Card({ children, onPress, accessibilityLabel, accent, style, testID, index }: CardProps) {
-  const { colors } = useDesign();
+  const { colors, isGlass } = useDesign();
   const surface = useSurface({ variant: 'card' });
 
   const stripe = accent ? (
@@ -50,7 +50,12 @@ export function Card({ children, onPress, accessibilityLabel, accent, style, tes
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [base, pressed && { backgroundColor: colors.backgroundSelected }, style]}>
+      style={({ pressed, hovered }) => [
+        base,
+        (pressed || hovered) && { backgroundColor: colors.backgroundSelected },
+        hovered && isGlass && { borderColor: colors.primary },
+        style,
+      ]}>
       {surface.layers}
       {stripe}
       {children}

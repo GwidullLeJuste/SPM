@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactElement } from 'react';
+import { use, type PropsWithChildren, type ReactElement } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,9 +11,10 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { AppBackground } from '@/components/ui/app-background';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { AppBackground, BackgroundProvidedContext } from '@/components/ui/app-background';
+import { Layout, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useChromeInsets } from '@/hooks/use-chrome-insets';
+import { useIsDesktop } from '@/hooks/use-layout-format';
 
 export type ScreenProps = PropsWithChildren<{
   /** Contenu défilant (défaut true). Mettre false pour une FlatList / SectionList enfant. */
@@ -32,7 +33,7 @@ export type ScreenProps = PropsWithChildren<{
 
 /**
  * Conteneur de page : fond du style d'affichage (dégradé doux en Verre, uni en Classique),
- * largeur max, défilement, clavier. Réserve automatiquement la place de la bulle d'en-tête
+ * largeur max (800 px sur mobile, 1100 px sur ordinateur), défilement, clavier. Réserve automatiquement la place de la bulle d'en-tête
  * flottante (en haut) et de la barre d'onglets flottante (en bas) : le contenu défile dessous.
  */
 export function Screen({
@@ -46,9 +47,12 @@ export function Screen({
   testID,
 }: ScreenProps) {
   const chrome = useChromeInsets();
+  const desktop = useIsDesktop();
+  const backgroundProvided = use(BackgroundProvidedContext);
   const inner = [
     styles.content,
     padded && styles.padded,
+    desktop && { maxWidth: Layout.desktopMaxWidth, paddingHorizontal: padded ? Spacing.four : 0 },
     { paddingTop: chrome.top + (padded ? Spacing.three : 0), paddingBottom: chrome.bottom + (padded ? Spacing.five : 0) },
     contentStyle,
   ];
@@ -67,7 +71,7 @@ export function Screen({
 
   return (
     <SafeAreaView testID={testID} edges={edges} style={styles.flex}>
-      <AppBackground />
+      {backgroundProvided ? null : <AppBackground />}
       {keyboardAvoiding ? (
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {body}

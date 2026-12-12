@@ -46,10 +46,10 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (count !== undefined ? `${label}, ${count}` : label)}
       accessibilityState={{ selected }}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }) => [
         styles.chip,
         selected ? { backgroundColor: on.bg, borderWidth: 1, borderColor: on.fg } : surface.style,
-        pressed && !selected ? { backgroundColor: colors.backgroundSelected } : null,
+        (pressed || hovered) && !selected ? { backgroundColor: colors.backgroundSelected } : null,
         style,
       ]}>
       {selected ? null : surface.layers}

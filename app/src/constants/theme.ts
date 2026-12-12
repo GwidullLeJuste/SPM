@@ -185,19 +185,27 @@ export const Radius = {
   sheet: 28,
 } as const;
 
-/** Mise en page de l'« habillage » flottant (en-tête + barre d'onglets). */
+/**
+ * Mise en page. Deux formats seulement (l'app est verrouillée en portrait sur téléphone / tablette) :
+ * - « mobile » : bulle d'en-tête flottante en haut + barre d'onglets flottante en bas ;
+ * - « desktop » (web, ordinateur, largeur ≥ 1024) : barre latérale à gauche, colonne centrée ;
+ *   entre 700 et 1024 px sur le web : barre latérale réduite aux icônes (« desktop-compact »).
+ */
 export const Layout = {
-  /** Largeur à partir de laquelle les onglets passent dans la bulle du haut */
-  wideBreakpoint: 700,
-  /** Hauteur sous laquelle l'écran est « compact » (écran externe d'un pliable à clapet) */
-  compactHeight: 500,
+  /** Web : à partir de cette largeur, barre latérale complète */
+  desktopBreakpoint: 1024,
+  /** Web : à partir de cette largeur, barre latérale réduite aux icônes */
+  sidebarBreakpoint: 700,
+  sidebarWidth: 264,
+  sidebarCompactWidth: 88,
+  /** Largeur max de la colonne de contenu sur ordinateur */
+  desktopMaxWidth: 1100,
   /** Marge entre les bords de l'écran et les éléments flottants */
   chromeMargin: 12,
   /** Bouton rond de la bulle d'en-tête */
   headerButton: 44,
   /** Hauteur de la barre d'onglets (hors marges / zone sûre) */
   tabBarHeight: 66,
-  tabBarHeightCompact: 56,
   tabBarMaxWidth: 520,
   bubbleMaxWidth: 900,
 } as const;

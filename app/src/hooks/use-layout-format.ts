@@ -1,18 +1,23 @@
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 import { Layout } from '@/constants/theme';
 
-export type LayoutFormat = {
-  width: number;
-  height: number;
-  /** ≥ 700 px de large : paysage, tablette, pliable ouvert → onglets dans la bulle du haut */
-  wide: boolean;
-  /** Petit écran bas (écran externe d'un pliable à clapet ~360×380, téléphone très bas) */
-  compact: boolean;
-};
+/**
+ * - 'mobile' : téléphone / tablette (portrait) et web étroit (< 700 px) ;
+ * - 'desktop-compact' : web entre 700 et 1024 px → barre latérale réduite aux icônes ;
+ * - 'desktop' : web ≥ 1024 px → barre latérale complète, colonne centrée.
+ */
+export type LayoutFormat = 'mobile' | 'desktop' | 'desktop-compact';
 
 export function useLayoutFormat(): LayoutFormat {
-  const { width, height } = useWindowDimensions();
-  const wide = width >= Layout.wideBreakpoint;
-  return { width, height, wide, compact: !wide && height < Layout.compactHeight };
+  const { width } = useWindowDimensions();
+  if (Platform.OS !== 'web') return 'mobile';
+  if (width >= Layout.desktopBreakpoint) return 'desktop';
+  if (width >= Layout.sidebarBreakpoint) return 'desktop-compact';
+  return 'mobile';
+}
+
+/** true sur ordinateur (barre latérale, complète ou réduite). */
+export function useIsDesktop(): boolean {
+  return useLayoutFormat() !== 'mobile';
 }

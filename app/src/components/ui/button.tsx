@@ -69,7 +69,9 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       hitSlop={6}
-      style={({ pressed }) => [
+      style={({ pressed: down, hovered }) => {
+        const pressed = down || hovered;
+        return [
         styles.base,
         useGlass ? glassControl.style : { borderWidth: 1.5, borderColor: palette.border },
         { borderRadius: radius, minHeight: size === 'large' ? 56 : MinTouchSize },
@@ -78,7 +80,8 @@ export function Button({
         { opacity: inactive && !loading ? 0.5 : pressed && variant === 'danger' ? 0.85 : 1 },
         fullWidth && styles.fullWidth,
         style,
-      ]}>
+      ];
+      }}>
       {useGlass ? glassControl.layers : null}
       <View style={styles.content}>
         {loading ? (

@@ -1,0 +1,184 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, FadeIn, ReduceMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { Layout, MinTouchSize, Motion, Radius, Spacing, Type } from '@/constants/theme';
+import { useDesign } from '@/hooks/use-design';
+
+export type TabItem = {
+  key: string;
+  label: string;
+  icon: IconName;
+  focused: boolean;
+  onPress: () => void;
+  onLongPress?: () => void;
+  accessibilityLabel?: string;
+  testID?: string;
+  /** Pastille rouge sur l'icône */
+  dot?: boolean;
+};
+
+const pillIn = () =>
+  FadeIn.duration(Motion.duration.fast).easing(Easing.bezier(...Motion.bezier)).reduceMotion(ReduceMotion.System);
+
+export type TabBarProps = {
+  items: TabItem[];
+  /** Reçoit la place à réserver en bas des écrans (barre + marges + zone sûre) */
+  onHeight?: (height: number) => void;
+};
+
+/**
+ * Mobile : barre d'onglets flottante en bas (rayon 28, marges 12 px, ombre douce).
+ * Onglet actif = pilule remplie accent doux ; icône au-dessus d'un libellé court.
+ */
+export function TabBar({ items, onHeight }: TabBarProps) {
+  const { colors } = useDesign();
+  const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, Layout.chromeMargin);
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.dock, { paddingBottom: bottom, paddingLeft: Math.max(insets.left, Layout.chromeMargin), paddingRight: Math.max(insets.right, Layout.chromeMargin) }]}
+      onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}>
+      <GlassSurface variant="bar" style={styles.bar} accessibilityRole="tablist">
+        {items.map((item) => {
+          const fg = item.focused ? colors.primary : colors.textSecondary;
+          return (
+            <PressableScale
+              key={item.key}
+              testID={item.testID}
+              onPress={item.onPress}
+              onLongPress={item.onLongPress}
+              accessibilityRole="tab"
+              accessibilityLabel={item.accessibilityLabel ?? item.label}
+              accessibilityState={{ selected: item.focused }}
+              style={({ hovered }) => [styles.tab, hovered && !item.focused && { backgroundColor: colors.backgroundSelected }]}>
+              {item.focused ? (
+                <Animated.View
+                  entering={pillIn()}
+                  style={[StyleSheet.absoluteFill, styles.pill, { backgroundColor: colors.primarySoft }]}
+                />
+              ) : null}
+              <View>
+                <Icon name={item.icon} size={24} color={fg} />
+                {item.dot ? <View style={[styles.dot, { backgroundColor: colors.danger }]} /> : null}
+              </View>
+              <Text style={[styles.label, { color: fg }, item.focused && styles.bold]} numberOfLines={1}>
+                {item.label}
+              </Text>
+            </PressableScale>
+          );
+        })}
+      </GlassSurface>
+    </View>
+  );
+}
+
+export type SidebarProps = {
+  items: TabItem[];
+  /** Réduite aux icônes (web entre 700 et 1024 px) */
+  compact?: boolean;
+  /** Bas de la barre (ex. bouton compte) */
+  footer?: ReactNode;
+};
+
+/** Ordinateur : barre latérale à gauche, onglets en lignes (icône + libellé), actif en pilule accent. */
+export function Sidebar({ items, compact = false, footer }: SidebarProps) {
+  const { colors } = useDesign();
+  return (
+    <View style={[styles.sideDock, { width: compact ? Layout.sidebarCompactWidth : Layout.sidebarWidth }]}>
+      <GlassSurface variant="bar" radius={Radius.sheet} style={styles.side}>
+        <View style={[styles.brand, compact && styles.brandCompact]} accessibilityRole="header">
+          <View style={[styles.logo, { backgroundColor: colors.primary }]}>
+            <Text style={[styles.logoText, { color: colors.onPrimary }]}>SPM</Text>
+          </View>
+          {compact ? null : <Text style={[styles.brandText, { color: colors.text }]}>SPM Bons</Text>}
+        </View>
+        <View style={styles.sideList} accessibilityRole="tablist">
+          {items.map((item) => {
+            const fg = item.focused ? colors.primary : colors.text;
+            return (
+              <PressableScale
+                key={item.key}
+                testID={item.testID}
+                onPress={item.onPress}
+                pressedScale={0.98}
+                accessibilityRole="tab"
+                accessibilityLabel={item.accessibilityLabel ?? item.label}
+                accessibilityState={{ selected: item.focused }}
+                style={({ hovered }) => [
+                  styles.sideRow,
+                  compact && styles.sideRowCompact,
+                  item.focused
+                    ? { backgroundColor: colors.primarySoft }
+                    : hovered
+                      ? { backgroundColor: colors.backgroundSelected }
+                      : null,
+                ]}>
+                <View>
+                  <Icon name={item.icon} size={22} color={item.focused ? colors.primary : colors.textSecondary} />
+                  {item.dot ? <View style={[styles.dot, { backgroundColor: colors.danger }]} /> : null}
+                </View>
+                {compact ? null : (
+                  <Text style={[styles.sideLabel, { color: fg }, item.focused && styles.bold]} numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                )}
+              </PressableScale>
+            );
+          })}
+        </View>
+        {footer ? <View style={[styles.footer, { borderTopColor: colors.separator }]}>{footer}</View> : null}
+      </GlassSurface>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  bar: {
+    width: '100%',
+    maxWidth: Layout.tabBarMaxWidth,
+    flexDirection: 'row',
+    padding: 6,
+    gap: 4,
+  },
+  tab: {
+    flex: 1,
+    minHeight: Layout.tabBarHeight - 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+    borderRadius: Radius.tabBar - 6,
+  },
+  pill: { borderRadius: Radius.tabBar - 6 },
+  label: { fontSize: 13, fontWeight: '600' },
+  bold: { fontWeight: '700' },
+  dot: { position: 'absolute', top: -2, right: -4, width: 9, height: 9, borderRadius: 5 },
+  sideDock: { padding: Layout.chromeMargin, paddingRight: 0 },
+  side: { flex: 1, padding: Spacing.two, gap: Spacing.three },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two },
+  brandCompact: { justifyContent: 'center', paddingHorizontal: 0 },
+  logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  logoText: { fontSize: 15, fontWeight: '800', letterSpacing: 1 },
+  brandText: { fontSize: Type.section, fontWeight: '800', letterSpacing: -0.2 },
+  sideList: { flex: 1, gap: 4 },
+  sideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    minHeight: MinTouchSize,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.pill,
+  },
+  sideRowCompact: { justifyContent: 'center', paddingHorizontal: 0 },
+  sideLabel: { fontSize: Type.body, fontWeight: '500', flex: 1 },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.two },
+});

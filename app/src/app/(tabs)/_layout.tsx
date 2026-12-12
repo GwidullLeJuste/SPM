@@ -1,10 +1,30 @@
-import { Tabs } from 'expo-router/js-tabs';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Tabs, BottomTabBarHeightCallbackContext, type BottomTabBarProps, type BottomTabHeaderProps } from 'expo-router/js-tabs';
+import { use, useEffect, useState } from 'react';
+import { Alert, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
-import { Icon, Icons } from '@/components/ui/icon';
-import { MinTouchSize, Spacing } from '@/constants/theme';
+import { AppBackground, BackgroundProvidedContext } from '@/components/ui/app-background';
+import { AppHeader } from '@/components/ui/app-header';
+import { Icon, Icons, type IconName } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
+import { ListRow } from '@/components/ui/list-row';
+import { SettingsSheet } from '@/components/ui/settings-sheet';
+import { Sidebar, TabBar, type TabItem } from '@/components/ui/tab-bar';
+import { Motion } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
+import { useDesign } from '@/hooks/use-design';
+import { useLayoutFormat } from '@/hooks/use-layout-format';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
+
+/** Onglets : icône au trait + libellé court. */
+const TAB_ICONS: Record<string, IconName> = {
+  index: Icons.home,
+  calendrier: Icons.calendar,
+  documents: Icons.documents,
+  annuaire: Icons.directory,
+  admin: Icons.admin,
+};
+
+const ROLE_LABELS = { admin: 'Administrateur', ouvrier: 'Ouvrier', secretaire: 'Secrétaire' } as const;
 
 function confirmSignOut(signOut: () => Promise<void>) {
   const run = () => {
@@ -24,91 +44,165 @@ function confirmSignOut(signOut: () => Promise<void>) {
   ]);
 }
 
-function HeaderUser() {
-  const { user, signOut } = useAuth();
-  const theme = useTheme();
+function tabItems({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps): TabItem[] {
+  return state.routes.map((route, index) => {
+    const { options } = descriptors[route.key];
+    const focused = index === state.index;
+    const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : (options.title ?? route.name);
+    return {
+      key: route.key,
+      label,
+      icon: TAB_ICONS[route.name] ?? Icons.home,
+      focused,
+      accessibilityLabel: options.tabBarAccessibilityLabel,
+      testID: options.tabBarButtonTestID,
+      onPress: () => {
+        const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+      },
+      onLongPress: () => {
+        emitter.emit({ type: 'tabLongPress', target: route.key });
+      },
+    };
+  });
+}
+
+/** Barre d'onglets : flottante en bas (mobile) ou barre latérale (ordinateur). */
+function AppTabBar({ props, onAccount }: { props: BottomTabBarProps; onAccount: () => void }) {
+  const format = useLayoutFormat();
+  const setHeight = use(BottomTabBarHeightCallbackContext);
+  const { user } = useAuth();
+  const items = tabItems(props);
+
+  useEffect(() => {
+    if (format !== 'mobile') setHeight?.(0);
+  }, [format, setHeight]);
+
+  if (format === 'mobile') return <TabBar items={items} onHeight={(h) => setHeight?.(h)} />;
+
+  const compact = format === 'desktop-compact';
   return (
-    <View style={styles.headerRight}>
-      <Text style={[styles.userName, { color: theme.textSecondary }]} numberOfLines={1}>
-        {user?.displayName ?? ''}
-      </Text>
-      <Pressable
-        onPress={() => confirmSignOut(signOut)}
-        accessibilityRole="button"
-        accessibilityLabel="Se déconnecter"
-        hitSlop={8}
-        style={({ pressed }) => [styles.logout, pressed && { opacity: 0.6 }]}>
-        <Icon name={Icons.logout} size={24} color={theme.primary} />
-      </Pressable>
-    </View>
+    <Sidebar
+      items={items}
+      compact={compact}
+      footer={
+        compact ? (
+          <View style={styles.center}>
+            <IconButton icon={Icons.account} accessibilityLabel="Compte et affichage" onPress={onAccount} />
+          </View>
+        ) : (
+          <ListRow
+            title={user?.displayName || 'Compte'}
+            subtitle="Compte et affichage"
+            left={<Icon name={Icons.account} size={28} />}
+            onPress={onAccount}
+            chevron={false}
+            style={styles.accountRow}
+          />
+        )
+      }
+    />
   );
 }
 
+function TabHeader({ options, route, onAccount }: BottomTabHeaderProps & { onAccount: () => void }) {
+  const { colors } = useDesign();
+  const desktop = useLayoutFormat() !== 'mobile';
+  const title = typeof options.title === 'string' ? options.title : route.name;
+  return (
+    <AppHeader
+      title={title}
+      right={
+        <>
+          {options.headerRight?.({ tintColor: colors.primary, canGoBack: false })}
+          {desktop ? null : (
+            <IconButton icon={Icons.account} accessibilityLabel="Compte et affichage" onPress={onAccount} testID="account-button" />
+          )}
+        </>
+      }
+    />
+  );
+}
+
+/** Changement d'onglet : fondu + léger glissement (aucun si « Réduire les animations »). */
+const sceneInterpolator = ({ current }: { current: { progress: Animated.Value } }) => ({
+  sceneStyle: {
+    opacity: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+    transform: [
+      {
+        translateX: current.progress.interpolate({
+          inputRange: [-1, 0, 1],
+          outputRange: [-Motion.slide, 0, Motion.slide],
+        }),
+      },
+    ],
+  },
+});
+
 export default function TabsLayout() {
-  const { isAdmin } = useAuth();
-  const theme = useTheme();
+  const { isAdmin, user, role, signOut } = useAuth();
+  const format = useLayoutFormat();
+  const reduceMotion = useReduceMotion();
+  const [accountOpen, setAccountOpen] = useState(false);
+  const desktop = format !== 'mobile';
+  const openAccount = () => setAccountOpen(true);
 
   return (
-    <Tabs
-      screenOptions={{
-        headerRight: () => <HeaderUser />,
-        headerTitleStyle: { fontWeight: '700' },
-        tabBarActiveTintColor: theme.primary,
-        tabBarInactiveTintColor: theme.textSecondary,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Accueil',
-          tabBarIcon: ({ color, size }) => <Icon name={Icons.home} color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="calendrier"
-        options={{
-          title: 'Calendrier',
-          tabBarIcon: ({ color, size }) => <Icon name={Icons.calendar} color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="documents"
-        options={{
-          title: 'Attestations & Devis',
-          tabBarLabel: 'Documents',
-          tabBarAccessibilityLabel: 'Attestations et devis',
-          tabBarIcon: ({ color, size }) => <Icon name={Icons.documents} color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="annuaire"
-        options={{
-          title: 'Annuaire',
-          tabBarIcon: ({ color, size }) => <Icon name={Icons.directory} color={color} size={size} />,
-        }}
-      />
-      {/* Onglet Admin : retiré du navigateur (et de la barre) si l'utilisateur n'est pas admin */}
-      <Tabs.Protected guard={isAdmin}>
-        <Tabs.Screen
-          name="admin"
-          options={{
-            title: 'Admin',
-            tabBarIcon: ({ color, size }) => <Icon name={Icons.admin} color={color} size={size} />,
+    <BackgroundProvidedContext value={desktop}>
+      <View style={styles.flex}>
+        {desktop ? <AppBackground /> : null}
+        <Tabs
+          tabBar={(props) => <AppTabBar props={props} onAccount={openAccount} />}
+          screenOptions={{
+            headerTransparent: true,
+            header: (props) => <TabHeader {...props} onAccount={openAccount} />,
+            tabBarPosition: desktop ? 'left' : 'bottom',
+            sceneStyle: desktop ? styles.transparent : undefined,
+            ...(reduceMotion
+              ? { animation: 'none' as const }
+              : {
+                  sceneStyleInterpolator: sceneInterpolator,
+                  transitionSpec: {
+                    animation: 'timing' as const,
+                    config: { duration: Motion.duration.normal, easing: Easing.bezier(...Motion.bezier) },
+                  },
+                }),
+          }}>
+          <Tabs.Screen name="index" options={{ title: 'Accueil' }} />
+          <Tabs.Screen name="calendrier" options={{ title: 'Calendrier' }} />
+          <Tabs.Screen
+            name="documents"
+            options={{
+              title: 'Attestations & Devis',
+              tabBarLabel: 'Documents',
+              tabBarAccessibilityLabel: 'Attestations et devis',
+            }}
+          />
+          <Tabs.Screen name="annuaire" options={{ title: 'Annuaire' }} />
+          {/* Onglet Admin : retiré du navigateur (et de la barre) si l'utilisateur n'est pas admin */}
+          <Tabs.Protected guard={isAdmin}>
+            <Tabs.Screen name="admin" options={{ title: 'Admin' }} />
+          </Tabs.Protected>
+        </Tabs>
+        <SettingsSheet
+          visible={accountOpen}
+          onClose={() => setAccountOpen(false)}
+          userName={user?.displayName}
+          userEmail={user?.email}
+          roleLabel={role ? ROLE_LABELS[role] : undefined}
+          onSignOut={() => {
+            setAccountOpen(false);
+            confirmSignOut(signOut);
           }}
         />
-      </Tabs.Protected>
-    </Tabs>
+      </View>
+    </BackgroundProvidedContext>
   );
 }
 
 const styles = StyleSheet.create({
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    marginRight: Spacing.two,
-    maxWidth: 220,
-  },
-  userName: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  logout: { width: MinTouchSize - 8, height: MinTouchSize - 8, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1 },
+  transparent: { backgroundColor: 'transparent' },
+  center: { alignItems: 'center' },
+  accountRow: { paddingHorizontal: 8, borderRadius: 999 },
 });

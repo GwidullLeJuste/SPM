@@ -1,0 +1,148 @@
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { Icon, Icons, type IconName } from '@/components/ui/icon';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { MinTouchSize, Spacing, Type } from '@/constants/theme';
+import { useDesign } from '@/hooks/use-design';
+
+export type ListRowProps = {
+  title: string;
+  subtitle?: string;
+  /** Icône au trait dans une pastille ronde à gauche */
+  icon?: IconName;
+  /** Couleur de la pastille d'icône (défaut primary) */
+  iconTone?: Exclude<BadgeTone, 'neutral'>;
+  /** Élément libre à gauche (remplace `icon`, ex. avatar) */
+  left?: ReactNode;
+  /** Accessoire à droite (badge, texte, interrupteur…) */
+  right?: ReactNode;
+  /** Chevron à droite (défaut : true si `onPress`) */
+  chevron?: boolean;
+  onPress?: () => void;
+  /** Titre en rouge (ex. « Se déconnecter ») */
+  destructive?: boolean;
+  /** Trait fin sous la ligne (utile dans une FlatList ; <ListGroup> les ajoute tout seul) */
+  separator?: boolean;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+};
+
+/** Ligne de liste : titre, sous-titre, icône, accessoire à droite. Hauteur ≥ 56 px. */
+export function ListRow({
+  title,
+  subtitle,
+  icon,
+  iconTone = 'primary',
+  left,
+  right,
+  chevron,
+  onPress,
+  destructive = false,
+  separator = false,
+  accessibilityLabel,
+  accessibilityHint,
+  style,
+  testID,
+}: ListRowProps) {
+  const { colors } = useDesign();
+  const soft = { primary: colors.primarySoft, danger: colors.dangerSoft, success: colors.successSoft, warning: colors.warningSoft }[iconTone];
+  const strong = colors[iconTone];
+  const showChevron = chevron ?? Boolean(onPress);
+  const hasLeft = Boolean(left || icon);
+
+  const body = (
+    <>
+      {left ??
+        (icon ? (
+          <View style={[styles.iconWrap, { backgroundColor: soft }]}>
+            <Icon name={icon} size={20} color={strong} />
+          </View>
+        ) : null)}
+      <View style={styles.texts}>
+        <Text style={[styles.title, { color: destructive ? colors.danger : colors.text }]} numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {right}
+      {showChevron ? <Icon name={Icons.chevronRight} size={16} color={colors.textSecondary} /> : null}
+      {separator ? (
+        <View
+          style={[styles.separator, { left: hasLeft ? Spacing.three + 36 + Spacing.three : Spacing.three, backgroundColor: colors.separator }]}
+        />
+      ) : null}
+    </>
+  );
+
+  if (!onPress) {
+    return (
+      <View testID={testID} style={[styles.row, style]} accessible={Boolean(accessibilityLabel)} accessibilityLabel={accessibilityLabel}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <PressableScale
+      testID={testID}
+      onPress={onPress}
+      pressedScale={0.985}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)}
+      accessibilityHint={accessibilityHint}
+      style={({ pressed, hovered }) => [styles.row, (pressed || hovered) && { backgroundColor: colors.backgroundSelected }, style]}>
+      {body}
+    </PressableScale>
+  );
+}
+
+/** Trait de séparation entre deux lignes (ItemSeparatorComponent d'une FlatList). */
+export function ListSeparator({ inset = Spacing.three }: { inset?: number }) {
+  const { colors } = useDesign();
+  return <View style={{ height: StyleSheet.hairlineWidth, marginLeft: inset, backgroundColor: colors.separator }} />;
+}
+
+export type ListGroupProps = {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** Groupe de <ListRow> dans une surface (verre / carte), avec séparateurs automatiques. */
+export function ListGroup({ children, style }: ListGroupProps) {
+  const items = Children.toArray(children).filter(isValidElement);
+  return (
+    <GlassSurface style={[styles.group, style]}>
+      {items.map((child, i) => (
+        <Fragment key={child.key ?? i}>
+          {i > 0 ? <ListSeparator inset={Spacing.three} /> : null}
+          {child}
+        </Fragment>
+      ))}
+    </GlassSurface>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    minHeight: MinTouchSize + 4,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+  },
+  iconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  texts: { flex: 1, gap: 2 },
+  title: { fontSize: Type.body, fontWeight: '600' },
+  subtitle: { fontSize: Type.small, lineHeight: 20 },
+  separator: { position: 'absolute', right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  group: { overflow: 'hidden' },
+});

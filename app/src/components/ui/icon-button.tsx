@@ -63,7 +63,9 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled, selected: active }}
-      style={({ pressed }) => [
+      style={({ pressed: down, hovered }) => {
+        const pressed = down || hovered;
+        return [
         styles.base,
         { width: size, height: size, borderRadius: size / 2 },
         variant === 'glass' && !filled ? surface.style : null,
@@ -73,7 +75,8 @@ export function IconButton({
         pressed && filled ? { backgroundColor: colors.primaryPressed } : null,
         disabled && styles.disabled,
         style,
-      ]}>
+      ];
+      }}>
       {variant === 'glass' && !filled ? surface.layers : null}
       <Icon name={icon} size={Math.round(size * 0.5)} color={fg} />
       {dot ? <View style={[styles.dot, { backgroundColor: colors.danger, borderColor: colors.card }]} /> : null}
