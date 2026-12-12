@@ -1,0 +1,47 @@
+# SPM — Application Bons de travaux (iOS / Android)
+
+## Architecture
+
+| Couche | Choix |
+|---|---|
+| App mobile | Expo (React Native, TypeScript, Expo Router) — un seul code pour iOS et Android, build via EAS |
+| Authentification | Firebase Auth (email + mot de passe), rôle en custom claim : `admin`, `ouvrier`, `secretaire` |
+| Données | Cloud Firestore (temps réel, hors-ligne) |
+| Fichiers | Firebase Storage, puis copie automatique dans Google Drive |
+| Backend | Cloud Functions for Firebase v2 (Node 22, région europe-west1) |
+| Extraction PDF/photo | Cloud Function `extractDocument` → API Claude (lecture PDF + image, sortie structurée) |
+| Google Drive | Drive partagé "SPM Interventions" via compte de service, + Google Sheet "Suivi SPM" |
+| Agenda téléphone | `expo-calendar` : chaque ouvrier synchronise SES rendez-vous dans un calendrier "SPM" de son téléphone |
+| Invitations | Cloud Function `inviteUser` : crée le compte, envoie par e-mail un lien sécurisé pour choisir son mot de passe |
+| PDF attestation/devis | `expo-print` (HTML → PDF) sur le téléphone, envoyé dans Storage puis Drive |
+
+Contrat de données : `app/src/types/models.ts` (copie : `functions/src/shared/models.ts`).
+
+## Pages
+
+- **Connexion**
+- **Accueil** : bons en retard, regroupés par ville (secteur d'intervention), puis bons du jour / à planifier ; bouton « Nouveau bon » (import PDF / photo / appareil photo)
+- **Calendrier** : RDV par jour/semaine, filtre par ouvrier ; bouton « Ajouter à mon agenda »
+- **Attestations & Devis** : liste, création pré-remplie depuis un bon ou depuis un PDF/photo, génération PDF
+- **Admin** (admin seulement) : utilisateurs, invitations, rôles
+- Fiches : détail d'un bon, création d'un bon, détail / édition d'un document
+
+## Découpage en tâches (agents)
+
+Vague 1 (en parallèle, fichiers disjoints)
+- T1 Config Firebase : `firebase.json`, `firestore.rules`, `storage.rules`, `firestore.indexes.json`
+- T2 Fonction Drive : `functions/src/drive/**` (dossiers, copie des fichiers, Google Sheet de suivi)
+- T3 Fonction extraction : `functions/src/extraction/**`
+- T4 Fonction utilisateurs + e-mail d'invitation : `functions/src/users/**`
+- T5 App : auth + navigation (`src/services/auth.ts`, `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx`, `src/app/login.tsx`)
+- T6 App : couche de données (`src/services/workOrders.ts`, `reports.ts`, `users.ts`, `extraction.ts`, `uploads.ts`) + logique pure (`src/lib/dates.ts`, `src/lib/overdue.ts`) avec tests
+
+Vague 2 (après la vague 1)
+- T7 Écran Accueil
+- T8 Création / détail d'un bon (import + pré-remplissage)
+- T9 Calendrier + synchronisation agenda du téléphone
+- T10 Attestations & Devis + génération PDF
+- T11 Écran Admin
+- T12 Documentation (installation, guide secrétaires, guide ouvriers)
+
+Vague 3 : revue de code et intégration (chef de projet).
