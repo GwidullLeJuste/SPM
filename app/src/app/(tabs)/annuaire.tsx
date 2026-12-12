@@ -4,7 +4,7 @@
  * Fiche : appeler, itinéraire, mail, codes d'accès, documents (BT, devis, BPU — jamais d'attestation).
  */
 import { useMemo, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,7 @@ import { useContacts } from '@/hooks/use-collection';
 import { useDesign } from '@/hooks/use-design';
 import { CATEGORIES, filterContacts } from '@/lib/annuaire';
 import { formatDateShortFr, formatPhoneFr } from '@/lib/format';
-import { contactPhone, openItinerary } from '@/lib/contact-actions';
+import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
 import { openStoredFile } from '@/lib/open-file';
 import type { Contact, ContactCategory } from '@/types/models';
 
@@ -143,13 +143,13 @@ export default function AnnuaireScreen() {
 
             <ListGroup>
               {open.adresse ? (
-                <ListRow icon={Icons.location} title={open.adresse} subtitle="Itinéraire" onPress={() => go(open.adresse)} />
+                <ListRow icon={Icons.location} title={open.adresse} subtitle="Itinéraire" onPress={() => go(open.adresse)} onLongPress={() => copyAdresse(open.adresse)} />
               ) : null}
               {open.tels.map((t, i) => (
-                <ListRow key={i} icon={Icons.phone} iconTone="success" title={formatPhoneFr(t.numero) || t.numero} subtitle={t.label} onPress={() => call(t.numero, open.nom)} />
+                <ListRow key={i} icon={Icons.phone} iconTone="success" title={formatPhoneFr(t.numero) || t.numero} subtitle={t.label} onPress={() => call(t.numero, open.nom)} onLongPress={() => copyPhone(t.numero)} />
               ))}
               {open.mail ? (
-                <ListRow icon={Icons.mail} title={open.mail} subtitle="Écrire" onPress={() => Linking.openURL(`mailto:${open.mail}`)} />
+                <ListRow icon={Icons.mail} title={open.mail} subtitle="E-mail · appui long pour copier" onPress={() => contactMail(open.mail, open.nom)} onLongPress={() => copyMail(open.mail)} />
               ) : null}
             </ListGroup>
 

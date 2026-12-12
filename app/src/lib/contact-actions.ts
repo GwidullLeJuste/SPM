@@ -1,4 +1,8 @@
-/** Actions sur un contact : téléphone (appeler ou message) et itinéraire (appli GPS du téléphone). */
+/**
+ * Actions sur un contact : téléphone (appeler ou message), mail (écrire ou copier),
+ * itinéraire (appli GPS du téléphone). Appui long sur une ligne : copier.
+ */
+import * as Clipboard from 'expo-clipboard';
 import { Linking, Platform } from 'react-native';
 
 import { Icons } from '@/components/ui/icon';
@@ -8,6 +12,7 @@ import { askChoice } from './choices';
 import { formatAdresse, formatPhoneFr, smsLink, telLink } from './format';
 import { androidGeoUrl, IOS_SCHEMES, itineraryChoices } from './itineraire';
 import { openUrl } from './open-url';
+import { showToast } from './toast';
 
 /** Toucher un numéro : choisir entre appeler et envoyer un message. */
 export function contactPhone(numero: string | null | undefined, nom?: string): void {
@@ -19,6 +24,36 @@ export function contactPhone(numero: string | null | undefined, nom?: string): v
     choices: [
       { label: 'Appeler', icon: Icons.phone, run: () => openUrl(tel), testID: 'choix-appeler' },
       { label: 'Envoyer un message', icon: Icons.message, run: () => openUrl(smsLink(numero)), testID: 'choix-message' },
+    ],
+  });
+}
+
+/** Copie dans le presse-papiers, avec un message de confirmation. */
+export async function copyText(text: string | null | undefined, done = 'Copié'): Promise<void> {
+  if (!text) return;
+  try {
+    if (Platform.OS === 'web' && globalThis.navigator?.clipboard) await navigator.clipboard.writeText(text);
+    else await Clipboard.setStringAsync(text);
+    showToast(done);
+  } catch {
+    showToast('Copie impossible');
+  }
+}
+
+export const copyPhone = (numero: string | null | undefined) => copyText(formatPhoneFr(numero) || numero, 'Numéro copié');
+export const copyMail = (mail: string | null | undefined) => copyText(mail, 'Adresse mail copiée');
+export const copyAdresse = (adresse: Partial<Adresse> | string) =>
+  copyText(typeof adresse === 'string' ? adresse : formatAdresse(adresse), 'Adresse copiée');
+
+/** Toucher une adresse mail : écrire un mail ou copier l'adresse. */
+export function contactMail(mail: string | null | undefined, nom?: string): void {
+  if (!mail) return;
+  askChoice({
+    title: nom || mail,
+    message: nom ? mail : undefined,
+    choices: [
+      { label: 'Envoyer un mail', icon: Icons.mail, run: () => openUrl(`mailto:${mail}`), testID: 'choix-mail' },
+      { label: "Copier l'adresse mail", icon: Icons.copy, run: () => void copyMail(mail), testID: 'choix-copier-mail' },
     ],
   });
 }

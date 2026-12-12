@@ -7,7 +7,7 @@
  */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BonPicker } from '@/components/bon-picker';
 import { CalendarLinkSheet } from '@/components/calendar-link-sheet';
@@ -41,7 +41,7 @@ import {
 } from '@/lib/calendar';
 import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime } from '@/lib/format';
-import { contactPhone, openItinerary } from '@/lib/contact-actions';
+import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
 import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
 import { contactFromFiche, syncAnnuaire } from '@/lib/annuaire-update';
 import { gestionnaireSuggestions, residenceHasGestionnaire } from '@/lib/annuaireSync';
@@ -544,6 +544,7 @@ export default function AgendaScreen() {
                 title={details.residence || details.adresse.ville}
                 subtitle={formatAdresse(details.adresse)}
                 onPress={() => openItinerary(details.adresse)}
+                onLongPress={() => copyAdresse(details.adresse)}
                 accessibilityHint="Ouvre l'itinéraire"
               />
               {details.locataire ? (
@@ -552,6 +553,7 @@ export default function AgendaScreen() {
                   title={details.locataire.nom}
                   subtitle={['Locataire', details.locataire.telephone ? formatPhoneFr(details.locataire.telephone) : 'pas de téléphone'].join(' · ')}
                   onPress={details.locataire.telephone ? () => contactPhone(details.locataire!.telephone, details.locataire!.nom) : undefined}
+                  onLongPress={details.locataire.telephone ? () => copyPhone(details.locataire!.telephone) : undefined}
                 />
               ) : (
                 <ListRow
@@ -570,10 +572,11 @@ export default function AgendaScreen() {
                       title={g.nom}
                       subtitle={[`${g.role} de la résidence`, g.telephone ? formatPhoneFr(g.telephone) : 'Pas de téléphone'].join(' · ')}
                       onPress={g.telephone ? () => contactPhone(g.telephone, g.nom) : undefined}
+                      onLongPress={g.telephone ? () => copyPhone(g.telephone) : undefined}
                       testID="contact-gestionnaire"
                     />
                     {g.mail ? (
-                      <ListRow icon={Icons.mail} title={g.mail} subtitle="E-mail" onPress={() => Linking.openURL(`mailto:${g.mail}`)} />
+                      <ListRow icon={Icons.mail} title={g.mail} subtitle="E-mail · appui long pour copier" onPress={() => contactMail(g.mail, g.nom)} onLongPress={() => copyMail(g.mail)} testID="mail-gestionnaire" />
                     ) : null}
                   </>
                 );

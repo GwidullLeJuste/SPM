@@ -23,10 +23,16 @@ export function ChoiceHost() {
     Object.assign(el.style, { position: 'fixed', inset: '0', zIndex: '2147483000', display: 'flex' });
     document.body.appendChild(el);
     setLayer(el);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeChoice();
-    window.addEventListener('keydown', onKey);
+    // Échap ferme seulement ce choix, pas la fiche ouverte en dessous
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      closeChoice();
+    };
+    window.addEventListener('keyup', onKey, true);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey, true);
       el.remove();
       setLayer(null);
     };

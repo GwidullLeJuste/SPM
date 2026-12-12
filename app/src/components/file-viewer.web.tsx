@@ -49,10 +49,15 @@ export function FileViewerHost() {
     });
     document.body.appendChild(el);
     setLayer(el);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFile(null);
-    window.addEventListener("keydown", onKey);
+    // Échap (relâchée) ferme seulement la visionneuse, pas la fiche ouverte en dessous
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      setFile(null);
+    };
+    window.addEventListener("keyup", onKey, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey, true);
       el.remove();
       setLayer(null);
     };

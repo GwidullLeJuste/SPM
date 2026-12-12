@@ -22,6 +22,8 @@ export type ListRowProps = {
   /** Chevron à droite (défaut : true si `onPress`) */
   chevron?: boolean;
   onPress?: () => void;
+  /** Appui long (ex. copier le numéro ou l'adresse mail) */
+  onLongPress?: () => void;
   /** Titre en rouge (ex. « Se déconnecter ») */
   destructive?: boolean;
   /** Trait fin sous la ligne (utile dans une FlatList ; <ListGroup> les ajoute tout seul) */
@@ -42,6 +44,7 @@ export function ListRow({
   right,
   chevron,
   onPress,
+  onLongPress,
   destructive = false,
   separator = false,
   accessibilityLabel,
@@ -94,6 +97,8 @@ export function ListRow({
     <PressableScale
       testID={testID}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={450}
       pressedScale={0.985}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)}

@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { FileViewerHost } from '@/components/file-viewer';
 import { ChoiceHost } from '@/components/choice-sheet';
+import { ToastHost } from '@/components/toast';
 import { AppHeader } from '@/components/ui/app-header';
 import { LoadingView } from '@/components/ui/loading-view';
 import { Colors } from '@/constants/theme';
@@ -100,6 +101,7 @@ export default function RootLayout() {
             <RootNavigator />
             <FileViewerHost />
             <ChoiceHost />
+            <ToastHost />
             <StatusBar style={dark ? 'light' : 'dark'} />
           </AuthProvider>
         </AppStyleProvider>
