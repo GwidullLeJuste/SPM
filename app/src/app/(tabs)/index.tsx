@@ -62,13 +62,13 @@ const TRIS: Record<ListeId, { value: string; label: string }[]> = {
     { value: "ville", label: "Ville" },
   ],
   attestations: [
-    { value: "bailleur", label: "Bailleur" },
     { value: "date", label: "Date de validation" },
+    { value: "bailleur", label: "Bailleur" },
     { value: "technicien", label: "Technicien" },
   ],
   devis: [
-    { value: "bailleur", label: "Bailleur" },
     { value: "date", label: "Date de validation" },
+    { value: "bailleur", label: "Bailleur" },
     { value: "montant", label: "Montant" },
   ],
   frais: [
