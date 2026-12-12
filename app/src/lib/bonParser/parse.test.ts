@@ -43,6 +43,33 @@ Travaux à réaliser entre le 05/11/2026 et le 20/11/2026
 MOTIF : Serrure de la porte de cave cassée
 `;
 
+const CDC = `
+                                   Bon de Commande
+                                   N° F01/Y00001
+                                   du 07/12/2026                                              Page 1/1
+Adresse de facturation :
+CDC Habitat Social
+SIRET : 000000000 00000
+Comptabilité Fournisseurs                              SARL SOCIETE PROVENCALE DE METALLERIE
+10 avenue de l'Exemple
+75000 Paris CEDEX 13                                   56 AVENUE DE GAIRAUT
+Contact :      DUPONT Jean                             06100 NICE
+Travaux à réaliser entre le 07/12/2026 et le 09/12/2026      mail : contact@exemple.fr
+Marché n°000000/T00/001     Référence GIE-2026-00-R00-P       Tél : 06 00 00 00 08
+                                                             Portable : 06 00 00 00 09
+Prestation Parties Privatives
+LES OLIVIERS FICTIFS (0F01-000A-01-01)                Occupant actuel : MME MARTIN Claire (000000/00)
+LES PINS BAT 4 PLACE DES ESSAIS
+06340 DRAP
+Appartement n°000001, porte n°25, 02ème étage, Type 3       Portable : 06 00 00 00 07
+Prestation                                  P.U.HT (€)      Quantité     Montant HT (€)     TVA (€)
+0F01-000A LES OLIVIERS FICTIFS
+REV FEN PVC SANS FOURN. (MEX102)                89,00          1,00 U          89,00            8,90
+Réglage des paumellesRevissage des accessoires (poignée, ....)Délai d'in tervention : sous 48 heures.Condition d'intervention :
+logement occupé.
+                                                Total HT                                    89,00 €
+`;
+
 describe('lecteur de bons', () => {
   test('bon Erilia', () => {
     const f = parseBon(ocrFromText(ERILIA), 'scan.pdf');
@@ -74,5 +101,18 @@ describe('lecteur de bons', () => {
     expect(f.dateEmission).toBe('2026-11-05');
     expect(f.dateEcheance).toBe('2026-11-20');
     expect(f.lieuType).toBe('parties_communes');
+  });
+  test('bon de commande CDC Habitat', () => {
+    const f = parseBon(ocrFromText(CDC), 'scan.pdf');
+    expect(f.bailleur).toBe('CDC Habitat');
+    expect(f.numeroBon).toBe('F01/Y00001');
+    expect(f.dateEmission).toBe('2026-12-07');
+    expect(f.dateEcheance).toBe('2026-12-09');
+    expect(f.residence).toBe('Les Oliviers Fictifs');
+    expect(f.adresse).toEqual({ codePostal: '06340', ville: 'Drap', rue: 'Place des Essais, Les Pins Bât 4, Porte 25, Étage 2' });
+    expect(f.locataire).toEqual({ nom: 'Mme Martin Claire', telephone: '06 00 00 00 07' });
+    expect(f.objet).toBe('Réglage des paumelles. Revissage des accessoires (poignée, ....)');
+    expect(f.delaiJours).toBe(2);
+    expect(f.lieuType).toBe('logement_occupe');
   });
 });

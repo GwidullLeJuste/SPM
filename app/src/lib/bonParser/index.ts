@@ -5,6 +5,7 @@
 import type { ExtractedFields } from '@/types/models';
 
 import { parseBatigere } from './batigere';
+import { parseCdc } from './cdc';
 import { parseErilia } from './erilia';
 import { parseGeneric } from './generic';
 import { Doc } from './layout';
@@ -18,7 +19,7 @@ export function detectBailleur(n: string, fileName = ''): string | undefined {
   const f = fileName.toUpperCase();
   if (/ERILIA/.test(n)) return 'Erilia';
   if (/BATIGERE/.test(n) || /^DT[\s_-]/.test(f)) return 'Batigère';
-  if (/CDC\s*HABITAT|\bCDC\b/.test(n)) return 'CDC Habitat';
+  if (/CDC\s*HABITAT|\bCDC\b|BON DE COMMANDE[\s\S]{0,30}F\d{2}\s?\//.test(n)) return 'CDC Habitat';
   if (/COTE D.?AZUR HABITAT|\bCAH\b/.test(n)) return "Côte d'Azur Habitat";
   if (/METROPOLE NICE|NICE COTE D.?AZUR|VILLE DE NICE|ALLOB|NOVAZUR/.test(n)) return 'Métropole Nice';
   if (/^BT[\s_-]/.test(f)) return 'Erilia';
@@ -36,7 +37,9 @@ export function parseBon(ocr: OcrResult, fileName?: string): ExtractedFields {
       ? parseErilia(doc, fileName)
       : bailleur === 'Batigère'
         ? parseBatigere(doc, fileName)
-        : parseGeneric(doc, bailleur, fileName);
+        : bailleur === 'CDC Habitat'
+          ? parseCdc(doc)
+          : parseGeneric(doc, bailleur, fileName);
   if (!bailleur) draft.warnings.push('Bailleur non reconnu');
   const found = KEYS.filter((k) => {
     const v = draft[k];
