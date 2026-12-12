@@ -22,8 +22,9 @@
       "package": "fr.spm.bons"
     },
     "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "SPM Bons"
     },
     "plugins": [
       "expo-router",

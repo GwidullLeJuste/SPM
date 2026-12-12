@@ -17,6 +17,12 @@
 
 Contrat de données : `app/src/types/models.ts` (copie : `functions/src/shared/models.ts`).
 
+## Formats
+
+- **Téléphone et tablette : portrait uniquement** (orientation verrouillée).
+- **Ordinateur : version web** (même code, Expo web), hébergée sur Firebase Hosting (`https://<projet>.web.app`), utilisée surtout par les secrétaires : barre latérale à gauche, contenu centré, souris et clavier.
+- Fonctions propres au téléphone (agenda du téléphone, appareil photo, lecture OCR sur l'appareil) : sur ordinateur, import de fichiers et saisie manuelle ; lecture des PDF qui contiennent du texte possible dans le navigateur.
+
 ## Pages
 
 - **Connexion**
