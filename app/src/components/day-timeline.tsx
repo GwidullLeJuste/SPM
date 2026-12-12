@@ -11,33 +11,41 @@ import { Radius, Spacing, Type } from '@/constants/theme';
 import { useDesign } from '@/hooks/use-design';
 import { formatTime } from '@/lib/format';
 import { placer, plageHeures } from '@/lib/timeline';
-import type { WorkOrder } from '@/types/models';
 
 /** Hauteur d'une heure (px) */
 const HEURE_PX = 76;
 const GOUTTIERE = 54;
 
+/** Un rendez-vous de la grille : bon planifié ou événement sans bon. */
+export type TimelineItem = {
+  id: string;
+  start: number;
+  end: number;
+  color: string;
+  title: string;
+  sub: string;
+  who: string;
+  /** Événement sans bon : bloc hachuré plus clair */
+  libre?: boolean;
+  onPress: () => void;
+};
+
 export type DayTimelineProps = {
   /** Jour affiché (aaaa-mm-jj) */
   day: string;
   isToday: boolean;
-  events: WorkOrder[];
-  colorOf: (wo: WorkOrder) => string;
-  namesOf: (wo: WorkOrder) => string;
-  titleOf: (wo: WorkOrder) => string;
-  subOf: (wo: WorkOrder) => string;
-  onPress: (wo: WorkOrder) => void;
+  items: TimelineItem[];
   /** Appui sur une heure libre (« 14:00 ») */
   onPressHour?: (time: string) => void;
 };
 
-export function DayTimeline({ day, isToday, events, colorOf, namesOf, titleOf, subOf, onPress, onPressHour }: DayTimelineProps) {
+export function DayTimeline({ day, isToday, items, onPressHour }: DayTimelineProps) {
   const { colors } = useDesign();
   const jour0 = useMemo(() => new Date(`${day}T00:00:00`).getTime(), [day]);
-  const creneaux = useMemo(() => events.filter((w) => w.rdv).map((w) => ({ id: w.id, start: w.rdv!.start, end: w.rdv!.end })), [events]);
+  const creneaux = useMemo(() => items.map((it) => ({ id: it.id, start: it.start, end: it.end })), [items]);
   const { debut, fin } = plageHeures(creneaux, jour0);
   const places = useMemo(() => placer(creneaux, jour0, debut), [creneaux, jour0, debut]);
-  const parId = useMemo(() => new Map(events.map((w) => [w.id, w])), [events]);
+  const parId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
 
   const [maintenant, setMaintenant] = useState(() => Date.now());
   useEffect(() => {
@@ -73,17 +81,18 @@ export function DayTimeline({ day, isToday, events, colorOf, namesOf, titleOf, s
 
       <View pointerEvents="box-none" style={[styles.zone, { left: GOUTTIERE }]}>
         {places.map((p) => {
-          const wo = parId.get(p.id)!;
-          const couleur = colorOf(wo);
+          const it = parId.get(p.id)!;
+          const couleur = it.color;
           const hauteur = Math.max(px(p.dureeMin) - 3, 30);
-          const qui = namesOf(wo);
+          const qui = it.who;
+          const horaire = `${formatTime(it.start)}–${formatTime(it.end)}`;
           return (
             <PressableScale
               key={p.id}
-              onPress={() => onPress(wo)}
-              testID={`rdv-${wo.id}`}
+              onPress={it.onPress}
+              testID={`rdv-${it.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${formatTime(wo.rdv!.start)} à ${formatTime(wo.rdv!.end)}, ${titleOf(wo)}, ${subOf(wo)}${qui ? `, ${qui}` : ''}`}
+              accessibilityLabel={`${formatTime(it.start)} à ${formatTime(it.end)}, ${it.libre ? 'événement, ' : ''}${it.title}${it.sub ? `, ${it.sub}` : ''}${qui ? `, ${qui}` : ''}`}
               style={({ hovered }) => [
                 styles.rdv,
                 hovered ? { opacity: 0.85 } : null,
@@ -95,17 +104,18 @@ export function DayTimeline({ day, isToday, events, colorOf, namesOf, titleOf, s
                   backgroundColor: colors.card,
                   borderLeftColor: couleur,
                 },
+                it.libre ? { borderStyle: 'dashed', borderWidth: 1.5, borderLeftWidth: 4, borderColor: couleur } : null,
               ]}>
               <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: couleur, opacity: 0.16 }]} />
               <Text style={[styles.rdvTitre, { color: colors.text }]} numberOfLines={hauteur < 50 ? 1 : 2}>
                 <Text style={{ color: couleur, fontWeight: '800' }}>
-                  {formatTime(wo.rdv!.start)}–{formatTime(wo.rdv!.end)}
+                  {horaire}
                 </Text>{' '}
-                {titleOf(wo)}
+                {it.title}
               </Text>
-              {hauteur >= 50 ? (
+              {hauteur >= 50 && it.sub ? (
                 <Text style={[styles.rdvSub, { color: colors.textSecondary }]} numberOfLines={hauteur >= 90 ? 2 : 1}>
-                  {subOf(wo)}
+                  {it.sub}
                 </Text>
               ) : null}
               {hauteur >= 100 && qui ? (

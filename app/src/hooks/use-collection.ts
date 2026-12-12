@@ -5,11 +5,12 @@ import { type DependencyList, useEffect, useState } from 'react';
 
 import { subscribeBpus } from '@/services/bpu';
 import { subscribeContacts } from '@/services/contacts';
+import { subscribeEvenementsForRange } from '@/services/evenements';
 import { subscribeExpense, subscribeExpenses } from '@/services/expenses';
 import { subscribeReport, subscribeReports, subscribeReportVersions } from '@/services/reports';
 import { subscribeUsers } from '@/services/users';
 import { subscribeAllWorkOrders, subscribeOpenWorkOrders, subscribeWorkOrder, subscribeWorkOrdersForRange } from '@/services/workOrders';
-import type { AppUser, Bpu, Contact, Expense, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
+import type { AppUser, Bpu, Contact, Evenement, Expense, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
 
 /**
  * Fonction d'abonnement : reçoit les callbacks données / erreur et retourne la
@@ -80,6 +81,14 @@ export function useWorkOrdersForRange(
 ): SubscriptionState<WorkOrder[]> {
   return useSubscription<WorkOrder[]>(
     (ok, ko) => subscribeWorkOrdersForRange(startMs, endMs, ok, { assignedTo: assignedTo ?? undefined }, ko),
+    [startMs, endMs, assignedTo],
+  );
+}
+
+/** Événements sans bon qui commencent dans [startMs, endMs[ (agenda). */
+export function useEvenementsForRange(startMs: number, endMs: number, assignedTo?: string | null): SubscriptionState<Evenement[]> {
+  return useSubscription<Evenement[]>(
+    (ok, ko) => subscribeEvenementsForRange(startMs, endMs, ok, { assignedTo: assignedTo ?? undefined }, ko),
     [startMs, endMs, assignedTo],
   );
 }

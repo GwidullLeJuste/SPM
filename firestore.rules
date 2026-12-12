@@ -90,6 +90,26 @@ service cloud.firestore {
                         && onlyChanges(['color', 'phone']));
     }
 
+    // ---------- Événements de l'agenda sans bon ----------
+    match /evenements/{evenementId} {
+      function valide(d) {
+        return isNonEmptyString(d.titre) && d.titre.size() <= 200
+            && d.rdv is map && d.rdv.start is number && d.rdv.end is number && d.rdv.end >= d.rdv.start
+            && d.assignedTo is list;
+      }
+      // Toute l'équipe voit le planning
+      allow read: if isStaff() || isSecretaire();
+      // Chacun peut ajouter un événement, à son nom
+      allow create: if (isStaff() || isSecretaire())
+                    && request.resource.data.createdBy == request.auth.uid
+                    && valide(request.resource.data);
+      // Patron et secrétaires modifient tout ; un technicien, ses propres événements
+      allow update: if ((isEditor() || resource.data.createdBy == request.auth.uid) && (isStaff() || isSecretaire()))
+                    && doesNotChange(['createdBy', 'createdAt'])
+                    && valide(request.resource.data);
+      allow delete: if (isEditor() || resource.data.createdBy == request.auth.uid) && (isStaff() || isSecretaire());
+    }
+
     // ---------- Bons de travaux ----------
     match /workOrders/{workOrderId} {
       // Champs renseignés uniquement par le serveur / l'admin

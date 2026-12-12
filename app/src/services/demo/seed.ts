@@ -7,6 +7,7 @@ import { addDays, format } from 'date-fns';
 import { computeDateEcheance } from '@/lib/dates';
 import { computeTotals } from '@/lib/format';
 import type {
+  Evenement,
   AccessCode,
   AppUser,
   Bailleur,
@@ -451,6 +452,29 @@ export function buildSeed(): DemoState {
     expenses.push(e);
   }
 
+  // Événements sans bon : réunion du lundi, livraisons, rendez-vous divers (inventés)
+  const evenements: Evenement[] = [];
+  const jour = (offset: number, h: number, m = 0) => {
+    const d = new Date(now);
+    d.setHours(h, m, 0, 0);
+    d.setDate(d.getDate() + offset);
+    return d.getTime();
+  };
+  const ev = (offset: number, h: number, m: number, dureeH: number, titre: string, assignedTo: string[], extra: Partial<Evenement> = {}) => {
+    const start = jour(offset, h, m);
+    const d = new Date(start).getDay();
+    if (d === 0 || d === 6) return;
+    evenements.push({ id: `ev-${evenements.length + 1}`, titre, assignedTo, rdv: { start, end: start + dureeH * 3_600_000 }, createdBy: DEMO_UIDS.secretaire, createdAt: now, updatedAt: now, ...extra });
+  };
+  for (let k = -21; k <= 28; k++) {
+    if (new Date(jour(k, 12)).getDay() === 1) ev(k, 7, 30, 0.5, "Réunion d'équipe", [], { lieu: 'Atelier', notes: 'Point sur les bons en retard et le planning de la semaine.' });
+    if (new Date(jour(k, 12)).getDay() === 3) ev(k, 7, 0, 0.75, 'Retrait commande quincaillerie', [r.pick(TECHS)], { lieu: 'Fournisseur, zone industrielle', notes: 'Cylindres, paumelles, ferme-portes.' });
+  }
+  ev(1, 16, 30, 1, 'Visite résidence avec le gestionnaire', [TECHS[0], DEMO_UIDS.admin], { lieu: 'Les Restanques, Nice', notes: 'Repérage des portes de hall à remplacer.' });
+  ev(2, 12, 0, 1.5, 'Contrôle technique camion', [TECHS[1]], { lieu: 'Garage' });
+  ev(4, 17, 0, 1, 'Rendez-vous comptable', [DEMO_UIDS.admin]);
+  ev(8, 8, 0, 3, 'Formation travail en hauteur', [...TECHS], { lieu: 'Centre de formation' });
+
   const byId = <T,>(list: T[], key: (x: T) => string) => Object.fromEntries(list.map((x) => [key(x), x]));
   return {
     version: 1,
@@ -460,6 +484,7 @@ export function buildSeed(): DemoState {
     reports: byId(reports, (x) => x.id),
     contacts: byId(contacts, (c) => c.id),
     expenses: byId(expenses, (e) => e.id),
+    evenements: byId(evenements, (e) => e.id),
     bailleurs: byId(bailleurs, (b) => b.id),
     files: {},
     sessionUid: null,

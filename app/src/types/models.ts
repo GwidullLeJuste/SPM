@@ -129,6 +129,20 @@ export interface WorkOrder {
   updatedAt: number;
 }
 
+/** Événement de l'agenda sans bon de travaux (réunion, fournisseur, rendez-vous…). Collection `evenements`. */
+export interface Evenement {
+  id: string;
+  titre: string;
+  lieu?: string;
+  notes?: string;
+  rdv: CalendarSlot;
+  /** uids des personnes concernées (vide = tout le monde) */
+  assignedTo: string[];
+  createdBy: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export type ReportType = 'attestation' | 'devis';
 
 export interface ReportLine {

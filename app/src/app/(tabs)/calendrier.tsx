@@ -24,7 +24,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet } from '@/components/ui/sheet';
 import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useContacts, useOpenWorkOrders, useReports, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
+import { useContacts, useEvenementsForRange, useOpenWorkOrders, useReports, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
 import { DocumentsLies } from '@/components/documents-lies';
 import { documentsDuBon } from '@/lib/liens';
 import { useDesign } from '@/hooks/use-design';
@@ -41,13 +41,14 @@ import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime } from '@/lib/format';
 import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
 import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
-import { DayTimeline } from '@/components/day-timeline';
+import { DayTimeline, type TimelineItem } from '@/components/day-timeline';
+import { EvenementSheet } from '@/components/evenement-sheet';
 import { contactFromFiche, syncAnnuaire } from '@/lib/annuaire-update';
 import { gestionnaireSuggestions, residenceHasGestionnaire } from '@/lib/annuaireSync';
 import { findGestionnaire, findResidence } from '@/lib/gestionnaire';
 import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
-import type { AppUser, ContactSurPlace, WorkOrder } from '@/types/models';
+import type { AppUser, ContactSurPlace, Evenement, WorkOrder } from '@/types/models';
 
 type View3 = 'mois' | 'jour';
 
@@ -168,6 +169,10 @@ export default function AgendaScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   /** Heure touchée sur la grille du jour : heure proposée pour le rendez-vous */
   const [heureChoisie, setHeureChoisie] = useState<string | null>(null);
+  /** Choix « avec un bon / sans bon » ouvert par « Ajouter un événement » */
+  const [choixOpen, setChoixOpen] = useState(false);
+  /** Feuille d'événement sans bon : 'nouveau', un événement, ou fermée */
+  const [evOuvert, setEvOuvert] = useState<Evenement | 'nouveau' | null>(null);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   /** Gestionnaire choisi pour une résidence qui n'en a pas dans l'annuaire */
   const [gestChoisi, setGestChoisi] = useState<string | null>(null);
@@ -181,6 +186,20 @@ export default function AgendaScreen() {
   /** Filtre : un ouvrier, « non assignés » (NONE) ou tous (null) */
   const who = isOuvrier ? (user?.uid ?? null) : filtre === NONE ? null : filtre;
   const { data: events } = useWorkOrdersForRange(start, end, who);
+  const { data: evenementsBruts } = useEvenementsForRange(start, end);
+  /** Événements sans bon : ceux de la personne filtrée, ou pour toute l'équipe (liste vide) */
+  const evenements = useMemo(
+    () => (filtre === NONE && !isOuvrier ? [] : (evenementsBruts ?? []).filter((e) => !who || e.assignedTo.length === 0 || e.assignedTo.includes(who))),
+    [evenementsBruts, filtre, isOuvrier, who],
+  );
+  const evByDay = useMemo(() => {
+    const m = new Map<string, Evenement[]>();
+    for (const e of evenements) {
+      const k = toIsoDate(e.rdv.start);
+      m.set(k, [...(m.get(k) ?? []), e]);
+    }
+    return m;
+  }, [evenements]);
   const { data: open } = useOpenWorkOrders();
   const { data: userList } = useUsers(!isOuvrier);
   const { data: contacts } = useContacts();
@@ -317,24 +336,63 @@ export default function AgendaScreen() {
     }
   }
 
-  const addBon = () => {
-    setHeureChoisie(null);
-    setPickerOpen(true);
+  const addEvenement = (time: string | null = null) => {
+    setHeureChoisie(time);
+    setChoixOpen(true);
   };
   const newBon = () => {
     setPickerOpen(false);
     router.push({ pathname: '/bon/nouveau', params: { date: day } });
   };
-  const addUrgence = () => router.push({ pathname: '/bon/nouveau', params: { date: day, urgence: '1' } });
 
   /* ---------------- vues ---------------- */
 
+  const nomsDe = (uids: string[]) => uids.map((u) => (u === user?.uid ? user.displayName : users.get(u)?.displayName)).filter(Boolean).join(', ');
+  const couleurEv = (e: Evenement) =>
+    e.assignedTo.length === 0 ? colors.textSecondary : ((e.assignedTo[0] === user?.uid ? user?.color : users.get(e.assignedTo[0])?.color) ?? colors.primary);
+  const peutModifier = (e: Evenement) => !isOuvrier || e.createdBy === user?.uid;
+  const itemsDuJour = (iso: string): TimelineItem[] => [
+    ...(byDay.get(iso) ?? []).map((wo) => ({
+      id: wo.id,
+      start: wo.rdv!.start,
+      end: wo.rdv!.end,
+      color: colorOf(wo),
+      title: [locataireLabel(wo), bonRef(wo)].filter(Boolean).join(' · '),
+      sub: [residenceVille(wo), objetCourt(wo.objet, 60)].filter(Boolean).join(' · '),
+      who: namesOf(wo),
+      onPress: () => setDetails(wo),
+    })),
+    ...(evByDay.get(iso) ?? []).map((e) => ({
+      id: e.id,
+      start: e.rdv.start,
+      end: e.rdv.end,
+      color: couleurEv(e),
+      title: e.titre,
+      sub: [e.lieu, e.notes].filter(Boolean).join(' · '),
+      who: e.assignedTo.length ? nomsDe(e.assignedTo) : "Toute l'équipe",
+      libre: true,
+      onPress: () => setEvOuvert(e),
+    })),
+  ];
+
   const dayList = (iso: string) => {
     const list = byDay.get(iso) ?? [];
-    return list.length === 0 ? (
+    const evs = evByDay.get(iso) ?? [];
+    return list.length === 0 && evs.length === 0 ? (
       <Text style={[styles.empty, { color: colors.textSecondary }]}>Aucun rendez-vous</Text>
     ) : (
       <View style={styles.list}>
+        {evs.map((e) => (
+          <ListRow
+            key={e.id}
+            icon={Icons.calendar}
+            title={`${formatTime(e.rdv.start)}–${formatTime(e.rdv.end)} · ${e.titre}`}
+            subtitle={[e.lieu, e.assignedTo.length ? nomsDe(e.assignedTo) : "Toute l'équipe"].filter(Boolean).join(' · ')}
+            onPress={() => setEvOuvert(e)}
+            style={[styles.evLigne, { borderLeftColor: couleurEv(e) }]}
+            testID={`ev-${e.id}`}
+          />
+        ))}
         {list.map((wo) => (
           <EventItem key={wo.id} wo={wo} color={colorOf(wo)} who={namesOf(wo)} contact={contactOf(wo)} onPress={() => setDetails(wo)} />
         ))}
@@ -356,6 +414,7 @@ export default function AgendaScreen() {
           <View key={week[0].iso} style={styles.weekRow}>
             {week.map((c) => {
               const list = byDay.get(c.iso) ?? [];
+              const evs = evByDay.get(c.iso) ?? [];
               const selected = c.iso === day;
               const isToday = c.iso === today;
               return (
@@ -369,7 +428,7 @@ export default function AgendaScreen() {
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`${formatDateLongFr(c.iso)}, ${list.length} rendez-vous`}
+                  accessibilityLabel={`${formatDateLongFr(c.iso)}, ${list.length + evs.length} rendez-vous`}
                   style={({ hovered }) => [
                     styles.cell,
                     desktop && styles.cellDesktop,
@@ -405,6 +464,9 @@ export default function AgendaScreen() {
                       {list.slice(0, 4).map((wo) => (
                         <View key={wo.id} style={[styles.dot, { backgroundColor: colorOf(wo) }]} />
                       ))}
+                      {evs.slice(0, Math.max(0, 4 - list.length)).map((e) => (
+                        <View key={e.id} style={[styles.dot, styles.dotEv, { borderColor: couleurEv(e) }]} />
+                      ))}
                     </View>
                   )}
                 </PressableScale>
@@ -432,8 +494,7 @@ export default function AgendaScreen() {
         </View>
         <View style={styles.actions}>
           <Button title="Aujourd'hui" variant="secondary" size="medium" onPress={() => setDay(today)} style={!desktop && styles.actionBtn} />
-          <Button title={desktop ? 'Ajouter un bon' : 'Bon'} icon={Icons.add} size="medium" onPress={addBon} testID="agenda-ajouter" style={!desktop && styles.actionBtn} />
-          <Button title="Urgence" icon={Icons.urgent} variant="danger" size="medium" onPress={addUrgence} testID="agenda-urgence" style={!desktop && styles.actionBtn} />
+          <Button title="Ajouter un événement" icon={Icons.add} size="medium" onPress={() => addEvenement()} testID="agenda-ajouter" style={!desktop && styles.actionBtn} />
         </View>
       </View>
 
@@ -468,19 +529,58 @@ export default function AgendaScreen() {
           <DayTimeline
             day={day}
             isToday={day === today}
-            events={byDay.get(day) ?? []}
-            colorOf={colorOf}
-            namesOf={namesOf}
-            titleOf={(wo) => [locataireLabel(wo), bonRef(wo)].filter(Boolean).join(' · ')}
-            subOf={(wo) => [residenceVille(wo), objetCourt(wo.objet, 60)].filter(Boolean).join(' · ')}
-            onPress={setDetails}
-            onPressHour={(time) => {
-              setHeureChoisie(time);
-              setPickerOpen(true);
-            }}
+            items={itemsDuJour(day)}
+            onPressHour={(time) => addEvenement(time)}
           />
         </Card>
       )}
+
+      <Sheet visible={choixOpen} onClose={() => setChoixOpen(false)} title="Ajouter un événement">
+        <View style={styles.sheet} testID="choix-evenement">
+          {heureChoisie ? (
+            <Text style={[styles.info, { color: colors.textSecondary }]}>
+              {formatDateLongFr(day)} à {heureChoisie}
+            </Text>
+          ) : null}
+          <ListGroup>
+            <ListRow
+              icon={Icons.documents}
+              title="Avec un bon de travaux"
+              subtitle="Choisir le bon à planifier (ou saisir un nouveau bon)"
+              chevron
+              onPress={() => {
+                setChoixOpen(false);
+                setPickerOpen(true);
+              }}
+              testID="choix-avec-bon"
+            />
+            <ListRow
+              icon={Icons.calendar}
+              title="Sans bon"
+              subtitle="Réunion, livraison, rendez-vous fournisseur…"
+              chevron
+              onPress={() => {
+                setChoixOpen(false);
+                setEvOuvert('nouveau');
+              }}
+              testID="choix-sans-bon"
+            />
+          </ListGroup>
+        </View>
+      </Sheet>
+
+      <EvenementSheet
+        visible={evOuvert !== null}
+        onClose={() => setEvOuvert(null)}
+        evenement={evOuvert === 'nouveau' ? null : evOuvert}
+        day={day}
+        time={heureChoisie}
+        ouvriers={isOuvrier ? [] : ouvriers}
+        defaultAssigned={isOuvrier && user ? [user.uid] : filtre && filtre !== NONE ? [filtre] : []}
+        canEdit={evOuvert === 'nouveau' || (evOuvert !== null && peutModifier(evOuvert))}
+        namesOf={nomsDe}
+        onSaved={(ms) => setDay(toIsoDate(ms))}
+      />
 
       <BonPicker
         visible={pickerOpen}
@@ -689,6 +789,8 @@ export default function AgendaScreen() {
 }
 
 const styles = StyleSheet.create({
+  evLigne: { borderLeftWidth: 4, borderRadius: Radius.medium },
+  dotEv: { backgroundColor: 'transparent', borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
   toolbar: { gap: Spacing.two },
   toolbarDesktop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },

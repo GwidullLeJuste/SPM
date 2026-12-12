@@ -5,11 +5,11 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { AppUser, Bailleur, Contact, Expense, Report, ReportVersion, WorkOrder } from '@/types/models';
+import type { AppUser, Bailleur, Contact, Evenement, Expense, Report, ReportVersion, WorkOrder } from '@/types/models';
 
 import { buildSeed } from './seed';
 
-const STORAGE_KEY = 'spm-demo-state-v2';
+const STORAGE_KEY = 'spm-demo-state-v3';
 
 export interface DemoState {
   version: 1;
@@ -21,6 +21,8 @@ export interface DemoState {
   reportVersions?: Record<string, ReportVersion>;
   contacts: Record<string, Contact>;
   expenses: Record<string, Expense>;
+  /** Événements de l'agenda sans bon (absent des sauvegardes plus anciennes) */
+  evenements?: Record<string, Evenement>;
   bailleurs: Record<string, Bailleur>;
   /** chemin « Storage » -> URI locale (file://, blob:, data:) */
   files: Record<string, string>;
