@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,7 +36,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
           accessibilityLabel="Fermer"
         />
         <Animated.View
-          entering={FadeInDown.duration(Motion.duration.slow)
+          entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(Motion.duration.slow)
             .easing(Easing.bezier(...Motion.bezier))
             .withInitialValues({ opacity: 0, transform: [{ translateY: 40 }] })
             .reduceMotion(ReduceMotion.System)}

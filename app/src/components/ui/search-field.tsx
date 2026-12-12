@@ -74,6 +74,6 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.three,
     paddingRight: Spacing.two,
   },
-  input: { flex: 1, fontSize: Type.body, minHeight: MinTouchSize, paddingVertical: 0 },
+  input: { flex: 1, minWidth: 0, fontSize: Type.body, minHeight: MinTouchSize, paddingVertical: 0 },
   clear: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

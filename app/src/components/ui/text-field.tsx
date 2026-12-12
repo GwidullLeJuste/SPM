@@ -105,6 +105,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: Type.bodyLarge,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
