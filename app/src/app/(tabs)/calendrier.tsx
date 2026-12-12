@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { CalendarLinkSheet } from '@/components/calendar-link-sheet';
 import { AssigneePicker, Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -149,6 +150,7 @@ export default function AgendaScreen() {
   const [filtre, setFiltre] = useState<string | null>(null);
   const [details, setDetails] = useState<WorkOrder | null>(null);
   const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
+  const [phoneCal, setPhoneCal] = useState(false);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   const [rdv, setRdvValue] = useState<RdvValue | null>(null);
   const [saving, setSaving] = useState(false);
@@ -433,11 +435,25 @@ export default function AgendaScreen() {
         </>
       )}
 
+      <ListGroup>
+        <ListRow
+          icon={Icons.calendar}
+          title="Mon planning sur mon téléphone"
+          subtitle="Apple Calendrier, Google Agenda : seulement mes rendez-vous"
+          onPress={() => setPhoneCal(true)}
+          testID="agenda-telephone"
+        />
+      </ListGroup>
+      <CalendarLinkSheet visible={phoneCal} onClose={() => setPhoneCal(false)} />
+
       {/* ---------- fiche d'un rendez-vous ---------- */}
       <Sheet visible={details !== null} onClose={() => setDetails(null)} title={details ? bonLabel(details) : ''}>
         {details ? (
           <View style={styles.sheet}>
-            <Text style={[styles.objet, { color: colors.text }]}>{details.objet}</Text>
+            <Text style={[styles.objet, { color: colors.text }]}>{objetCourt(details.objet, 80)}</Text>
+            {objetCourt(details.objet, 80) !== details.objet.trim() ? (
+              <Text style={[styles.objetLong, { color: colors.textSecondary }]}>{details.objet.trim()}</Text>
+            ) : null}
             {details.rdv ? (
               <Badge label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`} tone="primary" />
             ) : null}
@@ -600,5 +616,6 @@ const styles = StyleSheet.create({
   sheet: { gap: Spacing.three },
   sheetScroll: { maxHeight: 560 },
   objet: { fontSize: Type.bodyLarge, fontWeight: '600' },
+  objetLong: { fontSize: Type.small, lineHeight: 20 },
   info: { fontSize: Type.small },
 });

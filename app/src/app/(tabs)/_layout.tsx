@@ -2,6 +2,7 @@ import { Tabs, BottomTabBarHeightCallbackContext, type BottomTabBarProps, type B
 import { use, useEffect, useState } from 'react';
 import { Alert, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
+import { CalendarLinkSheet } from '@/components/calendar-link-sheet';
 import { AppBackground, BackgroundProvidedContext } from '@/components/ui/app-background';
 import { AppHeader } from '@/components/ui/app-header';
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
@@ -21,7 +22,6 @@ const TAB_ICONS: Record<string, IconName> = {
   calendrier: Icons.calendar,
   documents: Icons.documents,
   annuaire: Icons.directory,
-  admin: Icons.admin,
 };
 
 const ROLE_LABELS = { admin: 'Administrateur', ouvrier: 'Ouvrier', secretaire: 'Secrétaire' } as const;
@@ -146,6 +146,7 @@ export default function TabsLayout() {
   const format = useLayoutFormat();
   const reduceMotion = useReduceMotion();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const desktop = format !== 'mobile';
   const openAccount = () => setAccountOpen(true);
 
@@ -182,10 +183,6 @@ export default function TabsLayout() {
             }}
           />
           <Tabs.Screen name="annuaire" options={{ title: 'Annuaire' }} />
-          {/* Onglet Admin : retiré du navigateur (et de la barre) si l'utilisateur n'est pas admin */}
-          <Tabs.Protected guard={isAdmin}>
-            <Tabs.Screen name="admin" options={{ title: 'Admin' }} />
-          </Tabs.Protected>
         </Tabs>
         <SettingsSheet
           visible={accountOpen}
@@ -193,11 +190,16 @@ export default function TabsLayout() {
           userName={user?.displayName}
           userEmail={user?.email}
           roleLabel={role ? ROLE_LABELS[role] : undefined}
+          onCalendar={() => {
+            setAccountOpen(false);
+            setCalendarOpen(true);
+          }}
           onSignOut={() => {
             setAccountOpen(false);
             confirmSignOut(signOut);
           }}
         />
+        <CalendarLinkSheet visible={calendarOpen} onClose={() => setCalendarOpen(false)} />
       </View>
     </BackgroundProvidedContext>
   );

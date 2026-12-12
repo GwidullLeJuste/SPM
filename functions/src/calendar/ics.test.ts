@@ -1,0 +1,42 @@
+import { buildIcs, escapeText, eventSummary, foldLine, icsDate } from './ics';
+
+const base = {
+  id: 'wo-1',
+  numeroBon: '2026 000001',
+  bailleur: 'Erilia',
+  residence: 'Les Oliviers Fictifs',
+  adresse: { rue: '1 rue de l’Exemple, Bât A', codePostal: '06000', ville: 'Nice' },
+  lieuType: 'logement_occupe' as const,
+  locataire: { nom: 'Mme Martin Claire', telephone: '06 00 00 00 07' },
+  objet: 'Serrure porte palière bloquée',
+  status: 'planifie' as const,
+  rdv: { start: Date.UTC(2026, 11, 14, 8, 0), end: Date.UTC(2026, 11, 14, 9, 0) },
+  updatedAt: Date.UTC(2026, 11, 1),
+};
+
+describe('ics', () => {
+  it('échappe et formate', () => {
+    expect(escapeText('a,b;c\nd')).toBe('a\\,b\;c\\nd');
+    expect(icsDate(Date.UTC(2026, 11, 14, 8, 30))).toBe('20261214T083000Z');
+    const long = 'X'.repeat(200);
+    expect(foldLine(long).split('\r\n ').every((l) => Buffer.byteLength(l) <= 75)).toBe(true);
+  });
+
+  it('titre lisible', () => {
+    expect(eventSummary(base)).toBe('Mme Martin Claire · Les Oliviers Fictifs · BT 2026 000001');
+    expect(eventSummary({ ...base, urgence: true })).toBe('URGENCE · Mme Martin Claire · Les Oliviers Fictifs');
+  });
+
+  it('calendrier complet, sans les bons annulés ni sans rendez-vous', () => {
+    const ics = buildIcs(
+      [base, { ...base, id: 'wo-2', status: 'annule' }, { ...base, id: 'wo-3', rdv: null }],
+      { calendarName: 'SPM – Julien', now: Date.UTC(2026, 11, 12) },
+    );
+    expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(ics).toContain('UID:wo-1@spm-bons');
+    expect(ics).toContain('DTSTART:20261214T080000Z');
+    expect(ics).toContain('LOCATION:1 rue de l’Exemple\\, Bât A\\, 06000 Nice');
+    expect(ics).toContain('X-WR-CALNAME:SPM – Julien');
+  });
+});

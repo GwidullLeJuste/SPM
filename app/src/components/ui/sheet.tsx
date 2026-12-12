@@ -51,7 +51,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
               </Text>
               <IconButton icon={Icons.close} accessibilityLabel="Fermer" onPress={onClose} size={40} />
             </View>
-            <ScrollView contentContainerStyle={styles.body} bounces={false}>
+            <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
               {children}
             </ScrollView>
           </GlassSurface>
@@ -66,7 +66,9 @@ const styles = StyleSheet.create({
   bottom: { justifyContent: 'flex-end' },
   center: { justifyContent: 'center', alignItems: 'center' },
   wrap: { width: '100%', maxWidth: 520, alignSelf: 'center', maxHeight: '90%' },
-  sheet: { paddingTop: Spacing.three, paddingBottom: Spacing.three },
+  // flexShrink + minHeight 0 : la feuille ne dépasse pas 90 % de l'écran et son contenu défile
+  sheet: { paddingTop: Spacing.three, paddingBottom: Spacing.three, flexShrink: 1, minHeight: 0 },
+  scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.four, paddingRight: Spacing.three, gap: Spacing.two },
   title: { flex: 1, fontSize: Type.section, fontWeight: '700' },
   body: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, gap: Spacing.three },

@@ -17,6 +17,8 @@ export type SettingsSheetProps = {
   roleLabel?: string;
   /** Affiche « Se déconnecter » si fourni */
   onSignOut?: () => void;
+  /** Affiche « Mon planning sur mon téléphone » si fourni */
+  onCalendar?: () => void;
 };
 
 const STYLE_OPTIONS = [
@@ -25,7 +27,7 @@ const STYLE_OPTIONS = [
 ] as const satisfies readonly { value: AppStyle; label: string }[];
 
 /** Feuille « Compte » ouverte depuis le bouton de compte de l'en-tête : style d'affichage, déconnexion. */
-export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel, onSignOut }: SettingsSheetProps) {
+export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel, onSignOut, onCalendar }: SettingsSheetProps) {
   const { colors } = useDesign();
   const { style, setStyle } = useAppStyle();
 
@@ -53,6 +55,10 @@ export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel
           réglage du téléphone ou de l&apos;ordinateur.
         </Text>
       </View>
+
+      {onCalendar ? (
+        <Button title="Mon planning sur mon téléphone" icon={Icons.calendar} variant="secondary" onPress={onCalendar} fullWidth />
+      ) : null}
 
       {onSignOut ? (
         <Button title="Se déconnecter" icon={Icons.logout} variant="secondary" onPress={onSignOut} fullWidth />

@@ -37,7 +37,12 @@
         }
       ],
       "expo-sharing",
-      "expo-secure-store"
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Face ID permet de vous connecter à SPM Bons sans retaper votre mot de passe."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

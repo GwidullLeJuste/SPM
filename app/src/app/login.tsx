@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import { Appear } from '@/components/ui/appear';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useDesign } from '@/hooks/use-design';
+import { biometricLabel, forgetLogin, loadLogin, quickLoginAvailable, saveLogin, savedLoginEmail } from '@/lib/quick-login';
 import { authErrorMessage } from '@/services/auth';
 
 export default function LoginScreen() {
@@ -24,6 +25,25 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  // Connexion rapide (Face ID / empreinte) : e-mail enregistré sur ce téléphone, ou null
+  const [quickEmail, setQuickEmail] = useState<string | null>(null);
+  const [canQuick, setCanQuick] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const ok = await quickLoginAvailable();
+      const saved = ok ? await savedLoginEmail() : null;
+      if (!alive) return;
+      setCanQuick(ok);
+      setQuickEmail(saved);
+      if (saved) setEmail(saved);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const shownError = error ?? sessionError;
   const busy = submitting || resetting;
 
@@ -36,8 +56,42 @@ export default function LoginScreen() {
     try {
       await signIn(email, password);
       // La navigation vers les onglets est faite par le garde du layout racine.
+      if (canQuick && quickEmail !== email.trim()) offerQuickLogin(email, password);
     } catch (e) {
       setError(authErrorMessage(e));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  /** Après une connexion réussie : proposer d'enregistrer les identifiants pour Face ID. */
+  function offerQuickLogin(mail: string, pass: string) {
+    Alert.alert(
+      `Se connecter avec ${biometricLabel} ?`,
+      `La prochaine fois, ${biometricLabel} suffira. Vos identifiants restent dans le trousseau sécurisé de ce téléphone.`,
+      [
+        { text: 'Plus tard', style: 'cancel' },
+        { text: 'Activer', onPress: () => saveLogin(mail, pass).catch(() => {}) },
+      ],
+    );
+  }
+
+  async function handleQuickLogin() {
+    if (busy) return;
+    setError(null);
+    setInfo(null);
+    clearError();
+    const saved = await loadLogin();
+    if (!saved) return; // annulé
+    setSubmitting(true);
+    try {
+      await signIn(saved.email, saved.password);
+    } catch (e) {
+      // Mot de passe changé entre-temps : on oublie l'enregistrement
+      await forgetLogin();
+      setQuickEmail(null);
+      setEmail(saved.email);
+      setError(`${authErrorMessage(e)} Saisissez votre mot de passe.`);
     } finally {
       setSubmitting(false);
     }
@@ -124,8 +178,19 @@ export default function LoginScreen() {
             </View>
           ) : null}
 
+          {quickEmail ? (
+            <Button
+              title={`Se connecter avec ${biometricLabel}`}
+              icon={Icons.lock}
+              onPress={handleQuickLogin}
+              disabled={busy}
+              fullWidth
+              testID="login-biometric"
+            />
+          ) : null}
           <Button
             title="Se connecter"
+            variant={quickEmail ? 'secondary' : 'primary'}
             onPress={handleSignIn}
             loading={submitting}
             disabled={busy}

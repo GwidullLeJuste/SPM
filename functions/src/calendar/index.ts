@@ -1,0 +1,91 @@
+/**
+ * Agenda sur le téléphone : chaque personne a un lien secret d'abonnement (.ics)
+ * qui ne contient que SES rendez-vous (bons où elle est assignée).
+ *   getCalendarLink()        -> { url }   crée le lien s'il n'existe pas
+ *   resetCalendarLink()      -> { url }   nouveau lien, l'ancien cesse de marcher
+ *   calendarFeed (HTTP GET)  /calendarFeed/<jeton>.ics
+ * Jetons rangés dans calendarFeeds/{uid} (aucun accès depuis l'app, cf. firestore.rules).
+ * Un compte désactivé ne reçoit plus rien.
+ */
+import { randomBytes } from 'node:crypto';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { logger } from 'firebase-functions/v2';
+import { getFirestore } from 'firebase-admin/firestore';
+import type { AppUser, WorkOrder } from '../shared/models';
+import { buildIcs } from './ics';
+
+const FEEDS = 'calendarFeeds';
+const REGION = 'europe-west1';
+const PAST_DAYS = 60;
+
+function feedUrl(token: string): string {
+  const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? '';
+  return `https://${REGION}-${project}.cloudfunctions.net/calendarFeed/${token}.ics`;
+}
+
+function newToken(): string {
+  return randomBytes(24).toString('base64url');
+}
+
+async function linkFor(uid: string, reset: boolean): Promise<string> {
+  const ref = getFirestore().collection(FEEDS).doc(uid);
+  const snap = await ref.get();
+  let token = snap.exists ? (snap.get('token') as string | undefined) : undefined;
+  if (!token || reset) {
+    token = newToken();
+    await ref.set({ token, createdAt: Date.now() });
+  }
+  return feedUrl(token);
+}
+
+function requireUid(auth: { uid: string; token: Record<string, unknown> } | undefined): string {
+  if (!auth) throw new HttpsError('unauthenticated', 'Vous devez être connecté.');
+  if (!['admin', 'ouvrier', 'secretaire'].includes(String(auth.token.role))) {
+    throw new HttpsError('permission-denied', 'Compte sans rôle.');
+  }
+  return auth.uid;
+}
+
+export const getCalendarLink = onCall(async (request): Promise<{ url: string }> => {
+  return { url: await linkFor(requireUid(request.auth), false) };
+});
+
+export const resetCalendarLink = onCall(async (request): Promise<{ url: string }> => {
+  return { url: await linkFor(requireUid(request.auth), true) };
+});
+
+export const calendarFeed = onRequest({ cors: false }, async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.status(405).send('Méthode non autorisée');
+    return;
+  }
+  const token = /([A-Za-z0-9_-]{20,})(?:\.ics)?\/?$/.exec(req.path)?.[1];
+  if (!token) {
+    res.status(404).send('Lien inconnu');
+    return;
+  }
+  const db = getFirestore();
+  const found = await db.collection(FEEDS).where('token', '==', token).limit(1).get();
+  if (found.empty) {
+    res.status(404).send('Lien inconnu ou remplacé');
+    return;
+  }
+  const uid = found.docs[0].id;
+  const user = (await db.collection('users').doc(uid).get()).data() as AppUser | undefined;
+  if (!user || user.active === false) {
+    res.status(404).send('Compte désactivé');
+    return;
+  }
+  const since = Date.now() - PAST_DAYS * 86_400_000;
+  const snap = await db.collection('workOrders').where('assignedTo', 'array-contains', uid).get();
+  const bons = snap.docs
+    .map((d) => ({ ...(d.data() as Omit<WorkOrder, 'id'>), id: d.id }))
+    .filter((w) => w.rdv && w.rdv.end >= since);
+  const first = user.displayName?.split(' ')[0] ?? '';
+  const ics = buildIcs(bons, { calendarName: first ? `SPM – ${first}` : 'SPM – Mon planning' });
+  logger.info('calendarFeed', { uid, events: bons.length });
+  res.set('Content-Type', 'text/calendar; charset=utf-8');
+  res.set('Content-Disposition', 'inline; filename="spm-planning.ics"');
+  res.set('Cache-Control', 'private, max-age=300');
+  res.status(200).send(ics);
+});

@@ -223,6 +223,12 @@ service cloud.firestore {
     }
 
     // Tout le reste est refusé par défaut
+    // ---------- Liens d'abonnement au planning (jetons secrets) ----------
+    // Lus et écrits uniquement par les Cloud Functions (getCalendarLink, calendarFeed).
+    match /calendarFeeds/{uid} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
