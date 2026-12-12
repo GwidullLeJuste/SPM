@@ -8,7 +8,7 @@ import { subscribeContacts } from '@/services/contacts';
 import { subscribeExpense, subscribeExpenses } from '@/services/expenses';
 import { subscribeReport, subscribeReports, subscribeReportVersions } from '@/services/reports';
 import { subscribeUsers } from '@/services/users';
-import { subscribeOpenWorkOrders, subscribeWorkOrder, subscribeWorkOrdersForRange } from '@/services/workOrders';
+import { subscribeAllWorkOrders, subscribeOpenWorkOrders, subscribeWorkOrder, subscribeWorkOrdersForRange } from '@/services/workOrders';
 import type { AppUser, Bpu, Contact, Expense, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
 
 /**
@@ -60,6 +60,11 @@ export function useSubscription<T>(subscribeFn: SubscribeFn<T>, deps: Dependency
 /** Bons ouverts (temps réel). */
 export function useOpenWorkOrders(): SubscriptionState<WorkOrder[]> {
   return useSubscription<WorkOrder[]>((ok, ko) => subscribeOpenWorkOrders(ok, ko), []);
+}
+
+/** Tous les bons (temps réel), les plus récents d'abord. */
+export function useAllWorkOrders(enabled = true): SubscriptionState<WorkOrder[]> {
+  return useSubscription<WorkOrder[]>((ok, ko) => (enabled ? subscribeAllWorkOrders(ok, ko) : null), [enabled]);
 }
 
 /** Un bon (temps réel) ; `id` vide => pas d'abonnement. */

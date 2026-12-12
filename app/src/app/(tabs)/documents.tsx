@@ -1,5 +1,5 @@
 /**
- * Documents : attestations, devis et factures.
+ * Documents : bons de travaux (BT), attestations, devis et factures.
  * Attestations et devis se créent depuis un rendez-vous de l'agenda (ou, pour un devis, une fiche de l'annuaire).
  */
 import { router } from 'expo-router';
@@ -14,28 +14,32 @@ import { Screen } from '@/components/ui/screen';
 import { SearchField } from '@/components/ui/search-field';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useAuth } from '@/hooks/use-auth';
-import { useExpenses, useReports } from '@/hooks/use-collection';
+import { useAllWorkOrders, useExpenses, useReports } from '@/hooks/use-collection';
+import { filtrerBons } from '@/lib/bons-recherche';
 import { useDesign } from '@/hooks/use-design';
+import { useIsDesktop } from '@/hooks/use-layout-format';
 import { normalizeSearch } from '@/lib/annuaire';
 import { CATEGORIE_LABELS, dettesParOuvrier, montantDu, statutFacture } from '@/lib/factures';
 import { todayIso } from '@/lib/dates';
 import { showToast } from '@/lib/toast';
 import { updateExpense } from '@/services/expenses';
-import { formatDateShortFr, formatEuro } from '@/lib/format';
+import { formatAdresse, formatDateShortFr, formatEuro, statusLabel } from '@/lib/format';
 import { isEditorRole } from '@/lib/permissions';
 import { Card } from '@/components/ui/card';
 import { SectionTitle } from '@/components/ui/section-title';
-import type { Report, ReportType } from '@/types/models';
+import type { BadgeTone } from '@/components/ui/badge';
+import type { Report, ReportType, WorkOrder } from '@/types/models';
 
-type Onglet = ReportType | 'facture';
+type Onglet = ReportType | 'facture' | 'bt';
 
 const STATUT: Record<Report['status'], string> = { brouillon: 'Brouillon', finalise: 'Validé', envoye: 'Envoyé' };
 
 export default function Documents() {
   const { colors } = useDesign();
+  const desktop = useIsDesktop();
   const [onglet, setOnglet] = useState<Onglet>('attestation');
   const [q, setQ] = useState('');
-  const { data: reports } = useReports(onglet === 'facture' ? { type: 'attestation' } : { type: onglet });
+  const { data: reports } = useReports(onglet === 'facture' || onglet === 'bt' ? { type: 'attestation' } : { type: onglet });
 
   const list = useMemo(() => {
     const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
@@ -50,15 +54,18 @@ export default function Documents() {
       <Screen testID="documents">
         <SegmentedControl
           options={[
-            { value: 'attestation', label: 'Attestations' },
+            { value: 'attestation', label: desktop ? 'Attestations' : 'Attest.' },
             { value: 'devis', label: 'Devis' },
-            { value: 'facture', label: 'Factures' },
+            { value: 'facture', label: desktop ? 'Factures' : 'Fact.' },
+            { value: 'bt', label: 'BT' },
           ]}
           value={onglet}
           onChange={setOnglet}
           testID="onglet-documents"
         />
-        {onglet === 'facture' ? (
+        {onglet === 'bt' ? (
+          <Bons q={q} setQ={setQ} />
+        ) : onglet === 'facture' ? (
           <Factures q={q} setQ={setQ} />
         ) : (
           <>
@@ -202,6 +209,76 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
             );
           })}
         </ListGroup>
+      ) : null}
+    </>
+  );
+}
+
+const PAGE_BT = 50;
+
+/** « BT 123 », sans doubler le préfixe quand le n° commence déjà par BT. */
+const libelleBon = (n: string) => (!n.trim() ? 'Sans n°' : /^bt\b/i.test(n.trim()) ? n.trim() : `BT ${n.trim()}`);
+
+const TON_STATUT: Record<WorkOrder['status'], Exclude<BadgeTone, 'neutral'>> = {
+  a_planifier: 'danger',
+  planifie: 'primary',
+  en_cours: 'warning',
+  termine: 'success',
+  devis_a_faire: 'primary',
+  facture: 'success',
+  annule: 'danger',
+};
+
+/** Tous les bons de travaux, du plus récent au plus ancien, avec recherche. */
+function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
+  const { colors } = useDesign();
+  const { data: bons } = useAllWorkOrders();
+  const [max, setMax] = useState(PAGE_BT);
+  const list = useMemo(() => filtrerBons(bons ?? [], q), [bons, q]);
+  const shown = list.slice(0, max);
+
+  return (
+    <>
+      <Button title="Ajouter un bon" icon={Icons.add} onPress={() => router.push('/bon/nouveau')} testID="ajouter-bon" />
+      <SearchField
+        value={q}
+        onChangeText={(v) => {
+          setQ(v);
+          setMax(PAGE_BT);
+        }}
+        placeholder="N° de bon, locataire, tél., résidence, adresse, objet…"
+        onClear={() => setQ('')}
+      />
+      {!bons ? <ActivityIndicator color={colors.primary} /> : null}
+      {bons ? (
+        <Text style={{ color: colors.textSecondary, fontSize: 13 }} testID="bt-compte">
+          {q.trim() ? `${list.length} bon${list.length > 1 ? 's' : ''} trouvé${list.length > 1 ? 's' : ''} sur ${bons.length}` : `${bons.length} bon${bons.length > 1 ? 's' : ''} de travaux`}
+        </Text>
+      ) : null}
+      {bons && !list.length ? (
+        <EmptyState icon={Icons.documents} title="Aucun bon" message={q ? 'Aucun résultat pour cette recherche.' : 'Les bons ajoutés apparaîtront ici.'} />
+      ) : null}
+      {shown.length ? (
+        <ListGroup>
+          {shown.map((w, i) => (
+            <ListRow
+              key={w.id}
+              icon={Icons.documents}
+              iconTone={TON_STATUT[w.status]}
+              title={[libelleBon(w.numeroBon), w.locataire?.nom || w.residence].filter(Boolean).join(' · ')}
+              subtitle={[w.bailleur, w.objet, w.residence && w.locataire?.nom ? w.residence : formatAdresse(w.adresse), formatDateShortFr(w.dateEmission), statusLabel(w.status)]
+                .filter(Boolean)
+                .join(' · ')}
+              chevron
+              separator={i < shown.length - 1}
+              onPress={() => router.push({ pathname: '/bon/[id]', params: { id: w.id } })}
+              testID={`bt-${w.id}`}
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+      {list.length > shown.length ? (
+        <Button title={`Afficher plus (${list.length - shown.length})`} variant="secondary" onPress={() => setMax((m) => m + PAGE_BT)} testID="bt-plus" />
       ) : null}
     </>
   );

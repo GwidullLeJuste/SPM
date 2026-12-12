@@ -94,6 +94,15 @@ export function subscribeOpenWorkOrders(cb: (workOrders: WorkOrder[]) => void, o
   );
 }
 
+/** Tous les bons, du plus récent au plus ancien (onglet BT de Documents). */
+export function subscribeAllWorkOrders(cb: (workOrders: WorkOrder[]) => void, onError?: ErrorCallback): Unsubscribe {
+  return onSnapshot(
+    query(collection(db, WORK_ORDERS), orderBy('createdAt', 'desc')),
+    (snap) => cb(snap.docs.map(workOrderFromSnapshot)),
+    (e: FirestoreError) => onError?.(e),
+  );
+}
+
 /** Un bon en temps réel ; `null` s'il n'existe pas (ou plus). */
 export function subscribeWorkOrder(
   id: string,

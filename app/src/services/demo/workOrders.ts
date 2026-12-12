@@ -67,6 +67,10 @@ export function subscribeOpenWorkOrders(cb: (workOrders: WorkOrder[]) => void, _
   );
 }
 
+export function subscribeAllWorkOrders(cb: (workOrders: WorkOrder[]) => void, _onError?: ErrorCallback): Unsubscribe {
+  return watch((s) => Object.values(s.workOrders).sort((a, b) => b.createdAt - a.createdAt), cb);
+}
+
 export function subscribeWorkOrder(
   id: string,
   cb: (workOrder: WorkOrder | null) => void,
