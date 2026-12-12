@@ -2,6 +2,7 @@
  * PDF d'un bon (téléphone) : le fichier d'origine s'il existe, sinon une fiche PDF
  * créée sur l'appareil ; puis feuille de partage (Mail, WhatsApp, Messages, Fichiers…).
  */
+import { A4_POINTS } from '@/lib/pdf-page';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
@@ -21,7 +22,7 @@ export async function exportBon(wo: WorkOrder, opts: { noms?: string[] } = {}): 
     if (file.exists) file.delete();
     file = await File.downloadFileAsync(await getDownloadUrl(wo.sourceFilePath), file);
   } else {
-    const { uri } = await Print.printToFileAsync({ html: bonHtml(wo, { ...opts, entreprise: await getEntreprise() }) });
+    const { uri } = await Print.printToFileAsync({ html: bonHtml(wo, { ...opts, entreprise: await getEntreprise() }), ...A4_POINTS });
     file = new File(Paths.cache, `${name}.pdf`);
     if (file.exists) file.delete();
     new File(uri).move(file);

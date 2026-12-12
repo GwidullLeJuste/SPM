@@ -2,6 +2,7 @@
  * Export PDF d'une attestation (téléphone) : PDF créé sur l'appareil, rangé avec
  * l'attestation (pdfPath), puis feuille de partage (Mail, Messages, Fichiers…).
  */
+import { A4_POINTS } from '@/lib/pdf-page';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
@@ -19,7 +20,7 @@ export async function exportAttestation(r: Report, opts: { etabliPar?: string } 
   const devis = r.type === 'devis';
   const name = devis ? devisFileName(r) : attestationFileName(r);
   const html = devis ? devisHtml(r, { ...opts, photos: assets.photos, entreprise: assets.entreprise }) : attestationHtml(r, assets);
-  const { uri } = await Print.printToFileAsync({ html });
+  const { uri } = await Print.printToFileAsync({ html, ...A4_POINTS });
   const file = new File(Paths.cache, `${name}.pdf`);
   if (file.exists) file.delete();
   new File(uri).move(file);

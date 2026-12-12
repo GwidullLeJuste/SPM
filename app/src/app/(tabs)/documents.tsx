@@ -2,41 +2,62 @@
  * Documents : bons de travaux (BT), attestations, devis et factures.
  * Attestations et devis se créent depuis un rendez-vous de l'agenda (ou, pour un devis, une fiche de l'annuaire).
  */
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Icons } from '@/components/ui/icon';
-import { ListGroup, ListRow } from '@/components/ui/list-row';
-import { Screen } from '@/components/ui/screen';
-import { SearchField } from '@/components/ui/search-field';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { useAuth } from '@/hooks/use-auth';
-import { useAllWorkOrders, useExpenses, useReports, useUsers } from '@/hooks/use-collection';
-import { filtrerBons } from '@/lib/bons-recherche';
-import { canScan } from '@/lib/scan-facture';
-import { useDesign } from '@/hooks/use-design';
-import { useIsDesktop } from '@/hooks/use-layout-format';
-import { normalizeSearch } from '@/lib/annuaire';
-import { CATEGORIE_LABELS, dettesParOuvrier, montantDu, statutFacture } from '@/lib/factures';
-import { todayIso } from '@/lib/dates';
-import { showToast } from '@/lib/toast';
-import { updateExpense } from '@/services/expenses';
-import { formatAdresse, formatDateShortFr, formatEuro, statusLabel } from '@/lib/format';
-import { isEditorRole } from '@/lib/permissions';
-import { Card } from '@/components/ui/card';
-import { BoutonPdf } from '@/components/bouton-pdf';
-import { AvatarTech } from '@/components/avatar-tech';
-import { exportAttestation } from '@/lib/export-attestation';
-import { exportBon } from '@/lib/export-bon';
-import { SectionTitle } from '@/components/ui/section-title';
-import type { Report, ReportType, WorkOrder } from '@/types/models';
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icons } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { Screen } from "@/components/ui/screen";
+import { SearchField } from "@/components/ui/search-field";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  useAllWorkOrders,
+  useExpenses,
+  useReports,
+  useUsers,
+} from "@/hooks/use-collection";
+import { filtrerBons } from "@/lib/bons-recherche";
+import { canScan } from "@/lib/scan-facture";
+import { useDesign } from "@/hooks/use-design";
+import { useIsDesktop } from "@/hooks/use-layout-format";
+import { normalizeSearch } from "@/lib/annuaire";
+import {
+  CATEGORIE_LABELS,
+  dettesParOuvrier,
+  montantDu,
+  statutFacture,
+} from "@/lib/factures";
+import { todayIso } from "@/lib/dates";
+import { showToast } from "@/lib/toast";
+import { updateExpense } from "@/services/expenses";
+import {
+  formatAdresse,
+  formatDateShortFr,
+  formatEuro,
+  statusLabel,
+} from "@/lib/format";
+import { isEditorRole } from "@/lib/permissions";
+import { Card } from "@/components/ui/card";
+import { BoutonPdf } from "@/components/bouton-pdf";
+import { AvatarTech } from "@/components/avatar-tech";
+import { exportAttestation } from "@/lib/export-attestation";
+import { exportBon } from "@/lib/export-bon";
+import { SectionTitle } from "@/components/ui/section-title";
+import { SectionRepliable } from "@/components/ui/section-repliable";
+import { parMois } from "@/lib/par-mois";
+import type { Report, ReportType, WorkOrder } from "@/types/models";
 
-type Onglet = ReportType | 'facture' | 'bt';
+type Onglet = ReportType | "facture" | "bt";
 
-const STATUT: Record<Report['status'], string> = { brouillon: 'Brouillon', finalise: 'Validé', envoye: 'Envoyé' };
+const STATUT: Record<Report["status"], string> = {
+  brouillon: "Brouillon",
+  finalise: "Validé",
+  envoye: "Envoyé",
+};
 
 export default function Documents() {
   const { colors } = useDesign();
@@ -48,99 +69,179 @@ export default function Documents() {
     if (user && !m.has(user.uid)) m.set(user.uid, user);
     return m;
   }, [userList, user]);
-  const [onglet, setOnglet] = useState<Onglet>('attestation');
-  const [q, setQ] = useState('');
-  const { data: reports } = useReports(onglet === 'facture' || onglet === 'bt' ? { type: 'attestation' } : { type: onglet });
+  const [onglet, setOnglet] = useState<Onglet>("attestation");
+  const [q, setQ] = useState("");
+  const { data: reports } = useReports(
+    onglet === "facture" || onglet === "bt"
+      ? { type: "attestation" }
+      : { type: onglet },
+  );
 
   const list = useMemo(() => {
     const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
     return (reports ?? [])
       .filter((r) => {
         if (!words.length) return true;
-        const t = normalizeSearch(r.numeroBon, r.residence, r.adresse?.ville, r.adresse?.rue, r.locataire?.nom, r.bailleur, r.intervenant?.nom);
+        const t = normalizeSearch(
+          r.numeroBon,
+          r.residence,
+          r.adresse?.ville,
+          r.adresse?.rue,
+          r.locataire?.nom,
+          r.bailleur,
+          r.intervenant?.nom,
+        );
         return words.every((w) => t.includes(w));
       })
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [reports, q]);
 
   return (
-      <Screen testID="documents">
-        <SegmentedControl
-          options={[
-            { value: 'attestation', label: desktop ? 'Attestations' : 'Attest.' },
-            { value: 'devis', label: 'Devis' },
-            { value: 'facture', label: desktop ? 'Factures' : 'Fact.' },
-            { value: 'bt', label: 'BT' },
-          ]}
-          value={onglet}
-          onChange={setOnglet}
-          testID="onglet-documents"
-        />
-        {onglet === 'bt' ? (
-          <Bons q={q} setQ={setQ} />
-        ) : onglet === 'facture' ? (
-          <Factures q={q} setQ={setQ} />
-        ) : (
-          <>
-            <Button
-              title={onglet === 'devis' ? 'Nouveau devis' : 'Nouvelle attestation'}
-              icon={Icons.add}
-              onPress={() => router.push({ pathname: '/document/nouveau', params: { type: onglet } })}
-              testID="nouveau-document-btn"
+    <Screen testID="documents">
+      <SegmentedControl
+        options={[
+          { value: "attestation", label: desktop ? "Attestations" : "Attest." },
+          { value: "devis", label: "Devis" },
+          { value: "facture", label: desktop ? "Factures" : "Fact." },
+          { value: "bt", label: "BT" },
+        ]}
+        value={onglet}
+        onChange={setOnglet}
+        testID="onglet-documents"
+      />
+      {onglet === "bt" ? (
+        <Bons q={q} setQ={setQ} />
+      ) : onglet === "facture" ? (
+        <Factures q={q} setQ={setQ} />
+      ) : (
+        <>
+          <Button
+            title={
+              onglet === "devis" ? "Nouveau devis" : "Nouvelle attestation"
+            }
+            icon={Icons.add}
+            onPress={() =>
+              router.push({
+                pathname: "/document/nouveau",
+                params: { type: onglet },
+              })
+            }
+            testID="nouveau-document-btn"
+          />
+          <SearchField
+            value={q}
+            onChangeText={setQ}
+            placeholder="Locataire, résidence, n° de bon…"
+            onClear={() => setQ("")}
+          />
+          {!reports ? <ActivityIndicator color={colors.primary} /> : null}
+          {reports && !list.length ? (
+            <EmptyState
+              icon={Icons.documents}
+              title={onglet === "devis" ? "Aucun devis" : "Aucune attestation"}
+              message={
+                q
+                  ? "Aucun résultat pour cette recherche."
+                  : "Créez-en une depuis un rendez-vous de l’agenda."
+              }
             />
-            <SearchField value={q} onChangeText={setQ} placeholder="Locataire, résidence, n° de bon…" onClear={() => setQ('')} />
-            {!reports ? <ActivityIndicator color={colors.primary} /> : null}
-            {reports && !list.length ? (
-              <EmptyState
-                icon={Icons.documents}
-                title={onglet === 'devis' ? 'Aucun devis' : 'Aucune attestation'}
-                message={q ? 'Aucun résultat pour cette recherche.' : 'Créez-en une depuis un rendez-vous de l’agenda.'}
-              />
-            ) : null}
-            {[
-              { titre: 'Brouillons', items: list.filter((r) => r.status === 'brouillon'), id: 'brouillons' },
-              { titre: onglet === 'devis' ? 'Devis terminés' : 'Attestations terminées', items: list.filter((r) => r.status !== 'brouillon'), id: 'termines' },
-            ].map(({ titre, items, id }) =>
-              items.length ? (
-                <View key={id} testID={`groupe-${id}`} style={{ gap: 8 }}>
-                  <SectionTitle title={titre} count={items.length} tone={id === 'brouillons' ? 'warning' : 'success'} />
-                  <ListGroup>
-                    {items.map((r, i) => (
-                      <ListRow
-                        key={r.id}
-                        left={<AvatarTech assignedTo={r.intervenant?.uid ? [r.intervenant.uid] : []} users={equipe} testID={`tech-${r.id}`} />}
-                        title={r.locataire?.nom || r.residence || r.adresse?.rue || 'Sans nom'}
-                        subtitle={[
-                          formatDateShortFr(r.dateIntervention),
-                          r.numeroBon ? libelleBon(r.numeroBon) : '',
-                          r.residence && r.locataire?.nom ? r.residence : '',
-                          r.type === 'devis' && r.totalHT ? `${formatEuro(r.totalHT)} HT` : r.intervenant?.nom ?? '',
-                          STATUT[r.status],
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                        right={
+          ) : null}
+          {[
+            {
+              titre: "Brouillons",
+              items: list.filter((r) => r.status === "brouillon"),
+              id: "brouillons",
+              tone: "warning" as const,
+            },
+            {
+              titre: "À envoyer",
+              items: list.filter((r) => r.status === "finalise"),
+              id: "a-envoyer",
+              tone: "primary" as const,
+            },
+            ...parMois(
+              list.filter((r) => r.status === "envoye"),
+              (r) => r.envoyeLe ?? r.updatedAt,
+            ).map((g) => ({
+              titre: `Envoyés · ${g.label}`,
+              items: g.items,
+              id: `envoyes-${g.key}`,
+              tone: "success" as const,
+            })),
+          ].map(({ titre, items, id, tone }) =>
+            items.length ? (
+              // Repliées au départ ; une recherche ouvre tout
+              <SectionRepliable
+                key={`${id}-${q ? "r" : ""}`}
+                title={titre}
+                count={items.length}
+                tone={tone}
+                initialOpen={!!q.trim()}
+                resume={items
+                  .slice(0, 3)
+                  .map((r) => r.locataire?.nom || r.residence)
+                  .filter(Boolean)
+                  .join(" · ")}
+                testID={`groupe-${id}`}
+              >
+                <ListGroup>
+                  {items.map((r, i) => (
+                    <ListRow
+                      key={r.id}
+                      left={
+                        <AvatarTech
+                          assignedTo={
+                            r.intervenant?.uid ? [r.intervenant.uid] : []
+                          }
+                          users={equipe}
+                          testID={`tech-${r.id}`}
+                        />
+                      }
+                      title={
+                        r.locataire?.nom ||
+                        r.residence ||
+                        r.adresse?.rue ||
+                        "Sans nom"
+                      }
+                      subtitle={[
+                        formatDateShortFr(r.dateIntervention),
+                        r.numeroBon ? libelleBon(r.numeroBon) : "",
+                        r.residence && r.locataire?.nom ? r.residence : "",
+                        r.type === "devis" && r.totalHT
+                          ? `${formatEuro(r.totalHT)} HT`
+                          : (r.intervenant?.nom ?? ""),
+                        STATUT[r.status],
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      // PDF seulement pour les documents finalisés, jamais les brouillons
+                      right={
+                        r.status === "brouillon" ? undefined : (
                           <BoutonPdf
-                            label={`PDF ${r.type === 'devis' ? 'du devis' : "de l'attestation"}, afficher et partager`}
-                            onExport={() => exportAttestation(r, { etabliPar: user?.displayName })}
+                            label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
+                            onExport={() =>
+                              exportAttestation(r, {
+                                etabliPar: user?.displayName,
+                              })
+                            }
                             testID={`pdf-${r.id}`}
                           />
-                        }
-                        separator={i < items.length - 1}
-                        onPress={() => router.push(`/document/${r.id}`)}
-                        testID={`doc-${r.id}`}
-                      />
-                    ))}
-                  </ListGroup>
-                </View>
-              ) : null,
-            )}
-          </>
-        )}
-      </Screen>
+                        )
+                      }
+                      separator={i < items.length - 1}
+                      onPress={() => router.push(`/document/${r.id}`)}
+                      testID={`doc-${r.id}`}
+                    />
+                  ))}
+                </ListGroup>
+              </SectionRepliable>
+            ) : null,
+          )}
+        </>
+      )}
+    </Screen>
   );
 }
-
 
 function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
@@ -155,7 +256,13 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
     return (all ?? []).filter((e) => {
       if (qui && (e.authorId !== qui || !montantDu(e))) return false;
       if (!words.length) return true;
-      const t = normalizeSearch(e.fournisseur, e.authorName, CATEGORIE_LABELS[e.categorie], e.numeroBon, e.notes);
+      const t = normalizeSearch(
+        e.fournisseur,
+        e.authorName,
+        CATEGORIE_LABELS[e.categorie],
+        e.numeroBon,
+        e.notes,
+      );
       return words.every((w) => t.includes(w));
     });
   }, [all, q, qui]);
@@ -164,9 +271,14 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   return (
     <>
       <Button
-        title={canScan ? 'Scanner une facture' : 'Ajouter une facture'}
+        title={canScan ? "Scanner une facture" : "Ajouter une facture"}
         icon={Icons.camera}
-        onPress={() => router.push({ pathname: '/facture/nouvelle', params: canScan ? { scan: '1' } : {} })}
+        onPress={() =>
+          router.push({
+            pathname: "/facture/nouvelle",
+            params: canScan ? { scan: "1" } : {},
+          })
+        }
         testID="ajouter-facture"
       />
       {gestion ? (
@@ -179,7 +291,7 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                   key={d.authorId}
                   icon={Icons.person}
                   title={`${d.nom} · ${formatEuro(d.total)}`}
-                  subtitle={`${d.nombre} facture${d.nombre > 1 ? 's' : ''} payée${d.nombre > 1 ? 's' : ''} de sa poche${qui === d.authorId ? ' · affichées' : ''}`}
+                  subtitle={`${d.nombre} facture${d.nombre > 1 ? "s" : ""} payée${d.nombre > 1 ? "s" : ""} de sa poche${qui === d.authorId ? " · affichées" : ""}`}
                   chevron
                   separator={i < dettes.length - 1}
                   onPress={() => setQui(qui === d.authorId ? null : d.authorId)}
@@ -192,10 +304,20 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 title={`Tout marquer remboursé (${formatEuro(dettes.find((d) => d.authorId === qui)!.total)})`}
                 icon={Icons.check}
                 onPress={async () => {
-                  const aPayer = (all ?? []).filter((e) => e.authorId === qui && montantDu(e));
+                  const aPayer = (all ?? []).filter(
+                    (e) => e.authorId === qui && montantDu(e),
+                  );
                   try {
-                    await Promise.all(aPayer.map((e) => updateExpense(e.id, { status: 'rembourse', rembourseLe: todayIso(), rembourseParId: user?.uid })));
-                    showToast('Remboursement enregistré');
+                    await Promise.all(
+                      aPayer.map((e) =>
+                        updateExpense(e.id, {
+                          status: "rembourse",
+                          rembourseLe: todayIso(),
+                          rembourseParId: user?.uid,
+                        }),
+                      ),
+                    );
+                    showToast("Remboursement enregistré");
                     setQui(null);
                   } catch {
                     showToast("Le remboursement n'a pas pu être enregistré.");
@@ -204,7 +326,10 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 testID="tout-rembourser"
               />
             ) : (
-              <Text style={{ color: colors.textSecondary }}>Touchez un ouvrier pour voir ses factures et tout marquer remboursé.</Text>
+              <Text style={{ color: colors.textSecondary }}>
+                Touchez un ouvrier pour voir ses factures et tout marquer
+                remboursé.
+              </Text>
             )}
           </Card>
         ) : null
@@ -213,44 +338,66 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           <SectionTitle title={`On vous doit ${formatEuro(moi.total)}`} />
         </Card>
       ) : null}
-      <SearchField value={q} onChangeText={setQ} placeholder="Fournisseur, ouvrier, type…" onClear={() => setQ('')} />
+      <SearchField
+        value={q}
+        onChangeText={setQ}
+        placeholder="Fournisseur, ouvrier, type…"
+        onClear={() => setQ("")}
+      />
       {!all ? <ActivityIndicator /> : null}
-      {all && !list.length ? <EmptyState icon={Icons.documents} title="Aucune facture" message="Scannez ou importez une facture fournisseur ou d'essence." /> : null}
-      {list.length ? (
-        <ListGroup>
-          {list.map((e, i) => {
-            const du = montantDu(e);
-            return (
-              <ListRow
-                key={e.id}
-                icon={e.categorie === 'carburant' ? Icons.navigate : Icons.documents}
-                title={`${e.fournisseur} · ${formatEuro(e.montantTTC)}`}
-                subtitle={[
-                  formatDateShortFr(e.date),
-                  CATEGORIE_LABELS[e.categorie],
-                  gestion ? e.authorName : '',
-                  du ? `À rembourser ${formatEuro(du)}` : statutFacture(e),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                chevron
-                separator={i < list.length - 1}
-                onPress={() => router.push(`/facture/${e.id}`)}
-                testID={`facture-${e.id}`}
-              />
-            );
-          })}
-        </ListGroup>
+      {all && !list.length ? (
+        <EmptyState
+          icon={Icons.documents}
+          title="Aucune facture"
+          message="Scannez ou importez une facture fournisseur ou d'essence."
+        />
       ) : null}
+      {parMois(list, (e) => e.date).map((g) => (
+        <SectionRepliable
+          key={`${g.key}-${q || qui ? "r" : ""}`}
+          title={g.label}
+          count={g.items.length}
+          initialOpen={!!q.trim() || !!qui}
+          resume={`${formatEuro(g.items.reduce((t, e) => t + e.montantTTC, 0))} TTC`}
+          testID={`factures-${g.key}`}
+        >
+          <ListGroup>
+            {g.items.map((e, i) => {
+              const du = montantDu(e);
+              return (
+                <ListRow
+                  key={e.id}
+                  icon={
+                    e.categorie === "carburant"
+                      ? Icons.navigate
+                      : Icons.documents
+                  }
+                  title={`${e.fournisseur} · ${formatEuro(e.montantTTC)}`}
+                  subtitle={[
+                    formatDateShortFr(e.date),
+                    CATEGORIE_LABELS[e.categorie],
+                    gestion ? e.authorName : "",
+                    du ? `À rembourser ${formatEuro(du)}` : statutFacture(e),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  chevron
+                  separator={i < g.items.length - 1}
+                  onPress={() => router.push(`/facture/${e.id}`)}
+                  testID={`facture-${e.id}`}
+                />
+              );
+            })}
+          </ListGroup>
+        </SectionRepliable>
+      ))}
     </>
   );
 }
 
-const PAGE_BT = 50;
-
 /** « BT 123 », sans doubler le préfixe quand le n° commence déjà par BT. */
-const libelleBon = (n: string) => (!n.trim() ? 'Sans n°' : /^bt\b/i.test(n.trim()) ? n.trim() : `BT ${n.trim()}`);
-
+const libelleBon = (n: string) =>
+  !n.trim() ? "Sans n°" : /^bt\b/i.test(n.trim()) ? n.trim() : `BT ${n.trim()}`;
 
 /** Tous les bons de travaux, du plus récent au plus ancien, avec recherche. */
 function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
@@ -263,59 +410,111 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
     if (user && !m.has(user.uid)) m.set(user.uid, user);
     return m;
   }, [users, user]);
-  const nomDe = useMemo(() => new Map([...equipe.values()].map((u) => [u.uid, u.displayName])), [equipe]);
-  const [max, setMax] = useState(PAGE_BT);
+  const nomDe = useMemo(
+    () => new Map([...equipe.values()].map((u) => [u.uid, u.displayName])),
+    [equipe],
+  );
   const list = useMemo(() => filtrerBons(bons ?? [], q), [bons, q]);
-  const shown = list.slice(0, max);
 
   return (
     <>
-      <Button title="Ajouter un bon" icon={Icons.add} onPress={() => router.push('/bon/nouveau')} testID="ajouter-bon" />
+      <Button
+        title="Ajouter un bon"
+        icon={Icons.add}
+        onPress={() => router.push("/bon/nouveau")}
+        testID="ajouter-bon"
+      />
       <SearchField
         value={q}
-        onChangeText={(v) => {
-          setQ(v);
-          setMax(PAGE_BT);
-        }}
+        onChangeText={setQ}
         placeholder="N° de bon, locataire, tél., résidence, adresse, objet…"
-        onClear={() => setQ('')}
+        onClear={() => setQ("")}
       />
       {!bons ? <ActivityIndicator color={colors.primary} /> : null}
       {bons ? (
-        <Text style={{ color: colors.textSecondary, fontSize: 13 }} testID="bt-compte">
-          {q.trim() ? `${list.length} bon${list.length > 1 ? 's' : ''} trouvé${list.length > 1 ? 's' : ''} sur ${bons.length}` : `${bons.length} bon${bons.length > 1 ? 's' : ''} de travaux`}
+        <Text
+          style={{ color: colors.textSecondary, fontSize: 13 }}
+          testID="bt-compte"
+        >
+          {q.trim()
+            ? `${list.length} bon${list.length > 1 ? "s" : ""} trouvé${list.length > 1 ? "s" : ""} sur ${bons.length}`
+            : `${bons.length} bon${bons.length > 1 ? "s" : ""} de travaux`}
         </Text>
       ) : null}
       {bons && !list.length ? (
-        <EmptyState icon={Icons.documents} title="Aucun bon" message={q ? 'Aucun résultat pour cette recherche.' : 'Les bons ajoutés apparaîtront ici.'} />
+        <EmptyState
+          icon={Icons.documents}
+          title="Aucun bon"
+          message={
+            q
+              ? "Aucun résultat pour cette recherche."
+              : "Les bons ajoutés apparaîtront ici."
+          }
+        />
       ) : null}
-      {shown.length ? (
-        <ListGroup>
-          {shown.map((w, i) => (
-            <ListRow
-              key={w.id}
-              left={<AvatarTech assignedTo={w.assignedTo} users={equipe} testID={`tech-${w.id}`} />}
-              title={[libelleBon(w.numeroBon), w.locataire?.nom || w.residence].filter(Boolean).join(' · ')}
-              subtitle={[w.bailleur, w.objet, w.residence && w.locataire?.nom ? w.residence : formatAdresse(w.adresse), formatDateShortFr(w.dateEmission), statusLabel(w.status)]
-                .filter(Boolean)
-                .join(' · ')}
-              right={
-                <BoutonPdf
-                  label="PDF du bon, afficher et partager"
-                  onExport={() => exportBon(w, { noms: w.assignedTo.map((u) => nomDe.get(u)).filter((n): n is string => !!n) })}
-                  testID={`pdf-bt-${w.id}`}
-                />
-              }
-              separator={i < shown.length - 1}
-              onPress={() => router.push({ pathname: '/bon/[id]', params: { id: w.id } })}
-              testID={`bt-${w.id}`}
-            />
-          ))}
-        </ListGroup>
-      ) : null}
-      {list.length > shown.length ? (
-        <Button title={`Afficher plus (${list.length - shown.length})`} variant="secondary" onPress={() => setMax((m) => m + PAGE_BT)} testID="bt-plus" />
-      ) : null}
+      {parMois(list, (w) => w.dateEmission).map((g) => (
+        <SectionRepliable
+          key={`${g.key}-${q ? "r" : ""}`}
+          title={g.label}
+          count={g.items.length}
+          initialOpen={!!q.trim()}
+          resume={[
+            `${g.items.filter((w) => !["termine", "facture", "annule"].includes(w.status)).length} non intervenu${g.items.filter((w) => !["termine", "facture", "annule"].includes(w.status)).length > 1 ? "s" : ""}`,
+            `${g.items.filter((w) => w.status === "facture").length} facturé${g.items.filter((w) => w.status === "facture").length > 1 ? "s" : ""}`,
+          ].join(" · ")}
+          testID={`bt-mois-${g.key}`}
+        >
+          <ListGroup>
+            {g.items.map((w, i) => (
+              <ListRow
+                key={w.id}
+                left={
+                  <AvatarTech
+                    assignedTo={w.assignedTo}
+                    users={equipe}
+                    testID={`tech-${w.id}`}
+                  />
+                }
+                title={[
+                  libelleBon(w.numeroBon),
+                  w.locataire?.nom || w.residence,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                subtitle={[
+                  w.bailleur,
+                  w.objet,
+                  w.residence && w.locataire?.nom
+                    ? w.residence
+                    : formatAdresse(w.adresse),
+                  formatDateShortFr(w.dateEmission),
+                  statusLabel(w.status),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                right={
+                  <BoutonPdf
+                    label="PDF du bon, afficher et partager"
+                    onExport={() =>
+                      exportBon(w, {
+                        noms: w.assignedTo
+                          .map((u) => nomDe.get(u))
+                          .filter((n): n is string => !!n),
+                      })
+                    }
+                    testID={`pdf-bt-${w.id}`}
+                  />
+                }
+                separator={i < g.items.length - 1}
+                onPress={() =>
+                  router.push({ pathname: "/bon/[id]", params: { id: w.id } })
+                }
+                testID={`bt-${w.id}`}
+              />
+            ))}
+          </ListGroup>
+        </SectionRepliable>
+      ))}
     </>
   );
 }

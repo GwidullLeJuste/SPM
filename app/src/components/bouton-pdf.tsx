@@ -2,20 +2,39 @@
  * Petit bouton PDF à droite d'une ligne (bon, devis, attestation) : affiche le PDF,
  * puis le partage (téléphone : feuille de partage ; web : aperçu « Imprimer / PDF »).
  */
-import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 
-import { IconButton } from '@/components/ui/icon-button';
-import { Icons } from '@/components/ui/icon';
-import { useDesign } from '@/hooks/use-design';
-import { showToast } from '@/lib/toast';
+import { IconButton } from "@/components/ui/icon-button";
+import { Icons } from "@/components/ui/icon";
+import { useAuth } from "@/hooks/use-auth";
+import { useDesign } from "@/hooks/use-design";
+import { exportAttestation } from "@/lib/export-attestation";
+import { exportBon } from "@/lib/export-bon";
+import { showToast } from "@/lib/toast";
+import type { Report, WorkOrder } from "@/types/models";
 
-export function BoutonPdf({ onExport, label, testID }: { onExport: () => Promise<void>; label: string; testID?: string }) {
+export function BoutonPdf({
+  onExport,
+  label,
+  testID,
+}: {
+  onExport: () => Promise<void>;
+  label: string;
+  testID?: string;
+}) {
   const { colors } = useDesign();
   const [busy, setBusy] = useState(false);
   if (busy) {
     return (
-      <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <ActivityIndicator color={colors.primary} />
       </View>
     );
@@ -37,6 +56,32 @@ export function BoutonPdf({ onExport, label, testID }: { onExport: () => Promise
           setBusy(false);
         }
       }}
+    />
+  );
+}
+
+/** PDF d'une attestation ou d'un devis : rien pour un brouillon (il faut d'abord le valider). */
+export function PdfDocument({ report }: { report: Report }) {
+  const { user } = useAuth();
+  if (report.status === "brouillon") return null;
+  return (
+    <BoutonPdf
+      label={`PDF ${report.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
+      onExport={() =>
+        exportAttestation(report, { etabliPar: user?.displayName })
+      }
+      testID={`pdf-${report.id}`}
+    />
+  );
+}
+
+/** PDF d'un bon : le fichier d'origine, ou la fiche PDF du bon. */
+export function PdfBon({ wo, noms }: { wo: WorkOrder; noms?: string[] }) {
+  return (
+    <BoutonPdf
+      label="PDF du bon, afficher et partager"
+      onExport={() => exportBon(wo, { noms })}
+      testID={`pdf-bt-${wo.id}`}
     />
   );
 }

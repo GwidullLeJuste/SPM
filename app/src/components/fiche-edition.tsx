@@ -3,23 +3,29 @@
  * codes d'accès. Patron et secrétaires : toutes les fiches ; technicien : les fiches
  * locataires et celles qu'il a créées (règles Firestore).
  */
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
-import { Icons } from '@/components/ui/icon';
-import { Sheet } from '@/components/ui/sheet';
-import { TextField } from '@/components/ui/text-field';
-import { Spacing, Type } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
-import { contactSearchText, villeOf } from '@/lib/annuaire';
-import { showToast } from '@/lib/toast';
-import { planPropagation } from '@/lib/propagation-locataire';
-import { updateContact } from '@/services/contacts';
-import { updateReport } from '@/services/reports';
-import { updateWorkOrder } from '@/services/workOrders';
-import type { AccessCode, Contact, ContactPhone, Report, WorkOrder } from '@/types/models';
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Icons } from "@/components/ui/icon";
+import { Sheet } from "@/components/ui/sheet";
+import { TextField } from "@/components/ui/text-field";
+import { Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
+import { contactSearchText, villeOf } from "@/lib/annuaire";
+import { showToast } from "@/lib/toast";
+import { planPropagation } from "@/lib/propagation-locataire";
+import { updateContact } from "@/services/contacts";
+import { updateReport } from "@/services/reports";
+import { updateWorkOrder } from "@/services/workOrders";
+import type {
+  AccessCode,
+  Contact,
+  ContactPhone,
+  Report,
+  WorkOrder,
+} from "@/types/models";
 
 type Props = {
   visible: boolean;
@@ -30,13 +36,19 @@ type Props = {
   docs?: readonly Report[];
 };
 
-export function FicheEdition({ visible, onClose, fiche, bons = [], docs = [] }: Props) {
+export function FicheEdition({
+  visible,
+  onClose,
+  fiche,
+  bons = [],
+  docs = [],
+}: Props) {
   const { colors } = useDesign();
-  const [nom, setNom] = useState('');
-  const [sub, setSub] = useState('');
-  const [adresse, setAdresse] = useState('');
-  const [residence, setResidence] = useState('');
-  const [mail, setMail] = useState('');
+  const [nom, setNom] = useState("");
+  const [sub, setSub] = useState("");
+  const [adresse, setAdresse] = useState("");
+  const [residence, setResidence] = useState("");
+  const [mail, setMail] = useState("");
   const [tels, setTels] = useState<ContactPhone[]>([]);
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [saving, setSaving] = useState(false);
@@ -48,23 +60,39 @@ export function FicheEdition({ visible, onClose, fiche, bons = [], docs = [] }: 
     setNom(fiche.nom);
     setSub(fiche.sub);
     setAdresse(fiche.adresse);
-    setResidence(fiche.residence ?? '');
-    setMail(fiche.mail ?? '');
-    setTels(fiche.tels.length ? fiche.tels : [{ label: fiche.cat === 'Locataires' ? 'Locataire' : 'Appeler', numero: '' }]);
+    setResidence(fiche.residence ?? "");
+    setMail(fiche.mail ?? "");
+    setTels(
+      fiche.tels.length
+        ? fiche.tels
+        : [
+            {
+              label: fiche.cat === "Locataires" ? "Locataire" : "Appeler",
+              numero: "",
+            },
+          ],
+    );
     setCodes(fiche.codes);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, fiche?.id]);
 
   if (!fiche) return null;
-  const locataire = fiche.cat === 'Locataires';
+  const locataire = fiche.cat === "Locataires";
 
   const enregistrer = async () => {
     setEssai(true);
     if (!nom.trim()) return;
     setSaving(true);
     try {
-      const propres = tels.map((t) => ({ label: t.label.trim() || 'Appeler', numero: t.numero.trim() })).filter((t) => t.numero);
-      const lesCodes = codes.map((k) => ({ label: k.label.trim() || 'Code', code: k.code.trim() })).filter((k) => k.code);
+      const propres = tels
+        .map((t) => ({
+          label: t.label.trim() || "Appeler",
+          numero: t.numero.trim(),
+        }))
+        .filter((t) => t.numero);
+      const lesCodes = codes
+        .map((k) => ({ label: k.label.trim() || "Code", code: k.code.trim() }))
+        .filter((k) => k.code);
       const patch = {
         nom: nom.trim(),
         sub: sub.trim(),
@@ -75,20 +103,30 @@ export function FicheEdition({ visible, onClose, fiche, bons = [], docs = [] }: 
         tels: propres,
         codes: lesCodes,
       };
-      await updateContact(fiche.id, { ...patch, searchText: contactSearchText({ ...fiche, ...patch }) });
+      await updateContact(fiche.id, {
+        ...patch,
+        searchText: contactSearchText({ ...fiche, ...patch }),
+      });
       // Reporte le nom et le téléphone sur les bons, le planning et les documents pas encore envoyés
       const plan = planPropagation(fiche, { ...fiche, ...patch }, bons, docs);
       const res = await Promise.allSettled([
-        ...plan.bons.map((b) => updateWorkOrder(b.id, { locataire: b.locataire })),
+        ...plan.bons.map((b) =>
+          updateWorkOrder(b.id, { locataire: b.locataire }),
+        ),
         ...plan.docs.map((d) => updateReport(d.id, { locataire: d.locataire })),
       ]);
-      const ok = (from: number, n: number) => res.slice(from, from + n).filter((r) => r.status === 'fulfilled').length;
+      const ok = (from: number, n: number) =>
+        res.slice(from, from + n).filter((r) => r.status === "fulfilled")
+          .length;
       const nb = ok(0, plan.bons.length);
       const nd = ok(plan.bons.length, plan.docs.length);
       const echecs = res.length - nb - nd;
-      const parts = [nb ? `${nb} bon${nb > 1 ? 's' : ''}` : '', nd ? `${nd} document${nd > 1 ? 's' : ''}` : ''].filter(Boolean);
+      const parts = [
+        nb ? `${nb} bon${nb > 1 ? "s" : ""}` : "",
+        nd ? `${nd} document${nd > 1 ? "s" : ""}` : "",
+      ].filter(Boolean);
       showToast(
-        `Fiche enregistrée${parts.length ? ` · ${parts.join(' et ')} mis à jour` : ''}${echecs ? ` · ${echecs} non modifiable${echecs > 1 ? 's' : ''}` : ''}`,
+        `Fiche enregistrée${parts.length ? ` · ${parts.join(" et ")} mis à jour` : ""}${echecs ? ` · ${echecs} non modifiable${echecs > 1 ? "s" : ""}` : ""}`,
       );
       onClose();
     } catch {
@@ -98,21 +136,59 @@ export function FicheEdition({ visible, onClose, fiche, bons = [], docs = [] }: 
     }
   };
 
-  const setTel = (i: number, p: Partial<ContactPhone>) => setTels((l) => l.map((t, j) => (j === i ? { ...t, ...p } : t)));
-  const setCode = (i: number, p: Partial<AccessCode>) => setCodes((l) => l.map((k, j) => (j === i ? { ...k, ...p } : k)));
+  const setTel = (i: number, p: Partial<ContactPhone>) =>
+    setTels((l) => l.map((t, j) => (j === i ? { ...t, ...p } : t)));
+  const setCode = (i: number, p: Partial<AccessCode>) =>
+    setCodes((l) => l.map((k, j) => (j === i ? { ...k, ...p } : k)));
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Modifier la fiche">
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.body} testID="fiche-edition">
-        <TextField label="Nom" value={nom} onChangeText={setNom} required error={essai && !nom.trim() ? 'Le nom est obligatoire.' : null} testID="fiche-nom" />
-        <TextField label={locataire ? 'Précisions (bât., étage, logement…)' : 'Précisions'} value={sub} onChangeText={setSub} testID="fiche-sub" />
-        {locataire ? <TextField label="Résidence" value={residence} onChangeText={setResidence} testID="fiche-residence" /> : null}
-        <TextField label="Adresse" value={adresse} onChangeText={setAdresse} placeholder="N°, rue, code postal, ville" testID="fiche-adresse" />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+        testID="fiche-edition"
+      >
+        <TextField
+          label="Nom"
+          value={nom}
+          onChangeText={setNom}
+          required
+          error={essai && !nom.trim() ? "Le nom est obligatoire." : null}
+          testID="fiche-nom"
+        />
+        <TextField
+          label={
+            locataire ? "Précisions (bât., étage, logement…)" : "Précisions"
+          }
+          value={sub}
+          onChangeText={setSub}
+          testID="fiche-sub"
+        />
+        {locataire ? (
+          <TextField
+            label="Résidence"
+            value={residence}
+            onChangeText={setResidence}
+            testID="fiche-residence"
+          />
+        ) : null}
+        <TextField
+          label="Adresse"
+          value={adresse}
+          onChangeText={setAdresse}
+          placeholder="N°, rue, code postal, ville"
+          testID="fiche-adresse"
+        />
 
         <Text style={[styles.titre, { color: colors.text }]}>Téléphones</Text>
         {tels.map((t, i) => (
           <View key={i} style={styles.ligne}>
-            <TextField label="Libellé" value={t.label} onChangeText={(v) => setTel(i, { label: v })} containerStyle={styles.libelle} />
+            <TextField
+              label="Libellé"
+              value={t.label}
+              onChangeText={(v) => setTel(i, { label: v })}
+              containerStyle={styles.libelle}
+            />
             <TextField
               label="Numéro"
               value={t.numero}
@@ -121,30 +197,76 @@ export function FicheEdition({ visible, onClose, fiche, bons = [], docs = [] }: 
               containerStyle={styles.flex}
               testID={`fiche-tel-${i}`}
             />
-            <IconButton icon={Icons.close} variant="plain" accessibilityLabel="Retirer ce numéro" onPress={() => setTels((l) => l.filter((_, j) => j !== i))} />
+            <IconButton
+              icon={Icons.close}
+              variant="plain"
+              accessibilityLabel="Retirer ce numéro"
+              onPress={() => setTels((l) => l.filter((_, j) => j !== i))}
+            />
           </View>
         ))}
         <Button
           title="Ajouter un numéro"
           icon={Icons.add}
           variant="ghost"
-          onPress={() => setTels((l) => [...l, { label: locataire ? 'Locataire' : 'Appeler', numero: '' }])}
+          onPress={() =>
+            setTels((l) => [
+              ...l,
+              { label: locataire ? "Locataire" : "Appeler", numero: "" },
+            ])
+          }
           testID="fiche-ajouter-tel"
         />
 
-        <TextField label="E-mail" value={mail} onChangeText={setMail} keyboardType="email-address" autoCapitalize="none" testID="fiche-mail" />
+        <TextField
+          label="E-mail"
+          value={mail}
+          onChangeText={setMail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          testID="fiche-mail"
+        />
 
-        <Text style={[styles.titre, { color: colors.text }]}>Codes d&apos;accès</Text>
+        <Text style={[styles.titre, { color: colors.text }]}>
+          Codes d&apos;accès
+        </Text>
         {codes.map((k, i) => (
           <View key={i} style={styles.ligne}>
-            <TextField label="Accès" value={k.label} onChangeText={(v) => setCode(i, { label: v })} containerStyle={styles.flex} />
-            <TextField label="Code" value={k.code} onChangeText={(v) => setCode(i, { code: v })} containerStyle={styles.libelle} />
-            <IconButton icon={Icons.close} variant="plain" accessibilityLabel="Retirer ce code" onPress={() => setCodes((l) => l.filter((_, j) => j !== i))} />
+            <TextField
+              label="Accès"
+              value={k.label}
+              onChangeText={(v) => setCode(i, { label: v })}
+              containerStyle={styles.flex}
+            />
+            <TextField
+              label="Code"
+              value={k.code}
+              onChangeText={(v) => setCode(i, { code: v })}
+              containerStyle={styles.libelle}
+            />
+            <IconButton
+              icon={Icons.close}
+              variant="plain"
+              accessibilityLabel="Retirer ce code"
+              onPress={() => setCodes((l) => l.filter((_, j) => j !== i))}
+            />
           </View>
         ))}
-        <Button title="Ajouter un code" icon={Icons.add} variant="ghost" onPress={() => setCodes((l) => [...l, { label: '', code: '' }])} />
+        <Button
+          title="Ajouter un code"
+          icon={Icons.add}
+          variant="ghost"
+          onPress={() => setCodes((l) => [...l, { label: "", code: "" }])}
+        />
 
-        <Button title="Enregistrer" icon={Icons.check} fullWidth loading={saving} onPress={enregistrer} testID="fiche-enregistrer" />
+        <Button
+          title="Enregistrer"
+          icon={Icons.check}
+          fullWidth
+          loading={saving}
+          onPress={enregistrer}
+          testID="fiche-enregistrer"
+        />
       </ScrollView>
     </Sheet>
   );
@@ -153,8 +275,8 @@ export function FicheEdition({ visible, onClose, fiche, bons = [], docs = [] }: 
 const styles = StyleSheet.create({
   scroll: { maxHeight: 620 },
   body: { gap: Spacing.three, paddingBottom: Spacing.three },
-  titre: { fontSize: Type.body, fontWeight: '700' },
-  ligne: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
+  titre: { fontSize: Type.body, fontWeight: "700" },
+  ligne: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.two },
   libelle: { width: 120 },
   flex: { flex: 1 },
 });

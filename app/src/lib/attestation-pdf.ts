@@ -4,6 +4,7 @@
  * défauts existants / après, signatures de l'intervenant et de la personne présente,
  * cachet de l'entreprise. Les devis ont leur propre mise en page (devis-pdf.ts).
  */
+import { PAGE_A4_CSS } from '@/lib/pdf-page';
 import { ENTREPRISE_DEFAUT, type Entreprise } from '@/constants/entreprise';
 import type { PhotoKind, Report } from '@/types/models';
 
@@ -105,7 +106,6 @@ export function attestationHtml(r: Report, opts: { photos?: PdfPhoto[]; cachet?:
   const sigCoord = sig ? [sig.telephone ? formatPhoneFr(sig.telephone) : '', sig.mail ?? ''].filter(Boolean).join(' · ') : '';
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(attestationFileName(r))}</title><style>
-@page { size: A4; margin: 12mm 12mm; }
 body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.42; margin: 0; }
 .etat { border-radius: 5px; padding: 4px 8px; font-weight: 700; text-align: center; margin: 4px 0 8px; }
 .ok { background: #ecfdf5; color: #065f46; }
@@ -119,7 +119,7 @@ body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #
 .sig img.cachet { display: block; max-width: 100%; max-height: 90px; object-fit: contain; margin-top: 4px; }
 ${STYLE_SPM}
 ${ENTREPRISE_CSS}
-</style></head><body>
+${PAGE_A4_CSS}</style></head><body>
 ${bandeau(ent, "ATTESTATION D'INTERVENTION", [date, inter?.nom ? `Intervenant : ${inter.nom}` : ''].filter(Boolean).join(' · '))}
 <div class="corps">
 <div class="gauche">${colonne}${etat}${mesuresHtml}</div>

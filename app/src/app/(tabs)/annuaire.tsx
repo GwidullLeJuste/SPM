@@ -20,6 +20,7 @@ import { SearchField } from '@/components/ui/search-field';
 import { Sheet } from '@/components/ui/sheet';
 import { Radius, Spacing, Type } from '@/constants/theme';
 import { useAllWorkOrders, useContacts, useReports } from '@/hooks/use-collection';
+import { PdfBon, PdfDocument } from '@/components/bouton-pdf';
 import { useAuth } from '@/hooks/use-auth';
 import { FicheEdition } from '@/components/fiche-edition';
 import { interventionsDeFiche } from '@/lib/annuaire-auto';
@@ -202,6 +203,7 @@ export default function AnnuaireScreen() {
                       icon={Icons.documents}
                       title={`${bonRef(w)} · ${statusLabel(w.status)}`}
                       subtitle={[w.dateEmission ? formatDateShortFr(w.dateEmission) : '', w.objet].filter(Boolean).join(' · ')}
+                      right={<PdfBon wo={w} />}
                       chevron
                       onPress={() => {
                         setOpen(null);
@@ -225,6 +227,7 @@ export default function AnnuaireScreen() {
                       iconTone={r.type === 'devis' ? 'primary' : 'success'}
                       title={`${r.type === 'devis' ? 'Devis' : 'Attestation'}${r.status === 'brouillon' ? ' (brouillon)' : ''}`}
                       subtitle={[formatDateShortFr(r.dateIntervention), r.numeroBon, r.objet].filter(Boolean).join(' · ')}
+                      right={<PdfDocument report={r} />}
                       chevron
                       onPress={() => {
                         setOpen(null);

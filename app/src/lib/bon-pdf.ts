@@ -3,6 +3,7 @@
  * colonne d'infos (bailleur, lieu, occupant, gestionnaire), objet, planning et note.
  * Sert quand le bon n'a pas de fichier d'origine (urgence, saisie à la main).
  */
+import { PAGE_A4_CSS } from '@/lib/pdf-page';
 import { ENTREPRISE_DEFAUT, type Entreprise } from '@/constants/entreprise';
 import type { WorkOrder } from '@/types/models';
 
@@ -51,5 +52,5 @@ export function bonHtml(wo: WorkOrder, opts: { entreprise?: Entreprise; noms?: s
     wo.notes?.trim() ? `<h2>Note</h2><p>${esc(wo.notes.trim()).replace(/\n/g, '<br>')}</p>` : '',
   ].join('');
   const titre = wo.urgence ? 'URGENCE' : 'BON DE TRAVAUX';
-  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(bonFileName(wo))}</title><style>${ENTREPRISE_CSS}${STYLE_SPM}</style></head><body>${bandeau(ent, titre, `N° ${wo.numeroBon} · ${wo.bailleur}`)}<div class="corps"><div class="gauche">${gauche}</div><div class="droite">${droite}</div></div></body></html>`;
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(bonFileName(wo))}</title><style>${ENTREPRISE_CSS}${STYLE_SPM}${PAGE_A4_CSS}</style></head><body>${bandeau(ent, titre, `N° ${wo.numeroBon} · ${wo.bailleur}`)}<div class="corps"><div class="gauche">${gauche}</div><div class="droite">${droite}</div></div></body></html>`;
 }

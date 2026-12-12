@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Badge, type BadgeTone } from '@/components/ui/badge';
-import { Icon, Icons } from '@/components/ui/icon';
-import { MinTouchSize, Spacing, Type } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Icon, Icons } from "@/components/ui/icon";
+import { MinTouchSize, Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
 
 type Props = {
   title: string;
@@ -19,7 +19,15 @@ type Props = {
 };
 
 /** Section repliée par défaut : un titre avec son nombre ; on touche pour afficher le contenu. */
-export function SectionRepliable({ title, count, tone = 'neutral', resume, initialOpen = false, children, testID }: Props) {
+export function SectionRepliable({
+  title,
+  count,
+  tone = "neutral",
+  resume,
+  initialOpen = false,
+  children,
+  testID,
+}: Props) {
   const [open, setOpen] = useState(initialOpen);
   const { colors } = useDesign();
   return (
@@ -28,23 +36,47 @@ export function SectionRepliable({ title, count, tone = 'neutral', resume, initi
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}${count !== undefined ? `, ${count}` : ''}, ${open ? 'replier' : 'afficher'}`}
-        style={({ pressed }) => [styles.head, { backgroundColor: colors.card, borderColor: colors.border }, pressed && { opacity: 0.7 }]}
-        testID={testID}>
+        accessibilityLabel={`${title}${count !== undefined ? `, ${count}` : ""}, ${open ? "replier" : "afficher"}`}
+        style={({ pressed }) => [
+          styles.head,
+          { backgroundColor: colors.card, borderColor: colors.border },
+          pressed && { opacity: 0.7 },
+        ]}
+        testID={testID}
+      >
         <View style={styles.flex}>
           <View style={styles.row}>
-            <Text style={[styles.title, { color: tone === 'danger' && count ? colors.danger : colors.text }]} accessibilityRole="header">
+            <Text
+              style={[
+                styles.title,
+                {
+                  color:
+                    tone === "danger" && count ? colors.danger : colors.text,
+                },
+              ]}
+              accessibilityRole="header"
+            >
               {title}
             </Text>
-            {count !== undefined ? <Badge label={String(count)} tone={count ? tone : 'neutral'} /> : null}
+            {count !== undefined ? (
+              <Badge label={String(count)} tone={count ? tone : "neutral"} />
+            ) : null}
           </View>
           {!open && resume ? (
-            <Text style={[styles.resume, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text
+              style={[styles.resume, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
               {resume}
             </Text>
           ) : null}
         </View>
-        <Icon name={Icons.chevronDown} size={22} color={colors.textSecondary} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+        <Icon
+          name={Icons.chevronDown}
+          size={22}
+          color={colors.textSecondary}
+          style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}
+        />
       </Pressable>
       {open ? <View style={styles.body}>{children}</View> : null}
     </View>
@@ -55,8 +87,8 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   flex: { flex: 1 },
   head: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.two,
     minHeight: MinTouchSize + 8,
     paddingHorizontal: Spacing.three,
@@ -64,8 +96,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  title: { fontSize: Type.body, fontWeight: '700', flexShrink: 1 },
+  row: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  title: { fontSize: Type.body, fontWeight: "700", flexShrink: 1 },
   resume: { fontSize: Type.caption, marginTop: 2 },
   body: { gap: Spacing.two },
 });

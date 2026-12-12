@@ -5,30 +5,51 @@
  * - « Ajouter un bon » : saisie d'un bon reçu par mail, avec rendez-vous ce jour-là.
  * - « À planifier » : placer un bon déjà saisi dans le calendrier.
  */
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from "expo-router";
+import { useMemo, useState } from "react";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { BonPicker } from '@/components/bon-picker';
-import { AssigneePicker, Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Icon, Icons } from '@/components/ui/icon';
-import { IconButton } from '@/components/ui/icon-button';
-import { ListGroup, ListRow } from '@/components/ui/list-row';
-import { Select } from '@/components/ui/select';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { Screen } from '@/components/ui/screen';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Sheet } from '@/components/ui/sheet';
-import { Radius, Spacing, Type } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
-import { useContacts, useEvenementsForRange, useOpenWorkOrders, useReports, useUsers, useWorkOrdersForRange } from '@/hooks/use-collection';
-import { DocumentsLies } from '@/components/documents-lies';
-import { documentsDuBon } from '@/lib/liens';
-import { useDesign } from '@/hooks/use-design';
-import { useIsDesktop } from '@/hooks/use-layout-format';
+import { BonPicker } from "@/components/bon-picker";
+import {
+  AssigneePicker,
+  Label,
+  RdvPicker,
+  rdvSlot,
+  type RdvValue,
+} from "@/components/rdv-picker";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Icon, Icons } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { Select } from "@/components/ui/select";
+import { PressableScale } from "@/components/ui/pressable-scale";
+import { Screen } from "@/components/ui/screen";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Sheet } from "@/components/ui/sheet";
+import { Radius, Spacing, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  useContacts,
+  useEvenementsForRange,
+  useOpenWorkOrders,
+  useReports,
+  useUsers,
+  useWorkOrdersForRange,
+} from "@/hooks/use-collection";
+import { DocumentsLies } from "@/components/documents-lies";
+import { documentsDuBon } from "@/lib/liens";
+import { useDesign } from "@/hooks/use-design";
+import { useIsDesktop } from "@/hooks/use-layout-format";
 import {
   WEEKDAYS,
   WEEKDAYS_SHORT,
@@ -36,40 +57,61 @@ import {
   monthTitle,
   rangeFor,
   shift,
-} from '@/lib/calendar';
-import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
-import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime } from '@/lib/format';
-import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
-import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
-import { DayTimeline, type TimelineItem } from '@/components/day-timeline';
-import { EvenementSheet } from '@/components/evenement-sheet';
-import { contactFromFiche, majAnnuaire } from '@/lib/annuaire-update';
-import { gestionnaireSuggestions, residenceHasGestionnaire } from '@/lib/annuaireSync';
-import { findGestionnaire, findResidence } from '@/lib/gestionnaire';
-import { openStoredFile } from '@/lib/open-file';
-import { setRdv } from '@/services/workOrders';
-import type { AppUser, ContactSurPlace, Evenement, WorkOrder } from '@/types/models';
+} from "@/lib/calendar";
+import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from "@/lib/dates";
+import {
+  formatAdresse,
+  formatDateLongFr,
+  formatDateShortFr,
+  formatPhoneFr,
+  formatTime,
+} from "@/lib/format";
+import {
+  contactMail,
+  contactPhone,
+  copyAdresse,
+  copyMail,
+  copyPhone,
+  openItinerary,
+} from "@/lib/contact-actions";
+import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
+import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
+import { EvenementSheet } from "@/components/evenement-sheet";
+import { contactFromFiche, majAnnuaire } from "@/lib/annuaire-update";
+import {
+  gestionnaireSuggestions,
+  residenceHasGestionnaire,
+} from "@/lib/annuaireSync";
+import { findGestionnaire, findResidence } from "@/lib/gestionnaire";
+import { exportBon } from "@/lib/export-bon";
+import { setRdv } from "@/services/workOrders";
+import type {
+  AppUser,
+  ContactSurPlace,
+  Evenement,
+  WorkOrder,
+} from "@/types/models";
 
-type View3 = 'mois' | 'jour';
+type View3 = "mois" | "jour";
 
 const VIEWS = [
-  { value: 'mois', label: 'Mois' },
-  { value: 'jour', label: 'Jour' },
+  { value: "mois", label: "Mois" },
+  { value: "jour", label: "Jour" },
 ] as const;
 
 function notify(title: string, message: string) {
-  if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
+  if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
   else Alert.alert(title, message);
 }
 
 function confirm(title: string, message: string, ok: string, run: () => void) {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === "web") {
     if (window.confirm(`${title}\n\n${message}`)) run();
     return;
   }
   Alert.alert(title, message, [
-    { text: 'Annuler', style: 'cancel' },
-    { text: ok, style: 'destructive', onPress: run },
+    { text: "Annuler", style: "cancel" },
+    { text: ok, style: "destructive", onPress: run },
   ]);
 }
 
@@ -79,88 +121,25 @@ function bonLabel(wo: WorkOrder): string {
 
 /** « Résidence · Ville » (la ville seule si pas de résidence). */
 function residenceVille(wo: WorkOrder): string {
-  return [wo.residence, wo.adresse.ville].filter(Boolean).join(' · ');
+  return [wo.residence, wo.adresse.ville].filter(Boolean).join(" · ");
 }
 
 /* ------------------------------------------------------------------ */
-
-function EventItem({
-  wo,
-  color,
-  who,
-  contact,
-  compact = false,
-  onPress,
-}: {
-  wo: WorkOrder;
-  color: string;
-  who?: string;
-  /** Gestionnaire quand il n'y a pas de locataire */
-  contact?: ContactSurPlace | null;
-  compact?: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useDesign();
-  const time = !wo.rdv ? '' : compact ? formatTime(wo.rdv.start) : `${formatTime(wo.rdv.start)}–${formatTime(wo.rdv.end)}`;
-  const numero = bonRef(wo);
-  const locataire = locataireLabel(wo);
-  const objet = objetCourt(wo.objet, compact ? 40 : 48);
-  return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[time, locataire, wo.residence, numero, objet, contact ? `gestionnaire ${contact.nom}` : '', who].filter(Boolean).join(', ')}
-      style={({ hovered, pressed }) => [
-        styles.event,
-        { backgroundColor: hovered || pressed ? colors.backgroundSelected : colors.backgroundElement, borderLeftColor: color },
-      ]}>
-      <View style={[styles.eventHead, compact && styles.eventHeadCompact]}>
-        <Text style={[styles.eventTime, { color }]} numberOfLines={1}>
-          {time}
-        </Text>
-        <Text
-          style={[styles.eventNum, compact && styles.eventNumCompact, { color: wo.urgence ? colors.danger : colors.textSecondary }, wo.urgence && styles.eventUrgent]}
-          numberOfLines={1}>
-          {numero}
-        </Text>
-      </View>
-      <Text style={[styles.eventTitle, compact && styles.eventTitleCompact, { color: colors.text }]} numberOfLines={compact ? 2 : 1}>
-        {locataire}
-      </Text>
-      <Text style={[styles.eventSub, { color: colors.textSecondary }]} numberOfLines={compact ? 2 : 1}>
-        {compact ? wo.residence || wo.adresse.ville : residenceVille(wo)}
-      </Text>
-      <Text style={[styles.eventObjet, { color: colors.text }]} numberOfLines={compact ? 3 : 1}>
-        {objet}
-      </Text>
-      {contact ? (
-        <Text style={[styles.eventSub, { color: colors.textSecondary }]} numberOfLines={1}>
-          {compact ? `Gest. ${contact.nom}` : [`${contact.role === 'Émetteur' ? 'Émetteur' : 'Gest.'} ${contact.nom}`, contact.telephone].filter(Boolean).join(' · ')}
-        </Text>
-      ) : null}
-      {!compact && who ? (
-        <Text style={[styles.eventWho, { color }]} numberOfLines={1}>
-          {who}
-        </Text>
-      ) : null}
-    </PressableScale>
-  );
-}
 
 /* ------------------------------------------------------------------ */
 
 /** Valeur du filtre « Non assignés » */
-const NONE = '__non_assigne__';
+const NONE = "__non_assigne__";
 /** Valeur du filtre « Tout le monde » */
-const ALL = '__tous__';
+const ALL = "__tous__";
 
 export default function AgendaScreen() {
   const { user, role } = useAuth();
   const { colors } = useDesign();
   const desktop = useIsDesktop();
-  const isOuvrier = role === 'ouvrier';
+  const isOuvrier = role === "ouvrier";
 
-  const [view, setView] = useState<View3>('jour');
+  const [view, setView] = useState<View3>("jour");
   const [day, setDay] = useState(todayIso());
   const [filtre, setFiltre] = useState<string | null>(null);
   const [details, setDetails] = useState<WorkOrder | null>(null);
@@ -172,7 +151,7 @@ export default function AgendaScreen() {
   /** Choix « avec un bon / sans bon » ouvert par « Ajouter un événement » */
   const [choixOpen, setChoixOpen] = useState(false);
   /** Feuille d'événement sans bon : 'nouveau', un événement, ou fermée */
-  const [evOuvert, setEvOuvert] = useState<Evenement | 'nouveau' | null>(null);
+  const [evOuvert, setEvOuvert] = useState<Evenement | "nouveau" | null>(null);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   /** Gestionnaire choisi pour une résidence qui n'en a pas dans l'annuaire */
   const [gestChoisi, setGestChoisi] = useState<string | null>(null);
@@ -189,7 +168,13 @@ export default function AgendaScreen() {
   const { data: evenementsBruts } = useEvenementsForRange(start, end);
   /** Événements sans bon : ceux de la personne filtrée, ou pour toute l'équipe (liste vide) */
   const evenements = useMemo(
-    () => (filtre === NONE && !isOuvrier ? [] : (evenementsBruts ?? []).filter((e) => !who || e.assignedTo.length === 0 || e.assignedTo.includes(who))),
+    () =>
+      filtre === NONE && !isOuvrier
+        ? []
+        : (evenementsBruts ?? []).filter(
+            (e) =>
+              !who || e.assignedTo.length === 0 || e.assignedTo.includes(who),
+          ),
     [evenementsBruts, filtre, isOuvrier, who],
   );
   const evByDay = useMemo(() => {
@@ -205,10 +190,17 @@ export default function AgendaScreen() {
   const { data: contacts } = useContacts();
 
   /** Gestionnaire de la résidence : celui enregistré avec le rendez-vous, sinon celui de l'annuaire. */
-  const contactCache = useMemo(() => new Map<string, ContactSurPlace | null>(), [contacts]);
+  const contactCache = useMemo(
+    () => new Map<string, ContactSurPlace | null>(),
+    [contacts],
+  );
   const contactOf = (wo: WorkOrder): ContactSurPlace | null => {
     if (wo.contactSurPlace) return wo.contactSurPlace;
-    if (!contactCache.has(wo.id)) contactCache.set(wo.id, contacts?.length ? findGestionnaire(wo, contacts) : null);
+    if (!contactCache.has(wo.id))
+      contactCache.set(
+        wo.id,
+        contacts?.length ? findGestionnaire(wo, contacts) : null,
+      );
     return contactCache.get(wo.id) ?? null;
   };
   /** Copie gardée sur le bon (pour le calendrier du téléphone) ; undefined = ne rien changer */
@@ -216,13 +208,25 @@ export default function AgendaScreen() {
 
   /** Bons proposés par « + Bon » : pas encore faits (ouvrier : les siens et les non assignés) */
   const pickable = useMemo(
-    () => (open ?? []).filter((wo) => !isOuvrier || wo.assignedTo.length === 0 || wo.assignedTo.includes(user?.uid ?? '')),
+    () =>
+      (open ?? []).filter(
+        (wo) =>
+          !isOuvrier ||
+          wo.assignedTo.length === 0 ||
+          wo.assignedTo.includes(user?.uid ?? ""),
+      ),
     [open, isOuvrier, user],
   );
 
-  const users = useMemo(() => new Map((userList ?? []).map((u) => [u.uid, u])), [userList]);
+  const users = useMemo(
+    () => new Map((userList ?? []).map((u) => [u.uid, u])),
+    [userList],
+  );
   const ouvriers = useMemo(
-    () => (userList ?? []).filter((u) => u.active && u.role !== 'secretaire').sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    () =>
+      (userList ?? [])
+        .filter((u) => u.active && u.role !== "secretaire")
+        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
     [userList],
   );
 
@@ -240,8 +244,13 @@ export default function AgendaScreen() {
   const aPlanifier = useMemo(
     () =>
       (open ?? [])
-        .filter((wo) => !wo.rdv && (!isOuvrier || wo.assignedTo.includes(user?.uid ?? '')))
-        .sort((a, b) => (a.dateEcheance ?? '9').localeCompare(b.dateEcheance ?? '9')),
+        .filter(
+          (wo) =>
+            !wo.rdv && (!isOuvrier || wo.assignedTo.includes(user?.uid ?? "")),
+        )
+        .sort((a, b) =>
+          (a.dateEcheance ?? "9").localeCompare(b.dateEcheance ?? "9"),
+        ),
     [open, isOuvrier, user],
   );
 
@@ -253,12 +262,15 @@ export default function AgendaScreen() {
         : (users.get(wo.assignedTo[0])?.color ?? colors.primary);
   const namesOf = (wo: WorkOrder) =>
     isOuvrier
-      ? ''
+      ? ""
       : wo.assignedTo.length === 0
-        ? 'Non assigné'
-        : wo.assignedTo.map((u) => users.get(u)?.displayName.split(' ')[0]).filter(Boolean).join(', ');
+        ? "Non assigné"
+        : wo.assignedTo
+            .map((u) => users.get(u)?.displayName.split(" ")[0])
+            .filter(Boolean)
+            .join(", ");
 
-  const title = view === 'mois' ? monthTitle(day) : formatDateLongFr(day);
+  const title = view === "mois" ? monthTitle(day) : formatDateLongFr(day);
   const today = todayIso();
 
   function openPlanning(wo: WorkOrder) {
@@ -268,22 +280,41 @@ export default function AgendaScreen() {
     setPlanning(wo);
     setRdvValue({
       dateText: formatDateShortFr(wo.rdv ? wo.rdv.start : day),
-      time: wo.rdv ? formatTime(wo.rdv.start) : (heureChoisie ?? '08:00'),
-      duration: wo.rdv ? (String(Math.round((wo.rdv.end - wo.rdv.start) / 60000)) as RdvValue['duration']) : '60',
-      assignedTo: wo.assignedTo.length ? wo.assignedTo : isOuvrier && user ? [user.uid] : [],
+      time: wo.rdv ? formatTime(wo.rdv.start) : (heureChoisie ?? "08:00"),
+      duration: wo.rdv
+        ? (String(
+            Math.round((wo.rdv.end - wo.rdv.start) / 60000),
+          ) as RdvValue["duration"])
+        : "60",
+      assignedTo: wo.assignedTo.length
+        ? wo.assignedTo
+        : isOuvrier && user
+          ? [user.uid]
+          : [],
     });
   }
 
   /** Résidence du bon dans l'annuaire, et faut-il choisir son gestionnaire ? */
-  const planResidence = useMemo(() => (planning && contacts ? findResidence(planning, contacts) : null), [planning, contacts]);
-  const askGestionnaire = !!planning && !!contacts?.length && !planning.contactSurPlace && !residenceHasGestionnaire(planResidence, contacts);
+  const planResidence = useMemo(
+    () => (planning && contacts ? findResidence(planning, contacts) : null),
+    [planning, contacts],
+  );
+  const askGestionnaire =
+    !!planning &&
+    !!contacts?.length &&
+    !planning.contactSurPlace &&
+    !residenceHasGestionnaire(planResidence, contacts);
   const gestOptions = useMemo(
     () =>
       askGestionnaire && planning && contacts
-        ? gestionnaireSuggestions(planning, contacts).map(({ contact, secteur }) => ({
-            value: contact.id,
-            label: secteur ? `${contact.nom} · ${secteur} résidence${secteur > 1 ? 's' : ''} à ${planning.adresse.ville}` : contact.nom,
-          }))
+        ? gestionnaireSuggestions(planning, contacts).map(
+            ({ contact, secteur }) => ({
+              value: contact.id,
+              label: secteur
+                ? `${contact.nom} · ${secteur} résidence${secteur > 1 ? "s" : ""} à ${planning.adresse.ville}`
+                : contact.nom,
+            }),
+          )
         : [],
     [askGestionnaire, planning, contacts],
   );
@@ -292,29 +323,54 @@ export default function AgendaScreen() {
     if (!planning || !rdv) return;
     const slot = rdvSlot(rdv);
     if (!slot) {
-      notify('Date invalide', 'Saisissez la date au format jj/mm/aaaa.');
+      notify("Date invalide", "Saisissez la date au format jj/mm/aaaa.");
       return;
     }
     setSaving(true);
     try {
-      const choisi = gestChoisi ? contacts?.find((c) => c.id === gestChoisi) ?? null : null;
-      const fait = await majAnnuaire({ ...planning, workOrderId: planning.id }, contacts, choisi);
-      await setRdv(planning.id, slot, rdv.assignedTo, choisi ? contactFromFiche(choisi, planning.residence) : contactToSave(planning));
+      const choisi = gestChoisi
+        ? (contacts?.find((c) => c.id === gestChoisi) ?? null)
+        : null;
+      const fait = await majAnnuaire(
+        { ...planning, workOrderId: planning.id },
+        contacts,
+        choisi,
+      );
+      await setRdv(
+        planning.id,
+        slot,
+        rdv.assignedTo,
+        choisi
+          ? contactFromFiche(choisi, planning.residence)
+          : contactToSave(planning),
+      );
       setDay(toIsoDate(slot.start));
       setPlanning(null);
-      if (fait) notify('Annuaire mis à jour', fait);
+      if (fait) notify("Annuaire mis à jour", fait);
     } catch (e) {
-      notify('Erreur', e instanceof Error ? e.message : "Le rendez-vous n'a pas pu être enregistré.");
+      notify(
+        "Erreur",
+        e instanceof Error
+          ? e.message
+          : "Le rendez-vous n'a pas pu être enregistré.",
+      );
     } finally {
       setSaving(false);
     }
   }
 
   function removeRdv(wo: WorkOrder) {
-    confirm('Retirer du planning', `${wo.urgence ? "L'urgence" : `Le bon ${wo.numeroBon}`} retournera dans « À planifier ».`, 'Retirer', () => {
-      setDetails(null);
-      setRdv(wo.id, null, wo.assignedTo).catch((e: unknown) => notify('Erreur', e instanceof Error ? e.message : 'Échec.'));
-    });
+    confirm(
+      "Retirer du planning",
+      `${wo.urgence ? "L'urgence" : `Le bon ${wo.numeroBon}`} retournera dans « À planifier ».`,
+      "Retirer",
+      () => {
+        setDetails(null);
+        setRdv(wo.id, null, wo.assignedTo).catch((e: unknown) =>
+          notify("Erreur", e instanceof Error ? e.message : "Échec."),
+        );
+      },
+    );
   }
 
   function openAssign(wo: WorkOrder) {
@@ -330,7 +386,12 @@ export default function AgendaScreen() {
       await setRdv(assigning.id, assigning.rdv ?? null, assignees);
       setAssigning(null);
     } catch (e) {
-      notify('Erreur', e instanceof Error ? e.message : "L'assignation n'a pas pu être enregistrée.");
+      notify(
+        "Erreur",
+        e instanceof Error
+          ? e.message
+          : "L'assignation n'a pas pu être enregistrée.",
+      );
     } finally {
       setSaving(false);
     }
@@ -342,23 +403,36 @@ export default function AgendaScreen() {
   };
   const newBon = () => {
     setPickerOpen(false);
-    router.push({ pathname: '/bon/nouveau', params: { date: day } });
+    router.push({ pathname: "/bon/nouveau", params: { date: day } });
   };
 
   /* ---------------- vues ---------------- */
 
-  const nomsDe = (uids: string[]) => uids.map((u) => (u === user?.uid ? user.displayName : users.get(u)?.displayName)).filter(Boolean).join(', ');
+  const nomsDe = (uids: string[]) =>
+    uids
+      .map((u) =>
+        u === user?.uid ? user.displayName : users.get(u)?.displayName,
+      )
+      .filter(Boolean)
+      .join(", ");
   const couleurEv = (e: Evenement) =>
-    e.assignedTo.length === 0 ? colors.textSecondary : ((e.assignedTo[0] === user?.uid ? user?.color : users.get(e.assignedTo[0])?.color) ?? colors.primary);
-  const peutModifier = (e: Evenement) => !isOuvrier || e.createdBy === user?.uid;
+    e.assignedTo.length === 0
+      ? colors.textSecondary
+      : ((e.assignedTo[0] === user?.uid
+          ? user?.color
+          : users.get(e.assignedTo[0])?.color) ?? colors.primary);
+  const peutModifier = (e: Evenement) =>
+    !isOuvrier || e.createdBy === user?.uid;
   const itemsDuJour = (iso: string): TimelineItem[] => [
     ...(byDay.get(iso) ?? []).map((wo) => ({
       id: wo.id,
       start: wo.rdv!.start,
       end: wo.rdv!.end,
       color: colorOf(wo),
-      title: [locataireLabel(wo), bonRef(wo)].filter(Boolean).join(' · '),
-      sub: [residenceVille(wo), objetCourt(wo.objet, 60)].filter(Boolean).join(' · '),
+      title: [locataireLabel(wo), bonRef(wo)].filter(Boolean).join(" · "),
+      sub: [residenceVille(wo), objetCourt(wo.objet, 60)]
+        .filter(Boolean)
+        .join(" · "),
       who: namesOf(wo),
       onPress: () => setDetails(wo),
     })),
@@ -368,44 +442,33 @@ export default function AgendaScreen() {
       end: e.rdv.end,
       color: couleurEv(e),
       title: e.titre,
-      sub: [e.lieu, e.notes].filter(Boolean).join(' · '),
+      sub: [e.lieu, e.notes].filter(Boolean).join(" · "),
       who: e.assignedTo.length ? nomsDe(e.assignedTo) : "Toute l'équipe",
       libre: true,
       onPress: () => setEvOuvert(e),
     })),
   ];
 
-  const dayList = (iso: string) => {
-    const list = byDay.get(iso) ?? [];
-    const evs = evByDay.get(iso) ?? [];
-    return list.length === 0 && evs.length === 0 ? (
-      <Text style={[styles.empty, { color: colors.textSecondary }]}>Aucun rendez-vous</Text>
-    ) : (
-      <View style={styles.list}>
-        {evs.map((e) => (
-          <ListRow
-            key={e.id}
-            icon={Icons.calendar}
-            title={`${formatTime(e.rdv.start)}–${formatTime(e.rdv.end)} · ${e.titre}`}
-            subtitle={[e.lieu, e.assignedTo.length ? nomsDe(e.assignedTo) : "Toute l'équipe"].filter(Boolean).join(' · ')}
-            onPress={() => setEvOuvert(e)}
-            style={[styles.evLigne, { borderLeftColor: couleurEv(e) }]}
-            testID={`ev-${e.id}`}
-          />
-        ))}
-        {list.map((wo) => (
-          <EventItem key={wo.id} wo={wo} color={colorOf(wo)} who={namesOf(wo)} contact={contactOf(wo)} onPress={() => setDetails(wo)} />
-        ))}
-      </View>
-    );
-  };
+  const grilleJour = (
+    <Card style={styles.grilleCard}>
+      <DayTimeline
+        day={day}
+        isToday={day === today}
+        items={itemsDuJour(day)}
+        onPressHour={(time) => addEvenement(time)}
+      />
+    </Card>
+  );
 
   const monthView = (
     <>
       <Card style={styles.monthCard}>
         <View style={styles.weekRow}>
           {(desktop ? WEEKDAYS : WEEKDAYS_SHORT).map((d, i) => (
-            <Text key={i} style={[styles.weekday, { color: colors.textSecondary }]}>
+            <Text
+              key={i}
+              style={[styles.weekday, { color: colors.textSecondary }]}
+            >
               {d}
             </Text>
           ))}
@@ -424,7 +487,7 @@ export default function AgendaScreen() {
                   onPress={() => setDay(c.iso)}
                   onLongPress={() => {
                     setDay(c.iso);
-                    setView('jour');
+                    setView("jour");
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
@@ -432,15 +495,32 @@ export default function AgendaScreen() {
                   style={({ hovered }) => [
                     styles.cell,
                     desktop && styles.cellDesktop,
-                    (selected || hovered) && { backgroundColor: selected ? colors.primarySoft : colors.backgroundSelected },
-                  ]}>
-                  <View style={[styles.dayNum, isToday && { backgroundColor: colors.primary }]}>
+                    (selected || hovered) && {
+                      backgroundColor: selected
+                        ? colors.primarySoft
+                        : colors.backgroundSelected,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.dayNum,
+                      isToday && { backgroundColor: colors.primary },
+                    ]}
+                  >
                     <Text
                       style={[
                         styles.dayText,
-                        { color: isToday ? '#fff' : c.inMonth ? colors.text : colors.textSecondary },
+                        {
+                          color: isToday
+                            ? "#fff"
+                            : c.inMonth
+                              ? colors.text
+                              : colors.textSecondary,
+                        },
                         !c.inMonth && styles.dim,
-                      ]}>
+                      ]}
+                    >
                       {c.day}
                     </Text>
                   </View>
@@ -451,21 +531,43 @@ export default function AgendaScreen() {
                           key={wo.id}
                           numberOfLines={1}
                           onPress={() => setDetails(wo)}
-                          style={[styles.cellEvent, { backgroundColor: colorOf(wo) + '22', color: colors.text, borderLeftColor: colorOf(wo) }]}>
+                          style={[
+                            styles.cellEvent,
+                            {
+                              backgroundColor: colorOf(wo) + "22",
+                              color: colors.text,
+                              borderLeftColor: colorOf(wo),
+                            },
+                          ]}
+                        >
                           {formatTime(wo.rdv!.start)} {locataireLabel(wo)}
                         </Text>
                       ))}
                       {list.length > 3 ? (
-                        <Text style={[styles.more, { color: colors.textSecondary }]}>+{list.length - 3}</Text>
+                        <Text
+                          style={[styles.more, { color: colors.textSecondary }]}
+                        >
+                          +{list.length - 3}
+                        </Text>
                       ) : null}
                     </View>
                   ) : (
                     <View style={styles.dots}>
                       {list.slice(0, 4).map((wo) => (
-                        <View key={wo.id} style={[styles.dot, { backgroundColor: colorOf(wo) }]} />
+                        <View
+                          key={wo.id}
+                          style={[styles.dot, { backgroundColor: colorOf(wo) }]}
+                        />
                       ))}
                       {evs.slice(0, Math.max(0, 4 - list.length)).map((e) => (
-                        <View key={e.id} style={[styles.dot, styles.dotEv, { borderColor: couleurEv(e) }]} />
+                        <View
+                          key={e.id}
+                          style={[
+                            styles.dot,
+                            styles.dotEv,
+                            { borderColor: couleurEv(e) },
+                          ]}
+                        />
                       ))}
                     </View>
                   )}
@@ -475,8 +577,11 @@ export default function AgendaScreen() {
           </View>
         ))}
       </Card>
-      <Text style={[styles.dayTitle, { color: colors.text }]}>{formatDateLongFr(day)}</Text>
-      {dayList(day)}
+      <Text style={[styles.dayTitle, { color: colors.text }]}>
+        {formatDateLongFr(day)}
+      </Text>
+      {/* Même grille horaire que l'onglet Jour */}
+      {grilleJour}
     </>
   );
 
@@ -484,17 +589,47 @@ export default function AgendaScreen() {
     <Screen testID="agenda">
       {/* ---------- barre d'outils ---------- */}
       <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
-        <SegmentedControl options={VIEWS} value={view} onChange={setView} accessibilityLabel="Vue" style={desktop ? styles.views : undefined} />
+        <SegmentedControl
+          options={VIEWS}
+          value={view}
+          onChange={setView}
+          accessibilityLabel="Vue"
+          style={desktop ? styles.views : undefined}
+        />
         <View style={styles.nav}>
-          <IconButton icon={Icons.chevronLeft} accessibilityLabel="Précédent" onPress={() => setDay(shift(day, view, -1))} />
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+          <IconButton
+            icon={Icons.chevronLeft}
+            accessibilityLabel="Précédent"
+            onPress={() => setDay(shift(day, view, -1))}
+          />
+          <Text
+            style={[styles.title, { color: colors.text }]}
+            numberOfLines={1}
+          >
             {title}
           </Text>
-          <IconButton icon={Icons.chevronRight} accessibilityLabel="Suivant" onPress={() => setDay(shift(day, view, 1))} />
+          <IconButton
+            icon={Icons.chevronRight}
+            accessibilityLabel="Suivant"
+            onPress={() => setDay(shift(day, view, 1))}
+          />
         </View>
         <View style={styles.actions}>
-          <Button title="Aujourd'hui" variant="secondary" size="medium" onPress={() => setDay(today)} style={!desktop && styles.actionBtn} />
-          <Button title="Ajouter un événement" icon={Icons.add} size="medium" onPress={() => addEvenement()} testID="agenda-ajouter" style={!desktop && styles.actionBtn} />
+          <Button
+            title="Aujourd'hui"
+            variant="secondary"
+            size="medium"
+            onPress={() => setDay(today)}
+            style={!desktop && styles.actionBtn}
+          />
+          <Button
+            title="Ajouter un événement"
+            icon={Icons.add}
+            size="medium"
+            onPress={() => addEvenement()}
+            testID="agenda-ajouter"
+            style={!desktop && styles.actionBtn}
+          />
         </View>
       </View>
 
@@ -503,39 +638,48 @@ export default function AgendaScreen() {
           label="Planning de"
           value={filtre ?? ALL}
           options={[
-            { value: ALL, label: 'Tout le monde' },
-            { value: NONE, label: 'Non assignés' },
-            ...ouvriers.map((u) => ({ value: u.uid, label: u.displayName, color: u.color })),
+            { value: ALL, label: "Tout le monde" },
+            { value: NONE, label: "Non assignés" },
+            ...ouvriers.map((u) => ({
+              value: u.uid,
+              label: u.displayName,
+              color: u.color,
+            })),
           ]}
           onChange={(v) => setFiltre(v === ALL ? null : v)}
           testID="filtre-personne"
         />
       ) : null}
 
-      {aPlanifier.length > 0 ? (
-        <Card onPress={() => setAPlanifierOpen(true)} accent="warning" accessibilityLabel={`${aPlanifier.length} bons à planifier`}>
+      {/* Le nombre de bons à planifier : patron et secrétaires seulement */}
+      {!isOuvrier && aPlanifier.length > 0 ? (
+        <Card
+          onPress={() => setAPlanifierOpen(true)}
+          accent="warning"
+          accessibilityLabel={`${aPlanifier.length} bons à planifier`}
+        >
           <View style={styles.banner}>
             <Icon name={Icons.calendar} size={22} color={colors.warning} />
             <Text style={[styles.bannerText, { color: colors.text }]}>
-              {aPlanifier.length} bon{aPlanifier.length > 1 ? 's' : ''} à planifier
+              {aPlanifier.length} bon{aPlanifier.length > 1 ? "s" : ""} à
+              planifier
             </Text>
-            <Icon name={Icons.chevronRight} size={16} color={colors.textSecondary} />
+            <Icon
+              name={Icons.chevronRight}
+              size={16}
+              color={colors.textSecondary}
+            />
           </View>
         </Card>
       ) : null}
 
-      {view === 'mois' ? monthView : (
-        <Card style={styles.grilleCard}>
-          <DayTimeline
-            day={day}
-            isToday={day === today}
-            items={itemsDuJour(day)}
-            onPressHour={(time) => addEvenement(time)}
-          />
-        </Card>
-      )}
+      {view === "mois" ? monthView : grilleJour}
 
-      <Sheet visible={choixOpen} onClose={() => setChoixOpen(false)} title="Ajouter un événement">
+      <Sheet
+        visible={choixOpen}
+        onClose={() => setChoixOpen(false)}
+        title="Ajouter un événement"
+      >
         <View style={styles.sheet} testID="choix-evenement">
           {heureChoisie ? (
             <Text style={[styles.info, { color: colors.textSecondary }]}>
@@ -561,7 +705,7 @@ export default function AgendaScreen() {
               chevron
               onPress={() => {
                 setChoixOpen(false);
-                setEvOuvert('nouveau');
+                setEvOuvert("nouveau");
               }}
               testID="choix-sans-bon"
             />
@@ -572,12 +716,21 @@ export default function AgendaScreen() {
       <EvenementSheet
         visible={evOuvert !== null}
         onClose={() => setEvOuvert(null)}
-        evenement={evOuvert === 'nouveau' ? null : evOuvert}
+        evenement={evOuvert === "nouveau" ? null : evOuvert}
         day={day}
         time={heureChoisie}
         ouvriers={isOuvrier ? [] : ouvriers}
-        defaultAssigned={isOuvrier && user ? [user.uid] : filtre && filtre !== NONE ? [filtre] : []}
-        canEdit={evOuvert === 'nouveau' || (evOuvert !== null && peutModifier(evOuvert))}
+        defaultAssigned={
+          isOuvrier && user
+            ? [user.uid]
+            : filtre && filtre !== NONE
+              ? [filtre]
+              : []
+        }
+        canEdit={
+          evOuvert === "nouveau" ||
+          (evOuvert !== null && peutModifier(evOuvert))
+        }
         namesOf={nomsDe}
         onSaved={(ms) => setDay(toIsoDate(ms))}
       />
@@ -594,31 +747,64 @@ export default function AgendaScreen() {
       />
 
       {/* ---------- fiche d'un rendez-vous ---------- */}
-      <Sheet visible={details !== null} onClose={() => setDetails(null)} title={details ? bonLabel(details) : ''}>
+      <Sheet
+        visible={details !== null}
+        onClose={() => setDetails(null)}
+        title={details ? bonLabel(details) : ""}
+      >
         {details ? (
           <View style={styles.sheet}>
-            <Text style={[styles.objet, { color: colors.text }]}>{objetCourt(details.objet, 80)}</Text>
+            <Text style={[styles.objet, { color: colors.text }]}>
+              {objetCourt(details.objet, 80)}
+            </Text>
             {objetCourt(details.objet, 80) !== details.objet.trim() ? (
-              <Text style={[styles.objetLong, { color: colors.textSecondary }]}>{details.objet.trim()}</Text>
+              <Text style={[styles.objetLong, { color: colors.textSecondary }]}>
+                {details.objet.trim()}
+              </Text>
             ) : null}
             {details.rdv ? (
-              <Badge label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`} tone="primary" />
-            ) : null}
-            {isOverdue(details) ? <Badge label={`${daysLate(details)} j de retard`} tone="danger" /> : null}
-            {details.sourceFilePath ? (
-              <Button
-                title={details.urgence ? 'Voir la pièce jointe' : 'Voir le bon (PDF)'}
-                icon={/\.pdf$/i.test(details.sourceFilePath) ? Icons.pdf : Icons.image}
-                variant="secondary"
-                fullWidth
-                testID="voir-fichier"
-                onPress={() =>
-                  openStoredFile(details.sourceFilePath!).catch((e: unknown) =>
-                    notify('Fichier', e instanceof Error && e.message ? e.message : "Le fichier n'a pas pu être ouvert."),
-                  )
-                }
+              <Badge
+                label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`}
+                tone="primary"
               />
             ) : null}
+            {isOverdue(details) ? (
+              <Badge label={`${daysLate(details)} j de retard`} tone="danger" />
+            ) : null}
+            <Button
+              title={
+                details.sourceFilePath && details.urgence
+                  ? "Voir la pièce jointe"
+                  : "PDF du bon"
+              }
+              icon={
+                details.sourceFilePath &&
+                !/\.pdf$/i.test(details.sourceFilePath)
+                  ? Icons.image
+                  : Icons.pdf
+              }
+              variant="secondary"
+              fullWidth
+              testID="voir-fichier"
+              onPress={() =>
+                exportBon(details, {
+                  noms: details.assignedTo
+                    .map((u) =>
+                      u === user?.uid
+                        ? user.displayName
+                        : users.get(u)?.displayName,
+                    )
+                    .filter((n): n is string => !!n),
+                }).catch((e: unknown) =>
+                  notify(
+                    "Fichier",
+                    e instanceof Error && e.message
+                      ? e.message
+                      : "Le fichier n'a pas pu être ouvert.",
+                  ),
+                )
+              }
+            />
             <ListGroup>
               <ListRow
                 icon={Icons.location}
@@ -632,14 +818,35 @@ export default function AgendaScreen() {
                 <ListRow
                   icon={Icons.phone}
                   title={details.locataire.nom}
-                  subtitle={['Locataire', details.locataire.telephone ? formatPhoneFr(details.locataire.telephone) : 'pas de téléphone'].join(' · ')}
-                  onPress={details.locataire.telephone ? () => contactPhone(details.locataire!.telephone, details.locataire!.nom) : undefined}
-                  onLongPress={details.locataire.telephone ? () => copyPhone(details.locataire!.telephone) : undefined}
+                  subtitle={[
+                    "Locataire",
+                    details.locataire.telephone
+                      ? formatPhoneFr(details.locataire.telephone)
+                      : "pas de téléphone",
+                  ].join(" · ")}
+                  onPress={
+                    details.locataire.telephone
+                      ? () =>
+                          contactPhone(
+                            details.locataire!.telephone,
+                            details.locataire!.nom,
+                          )
+                      : undefined
+                  }
+                  onLongPress={
+                    details.locataire.telephone
+                      ? () => copyPhone(details.locataire!.telephone)
+                      : undefined
+                  }
                 />
               ) : (
                 <ListRow
                   icon={Icons.person}
-                  title={details.lieuType === 'parties_communes' ? 'Parties communes' : 'Logement vide'}
+                  title={
+                    details.lieuType === "parties_communes"
+                      ? "Parties communes"
+                      : "Logement vide"
+                  }
                   subtitle="Pas de locataire"
                 />
               )}
@@ -651,13 +858,31 @@ export default function AgendaScreen() {
                     <ListRow
                       icon={Icons.phone}
                       title={g.nom}
-                      subtitle={[`${g.role} de la résidence`, g.telephone ? formatPhoneFr(g.telephone) : 'Pas de téléphone'].join(' · ')}
-                      onPress={g.telephone ? () => contactPhone(g.telephone, g.nom) : undefined}
-                      onLongPress={g.telephone ? () => copyPhone(g.telephone) : undefined}
+                      subtitle={[
+                        `${g.role} de la résidence`,
+                        g.telephone
+                          ? formatPhoneFr(g.telephone)
+                          : "Pas de téléphone",
+                      ].join(" · ")}
+                      onPress={
+                        g.telephone
+                          ? () => contactPhone(g.telephone, g.nom)
+                          : undefined
+                      }
+                      onLongPress={
+                        g.telephone ? () => copyPhone(g.telephone) : undefined
+                      }
                       testID="contact-gestionnaire"
                     />
                     {g.mail ? (
-                      <ListRow icon={Icons.mail} title={g.mail} subtitle="E-mail · appui long pour copier" onPress={() => contactMail(g.mail, g.nom)} onLongPress={() => copyMail(g.mail)} testID="mail-gestionnaire" />
+                      <ListRow
+                        icon={Icons.mail}
+                        title={g.mail}
+                        subtitle="E-mail · appui long pour copier"
+                        onPress={() => contactMail(g.mail, g.nom)}
+                        onLongPress={() => copyMail(g.mail)}
+                        testID="mail-gestionnaire"
+                      />
                     ) : null}
                   </>
                 );
@@ -676,8 +901,13 @@ export default function AgendaScreen() {
               const docs = documentsDuBon(details, allReports ?? []);
               return docs.length ? (
                 <View style={{ gap: Spacing.one }} testID="agenda-docs-lies">
-                  <Text style={[styles.info, { color: colors.textSecondary }]}>Attestations et devis associés</Text>
-                  <DocumentsLies reports={docs} onOpen={() => setDetails(null)} />
+                  <Text style={[styles.info, { color: colors.textSecondary }]}>
+                    Attestations et devis associés
+                  </Text>
+                  <DocumentsLies
+                    reports={docs}
+                    onOpen={() => setDetails(null)}
+                  />
                 </View>
               ) : null;
             })()}
@@ -688,7 +918,11 @@ export default function AgendaScreen() {
             ) : null}
             {!isOuvrier ? (
               <Button
-                title={details.assignedTo.length ? "Changer l'assignation" : 'Assigner à un ouvrier'}
+                title={
+                  details.assignedTo.length
+                    ? "Changer l'assignation"
+                    : "Assigner à un ouvrier"
+                }
                 icon={Icons.account}
                 variant="secondary"
                 fullWidth
@@ -702,7 +936,10 @@ export default function AgendaScreen() {
               onPress={() => {
                 const woId = details.id;
                 setDetails(null);
-                router.push({ pathname: '/document/nouveau', params: { wo: woId } });
+                router.push({
+                  pathname: "/document/nouveau",
+                  params: { wo: woId },
+                });
               }}
               testID="faire-attestation"
             />
@@ -714,39 +951,72 @@ export default function AgendaScreen() {
               onPress={() => {
                 const woId = details.id;
                 setDetails(null);
-                router.push({ pathname: '/bon/[id]', params: { id: woId } });
+                router.push({ pathname: "/bon/[id]", params: { id: woId } });
               }}
               testID="ouvrir-fiche-bon"
             />
-            <Button title="Déplacer le rendez-vous" icon={Icons.calendar} variant="secondary" fullWidth onPress={() => openPlanning(details)} />
-            <Button title="Retirer du planning" variant="ghost" fullWidth onPress={() => removeRdv(details)} />
+            <Button
+              title="Déplacer le rendez-vous"
+              icon={Icons.calendar}
+              variant="secondary"
+              fullWidth
+              onPress={() => openPlanning(details)}
+            />
+            <Button
+              title="Retirer du planning"
+              variant="ghost"
+              fullWidth
+              onPress={() => removeRdv(details)}
+            />
           </View>
         ) : null}
       </Sheet>
 
       {/* ---------- assigner / désassigner ---------- */}
-      <Sheet visible={assigning !== null} onClose={() => setAssigning(null)} title={assigning ? bonLabel(assigning) : ''}>
+      <Sheet
+        visible={assigning !== null}
+        onClose={() => setAssigning(null)}
+        title={assigning ? bonLabel(assigning) : ""}
+      >
         {assigning ? (
           <View style={styles.sheet}>
             <Text style={[styles.info, { color: colors.textSecondary }]}>
               {assigning.objet} · {assigning.adresse.ville}
             </Text>
-            <AssigneePicker value={assignees} onChange={setAssignees} ouvriers={ouvriers} />
-            <Button title="Enregistrer" icon={Icons.check} fullWidth loading={saving} onPress={saveAssign} />
+            <AssigneePicker
+              value={assignees}
+              onChange={setAssignees}
+              ouvriers={ouvriers}
+            />
+            <Button
+              title="Enregistrer"
+              icon={Icons.check}
+              fullWidth
+              loading={saving}
+              onPress={saveAssign}
+            />
           </View>
         ) : null}
       </Sheet>
 
       {/* ---------- liste des bons à planifier ---------- */}
-      <Sheet visible={aPlanifierOpen} onClose={() => setAPlanifierOpen(false)} title="Bons à planifier">
+      <Sheet
+        visible={aPlanifierOpen}
+        onClose={() => setAPlanifierOpen(false)}
+        title="Bons à planifier"
+      >
         <ScrollView style={styles.sheetScroll}>
           <ListGroup>
             {aPlanifier.map((wo) => (
               <ListRow
                 key={wo.id}
                 title={`${locataireLabel(wo)} · ${bonRef(wo)}`}
-                subtitle={`${objetCourt(wo.objet)}\n${residenceVille(wo)}${wo.dateEcheance ? ` · avant le ${formatDateShortFr(wo.dateEcheance)}` : ''}`}
-                right={isOverdue(wo) ? <Badge label={`+${daysLate(wo)} j`} tone="danger" /> : undefined}
+                subtitle={`${objetCourt(wo.objet)}\n${residenceVille(wo)}${wo.dateEcheance ? ` · avant le ${formatDateShortFr(wo.dateEcheance)}` : ""}`}
+                right={
+                  isOverdue(wo) ? (
+                    <Badge label={`+${daysLate(wo)} j`} tone="danger" />
+                  ) : undefined
+                }
                 onPress={() => openPlanning(wo)}
               />
             ))}
@@ -755,13 +1025,24 @@ export default function AgendaScreen() {
       </Sheet>
 
       {/* ---------- placer / déplacer un rendez-vous ---------- */}
-      <Sheet visible={planning !== null} onClose={() => setPlanning(null)} title={planning ? bonLabel(planning) : ''}>
+      <Sheet
+        visible={planning !== null}
+        onClose={() => setPlanning(null)}
+        title={planning ? bonLabel(planning) : ""}
+      >
         {planning && rdv ? (
-          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet}>
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={styles.sheet}
+          >
             <Text style={[styles.info, { color: colors.textSecondary }]}>
               {planning.objet} · {planning.adresse.ville}
             </Text>
-            <RdvPicker value={rdv} onChange={setRdvValue} ouvriers={isOuvrier ? [] : ouvriers} />
+            <RdvPicker
+              value={rdv}
+              onChange={setRdvValue}
+              ouvriers={isOuvrier ? [] : ouvriers}
+            />
             {askGestionnaire && gestOptions.length ? (
               <Select
                 label="Gestionnaire de la résidence"
@@ -776,11 +1057,21 @@ export default function AgendaScreen() {
                 }
                 testID="choisir-gestionnaire"
               />
-            ) : !planResidence && planning.residence.trim() && contacts?.length ? (
-              <Text style={[styles.info, { color: colors.textSecondary }]}>Résidence absente de l'annuaire : elle sera ajoutée.</Text>
+            ) : !planResidence &&
+              planning.residence.trim() &&
+              contacts?.length ? (
+              <Text style={[styles.info, { color: colors.textSecondary }]}>
+                Résidence absente de l'annuaire : elle sera ajoutée.
+              </Text>
             ) : null}
             <Label> </Label>
-            <Button title="Enregistrer le rendez-vous" icon={Icons.check} fullWidth loading={saving} onPress={savePlanning} />
+            <Button
+              title="Enregistrer le rendez-vous"
+              icon={Icons.check}
+              fullWidth
+              loading={saving}
+              onPress={savePlanning}
+            />
           </ScrollView>
         ) : null}
       </Sheet>
@@ -790,48 +1081,131 @@ export default function AgendaScreen() {
 
 const styles = StyleSheet.create({
   evLigne: { borderLeftWidth: 4, borderRadius: Radius.medium },
-  dotEv: { backgroundColor: 'transparent', borderWidth: 2 },
+  dotEv: { backgroundColor: "transparent", borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
   toolbar: { gap: Spacing.two },
-  toolbarDesktop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
+  toolbarDesktop: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: Spacing.three,
+  },
   views: { width: 300 },
-  nav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 260 },
-  title: { flex: 1, textAlign: 'center', fontSize: Type.section, fontWeight: '700', textTransform: 'capitalize' },
-  actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end' },
+  nav: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    flex: 1,
+    minWidth: 260,
+  },
+  title: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: Type.section,
+    fontWeight: "700",
+    textTransform: "capitalize",
+  },
+  actions: {
+    flexDirection: "row",
+    gap: Spacing.two,
+    justifyContent: "flex-end",
+  },
   actionBtn: { flex: 1, paddingHorizontal: Spacing.two },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
-  bannerText: { flex: 1, fontSize: Type.body, fontWeight: '600' },
+  banner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.three,
+    padding: Spacing.three,
+  },
+  bannerText: { flex: 1, fontSize: Type.body, fontWeight: "600" },
   monthCard: { padding: Spacing.two },
-  weekRow: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', fontSize: Type.caption, fontWeight: '700', paddingVertical: Spacing.two },
-  cell: { flex: 1, minHeight: 52, alignItems: 'center', paddingVertical: Spacing.one, borderRadius: Radius.medium, gap: 3 },
-  cellDesktop: { minHeight: 104, alignItems: 'stretch', paddingHorizontal: Spacing.one },
-  dayNum: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  dayText: { fontSize: Type.small, fontWeight: '600' },
+  weekRow: { flexDirection: "row" },
+  weekday: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: Type.caption,
+    fontWeight: "700",
+    paddingVertical: Spacing.two,
+  },
+  cell: {
+    flex: 1,
+    minHeight: 52,
+    alignItems: "center",
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.medium,
+    gap: 3,
+  },
+  cellDesktop: {
+    minHeight: 104,
+    alignItems: "stretch",
+    paddingHorizontal: Spacing.one,
+  },
+  dayNum: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
+  },
+  dayText: { fontSize: Type.small, fontWeight: "600" },
   dim: { opacity: 0.5 },
-  dots: { flexDirection: 'row', gap: 3 },
+  dots: { flexDirection: "row", gap: 3 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   cellEvents: { gap: 2 },
-  cellEvent: { fontSize: 12, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4, borderLeftWidth: 3, overflow: 'hidden' },
-  more: { fontSize: 12, textAlign: 'center' },
-  dayTitle: { fontSize: Type.body, fontWeight: '700', textTransform: 'capitalize', marginTop: Spacing.two, paddingHorizontal: Spacing.one },
+  cellEvent: {
+    fontSize: 12,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+    borderLeftWidth: 3,
+    overflow: "hidden",
+  },
+  more: { fontSize: 12, textAlign: "center" },
+  dayTitle: {
+    fontSize: Type.body,
+    fontWeight: "700",
+    textTransform: "capitalize",
+    marginTop: Spacing.two,
+    paddingHorizontal: Spacing.one,
+  },
   list: { gap: Spacing.two },
   empty: { fontSize: Type.small, paddingHorizontal: Spacing.one },
-  event: { borderLeftWidth: 4, borderRadius: Radius.medium, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 2 },
-  eventTime: { fontSize: Type.caption, fontWeight: '700', flexShrink: 0 },
-  eventHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
-  eventHeadCompact: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
-  eventNum: { fontSize: Type.caption, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  eventNumCompact: { textAlign: 'left' },
-  eventUrgent: { fontWeight: '800', textTransform: 'uppercase' },
+  event: {
+    borderLeftWidth: 4,
+    borderRadius: Radius.medium,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    gap: 2,
+  },
+  eventTime: { fontSize: Type.caption, fontWeight: "700", flexShrink: 0 },
+  eventHead: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: Spacing.two,
+  },
+  eventHeadCompact: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: 0,
+  },
+  eventNum: {
+    fontSize: Type.caption,
+    fontWeight: "600",
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  eventNumCompact: { textAlign: "left" },
+  eventUrgent: { fontWeight: "800", textTransform: "uppercase" },
   eventTitleCompact: { fontSize: Type.small },
-  eventTitle: { fontSize: Type.body, fontWeight: '700' },
+  eventTitle: { fontSize: Type.body, fontWeight: "700" },
   eventSub: { fontSize: Type.small },
-  eventObjet: { fontSize: Type.small, fontWeight: '500' },
-  eventWho: { fontSize: Type.caption, fontWeight: '600' },
+  eventObjet: { fontSize: Type.small, fontWeight: "500" },
+  eventWho: { fontSize: Type.caption, fontWeight: "600" },
   sheet: { gap: Spacing.three },
   sheetScroll: { maxHeight: 560 },
-  objet: { fontSize: Type.bodyLarge, fontWeight: '600' },
+  objet: { fontSize: Type.bodyLarge, fontWeight: "600" },
   objetLong: { fontSize: Type.small, lineHeight: 20 },
   info: { fontSize: Type.small },
 });

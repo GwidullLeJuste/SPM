@@ -806,7 +806,7 @@ function Editor({ report }: { report: Report }) {
       )}
       {verrouille ? null : (
         <>
-          <Button title="Exporter en PDF" icon={Icons.pdf} variant="secondary" loading={busy === 'pdf'} onPress={exporter} testID="exporter-pdf" />
+          {/* Pas de PDF pour un brouillon : il faut d'abord valider le document */}
       {showVersions ? (
         <Button
           title={`Historique des versions${versions?.length ? ` (${versions.length})` : ''}`}

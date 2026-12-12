@@ -3,6 +3,7 @@
  * d'infos (bailleur, localisation, occupant), objet et constat, détail des prestations
  * par poste (codes BPU), récapitulatif, RIB, puis photos légendées.
  */
+import { PAGE_A4_CSS } from '@/lib/pdf-page';
 import { ENTREPRISE_DEFAUT, type Entreprise } from '@/constants/entreprise';
 import type { Report, ReportLine } from '@/types/models';
 
@@ -104,7 +105,6 @@ export function devisHtml(r: Report, opts: { photos?: PdfPhoto[]; etabliPar?: st
     .join(' · ');
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-@page { size: A4; margin: 12mm 12mm; }
 body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.42; margin: 0; }
 ${STYLE_SPM}
 ${ENTREPRISE_CSS}
@@ -119,7 +119,7 @@ ${ENTREPRISE_CSS}
 .pagephotos { break-before: page; }
 .pagephotos .photos figure { width: calc(50% - 3px); }
 .pagephotos .photos img { height: 230px; }
-</style></head><body>
+${PAGE_A4_CSS}</style></head><body>
 ${bandeau(ent, 'DEVIS', sousTitre)}
 <div class="corps">
 <div class="gauche">${colonne}</div>
