@@ -53,7 +53,12 @@ export function BpuPicker({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Pièces et prestations">
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="Pièces et prestations"
+      plein
+    >
       <View style={styles.body} testID="bpu-picker">
         {bpus.length > 1 ? (
           <Select

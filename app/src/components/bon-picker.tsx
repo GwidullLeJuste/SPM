@@ -44,7 +44,7 @@ export function BonPicker({
   const total = groups.reduce((n, g) => n + g.count, 0);
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Choisir un bon">
+    <Sheet visible={visible} onClose={onClose} title="Choisir un bon" plein>
       <View style={styles.body} testID="bon-picker">
         <SearchField
           value={q}

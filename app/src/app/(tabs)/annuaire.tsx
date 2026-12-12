@@ -201,6 +201,7 @@ export default function AnnuaireScreen() {
         visible={open !== null && !edition}
         onClose={() => setOpen(null)}
         title={open?.nom ?? ""}
+        plein
       >
         {open ? (
           <ScrollView

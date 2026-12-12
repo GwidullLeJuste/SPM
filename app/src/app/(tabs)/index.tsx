@@ -602,6 +602,7 @@ function AccueilAdmin() {
         visible={liste !== null}
         onClose={() => setListe(null)}
         title={liste ? LISTE_TITRE[liste] : ""}
+        plein
       >
         {liste ? contenuListe(liste) : null}
       </Sheet>

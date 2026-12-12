@@ -1005,29 +1005,28 @@ export default function AgendaScreen() {
         visible={aPlanifierOpen}
         onClose={() => setAPlanifierOpen(false)}
         title="Bons à planifier"
+        plein
       >
-        <ScrollView style={styles.sheetScroll}>
-          <ListGroup>
-            {aPlanifier.map((wo) => (
-              <LigneBon
-                key={wo.id}
-                wo={wo}
-                marque={
-                  isOverdue(wo)
-                    ? { label: `${daysLate(wo)} j de retard`, tone: "danger" }
-                    : null
-                }
-                infos={
-                  wo.dateEcheance
-                    ? `À faire avant le ${formatDateShortFr(wo.dateEcheance)}`
-                    : undefined
-                }
-                onPress={() => openPlanning(wo)}
-                testID={`a-planifier-${wo.id}`}
-              />
-            ))}
-          </ListGroup>
-        </ScrollView>
+        <ListGroup>
+          {aPlanifier.map((wo) => (
+            <LigneBon
+              key={wo.id}
+              wo={wo}
+              marque={
+                isOverdue(wo)
+                  ? { label: `${daysLate(wo)} j de retard`, tone: "danger" }
+                  : null
+              }
+              infos={
+                wo.dateEcheance
+                  ? `À faire avant le ${formatDateShortFr(wo.dateEcheance)}`
+                  : undefined
+              }
+              onPress={() => openPlanning(wo)}
+              testID={`a-planifier-${wo.id}`}
+            />
+          ))}
+        </ListGroup>
       </Sheet>
 
       {/* ---------- placer / déplacer un rendez-vous ---------- */}
