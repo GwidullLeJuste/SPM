@@ -11,8 +11,9 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
+import { AppBackground } from '@/components/ui/app-background';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useChromeInsets } from '@/hooks/use-chrome-insets';
 
 export type ScreenProps = PropsWithChildren<{
   /** Contenu défilant (défaut true). Mettre false pour une FlatList / SectionList enfant. */
@@ -29,7 +30,11 @@ export type ScreenProps = PropsWithChildren<{
   testID?: string;
 }>;
 
-/** Conteneur de page : fond du thème, largeur max, défilement, clavier. */
+/**
+ * Conteneur de page : fond du style d'affichage (dégradé doux en Verre, uni en Classique),
+ * largeur max, défilement, clavier. Réserve automatiquement la place de la bulle d'en-tête
+ * flottante (en haut) et de la barre d'onglets flottante (en bas) : le contenu défile dessous.
+ */
 export function Screen({
   children,
   scroll = true,
@@ -40,14 +45,21 @@ export function Screen({
   contentStyle,
   testID,
 }: ScreenProps) {
-  const theme = useTheme();
-  const inner = [styles.content, padded && styles.padded, contentStyle];
+  const chrome = useChromeInsets();
+  const inner = [
+    styles.content,
+    padded && styles.padded,
+    { paddingTop: chrome.top + (padded ? Spacing.three : 0), paddingBottom: chrome.bottom + (padded ? Spacing.five : 0) },
+    contentStyle,
+  ];
 
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={inner}
       keyboardShouldPersistTaps="handled"
-      refreshControl={refreshControl}>
+      scrollIndicatorInsets={{ top: chrome.top, bottom: chrome.bottom }}
+      refreshControl={refreshControl}
+      progressViewOffset={chrome.top}>
       {children}
     </ScrollView>
   ) : (
@@ -55,7 +67,8 @@ export function Screen({
   );
 
   return (
-    <SafeAreaView testID={testID} edges={edges} style={[styles.flex, { backgroundColor: theme.background }]}>
+    <SafeAreaView testID={testID} edges={edges} style={styles.flex}>
+      <AppBackground />
       {keyboardAvoiding ? (
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {body}
@@ -75,5 +88,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: Spacing.three,
   },
-  padded: { padding: Spacing.three, paddingBottom: Spacing.five },
+  padded: { paddingHorizontal: Spacing.three },
 });
