@@ -36,13 +36,12 @@ import {
   monthTitle,
   rangeFor,
   shift,
-  weekDays,
-  weekTitle,
 } from '@/lib/calendar';
 import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime } from '@/lib/format';
 import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
 import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
+import { DayTimeline } from '@/components/day-timeline';
 import { contactFromFiche, syncAnnuaire } from '@/lib/annuaire-update';
 import { gestionnaireSuggestions, residenceHasGestionnaire } from '@/lib/annuaireSync';
 import { findGestionnaire, findResidence } from '@/lib/gestionnaire';
@@ -50,11 +49,10 @@ import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
 import type { AppUser, ContactSurPlace, WorkOrder } from '@/types/models';
 
-type View3 = 'mois' | 'semaine' | 'jour';
+type View3 = 'mois' | 'jour';
 
 const VIEWS = [
   { value: 'mois', label: 'Mois' },
-  { value: 'semaine', label: 'Semaine' },
   { value: 'jour', label: 'Jour' },
 ] as const;
 
@@ -168,6 +166,8 @@ export default function AgendaScreen() {
   const { data: allReports } = useReports();
   const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** Heure touchée sur la grille du jour : heure proposée pour le rendez-vous */
+  const [heureChoisie, setHeureChoisie] = useState<string | null>(null);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   /** Gestionnaire choisi pour une résidence qui n'en a pas dans l'annuaire */
   const [gestChoisi, setGestChoisi] = useState<string | null>(null);
@@ -239,7 +239,7 @@ export default function AgendaScreen() {
         ? 'Non assigné'
         : wo.assignedTo.map((u) => users.get(u)?.displayName.split(' ')[0]).filter(Boolean).join(', ');
 
-  const title = view === 'mois' ? monthTitle(day) : view === 'semaine' ? weekTitle(day) : formatDateLongFr(day);
+  const title = view === 'mois' ? monthTitle(day) : formatDateLongFr(day);
   const today = todayIso();
 
   function openPlanning(wo: WorkOrder) {
@@ -249,7 +249,7 @@ export default function AgendaScreen() {
     setPlanning(wo);
     setRdvValue({
       dateText: formatDateShortFr(wo.rdv ? wo.rdv.start : day),
-      time: wo.rdv ? formatTime(wo.rdv.start) : '08:00',
+      time: wo.rdv ? formatTime(wo.rdv.start) : (heureChoisie ?? '08:00'),
       duration: wo.rdv ? (String(Math.round((wo.rdv.end - wo.rdv.start) / 60000)) as RdvValue['duration']) : '60',
       assignedTo: wo.assignedTo.length ? wo.assignedTo : isOuvrier && user ? [user.uid] : [],
     });
@@ -317,7 +317,10 @@ export default function AgendaScreen() {
     }
   }
 
-  const addBon = () => setPickerOpen(true);
+  const addBon = () => {
+    setHeureChoisie(null);
+    setPickerOpen(true);
+  };
   const newBon = () => {
     setPickerOpen(false);
     router.push({ pathname: '/bon/nouveau', params: { date: day } });
@@ -415,37 +418,6 @@ export default function AgendaScreen() {
     </>
   );
 
-  const weekView = desktop ? (
-    <View style={styles.weekColumns}>
-      {weekDays(day).map((iso, i) => {
-        const isToday = iso === today;
-        return (
-          <Card key={iso} style={[styles.weekCol, iso === day && { borderColor: colors.primary, borderWidth: 1.5 }]}>
-            <Pressable onPress={() => setDay(iso)} accessibilityRole="button">
-              <Text style={[styles.colHead, { color: isToday ? colors.primary : colors.textSecondary }]}>
-                {WEEKDAYS[i]} {toDate(iso).getDate()}
-              </Text>
-            </Pressable>
-            {(byDay.get(iso) ?? []).map((wo) => (
-              <EventItem key={wo.id} wo={wo} color={colorOf(wo)} compact contact={contactOf(wo)} onPress={() => setDetails(wo)} />
-            ))}
-          </Card>
-        );
-      })}
-    </View>
-  ) : (
-    <View style={styles.list}>
-      {weekDays(day).map((iso) => (
-        <View key={iso} style={styles.list}>
-          <Pressable onPress={() => setDay(iso)}>
-            <Text style={[styles.dayTitle, { color: iso === today ? colors.primary : colors.text }]}>{formatDateLongFr(iso)}</Text>
-          </Pressable>
-          {dayList(iso)}
-        </View>
-      ))}
-    </View>
-  );
-
   return (
     <Screen testID="agenda">
       {/* ---------- barre d'outils ---------- */}
@@ -491,10 +463,23 @@ export default function AgendaScreen() {
         </Card>
       ) : null}
 
-      {view === 'mois' ? monthView : view === 'semaine' ? weekView : (
-        <>
-          {dayList(day)}
-        </>
+      {view === 'mois' ? monthView : (
+        <Card style={styles.grilleCard}>
+          <DayTimeline
+            day={day}
+            isToday={day === today}
+            events={byDay.get(day) ?? []}
+            colorOf={colorOf}
+            namesOf={namesOf}
+            titleOf={(wo) => [locataireLabel(wo), bonRef(wo)].filter(Boolean).join(' · ')}
+            subOf={(wo) => [residenceVille(wo), objetCourt(wo.objet, 60)].filter(Boolean).join(' · ')}
+            onPress={setDetails}
+            onPressHour={(time) => {
+              setHeureChoisie(time);
+              setPickerOpen(true);
+            }}
+          />
+        </Card>
       )}
 
       <BonPicker
@@ -704,6 +689,7 @@ export default function AgendaScreen() {
 }
 
 const styles = StyleSheet.create({
+  grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
   toolbar: { gap: Spacing.two },
   toolbarDesktop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
   views: { width: 300 },
@@ -741,9 +727,6 @@ const styles = StyleSheet.create({
   eventSub: { fontSize: Type.small },
   eventObjet: { fontSize: Type.small, fontWeight: '500' },
   eventWho: { fontSize: Type.caption, fontWeight: '600' },
-  weekColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'stretch' },
-  weekCol: { flex: 1, minWidth: 0, minHeight: 360, padding: Spacing.one, gap: Spacing.two },
-  colHead: { fontSize: Type.small, fontWeight: '700', textTransform: 'capitalize', textAlign: 'center', paddingVertical: Spacing.one },
   sheet: { gap: Spacing.three },
   sheetScroll: { maxHeight: 560 },
   objet: { fontSize: Type.bodyLarge, fontWeight: '600' },
