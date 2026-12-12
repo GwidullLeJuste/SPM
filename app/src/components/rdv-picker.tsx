@@ -5,7 +5,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Chip } from '@/components/ui/chip';
-import { Select, type SelectOption } from '@/components/ui/select';
+import { MultiSelect, type SelectOption } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing, Type } from '@/constants/theme';
@@ -79,7 +79,7 @@ export function RdvPicker({
 }
 
 /**
- * Assignation d'un rendez-vous : « Personne » ou un ou plusieurs ouvriers.
+ * Assignation d'un rendez-vous : « Personne » ou un ou plusieurs ouvriers (même créneau pour tous).
  * Un rendez-vous sans ouvrier reste dans l'Agenda (filtre « Non assignés »).
  */
 export function AssigneePicker({
@@ -97,28 +97,26 @@ export function AssigneePicker({
     { value: NONE, label: 'Personne' },
     ...ouvriers.map((u) => ({ value: u.uid, label: u.displayName, color: u.color })),
   ];
-  // Plusieurs ouvriers déjà assignés (anciens bons) : on les affiche tels quels
-  if (value.length > 1) {
-    const names = value.map((id) => ouvriers.find((u) => u.uid === id)?.displayName).filter(Boolean).join(', ');
-    options.unshift({ value: MANY, label: names || 'Plusieurs ouvriers' });
-  }
   return (
-    <Select
+    <MultiSelect
       label={label}
-      value={value.length === 0 ? NONE : value.length > 1 ? MANY : value[0]}
+      values={value}
       options={options}
-      onChange={(v) => {
-        if (v === MANY) return;
-        onChange(v === NONE ? [] : [v]);
-      }}
-      hint={value.length === 0 ? "Non assigné : visible dans l'Agenda, à attribuer plus tard." : undefined}
+      clearValue={NONE}
+      onChange={onChange}
+      hint={
+        value.length === 0
+          ? "Non assigné : visible dans l'Agenda, à attribuer plus tard."
+          : value.length > 1
+            ? `${value.length} personnes sur ce rendez-vous : il apparaît dans le planning de chacune.`
+            : 'Touchez plusieurs noms pour planifier plusieurs personnes.'
+      }
       testID="assigne-a"
     />
   );
 }
 
 const NONE = '__personne__';
-const MANY = '__plusieurs__';
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },

@@ -10,12 +10,10 @@ import { useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BonPicker } from '@/components/bon-picker';
-import { CalendarLinkSheet } from '@/components/calendar-link-sheet';
 import { AssigneePicker, Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Chip } from '@/components/ui/chip';
 import { Icon, Icons } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { ListGroup, ListRow } from '@/components/ui/list-row';
@@ -152,6 +150,8 @@ function EventItem({
 
 /** Valeur du filtre « Non assignés » */
 const NONE = '__non_assigne__';
+/** Valeur du filtre « Tout le monde » */
+const ALL = '__tous__';
 
 export default function AgendaScreen() {
   const { user, role } = useAuth();
@@ -164,7 +164,6 @@ export default function AgendaScreen() {
   const [filtre, setFiltre] = useState<string | null>(null);
   const [details, setDetails] = useState<WorkOrder | null>(null);
   const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
-  const [phoneCal, setPhoneCal] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   /** Gestionnaire choisi pour une résidence qui n'en a pas dans l'annuaire */
@@ -464,13 +463,17 @@ export default function AgendaScreen() {
       </View>
 
       {!isOuvrier && ouvriers.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="Tous" selected={filtre === null} onPress={() => setFiltre(null)} />
-          <Chip label="Non assignés" selected={filtre === NONE} onPress={() => setFiltre(filtre === NONE ? null : NONE)} />
-          {ouvriers.map((u) => (
-            <Chip key={u.uid} label={u.displayName.split(' ')[0]} selected={filtre === u.uid} onPress={() => setFiltre(filtre === u.uid ? null : u.uid)} />
-          ))}
-        </ScrollView>
+        <Select
+          label="Planning de"
+          value={filtre ?? ALL}
+          options={[
+            { value: ALL, label: 'Tout le monde' },
+            { value: NONE, label: 'Non assignés' },
+            ...ouvriers.map((u) => ({ value: u.uid, label: u.displayName, color: u.color })),
+          ]}
+          onChange={(v) => setFiltre(v === ALL ? null : v)}
+          testID="filtre-personne"
+        />
       ) : null}
 
       {aPlanifier.length > 0 ? (
@@ -491,16 +494,6 @@ export default function AgendaScreen() {
         </>
       )}
 
-      <ListGroup>
-        <ListRow
-          icon={Icons.calendar}
-          title="Mon planning sur mon téléphone"
-          subtitle="Apple Calendrier, Google Agenda : seulement mes rendez-vous"
-          onPress={() => setPhoneCal(true)}
-          testID="agenda-telephone"
-        />
-      </ListGroup>
-      <CalendarLinkSheet visible={phoneCal} onClose={() => setPhoneCal(false)} />
       <BonPicker
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -683,7 +676,6 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: 'center', fontSize: Type.section, fontWeight: '700', textTransform: 'capitalize' },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end' },
   actionBtn: { flex: 1, paddingHorizontal: Spacing.two },
-  chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
   bannerText: { flex: 1, fontSize: Type.body, fontWeight: '600' },
   monthCard: { padding: Spacing.two },

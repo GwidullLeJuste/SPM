@@ -96,6 +96,100 @@ export function Select<T extends string>({
   );
 }
 
+/**
+ * Menu déroulant à choix multiples (plusieurs ouvriers sur un même rendez-vous) :
+ * chaque toucher coche ou décoche, la liste reste ouverte ; « Terminé » la referme.
+ * `clearValue` : option qui vide la sélection (ex. « Personne »).
+ */
+export function MultiSelect<T extends string>({
+  label,
+  values,
+  options,
+  onChange,
+  clearValue,
+  placeholder = 'Choisir…',
+  hint,
+  testID,
+}: {
+  label: string;
+  values: T[];
+  options: SelectOption<T>[];
+  onChange: (v: T[]) => void;
+  clearValue?: T;
+  placeholder?: string;
+  hint?: string;
+  testID?: string;
+}) {
+  const { colors } = useDesign();
+  const surface = useSurface({ variant: 'control' });
+  const list = useSurface({ variant: 'card' });
+  const [open, setOpen] = useState(false);
+  const chosen = options.filter((o) => values.includes(o.value));
+  const clear = clearValue !== undefined ? options.find((o) => o.value === clearValue) : undefined;
+  const text = chosen.length ? chosen.map((o) => o.label).join(', ') : (clear?.label ?? placeholder);
+  const toggle = (v: T) => {
+    if (v === clearValue) onChange([]);
+    else onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
+  };
+
+  return (
+    <View style={styles.container}>
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <Pressable
+        testID={testID}
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="combobox"
+        accessibilityLabel={label}
+        accessibilityValue={{ text }}
+        accessibilityState={{ expanded: open }}
+        style={[styles.field, surface.style, styles.border, open ? { borderColor: colors.primary } : null]}>
+        {surface.layers}
+        {chosen.slice(0, 4).map((o) => (o.color ? <View key={o.value} style={[styles.dot, styles.dotStack, { backgroundColor: o.color }]} /> : null))}
+        <Text numberOfLines={1} style={[styles.value, { color: chosen.length || clear ? colors.text : colors.textSecondary }]}>
+          {text}
+        </Text>
+        <View style={open ? styles.flip : null}>
+          <Icon name={Icons.chevronDown} size={22} color={colors.textSecondary} />
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={[styles.list, list.style, styles.border]} accessibilityRole="menu">
+          {list.layers}
+          <ScrollView style={styles.scroll} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            {options.map((o, i) => {
+              const on = o.value === clearValue ? values.length === 0 : values.includes(o.value);
+              return (
+                <Pressable
+                  key={o.value}
+                  onPress={() => toggle(o.value)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  style={({ pressed }) => [
+                    styles.item,
+                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+                    (pressed || on) && { backgroundColor: colors.primary + '14' },
+                  ]}>
+                  {o.color ? <View style={[styles.dot, { backgroundColor: o.color }]} /> : <View style={styles.dotSpace} />}
+                  <Text style={[styles.itemText, { color: on ? colors.primary : colors.text, fontWeight: on ? '700' : '500' }]}>{o.label}</Text>
+                  <Icon name={on ? Icons.success : Icons.check} size={20} color={on ? colors.primary : 'transparent'} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Pressable
+            onPress={() => setOpen(false)}
+            accessibilityRole="button"
+            style={[styles.item, styles.done, { borderTopColor: colors.separator }]}
+            testID={testID ? `${testID}-ok` : undefined}>
+            <Text style={[styles.itemText, styles.doneText, { color: colors.primary }]}>Terminé</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {hint ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { gap: Spacing.one, alignSelf: 'stretch' },
   label: { fontSize: Type.body, fontWeight: '600' },
@@ -115,5 +209,8 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, fontSize: Type.bodyLarge },
   dot: { width: 12, height: 12, borderRadius: 6 },
   dotSpace: { width: 12 },
+  dotStack: { marginRight: -Spacing.one },
+  done: { borderTopWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
+  doneText: { textAlign: 'center', fontWeight: '700' },
   hint: { fontSize: Type.small },
 });
