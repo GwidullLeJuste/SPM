@@ -185,7 +185,7 @@ function Editor({ report }: { report: Report }) {
   const [posteCible, setPosteCible] = useState<number | null>(null);
   const [prixText, setPrixText] = useState<Record<number, string>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [busy, setBusy] = useState<'pdf' | 'valider' | 'brouillon' | 'deverrouiller' | null>(null);
+  const [busy, setBusy] = useState<'pdf' | 'valider' | 'brouillon' | 'deverrouiller' | 'envoye' | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const firstChange = useRef(true);
   const dirty = useRef(false);
@@ -332,6 +332,19 @@ function Editor({ report }: { report: Report }) {
     }
   };
 
+  const peutMarquer = role === 'admin' || role === 'secretaire';
+  const marquerEnvoye = async (envoye: boolean) => {
+    setBusy('envoye');
+    try {
+      await updateReport(report.id, envoye ? { status: 'envoye', envoyeLe: Date.now() } : { status: 'finalise', envoyeLe: null });
+      showToast(envoye ? 'Marqué comme envoyé au bailleur' : 'Remis dans les documents non traités');
+    } catch {
+      showToast("Impossible d'enregistrer.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const exporter = async () => {
     setBusy('pdf');
     try {
@@ -409,7 +422,19 @@ function Editor({ report }: { report: Report }) {
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
             Validé le {new Date(report.updatedAt).toLocaleDateString('fr-FR')}. Les champs sont bloqués ; déverrouillez pour modifier.
           </Text>
+          {report.status === 'envoye' ? (
+            <Text style={[styles.meta, { color: colors.textSecondary }]} testID="envoye-le">
+              Envoyé au bailleur{report.envoyeLe ? ` le ${new Date(report.envoyeLe).toLocaleDateString('fr-FR')}` : ''}.
+            </Text>
+          ) : null}
           <Button title="Exporter en PDF" icon={Icons.pdf} variant="secondary" loading={busy === 'pdf'} onPress={exporter} testID="exporter-pdf" />
+          {peutMarquer ? (
+            report.status === 'envoye' ? (
+              <Button title="Annuler l'envoi" icon={Icons.close} variant="ghost" loading={busy === 'envoye'} onPress={() => marquerEnvoye(false)} testID="annuler-envoi" />
+            ) : (
+              <Button title="Marquer comme envoyé" icon={Icons.mail} loading={busy === 'envoye'} onPress={() => marquerEnvoye(true)} testID="marquer-envoye" />
+            )
+          ) : null}
           {editable ? (
             <Button
               title="Déverrouiller pour modifier"

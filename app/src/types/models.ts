@@ -279,6 +279,8 @@ export interface Report {
   /** Champ serveur : MD5 du dernier PDF copié dans le Drive */
   drivePdfMd5?: string;
   status: 'brouillon' | 'finalise' | 'envoye';
+  /** Date d'envoi au bailleur (statut « envoye ») */
+  envoyeLe?: number | null;
   authorId: string;
   createdAt: number;
   updatedAt: number;
