@@ -1,0 +1,42 @@
+/**
+ * Libellés courts d'un bon pour l'agenda et les listes : n° de bon, locataire,
+ * résidence et objet abrégé. Logique pure, sans React Native.
+ */
+import type { WorkOrder } from '@/types/models';
+
+/** « BT 2026 130400 », « OS-26-130659 »… (préfixe BT ajouté si le numéro est nu). */
+export function numeroBonCourt(numeroBon: string): string {
+  const n = numeroBon.trim();
+  return /^[A-Za-z]/.test(n) ? n : `BT ${n}`;
+}
+
+/** Nom du locataire, sinon « Logement vide » / « Parties communes ». */
+export function locataireLabel(wo: Pick<WorkOrder, 'locataire' | 'lieuType'>): string {
+  const nom = wo.locataire?.nom?.trim();
+  if (nom) return nom;
+  if (wo.lieuType === 'logement_vide') return 'Logement vide';
+  if (wo.lieuType === 'parties_communes') return 'Parties communes';
+  return 'Locataire non renseigné';
+}
+
+/** Début des consignes à retirer de l'objet (« merci de contacter… », « suite à… »). */
+const CONSIGNES =
+  /\s*(?:[-–,;:.]\s*)?\b(?:merci|svp|s'il vous pla[iî]t|contacter|appeler|pr[ée]venir|pr[ée]voir|voir avec|rdv|rendez-vous|t[ée]l\b|tel\s*:|suite [àa]|selon|conform[ée]ment|d[ée]lai)\b.*$/i;
+
+/**
+ * Objet court et lisible : première phrase, sans consignes ni parenthèses,
+ * coupé à `max` caractères sur un mot (avec « … »).
+ */
+export function objetCourt(objet: string | null | undefined, max = 42): string {
+  let s = (objet ?? '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  s = s.split(/(?<=[a-zà-ÿ\d)])\.\s+|\n/i)[0];
+  s = s.replace(/\([^)]*\)/g, ' ').replace(CONSIGNES, '');
+  s = s.replace(/\s+/g, ' ').replace(/[\s,;:.\-–]+$/, '').trim();
+  if (!s) s = (objet ?? '').trim();
+  if (s === s.toUpperCase() && /[A-Z]/.test(s)) s = s.charAt(0) + s.slice(1).toLowerCase();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  const sp = cut.lastIndexOf(' ');
+  return `${(sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[\s,;:.\-–]+$/, '')}…`;
+}

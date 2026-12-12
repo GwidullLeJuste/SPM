@@ -1,0 +1,24 @@
+import { locataireLabel, numeroBonCourt, objetCourt } from './bonLabels';
+
+describe('bonLabels', () => {
+  it('numéro de bon', () => {
+    expect(numeroBonCourt('2026 130400')).toBe('BT 2026 130400');
+    expect(numeroBonCourt('OS-26-130659')).toBe('OS-26-130659');
+  });
+
+  it('locataire ou type de lieu', () => {
+    expect(locataireLabel({ locataire: { nom: 'Mme Martin Claire' }, lieuType: 'logement_occupe' })).toBe('Mme Martin Claire');
+    expect(locataireLabel({ locataire: null, lieuType: 'parties_communes' })).toBe('Parties communes');
+    expect(locataireLabel({ locataire: null, lieuType: 'logement_vide' })).toBe('Logement vide');
+  });
+
+  it('objet court', () => {
+    expect(objetCourt('Serrure porte palière bloquée')).toBe('Serrure porte palière bloquée');
+    expect(objetCourt('REMPLACEMENT SERRURE PORTE PALIERE. MERCI DE CONTACTER LE LOCATAIRE')).toBe('Remplacement serrure porte paliere');
+    expect(objetCourt('Volet roulant chambre bloqué, merci de prévenir la gardienne avant passage')).toBe('Volet roulant chambre bloqué');
+    expect(objetCourt('Cylindre porte d’entrée à remplacer (perte de clés)')).toBe('Cylindre porte d’entrée à remplacer');
+    const long = objetCourt('Remise en état complète des menuiseries extérieures et intérieures du logement');
+    expect(long.length).toBeLessThanOrEqual(42);
+    expect(long.endsWith('…')).toBe(true);
+  });
+});

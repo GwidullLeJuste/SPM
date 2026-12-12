@@ -22,6 +22,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useOpenWorkOrders, useUsers } from '@/hooks/use-collection';
 import { useDesign } from '@/hooks/use-design';
 import { useIsDesktop } from '@/hooks/use-layout-format';
+import { locataireLabel, numeroBonCourt, objetCourt } from '@/lib/bonLabels';
 import { daysLate, daysUntilDue, isOverdue, toIsoDate } from '@/lib/dates';
 import { formatDateLongFr, formatTime } from '@/lib/format';
 import { dueSoon, groupOverdueByCity } from '@/lib/overdue';
@@ -32,15 +33,19 @@ function openBon(id: string) {
 }
 
 /** « Résidence · rue » ou l'adresse seule. */
+/** « Résidence · Ville » */
 function lieu(wo: WorkOrder): string {
-  const parts = [wo.residence, wo.adresse?.rue].filter(Boolean);
-  return parts.join(' · ');
+  return [wo.residence, wo.adresse?.ville].filter(Boolean).join(' · ');
 }
 
+/** « Locataire · BT 2026 130400 » */
 function bonTitle(wo: WorkOrder): string {
-  // Le numéro contient souvent déjà son préfixe (« BT 2026… », « OS-26-… », « DT2026… »)
-  const num = /^[A-Za-z]/.test(wo.numeroBon) ? wo.numeroBon : `BT ${wo.numeroBon}`;
-  return `${wo.bailleur} · ${num}`;
+  return `${locataireLabel(wo)} · ${numeroBonCourt(wo.numeroBon)}`;
+}
+
+/** « Objet court » puis « Résidence · Ville » */
+function bonSub(wo: WorkOrder, extra = ''): string {
+  return `${objetCourt(wo.objet)}\n${lieu(wo)}${extra}`;
 }
 
 function names(wo: WorkOrder, users: Map<string, AppUser>): string {
@@ -176,9 +181,9 @@ function AccueilAdmin() {
                   <ListRow
                     key={wo.id}
                     title={bonTitle(wo)}
-                    subtitle={`${wo.objet}\n${lieu(wo)}`}
+                    subtitle={bonSub(wo)}
                     right={<Badge label={desktop ? `${daysLate(wo, todayIso)} j de retard` : `+${daysLate(wo, todayIso)} j`} tone="danger" />}
-                    accessibilityLabel={`${bonTitle(wo)}, ${wo.objet}, ${daysLate(wo, todayIso)} jours de retard`}
+                    accessibilityLabel={`${bonTitle(wo)}, ${objetCourt(wo.objet)}, ${daysLate(wo, todayIso)} jours de retard`}
                     onPress={() => openBon(wo.id)}
                     testID={`retard-${wo.id}`}
                   />
@@ -210,7 +215,7 @@ function AccueilAdmin() {
                 key={wo.id}
                 icon={Icons.calendar}
                 title={`${formatTime(wo.rdv!.start)} · ${bonTitle(wo)}`}
-                subtitle={[wo.objet, `${lieu(wo)}, ${wo.adresse.ville}`, who].filter(Boolean).join('\n')}
+                subtitle={bonSub(wo, who ? `\n${who}` : '')}
                 onPress={() => openBon(wo.id)}
               />
             );
@@ -231,7 +236,7 @@ function AccueilAdmin() {
                   icon={Icons.warning}
                   iconTone="warning"
                   title={bonTitle(wo)}
-                  subtitle={`${wo.objet}\n${wo.adresse.ville}${wo.rdv ? ' · RDV pris' : ' · pas de RDV'}`}
+                  subtitle={bonSub(wo, wo.rdv ? ' · RDV pris' : ' · pas de RDV')}
                   right={<Badge label={d === 0 ? "Aujourd'hui" : d === 1 ? 'Demain' : `Dans ${d} j`} tone="warning" />}
                   onPress={() => openBon(wo.id)}
                 />
@@ -257,7 +262,7 @@ function AccueilAdmin() {
             <ListRow
               key={wo.id}
               title={bonTitle(wo)}
-              subtitle={`${wo.objet}\n${wo.adresse.ville}${wo.locataire ? '' : ' · sans locataire'}`}
+              subtitle={bonSub(wo)}
               onPress={() => openBon(wo.id)}
             />
           ))}

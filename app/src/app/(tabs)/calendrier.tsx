@@ -38,6 +38,7 @@ import {
 } from '@/lib/calendar';
 import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from '@/lib/dates';
 import { formatAdresse, formatDateLongFr, formatDateShortFr, formatPhoneFr, formatTime, mapsLink, telLink } from '@/lib/format';
+import { locataireLabel, numeroBonCourt, objetCourt } from '@/lib/bonLabels';
 import { openStoredFile } from '@/lib/open-file';
 import { setRdv } from '@/services/workOrders';
 import type { AppUser, WorkOrder } from '@/types/models';
@@ -67,8 +68,12 @@ function confirm(title: string, message: string, ok: string, run: () => void) {
 }
 
 function bonLabel(wo: WorkOrder): string {
-  const num = /^[A-Za-z]/.test(wo.numeroBon) ? wo.numeroBon : `BT ${wo.numeroBon}`;
-  return `${wo.bailleur} · ${num}`;
+  return `${wo.bailleur} · ${numeroBonCourt(wo.numeroBon)}`;
+}
+
+/** « Résidence · Ville » (la ville seule si pas de résidence). */
+function residenceVille(wo: WorkOrder): string {
+  return [wo.residence, wo.adresse.ville].filter(Boolean).join(' · ');
 }
 
 /* ------------------------------------------------------------------ */
@@ -88,24 +93,38 @@ function EventItem({
 }) {
   const { colors } = useDesign();
   const time = !wo.rdv ? '' : compact ? formatTime(wo.rdv.start) : `${formatTime(wo.rdv.start)}–${formatTime(wo.rdv.end)}`;
+  const numero = numeroBonCourt(wo.numeroBon);
+  const locataire = locataireLabel(wo);
+  const objet = objetCourt(wo.objet, compact ? 40 : 48);
   return (
     <PressableScale
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${time}, ${bonLabel(wo)}, ${wo.objet}, ${wo.adresse.ville}`}
+      accessibilityLabel={[time, locataire, wo.residence, numero, objet, who].filter(Boolean).join(', ')}
       style={({ hovered, pressed }) => [
         styles.event,
         { backgroundColor: hovered || pressed ? colors.backgroundSelected : colors.backgroundElement, borderLeftColor: color },
       ]}>
-      <Text style={[styles.eventTime, { color }]} numberOfLines={1}>
-        {time}
+      <View style={[styles.eventHead, compact && styles.eventHeadCompact]}>
+        <Text style={[styles.eventTime, { color }]} numberOfLines={1}>
+          {time}
+        </Text>
+        <Text style={[styles.eventNum, compact && styles.eventNumCompact, { color: colors.textSecondary }]} numberOfLines={1}>
+          {numero}
+        </Text>
+      </View>
+      <Text style={[styles.eventTitle, compact && styles.eventTitleCompact, { color: colors.text }]} numberOfLines={compact ? 2 : 1}>
+        {locataire}
       </Text>
-      <Text style={[styles.eventTitle, { color: colors.text }]} numberOfLines={compact ? 2 : 1}>
-        {compact ? wo.adresse.ville : `${wo.adresse.ville} · ${wo.objet}`}
+      <Text style={[styles.eventSub, { color: colors.textSecondary }]} numberOfLines={compact ? 2 : 1}>
+        {compact ? wo.residence || wo.adresse.ville : residenceVille(wo)}
       </Text>
-      {!compact ? (
-        <Text style={[styles.eventSub, { color: colors.textSecondary }]} numberOfLines={1}>
-          {[bonLabel(wo), wo.residence, who].filter(Boolean).join(' · ')}
+      <Text style={[styles.eventObjet, { color: colors.text }]} numberOfLines={compact ? 3 : 1}>
+        {objet}
+      </Text>
+      {!compact && who ? (
+        <Text style={[styles.eventWho, { color }]} numberOfLines={1}>
+          {who}
         </Text>
       ) : null}
     </PressableScale>
@@ -123,7 +142,7 @@ export default function AgendaScreen() {
   const desktop = useIsDesktop();
   const isOuvrier = role === 'ouvrier';
 
-  const [view, setView] = useState<View3>(desktop ? 'semaine' : 'mois');
+  const [view, setView] = useState<View3>('jour');
   const [day, setDay] = useState(todayIso());
   const [filtre, setFiltre] = useState<string | null>(null);
   const [details, setDetails] = useState<WorkOrder | null>(null);
@@ -308,7 +327,7 @@ export default function AgendaScreen() {
                           numberOfLines={1}
                           onPress={() => setDetails(wo)}
                           style={[styles.cellEvent, { backgroundColor: colorOf(wo) + '22', color: colors.text, borderLeftColor: colorOf(wo) }]}>
-                          {formatTime(wo.rdv!.start)} {wo.adresse.ville}
+                          {formatTime(wo.rdv!.start)} {locataireLabel(wo)}
                         </Text>
                       ))}
                       {list.length > 3 ? (
@@ -500,8 +519,8 @@ export default function AgendaScreen() {
             {aPlanifier.map((wo) => (
               <ListRow
                 key={wo.id}
-                title={bonLabel(wo)}
-                subtitle={`${wo.objet}\n${wo.adresse.ville}${wo.dateEcheance ? ` · avant le ${formatDateShortFr(wo.dateEcheance)}` : ''}`}
+                title={`${locataireLabel(wo)} · ${numeroBonCourt(wo.numeroBon)}`}
+                subtitle={`${objetCourt(wo.objet)}\n${residenceVille(wo)}${wo.dateEcheance ? ` · avant le ${formatDateShortFr(wo.dateEcheance)}` : ''}`}
                 right={isOverdue(wo) ? <Badge label={`+${daysLate(wo)} j`} tone="danger" /> : undefined}
                 onPress={() => openPlanning(wo)}
               />
@@ -554,11 +573,18 @@ const styles = StyleSheet.create({
   list: { gap: Spacing.two },
   empty: { fontSize: Type.small, paddingHorizontal: Spacing.one },
   event: { borderLeftWidth: 4, borderRadius: Radius.medium, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 2 },
-  eventTime: { fontSize: Type.caption, fontWeight: '700' },
-  eventTitle: { fontSize: Type.body, fontWeight: '600' },
+  eventTime: { fontSize: Type.caption, fontWeight: '700', flexShrink: 0 },
+  eventHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
+  eventHeadCompact: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  eventNum: { fontSize: Type.caption, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+  eventNumCompact: { textAlign: 'left' },
+  eventTitleCompact: { fontSize: Type.small },
+  eventTitle: { fontSize: Type.body, fontWeight: '700' },
   eventSub: { fontSize: Type.small },
+  eventObjet: { fontSize: Type.small, fontWeight: '500' },
+  eventWho: { fontSize: Type.caption, fontWeight: '600' },
   weekColumns: { flexDirection: 'row', gap: Spacing.two, alignItems: 'stretch' },
-  weekCol: { flex: 1, minHeight: 360, padding: Spacing.two, gap: Spacing.two },
+  weekCol: { flex: 1, minWidth: 0, minHeight: 360, padding: Spacing.one, gap: Spacing.two },
   colHead: { fontSize: Type.small, fontWeight: '700', textTransform: 'capitalize', textAlign: 'center', paddingVertical: Spacing.one },
   sheet: { gap: Spacing.three },
   sheetScroll: { maxHeight: 560 },
