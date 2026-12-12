@@ -29,6 +29,8 @@ export type ScreenProps = PropsWithChildren<{
   padded?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   testID?: string;
+  /** false : défilement bloqué (pendant une signature) */
+  scrollEnabled?: boolean;
 }>;
 
 /**
@@ -45,6 +47,7 @@ export function Screen({
   padded = true,
   contentStyle,
   testID,
+  scrollEnabled = true,
 }: ScreenProps) {
   const chrome = useChromeInsets();
   const desktop = useIsDesktop();
@@ -61,6 +64,7 @@ export function Screen({
     <ScrollView
       contentContainerStyle={inner}
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={scrollEnabled}
       scrollIndicatorInsets={{ top: chrome.top, bottom: chrome.bottom }}
       refreshControl={refreshControl}>
       {children}

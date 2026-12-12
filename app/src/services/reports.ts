@@ -2,6 +2,7 @@
  * Accès Firestore aux attestations / devis (collection reports).
  */
 import {
+  addDoc,
   collection,
   doc,
   type DocumentData,
@@ -21,7 +22,7 @@ import {
 
 import { toIsoDate, todayIso } from '@/lib/dates';
 import { computeTotals } from '@/lib/format';
-import type { ExtractedFields, Report, ReportType, WorkOrder } from '@/types/models';
+import type { ExtractedFields, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
 
 import { db } from './firebase';
 import { type ErrorCallback, requireUid, stripUndefined } from './workOrders';
@@ -182,4 +183,28 @@ export function reportFromExtracted(fields: ExtractedFields, type: ReportType, a
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/** Garde une version du document (sous-collection versions : jamais modifiée ni supprimée). */
+export async function addReportVersion(
+  report: Report,
+  motif: ReportVersion['motif'],
+  by: { uid: string; nom: string },
+): Promise<void> {
+  const { id, ...data } = report;
+  const version: Omit<ReportVersion, 'id'> = { reportId: id, data, motif, savedAt: Date.now(), savedBy: by.uid, savedByNom: by.nom };
+  await addDoc(collection(db, REPORTS, id, 'versions'), stripUndefined(version));
+}
+
+/** Versions d'un document, les plus récentes d'abord (patron et secrétaires). */
+export function subscribeReportVersions(
+  reportId: string,
+  cb: (versions: ReportVersion[]) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
+  return onSnapshot(
+    query(collection(db, REPORTS, reportId, 'versions'), orderBy('savedAt', 'desc')),
+    (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<ReportVersion, 'id'>), id: d.id }))),
+    (e: FirestoreError) => onError?.(e),
+  );
 }

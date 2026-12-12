@@ -5,7 +5,7 @@ import type { Unsubscribe } from 'firebase/firestore';
 
 import { toIsoDate, todayIso } from '@/lib/dates';
 import { computeTotals } from '@/lib/format';
-import type { ExtractedFields, Report, ReportType, WorkOrder } from '@/types/models';
+import type { ExtractedFields, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
 
 import { clone, getState, mutate, newId, ready, watch } from './store';
 import { type ErrorCallback, requireUid, stripUndefined } from './workOrders';
@@ -136,4 +136,28 @@ export function reportFromExtracted(fields: ExtractedFields, type: ReportType, a
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export async function addReportVersion(
+  report: Report,
+  motif: ReportVersion['motif'],
+  by: { uid: string; nom: string },
+): Promise<void> {
+  const { id: reportId, ...data } = clone(report);
+  const id = newId('ver');
+  await mutate((s) => {
+    s.reportVersions ??= {};
+    s.reportVersions[id] = { id, reportId, data, motif, savedAt: Date.now(), savedBy: by.uid, savedByNom: by.nom };
+  });
+}
+
+export function subscribeReportVersions(
+  reportId: string,
+  cb: (versions: ReportVersion[]) => void,
+  _onError?: ErrorCallback,
+): Unsubscribe {
+  return watch(
+    (s) => Object.values(s.reportVersions ?? {}).filter((v) => v.reportId === reportId).sort((a, b) => b.savedAt - a.savedAt),
+    cb,
+  );
 }

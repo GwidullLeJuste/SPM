@@ -5,7 +5,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { AppUser, Bailleur, Contact, Expense, Report, WorkOrder } from '@/types/models';
+import type { AppUser, Bailleur, Contact, Expense, Report, ReportVersion, WorkOrder } from '@/types/models';
 
 import { buildSeed } from './seed';
 
@@ -17,6 +17,8 @@ export interface DemoState {
   users: Record<string, AppUser>;
   workOrders: Record<string, WorkOrder>;
   reports: Record<string, Report>;
+  /** Anciennes versions des attestations (absent des sauvegardes plus anciennes) */
+  reportVersions?: Record<string, ReportVersion>;
   contacts: Record<string, Contact>;
   expenses: Record<string, Expense>;
   bailleurs: Record<string, Bailleur>;

@@ -598,6 +598,17 @@ export default function AgendaScreen() {
                 onPress={() => openAssign(details)}
               />
             ) : null}
+            <Button
+              title="Faire l'attestation"
+              icon={Icons.documents}
+              fullWidth
+              onPress={() => {
+                const woId = details.id;
+                setDetails(null);
+                router.push({ pathname: '/document/nouveau', params: { wo: woId } });
+              }}
+              testID="faire-attestation"
+            />
             <Button title="Déplacer le rendez-vous" icon={Icons.calendar} variant="secondary" fullWidth onPress={() => openPlanning(details)} />
             <Button title="Retirer du planning" variant="ghost" fullWidth onPress={() => removeRdv(details)} />
           </View>

@@ -3,11 +3,12 @@
  */
 import { type DependencyList, useEffect, useState } from 'react';
 
+import { subscribeBpus } from '@/services/bpu';
 import { subscribeContacts } from '@/services/contacts';
-import { subscribeReport, subscribeReports } from '@/services/reports';
+import { subscribeReport, subscribeReports, subscribeReportVersions } from '@/services/reports';
 import { subscribeUsers } from '@/services/users';
 import { subscribeOpenWorkOrders, subscribeWorkOrder, subscribeWorkOrdersForRange } from '@/services/workOrders';
-import type { AppUser, Contact, Report, ReportType, WorkOrder } from '@/types/models';
+import type { AppUser, Bpu, Contact, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
 
 /**
  * Fonction d'abonnement : reçoit les callbacks données / erreur et retourne la
@@ -87,6 +88,11 @@ export function useReport(id: string | null | undefined): SubscriptionState<Repo
   return useSubscription<Report | null>((ok, ko) => (id ? subscribeReport(id, ok, ko) : null), [id]);
 }
 
+/** Versions d'une attestation (patron et secrétaires) ; `enabled` faux => pas d'abonnement. */
+export function useReportVersions(id: string | null | undefined, enabled = true): SubscriptionState<ReportVersion[]> {
+  return useSubscription<ReportVersion[]>((ok, ko) => (id && enabled ? subscribeReportVersions(id, ok, ko) : null), [id, enabled]);
+}
+
 /** Utilisateurs (admin / secrétaire uniquement, voir règles Firestore). */
 export function useUsers(enabled = true): SubscriptionState<AppUser[]> {
   return useSubscription<AppUser[]>((ok, ko) => (enabled ? subscribeUsers(ok, ko) : null), [enabled]);
@@ -95,4 +101,9 @@ export function useUsers(enabled = true): SubscriptionState<AppUser[]> {
 /** Annuaire complet, trié par nom (temps réel). */
 export function useContacts(): SubscriptionState<Contact[]> {
   return useSubscription<Contact[]>((ok, ko) => subscribeContacts(ok, ko), []);
+}
+
+/** BPU des bailleurs (codes et prix). */
+export function useBpus(): SubscriptionState<Bpu[]> {
+  return useSubscription<Bpu[]>((ok, ko) => subscribeBpus(ok, ko), []);
 }

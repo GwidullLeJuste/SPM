@@ -1,0 +1,27 @@
+/**
+ * Qui peut faire quoi (même logique que les règles Firestore) :
+ *  - patron (admin) : tout ;
+ *  - secrétaire : tout modifier (bons, devis, attestations, annuaire) ;
+ *  - ouvrier : seulement ce qu'il a créé (ou les attestations où il est l'intervenant),
+ *    et les rendez-vous du calendrier (créer, déplacer, retirer — le bon reste).
+ */
+import type { Report, Role, WorkOrder } from '@/types/models';
+
+export const isEditorRole = (role: Role | null | undefined) => role === 'admin' || role === 'secretaire';
+
+export function canEditReport(role: Role | null | undefined, uid: string | null | undefined, r: Pick<Report, 'authorId' | 'intervenant'>): boolean {
+  if (isEditorRole(role)) return true;
+  return role === 'ouvrier' && !!uid && (r.authorId === uid || r.intervenant?.uid === uid);
+}
+
+/** Historique des versions : patron et secrétaires seulement. */
+export const canSeeVersions = (role: Role | null | undefined) => isEditorRole(role);
+
+/** Modifier le contenu d'un bon (hors rendez-vous). */
+export function canEditWorkOrder(role: Role | null | undefined, uid: string | null | undefined, wo: Pick<WorkOrder, 'createdBy'>): boolean {
+  if (isEditorRole(role)) return true;
+  return role === 'ouvrier' && !!uid && wo.createdBy === uid;
+}
+
+/** Rendez-vous du calendrier : tout le monde (l'ouvrier crée, déplace et retire les siens comme les autres). */
+export const canEditRdv = (role: Role | null | undefined) => role === 'admin' || role === 'secretaire' || role === 'ouvrier';

@@ -135,12 +135,87 @@ export interface ReportLine {
   quantite: number;
   unite?: string; // u, ml, m2, h, forfait
   prixUnitaireHT: number;
+  /** Devis : poste (n° dans Report.postes) auquel la ligne appartient */
+  poste?: number;
+}
+
+/** Devis : un poste de travaux (titre en gras + description), suivi de ses lignes BPU */
+export interface DevisPoste {
+  titre: string;
+  description: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* BPU (bordereaux de prix unitaires) par bailleur                      */
+/* Collection Firestore : bpu/{id} -> Bpu (ex. erilia-2027)             */
+/* ------------------------------------------------------------------ */
+export interface BpuLine {
+  code: string; // ex. ME2-7 (vide si le BPU n'en donne pas)
+  designation: string;
+  unite: string; // U, FOR, M2, ML, H, %…
+  prixHT: number | null; // null pour une ligne en pourcentage
+  pourcent?: number; // majoration en % (ligne sans prix)
+  section?: string;
+}
+
+export interface Bpu {
+  id: string;
+  bailleur: string;
+  nom: string; // « Nouveau BPU Erilia 2027 »
+  lignes: BpuLine[];
+  /** Lu automatiquement depuis un PDF à la mise en page difficile : à vérifier */
+  aVerifier?: boolean;
+}
+
+/** Une mesure relevée (fenêtre, volet… remplacé), en cm */
+export interface Mesure {
+  element: string;
+  largeur?: string;
+  hauteur?: string;
+  note?: string;
+}
+
+/** Photo d'une attestation : défaut déjà présent, avant ou après l'intervention. */
+export type PhotoKind = 'defaut' | 'avant' | 'apres';
+
+export interface ReportPhoto {
+  /** Légende (devis : « état actuel du volet de la cuisine ») */
+  legende?: string;
+  path: string; // chemin Storage reports/{id}/photos/…
+  kind: PhotoKind;
+  takenAt: number;
+}
+
+/** Qui signe l'attestation */
+export type Signataire = 'locataire' | 'gestionnaire' | 'autre';
+
+export interface ReportSignature {
+  signataire: Signataire;
+  nom: string;
+  /** Qualité de la personne (« Gardien », « Voisin »…) ; pour un locataire ou un gestionnaire, repris du rôle */
+  qualite?: string;
+  telephone?: string;
+  mail?: string;
+  /** Signature dessinée : image SVG en data URI */
+  image: string;
+  signedAt: number;
+}
+
+/** Signature de l'ouvrier qui a fait l'intervention */
+export interface IntervenantSignature {
+  uid: string;
+  nom: string;
+  /** Signature dessinée : image SVG en data URI (null tant qu'il n'a pas signé) */
+  image: string | null;
+  signedAt: number | null;
 }
 
 export interface Report {
   id: string;
   type: ReportType;
   workOrderId: string | null; // un devis peut exister sans bon
+  /** Fiche de l'annuaire d'où vient le document (devis fait depuis l'annuaire) */
+  contactId?: string | null;
   /** Copie des infos du bon au moment de la rédaction (pré-remplies) */
   numeroBon: string;
   bailleur: string;
@@ -156,6 +231,30 @@ export interface Report {
   tauxTVA: number; // ex 10
   totalHT: number;
   totalTTC: number;
+  /** Défauts déjà présents avant l'intervention (ex. rideau déjà cassé) */
+  defautsConstates?: string;
+  /** Photos classées (défauts, avant, après) ; photoPaths reprend tous les chemins */
+  photos?: ReportPhoto[];
+  /** Gestionnaire de la résidence au moment de l'attestation */
+  gestionnaire?: ContactSurPlace | null;
+  /** Intervention terminée, ou ce qu'il reste à faire */
+  etatIntervention?: 'terminee' | 'a_reprendre';
+  resteAFaire?: string;
+  /** Mesures relevées (menuiserie, volet… remplacé) */
+  mesures?: Mesure[];
+  /** Devis : numéro (ex. D29855) */
+  numeroDevis?: string;
+  /** Devis : postes de travaux */
+  postes?: DevisPoste[];
+  /** Bâtiment / escalier / étage, et logement (n°, porte, type) */
+  batiment?: string;
+  logement?: string;
+  /** BPU utilisé pour les lignes (codes et prix) */
+  bpuId?: string;
+  /** Signature de la personne présente (locataire, gestionnaire ou autre) */
+  signature?: ReportSignature | null;
+  /** Ouvrier qui a fait l'intervention, et sa signature */
+  intervenant?: IntervenantSignature | null;
   photoPaths: string[]; // chemins Storage
   signatureLocataire?: string; // data URI PNG (optionnel)
   pdfPath?: string; // chemin Storage du PDF généré
@@ -167,6 +266,21 @@ export interface Report {
   authorId: string;
   createdAt: number;
   updatedAt: number;
+}
+
+/**
+ * Ancienne version d'un document (reports/{id}/versions/{versionId}),
+ * gardée à chaque modification ; lisible par le patron et les secrétaires seulement.
+ */
+export interface ReportVersion {
+  id: string;
+  reportId: string;
+  /** État du document à ce moment-là */
+  data: Omit<Report, 'id'>;
+  motif: 'avant_modification' | 'validation';
+  savedAt: number;
+  savedBy: string;
+  savedByNom: string;
 }
 
 export interface Bailleur {
