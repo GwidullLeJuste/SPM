@@ -1,0 +1,184 @@
+/**
+ * Accès Firestore aux attestations / devis (collection reports).
+ */
+import {
+  collection,
+  doc,
+  type DocumentData,
+  type DocumentSnapshot,
+  type FirestoreError,
+  getDoc,
+  onSnapshot,
+  orderBy,
+  query,
+  type QueryConstraint,
+  type QueryDocumentSnapshot,
+  setDoc,
+  type Unsubscribe,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+
+import { toIsoDate, todayIso } from '@/lib/dates';
+import { computeTotals } from '@/lib/format';
+import type { ExtractedFields, Report, ReportType, WorkOrder } from '@/types/models';
+
+import { type ErrorCallback, requireUid, stripUndefined } from './workOrders';
+
+export const REPORTS = 'reports';
+
+export const DEFAULT_TAUX_TVA = 10;
+
+/** Brouillon / données de création (sans id). */
+export type ReportDraft = Omit<Report, 'id'>;
+
+/** Champs modifiables (les champs Drive sont réservés aux Cloud Functions). */
+export type ReportPatch = Partial<
+  Omit<Report, 'id' | 'createdAt' | 'updatedAt' | 'authorId' | 'driveFileId' | 'driveFileUrl'>
+>;
+
+export function reportFromSnapshot(snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>): Report {
+  const data = snap.data() ?? {};
+  return { lignes: [], photoPaths: [], locataire: null, workOrderId: null, ...data, id: snap.id } as Report;
+}
+
+/**
+ * Attestations / devis, les plus récents d'abord.
+ * Filtres optionnels : type et/ou bon de travaux.
+ */
+export function subscribeReports(
+  filter: { type?: ReportType; workOrderId?: string },
+  cb: (reports: Report[]) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
+  const constraints: QueryConstraint[] = [];
+  // Index composites disponibles : (workOrderId, createdAt desc) et (type, createdAt desc).
+  if (filter.workOrderId) constraints.push(where('workOrderId', '==', filter.workOrderId));
+  else if (filter.type) constraints.push(where('type', '==', filter.type));
+  constraints.push(orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    query(collection(db, REPORTS), ...constraints),
+    (snap) => {
+      let list = snap.docs.map(reportFromSnapshot);
+      if (filter.workOrderId && filter.type) list = list.filter((r) => r.type === filter.type);
+      cb(list);
+    },
+    (e: FirestoreError) => onError?.(e),
+  );
+}
+
+/** Un document en temps réel ; `null` s'il n'existe pas. */
+export function subscribeReport(id: string, cb: (report: Report | null) => void, onError?: ErrorCallback): Unsubscribe {
+  return onSnapshot(
+    doc(db, REPORTS, id),
+    (snap) => cb(snap.exists() ? reportFromSnapshot(snap) : null),
+    (e: FirestoreError) => onError?.(e),
+  );
+}
+
+export async function getReport(id: string): Promise<Report | null> {
+  const snap = await getDoc(doc(db, REPORTS, id));
+  return snap.exists() ? reportFromSnapshot(snap) : null;
+}
+
+/** Crée un document ; totaux recalculés depuis les lignes. Retourne l'id. */
+export async function createReport(draft: ReportDraft | Omit<ReportDraft, 'createdAt' | 'updatedAt'>): Promise<string> {
+  const now = Date.now();
+  const ref = doc(collection(db, REPORTS));
+  const { totalHT, totalTTC } = computeTotals(draft.lignes, draft.tauxTVA);
+  const data: ReportDraft = {
+    ...draft,
+    authorId: draft.authorId || requireUid(),
+    totalHT,
+    totalTTC,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await setDoc(ref, stripUndefined(data));
+  return ref.id;
+}
+
+/**
+ * Met à jour un document (+ updatedAt). Si `lignes` ou `tauxTVA` changent,
+ * les totaux sont recalculés (lecture du document si l'un des deux manque).
+ */
+export async function updateReport(id: string, patch: ReportPatch): Promise<void> {
+  const data: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
+  if (patch.lignes !== undefined || patch.tauxTVA !== undefined) {
+    let lignes = patch.lignes;
+    let taux = patch.tauxTVA;
+    if (lignes === undefined || taux === undefined) {
+      const current = await getReport(id);
+      lignes ??= current?.lignes ?? [];
+      taux ??= current?.tauxTVA ?? DEFAULT_TAUX_TVA;
+    }
+    const { totalHT, totalTTC } = computeTotals(lignes, taux);
+    data.totalHT = totalHT;
+    data.totalTTC = totalTTC;
+  }
+  await updateDoc(doc(db, REPORTS, id), stripUndefined(data));
+}
+
+/**
+ * Brouillon pré-rempli à partir d'un bon (non enregistré : passer à createReport).
+ * dateIntervention = date du RDV s'il existe, sinon aujourd'hui.
+ */
+export function reportFromWorkOrder(wo: WorkOrder, type: ReportType, authorId: string): ReportDraft {
+  const now = Date.now();
+  return {
+    type,
+    workOrderId: wo.id,
+    numeroBon: wo.numeroBon,
+    bailleur: wo.bailleur,
+    residence: wo.residence,
+    adresse: { ...wo.adresse },
+    lieuType: wo.lieuType,
+    locataire: wo.locataire ? { ...wo.locataire } : null,
+    objet: wo.objet,
+    dateIntervention: wo.rdv ? toIsoDate(wo.rdv.start) : todayIso(),
+    constat: '',
+    travauxRealises: '',
+    lignes: [],
+    tauxTVA: DEFAULT_TAUX_TVA,
+    totalHT: 0,
+    totalTTC: 0,
+    photoPaths: [],
+    status: 'brouillon',
+    authorId,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** Brouillon pré-rempli à partir de champs extraits d'un PDF / d'une photo (sans bon lié). */
+export function reportFromExtracted(fields: ExtractedFields, type: ReportType, authorId: string): ReportDraft {
+  const now = Date.now();
+  const locataire = fields.locataire ? { ...fields.locataire } : null;
+  return {
+    type,
+    workOrderId: null,
+    numeroBon: fields.numeroBon ?? '',
+    bailleur: fields.bailleur ?? '',
+    residence: fields.residence ?? '',
+    adresse: {
+      rue: fields.adresse?.rue ?? '',
+      ville: fields.adresse?.ville ?? '',
+      ...(fields.adresse?.codePostal ? { codePostal: fields.adresse.codePostal } : {}),
+    },
+    lieuType: fields.lieuType ?? (fields.locataire === null ? 'parties_communes' : 'logement_occupe'),
+    locataire,
+    objet: fields.objet ?? '',
+    dateIntervention: todayIso(),
+    constat: '',
+    travauxRealises: '',
+    lignes: [],
+    tauxTVA: DEFAULT_TAUX_TVA,
+    totalHT: 0,
+    totalTTC: 0,
+    photoPaths: [],
+    status: 'brouillon',
+    authorId,
+    createdAt: now,
+    updatedAt: now,
+  };
+}

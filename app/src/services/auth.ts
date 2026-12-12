@@ -1,0 +1,184 @@
+/**
+ * Authentification Firebase (e-mail + mot de passe).
+ *
+ * - Le rôle vient du custom claim `role` du jeton d'identité (source d'autorité pour les règles
+ *   Firestore). Le document users/{uid} fournit le profil (nom, couleur, actif...).
+ * - Tous les messages d'erreur renvoyés sont en français (AuthError.message).
+ */
+import { FirebaseError } from 'firebase/app';
+import {
+  getIdTokenResult,
+  onIdTokenChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+
+import { auth, db } from '@/services/firebase';
+import type { AppUser, Role } from '@/types/models';
+
+auth.languageCode = 'fr';
+
+export const ROLES: readonly Role[] = ['admin', 'ouvrier', 'secretaire'];
+
+export function isRole(value: unknown): value is Role {
+  return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
+}
+
+export const ACCOUNT_DISABLED_MESSAGE = "Compte désactivé, contactez l'administrateur.";
+export const NO_PROFILE_MESSAGE =
+  "Votre compte n'est pas encore configuré. Contactez l'administrateur.";
+
+/** Erreur d'authentification avec message prêt à afficher (français). */
+export class AuthError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'AuthError';
+    this.code = code;
+  }
+}
+
+const MESSAGES: Record<string, string> = {
+  'auth/invalid-email': 'Adresse e-mail invalide.',
+  'auth/missing-email': 'Saisissez votre adresse e-mail.',
+  'auth/missing-password': 'Saisissez votre mot de passe.',
+  'auth/wrong-password': 'E-mail ou mot de passe incorrect.',
+  'auth/invalid-credential': 'E-mail ou mot de passe incorrect.',
+  'auth/invalid-login-credentials': 'E-mail ou mot de passe incorrect.',
+  'auth/user-not-found': 'E-mail ou mot de passe incorrect.',
+  'auth/user-disabled': ACCOUNT_DISABLED_MESSAGE,
+  'auth/too-many-requests':
+    'Trop de tentatives. Patientez quelques minutes ou réinitialisez votre mot de passe.',
+  'auth/network-request-failed':
+    'Pas de connexion internet. Vérifiez le réseau et réessayez.',
+  'auth/internal-error': 'Erreur du serveur. Réessayez dans un instant.',
+  'auth/user-token-expired': 'Votre session a expiré. Reconnectez-vous.',
+  'auth/requires-recent-login': 'Votre session a expiré. Reconnectez-vous.',
+  'auth/operation-not-allowed': "Ce mode de connexion n'est pas activé. Contactez l'administrateur.",
+  'permission-denied': "Accès refusé. Contactez l'administrateur.",
+  unavailable: 'Serveur injoignable. Vérifiez votre connexion internet.',
+};
+
+/** Convertit n'importe quelle erreur (Firebase ou autre) en message français. */
+export function authErrorMessage(error: unknown): string {
+  if (error instanceof AuthError) return error.message;
+  const code =
+    error instanceof FirebaseError
+      ? error.code
+      : typeof error === 'object' && error && 'code' in error
+        ? String((error as { code: unknown }).code)
+        : '';
+  return MESSAGES[code] ?? 'Une erreur est survenue. Réessayez.';
+}
+
+function toAuthError(error: unknown): AuthError {
+  if (error instanceof AuthError) return error;
+  const code = error instanceof FirebaseError ? error.code : 'unknown';
+  return new AuthError(code, authErrorMessage(error));
+}
+
+export async function signIn(email: string, password: string): Promise<FirebaseUser> {
+  const trimmed = email.trim();
+  if (!trimmed) throw new AuthError('auth/missing-email', MESSAGES['auth/missing-email']);
+  if (!password) throw new AuthError('auth/missing-password', MESSAGES['auth/missing-password']);
+  try {
+    const cred = await signInWithEmailAndPassword(auth, trimmed, password);
+    // Rafraîchit le jeton pour récupérer un rôle éventuellement modifié par l'admin.
+    await getIdTokenResult(cred.user, true);
+    return cred.user;
+  } catch (error) {
+    throw toAuthError(error);
+  }
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await firebaseSignOut(auth);
+  } catch (error) {
+    throw toAuthError(error);
+  }
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  const trimmed = email.trim();
+  if (!trimmed) {
+    throw new AuthError(
+      'auth/missing-email',
+      'Saisissez votre adresse e-mail pour recevoir le lien de réinitialisation.',
+    );
+  }
+  try {
+    await sendPasswordResetEmail(auth, trimmed);
+  } catch (error) {
+    // Ne pas révéler si le compte existe.
+    if (error instanceof FirebaseError && error.code === 'auth/user-not-found') return;
+    throw toAuthError(error);
+  }
+}
+
+export interface AuthSession {
+  firebaseUser: FirebaseUser;
+  role: Role | null;
+  user: AppUser | null;
+}
+
+/**
+ * Charge le rôle (custom claim) et le profil Firestore users/{uid}.
+ * Hors ligne, si le document est illisible mais que le claim existe, un profil minimal est
+ * reconstruit à partir du compte Firebase pour ne pas bloquer l'ouvrier sur chantier.
+ */
+export async function loadSession(firebaseUser: FirebaseUser, forceRefresh = false): Promise<AuthSession> {
+  const token = await getIdTokenResult(firebaseUser, forceRefresh);
+  const claimRole = isRole(token.claims.role) ? token.claims.role : null;
+
+  let data: Partial<AppUser> | null = null;
+  try {
+    const snap = await getDoc(doc(db, 'users', firebaseUser.uid));
+    data = snap.exists() ? (snap.data() as Partial<AppUser>) : null;
+  } catch (error) {
+    if (!claimRole) throw error;
+  }
+
+  if (!data && !claimRole) return { firebaseUser, role: null, user: null };
+
+  const role: Role = claimRole ?? (isRole(data?.role) ? data.role : 'ouvrier');
+  const user: AppUser = {
+    uid: firebaseUser.uid,
+    email: data?.email ?? firebaseUser.email ?? '',
+    displayName: data?.displayName || firebaseUser.displayName || firebaseUser.email || 'Utilisateur',
+    role,
+    phone: data?.phone,
+    color: data?.color,
+    active: data?.active !== false,
+    createdAt: data?.createdAt ?? Date.now(),
+    invitedBy: data?.invitedBy,
+  };
+  return { firebaseUser, role, user };
+}
+
+/**
+ * Écoute les changements de session (connexion, déconnexion, rafraîchissement du jeton).
+ * `onChange(null)` = déconnecté. `onError` reçoit un message français.
+ */
+export function subscribeToSession(
+  onChange: (session: AuthSession | null) => void,
+  onError: (message: string) => void,
+): () => void {
+  let seq = 0;
+  return onIdTokenChanged(auth, async (firebaseUser) => {
+    const current = ++seq;
+    if (!firebaseUser) {
+      onChange(null);
+      return;
+    }
+    try {
+      const session = await loadSession(firebaseUser);
+      if (current === seq) onChange(session);
+    } catch (error) {
+      if (current === seq) onError(authErrorMessage(error));
+    }
+  });
+}

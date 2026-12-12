@@ -1,0 +1,89 @@
+import { z } from 'zod';
+import type { InviteRequest, UpdateUserRequest } from '../shared/models';
+import { ROLES } from './roles';
+
+const roleSchema = z.enum(ROLES, { error: 'Rôle invalide (admin, ouvrier ou secretaire).' });
+
+const displayNameSchema = z
+  .string({ error: 'Le nom est obligatoire.' })
+  .trim()
+  .min(2, { error: 'Le nom doit contenir au moins 2 caractères.' })
+  .max(80, { error: 'Le nom est trop long (80 caractères maximum).' });
+
+const phoneSchema = z
+  .string({ error: 'Numéro de téléphone invalide.' })
+  .trim()
+  .max(30, { error: 'Numéro de téléphone trop long.' })
+  .regex(/^[+0-9 ().-]*$/, { error: 'Numéro de téléphone invalide.' });
+
+const uidSchema = z
+  .string({ error: 'Identifiant utilisateur manquant.' })
+  .trim()
+  .min(1, { error: 'Identifiant utilisateur manquant.' })
+  .max(128, { error: 'Identifiant utilisateur invalide.' });
+
+export const inviteSchema = z.object({
+  email: z
+    .string({ error: "L'adresse e-mail est obligatoire." })
+    .trim()
+    .toLowerCase()
+    .pipe(z.email({ error: 'Adresse e-mail invalide.' })),
+  displayName: displayNameSchema,
+  role: roleSchema,
+  phone: phoneSchema.optional(),
+});
+
+export const updateSchema = z
+  .object({
+    uid: uidSchema,
+    role: roleSchema.optional(),
+    active: z.boolean({ error: 'Le champ « actif » doit être vrai ou faux.' }).optional(),
+    displayName: displayNameSchema.optional(),
+    /** Chaîne vide = supprimer le numéro */
+    phone: phoneSchema.optional(),
+    color: z
+      .string({ error: 'Couleur invalide.' })
+      .regex(/^#[0-9a-fA-F]{6}$/, { error: 'Couleur invalide (format #RRGGBB attendu).' })
+      .optional(),
+  })
+  .refine(
+    (v) =>
+      v.role !== undefined ||
+      v.active !== undefined ||
+      v.displayName !== undefined ||
+      v.phone !== undefined ||
+      v.color !== undefined,
+    { error: 'Aucune modification demandée.' },
+  );
+
+export const resendSchema = z.object({ uid: uidSchema });
+
+export type ValidationResult<T> = { ok: true; data: T } | { ok: false; message: string };
+
+/** Valide une entrée et renvoie le premier message d'erreur (en français). */
+export function validate<T>(schema: z.ZodType<T>, input: unknown): ValidationResult<T> {
+  const res = schema.safeParse(input ?? {});
+  if (res.success) return { ok: true, data: res.data };
+  const issue = res.error.issues[0];
+  return { ok: false, message: issue?.message || 'Données invalides.' };
+}
+
+export const parseInvite = (input: unknown): ValidationResult<InviteRequest> => validate(inviteSchema, input);
+export const parseUpdate = (input: unknown): ValidationResult<UpdateUserRequest> =>
+  validate(updateSchema, input);
+export const parseResend = (input: unknown): ValidationResult<{ uid: string }> => validate(resendSchema, input);
+
+/**
+ * Un administrateur ne peut ni se retirer le rôle admin ni désactiver son
+ * propre compte. Renvoie le message d'erreur, ou null si autorisé.
+ */
+export function selfUpdateViolation(callerUid: string, req: UpdateUserRequest): string | null {
+  if (req.uid !== callerUid) return null;
+  if (req.role !== undefined && req.role !== 'admin') {
+    return 'Vous ne pouvez pas retirer votre propre rôle administrateur.';
+  }
+  if (req.active === false) {
+    return 'Vous ne pouvez pas désactiver votre propre compte.';
+  }
+  return null;
+}

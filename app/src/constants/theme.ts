@@ -14,6 +14,19 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    // Palette SPM
+    primary: '#1F3A93',
+    primaryPressed: '#172C70',
+    onPrimary: '#ffffff',
+    primarySoft: '#E3E9F8',
+    danger: '#C62828',
+    dangerSoft: '#FDECEC',
+    success: '#2E7D32',
+    successSoft: '#E6F4E7',
+    warning: '#B26A00',
+    warningSoft: '#FFF3E0',
+    border: '#D0D3DA',
+    card: '#ffffff',
   },
   dark: {
     text: '#ffffff',
@@ -21,7 +34,27 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    // Palette SPM
+    primary: '#5B7BE0',
+    primaryPressed: '#4A68C9',
+    onPrimary: '#ffffff',
+    primarySoft: '#1A2546',
+    danger: '#EF5350',
+    dangerSoft: '#3A1517',
+    success: '#66BB6A',
+    successSoft: '#15301A',
+    warning: '#FFB74D',
+    warningSoft: '#3A2A10',
+    border: '#3A3D42',
+    card: '#17181A',
   },
+} as const;
+
+/** Couleurs de marque fixes (indépendantes du thème), ex. logo, en-têtes. */
+export const Brand = {
+  primary: '#1F3A93',
+  danger: '#C62828',
+  success: '#2E7D32',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
@@ -63,3 +96,13 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+/** Hauteur minimale des zones tactiles (gants, chantier) */
+export const MinTouchSize = 52;
+
+export const Radius = {
+  small: 8,
+  medium: 12,
+  large: 16,
+  pill: 999,
+} as const;
