@@ -43,22 +43,22 @@ service firebase.storage {
     // ---------- Fichiers d'origine des bons ----------
     match /sources/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if isStaff() && isValidFile();
-      allow delete: if isStaff();
+      allow create, update: if hasRole() && isValidFile();
+      allow delete: if isSignedIn() && role() in ['admin', 'secretaire'];
     }
 
     // ---------- PDF et photos des attestations / devis ----------
     match /reports/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if isStaff() && isValidFile();
-      allow delete: if isStaff();
+      allow create, update: if hasRole() && isValidFile();
+      allow delete: if isSignedIn() && role() in ['admin', 'secretaire'];
     }
 
     // ---------- Documents de l'annuaire (BT, devis, BPU…) ----------
     match /annuaire/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if isStaff() && isValidFile();
-      allow delete: if isStaff();
+      allow create, update: if hasRole() && isValidFile();
+      allow delete: if isSignedIn() && role() in ['admin', 'secretaire'];
     }
 
     // ---------- Tickets de caisse / factures des notes de frais ----------

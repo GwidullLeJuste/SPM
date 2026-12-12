@@ -172,7 +172,7 @@ export default function TabsLayout() {
                 }),
           }}>
           {/* Accueil (retards, du jour, à planifier) : réservé aux admins ; les autres arrivent sur l'Agenda */}
-          <Tabs.Screen name="index" options={{ title: 'Accueil', href: isAdmin ? undefined : null }} />
+          <Tabs.Screen name="index" options={{ title: 'Accueil', href: isAdmin || role === 'secretaire' ? undefined : null }} />
           <Tabs.Screen name="calendrier" options={{ title: 'Agenda' }} />
           <Tabs.Screen
             name="documents"

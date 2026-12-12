@@ -383,6 +383,8 @@ export interface Contact {
   docs: ContactDoc[];
   /** Champ normalisé (minuscules sans accents) pour la recherche : nom, sub, adresse, téléphones, codes, n° de docs */
   searchText: string;
+  /** Qui a créé la fiche (un ouvrier ne modifie que les siennes) ; absent sur les fiches importées */
+  createdBy?: string;
   createdAt: number;
   updatedAt: number;
 }

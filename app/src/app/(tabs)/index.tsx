@@ -73,8 +73,9 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: 'dan
 
 /** Accueil réservé aux admins : ouvriers et secrétaires arrivent sur l'Agenda. */
 export default function AccueilScreen() {
-  const { isAdmin } = useAuth();
-  return isAdmin ? <AccueilAdmin /> : <Redirect href="/calendrier" />;
+  const { isAdmin, role } = useAuth();
+  // Page Accueil : patron et secrétaires ; les ouvriers arrivent sur l'agenda
+  return isAdmin || role === 'secretaire' ? <AccueilAdmin /> : <Redirect href="/calendrier" />;
 }
 
 function AccueilAdmin() {

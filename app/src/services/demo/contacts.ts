@@ -57,7 +57,7 @@ export async function createContact(data: NewContact): Promise<string> {
   const id = newId('auto');
   const now = Date.now();
   await mutate((s) => {
-    s.contacts[id] = { ...data, id, createdAt: now, updatedAt: now };
+    s.contacts[id] = { createdBy: s.sessionUid ?? undefined, ...data, id, createdAt: now, updatedAt: now };
   });
   return id;
 }

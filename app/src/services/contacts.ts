@@ -8,7 +8,7 @@ import { sortContacts } from '@/lib/annuaire';
 import type { ContactPatch, NewContact } from '@/lib/annuaireSync';
 import type { Contact } from '@/types/models';
 
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { type ErrorCallback, stripUndefined } from './workOrders';
 
 export const CONTACTS = 'contacts';
@@ -29,7 +29,7 @@ export function subscribeContacts(cb: (contacts: Contact[]) => void, onError?: E
 /** Nouvelle fiche (ex. résidence ajoutée depuis un bon). */
 export async function createContact(data: NewContact): Promise<string> {
   const now = Date.now();
-  const ref = await addDoc(collection(db, CONTACTS), stripUndefined({ ...data, createdAt: now, updatedAt: now }));
+  const ref = await addDoc(collection(db, CONTACTS), stripUndefined({ createdBy: auth.currentUser?.uid, ...data, createdAt: now, updatedAt: now }));
   return ref.id;
 }
 

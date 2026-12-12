@@ -1,6 +1,14 @@
 rules_version = '2';
 
 // Règles Firestore — SPM Bons de travaux
+//
+// Trois rôles :
+//  - patron (admin) : tout ;
+//  - secrétaire : tout modifier (bons, attestations, devis, annuaire, factures) ;
+//  - ouvrier : modifie seulement ce qu'il a créé ; sur le calendrier il crée,
+//    déplace et retire les rendez-vous de tous les bons (retirer du planning
+//    garde le bon : seule la suppression du bon, réservée au patron et aux
+//    secrétaires, l'efface de la base).
 // Les rôles proviennent du custom claim `role` (admin | ouvrier | secretaire),
 // posé par les Cloud Functions (inviteUser / updateUser). Un compte désactivé
 // est désactivé côté Firebase Auth par les Cloud Functions : pas de vérification
@@ -36,9 +44,14 @@ service cloud.firestore {
       return isSignedIn() && role() == 'secretaire';
     }
 
-    // Admin ou ouvrier : les rôles « terrain » qui créent / modifient bons et rapports
+    // Admin ou ouvrier : les rôles « terrain »
     function isStaff() {
       return isAdmin() || isOuvrier();
+    }
+
+    // Patron ou secrétaire : modifient tout
+    function isEditor() {
+      return isAdmin() || isSecretaire();
     }
 
     // Clés modifiées par la mise à jour en cours
@@ -94,20 +107,25 @@ service cloud.firestore {
 
       allow read: if hasRole();
 
-      // Création : admin ou ouvrier ; l'ouvrier ne peut pas pré-remplir les champs Drive
-      allow create: if isStaff()
+      // Création : tout le monde ; seul le patron pré-remplit les champs Drive
+      allow create: if hasRole()
                     && validNewWorkOrder()
                     && (isAdmin() || !request.resource.data.keys().hasAny(serverFields()));
 
       // Mise à jour :
-      //  - admin : tout
-      //  - ouvrier : tout sauf champs Drive et createdBy
-      //  - secrétaire : uniquement status (ex. 'facture') et notes
+      //  - patron / secrétaire : tout sauf champs Drive (patron : tout)
+      //  - ouvrier : tout sur les bons qu'il a créés (sauf Drive et auteur) ;
+      //    sur les autres, seulement le rendez-vous (planifier, déplacer, retirer),
+      //    l'assignation, le gestionnaire sur place, le statut et la note
       allow update: if isAdmin()
-                    || (isOuvrier() && doesNotChange(['driveFolderId', 'driveFolderUrl', 'driveSourceFileId', 'driveSourceFilePath', 'createdBy']))
-                    || (isSecretaire() && onlyChanges(['status', 'notes', 'updatedAt']));
+                    || (isSecretaire() && doesNotChange(serverFields().concat(['createdBy'])))
+                    || (isOuvrier() && resource.data.createdBy == request.auth.uid
+                        && doesNotChange(serverFields().concat(['createdBy'])))
+                    || (isOuvrier() && onlyChanges(['rdv', 'assignedTo', 'contactSurPlace', 'status', 'notes', 'updatedAt'])
+                        && request.resource.data.status in ['a_planifier', 'planifie', 'en_cours', 'termine']);
 
-      allow delete: if isAdmin();
+      // Suppression du bon (pas du rendez-vous) : patron et secrétaires
+      allow delete: if isEditor();
     }
 
     // ---------- Attestations / devis ----------
@@ -119,23 +137,27 @@ service cloud.firestore {
 
       allow read: if hasRole();
 
-      // Création : admin ou ouvrier, auteur = soi-même, sans champs Drive
-      allow create: if isStaff()
+      // L'ouvrier est l'intervenant de cette attestation
+      function isIntervenant() {
+        let i = resource.data.get('intervenant', null);
+        return i != null && i.get('uid', '') == request.auth.uid;
+      }
+
+      // Création : tout le monde, auteur = soi-même, sans champs Drive
+      allow create: if hasRole()
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
                     && !request.resource.data.keys().hasAny(serverFields());
 
-      // Mise à jour :
-      //  - admin : tout sauf champs Drive
-      //  - ouvrier : seulement ses propres rapports, sans changer l'auteur ni les champs Drive
-      //  - secrétaire : uniquement le statut
-      allow update: if (isAdmin() && doesNotChange(serverFields()))
+      // Mise à jour (chaque modification garde une version, voir versions/) :
+      //  - patron / secrétaire : tout sauf champs Drive et auteur
+      //  - ouvrier : ses attestations / devis, ou celles où il est l'intervenant
+      allow update: if (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
                     || (isOuvrier()
-                        && resource.data.authorId == request.auth.uid
-                        && doesNotChange(['driveFileId', 'driveFileUrl', 'drivePdfMd5', 'authorId']))
-                    || (isSecretaire() && onlyChanges(['status', 'updatedAt']));
+                        && (resource.data.authorId == request.auth.uid || isIntervenant())
+                        && doesNotChange(serverFields().concat(['authorId'])));
 
-      allow delete: if isAdmin();
+      allow delete: if isEditor();
     }
 
     // ---------- BPU des bailleurs (codes et prix) ----------
@@ -175,16 +197,20 @@ service cloud.firestore {
 
       allow read: if hasRole();
 
-      // Création : admin ou ouvrier (téléphones et codes d'accès relevés sur place)
-      allow create: if isStaff() && validNewContact();
+      // Création : tout le monde (fiches créées automatiquement depuis le planning et les bons)
+      allow create: if hasRole() && validNewContact()
+                    && (!('createdBy' in request.resource.data) || request.resource.data.createdBy == request.auth.uid);
 
       // Mise à jour :
-      //  - admin / ouvrier : tout
-      //  - secrétaire : uniquement les coordonnées (tels, mail, sub), le gestionnaire lié et champs dérivés
-      allow update: if isStaff()
-                    || (isSecretaire() && onlyChanges(['tels', 'mail', 'sub', 'gestionnaireContactId', 'updatedAt', 'searchText']));
+      //  - patron / secrétaire : tout
+      //  - ouvrier : les fiches qu'il a créées ; sur les autres, seulement la mise à jour
+      //    automatique (gestionnaire lié, bons et documents rattachés, champs dérivés)
+      allow update: if isEditor()
+                    || (isOuvrier() && resource.data.get('createdBy', '') == request.auth.uid
+                        && doesNotChange(['createdBy']))
+                    || (isOuvrier() && onlyChanges(['sub', 'gestionnaireContactId', 'bons', 'docs', 'searchText', 'updatedAt']));
 
-      allow delete: if isAdmin();
+      allow delete: if isEditor();
     }
 
     // ---------- Notes de frais (tickets de caisse) ----------
