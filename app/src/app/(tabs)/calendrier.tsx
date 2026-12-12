@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
+import { AssigneePicker, Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -114,6 +114,9 @@ function EventItem({
 
 /* ------------------------------------------------------------------ */
 
+/** Valeur du filtre « Non assignés » */
+const NONE = '__non_assigne__';
+
 export default function AgendaScreen() {
   const { user, role } = useAuth();
   const { colors } = useDesign();
@@ -128,9 +131,13 @@ export default function AgendaScreen() {
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   const [rdv, setRdvValue] = useState<RdvValue | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Bon dont on change l'assignation (sans toucher à l'heure) */
+  const [assigning, setAssigning] = useState<WorkOrder | null>(null);
+  const [assignees, setAssignees] = useState<string[]>([]);
 
   const [start, end] = rangeFor(day, view);
-  const who = isOuvrier ? (user?.uid ?? null) : filtre;
+  /** Filtre : un ouvrier, « non assignés » (NONE) ou tous (null) */
+  const who = isOuvrier ? (user?.uid ?? null) : filtre === NONE ? null : filtre;
   const { data: events } = useWorkOrdersForRange(start, end, who);
   const { data: open } = useOpenWorkOrders();
   const { data: userList } = useUsers(!isOuvrier);
@@ -145,11 +152,12 @@ export default function AgendaScreen() {
     const m = new Map<string, WorkOrder[]>();
     for (const wo of events ?? []) {
       if (!wo.rdv) continue;
+      if (filtre === NONE && !isOuvrier && wo.assignedTo.length > 0) continue;
       const k = toIsoDate(wo.rdv.start);
       m.set(k, [...(m.get(k) ?? []), wo]);
     }
     return m;
-  }, [events]);
+  }, [events, filtre, isOuvrier]);
 
   const aPlanifier = useMemo(
     () =>
@@ -159,9 +167,18 @@ export default function AgendaScreen() {
     [open, isOuvrier, user],
   );
 
-  const colorOf = (wo: WorkOrder) => users.get(wo.assignedTo[0])?.color ?? (isOuvrier ? user?.color : undefined) ?? colors.primary;
+  const colorOf = (wo: WorkOrder) =>
+    isOuvrier
+      ? (user?.color ?? colors.primary)
+      : wo.assignedTo.length === 0
+        ? colors.textSecondary
+        : (users.get(wo.assignedTo[0])?.color ?? colors.primary);
   const namesOf = (wo: WorkOrder) =>
-    isOuvrier ? '' : wo.assignedTo.map((u) => users.get(u)?.displayName.split(' ')[0]).filter(Boolean).join(', ');
+    isOuvrier
+      ? ''
+      : wo.assignedTo.length === 0
+        ? 'Non assigné'
+        : wo.assignedTo.map((u) => users.get(u)?.displayName.split(' ')[0]).filter(Boolean).join(', ');
 
   const title = view === 'mois' ? monthTitle(day) : view === 'semaine' ? weekTitle(day) : formatDateLongFr(day);
   const today = todayIso();
@@ -202,6 +219,25 @@ export default function AgendaScreen() {
       setDetails(null);
       setRdv(wo.id, null, wo.assignedTo).catch((e: unknown) => notify('Erreur', e instanceof Error ? e.message : 'Échec.'));
     });
+  }
+
+  function openAssign(wo: WorkOrder) {
+    setDetails(null);
+    setAssigning(wo);
+    setAssignees(wo.assignedTo);
+  }
+
+  async function saveAssign() {
+    if (!assigning) return;
+    setSaving(true);
+    try {
+      await setRdv(assigning.id, assigning.rdv ?? null, assignees);
+      setAssigning(null);
+    } catch (e) {
+      notify('Erreur', e instanceof Error ? e.message : "L'assignation n'a pas pu être enregistrée.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const addBon = () => router.push({ pathname: '/bon/nouveau', params: { date: day } });
@@ -349,6 +385,7 @@ export default function AgendaScreen() {
       {!isOuvrier && ouvriers.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip label="Tous" selected={filtre === null} onPress={() => setFiltre(null)} />
+          <Chip label="Non assignés" selected={filtre === NONE} onPress={() => setFiltre(filtre === NONE ? null : NONE)} />
           {ouvriers.map((u) => (
             <Chip key={u.uid} label={u.displayName.split(' ')[0]} selected={filtre === u.uid} onPress={() => setFiltre(filtre === u.uid ? null : u.uid)} />
           ))}
@@ -413,15 +450,45 @@ export default function AgendaScreen() {
                   subtitle="Pas de locataire"
                 />
               )}
-              {!isOuvrier ? <ListRow icon={Icons.account} title="Ouvriers" subtitle={namesOf(details) || 'Aucun'} /> : null}
+              {!isOuvrier ? (
+                <ListRow
+                  icon={Icons.account}
+                  title="Assigné à"
+                  subtitle={namesOf(details)}
+                  onPress={() => openAssign(details)}
+                  accessibilityHint="Changer l'ouvrier assigné"
+                />
+              ) : null}
             </ListGroup>
             {details.dateEcheance ? (
               <Text style={[styles.info, { color: colors.textSecondary }]}>
                 Échéance : {formatDateLongFr(details.dateEcheance)}
               </Text>
             ) : null}
+            {!isOuvrier ? (
+              <Button
+                title={details.assignedTo.length ? "Changer l'assignation" : 'Assigner à un ouvrier'}
+                icon={Icons.account}
+                variant="secondary"
+                fullWidth
+                onPress={() => openAssign(details)}
+              />
+            ) : null}
             <Button title="Déplacer le rendez-vous" icon={Icons.calendar} variant="secondary" fullWidth onPress={() => openPlanning(details)} />
             <Button title="Retirer du planning" variant="ghost" fullWidth onPress={() => removeRdv(details)} />
+          </View>
+        ) : null}
+      </Sheet>
+
+      {/* ---------- assigner / désassigner ---------- */}
+      <Sheet visible={assigning !== null} onClose={() => setAssigning(null)} title={assigning ? bonLabel(assigning) : ''}>
+        {assigning ? (
+          <View style={styles.sheet}>
+            <Text style={[styles.info, { color: colors.textSecondary }]}>
+              {assigning.objet} · {assigning.adresse.ville}
+            </Text>
+            <AssigneePicker value={assignees} onChange={setAssignees} ouvriers={ouvriers} />
+            <Button title="Enregistrer" icon={Icons.check} fullWidth loading={saving} onPress={saveAssign} />
           </View>
         ) : null}
       </Sheet>

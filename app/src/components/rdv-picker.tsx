@@ -71,29 +71,51 @@ export function RdvPicker({
         accessibilityLabel="Durée"
       />
       {ouvriers.length > 0 ? (
-        <>
-          <Label>Ouvriers</Label>
-          <View style={styles.wrapRow}>
-            {ouvriers.map((u) => {
-              const on = value.assignedTo.includes(u.uid);
-              return (
-                <Chip
-                  key={u.uid}
-                  label={u.displayName}
-                  selected={on}
-                  onPress={() =>
-                    set({ assignedTo: on ? value.assignedTo.filter((x) => x !== u.uid) : [...value.assignedTo, u.uid] })
-                  }
-                />
-              );
-            })}
-          </View>
-          {value.assignedTo.length === 0 ? (
-            <Text style={[styles.hint, { color: colors.warning }]}>Aucun ouvrier choisi</Text>
-          ) : null}
-        </>
+        <AssigneePicker value={value.assignedTo} onChange={(assignedTo) => set({ assignedTo })} ouvriers={ouvriers} />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Assignation d'un rendez-vous : « Personne » ou un ou plusieurs ouvriers.
+ * Un rendez-vous sans ouvrier reste dans l'Agenda (filtre « Non assignés »).
+ */
+export function AssigneePicker({
+  value,
+  onChange,
+  ouvriers,
+  label = 'Assigné à',
+}: {
+  value: string[];
+  onChange: (v: string[]) => void;
+  ouvriers: AppUser[];
+  label?: string;
+}) {
+  const { colors } = useDesign();
+  return (
+    <>
+      <Label>{label}</Label>
+      <View style={styles.wrapRow}>
+        <Chip label="Personne" selected={value.length === 0} onPress={() => onChange([])} />
+        {ouvriers.map((u) => {
+          const on = value.includes(u.uid);
+          return (
+            <Chip
+              key={u.uid}
+              label={u.displayName}
+              selected={on}
+              onPress={() => onChange(on ? value.filter((x) => x !== u.uid) : [...value, u.uid])}
+            />
+          );
+        })}
+      </View>
+      <Text style={[styles.hint, { color: colors.textSecondary }]}>
+        {value.length === 0
+          ? "Non assigné : visible dans l'Agenda, à attribuer plus tard."
+          : 'Plusieurs ouvriers possibles.'}
+      </Text>
+    </>
   );
 }
 
