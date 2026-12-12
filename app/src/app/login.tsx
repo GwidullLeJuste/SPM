@@ -73,7 +73,7 @@ export default function LoginScreen() {
         </View>
       </Appear>
 
-      <Appear index={1}>
+      <>
         <GlassSurface variant="sheet" style={styles.form}>
           <TextField
             label="Adresse e-mail"
@@ -142,7 +142,7 @@ export default function LoginScreen() {
             fullWidth
           />
         </GlassSurface>
-      </Appear>
+      </>
 
       <Text style={[styles.footer, { color: theme.textSecondary }]}>
         Pas de compte ? Demandez une invitation à l&apos;administrateur.
