@@ -104,6 +104,9 @@ export interface WorkOrder {
   /** ID du dossier Google Drive du bon (renseigné par la Cloud Function) */
   driveFolderId?: string;
   driveFolderUrl?: string;
+  /** Champs serveur (Cloud Function Drive) — jamais écrits par l'app */
+  driveSourceFileId?: string;
+  driveSourceFilePath?: string;
   createdBy: string;
   createdAt: number;
   updatedAt: number;
@@ -143,6 +146,8 @@ export interface Report {
   pdfPath?: string; // chemin Storage du PDF généré
   driveFileId?: string;
   driveFileUrl?: string;
+  /** Champ serveur : MD5 du dernier PDF copié dans le Drive */
+  drivePdfMd5?: string;
   status: 'brouillon' | 'finalise' | 'envoye';
   authorId: string;
   createdAt: number;

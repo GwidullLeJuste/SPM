@@ -79,7 +79,7 @@ service cloud.firestore {
     match /workOrders/{workOrderId} {
       // Champs renseignés uniquement par le serveur / l'admin
       function serverFields() {
-        return ['driveFolderId', 'driveFolderUrl'];
+        return ['driveFolderId', 'driveFolderUrl', 'driveSourceFileId', 'driveSourceFilePath'];
       }
 
       // Validation minimale du bon à la création
@@ -104,7 +104,7 @@ service cloud.firestore {
       //  - ouvrier : tout sauf champs Drive et createdBy
       //  - secrétaire : uniquement status (ex. 'facture') et notes
       allow update: if isAdmin()
-                    || (isOuvrier() && doesNotChange(['driveFolderId', 'driveFolderUrl', 'createdBy']))
+                    || (isOuvrier() && doesNotChange(['driveFolderId', 'driveFolderUrl', 'driveSourceFileId', 'driveSourceFilePath', 'createdBy']))
                     || (isSecretaire() && onlyChanges(['status', 'notes', 'updatedAt']));
 
       allow delete: if isAdmin();
@@ -114,7 +114,7 @@ service cloud.firestore {
     match /reports/{reportId} {
       // Champs Drive : écrits uniquement par les Cloud Functions
       function serverFields() {
-        return ['driveFileId', 'driveFileUrl'];
+        return ['driveFileId', 'driveFileUrl', 'drivePdfMd5'];
       }
 
       allow read: if hasRole();
@@ -132,7 +132,7 @@ service cloud.firestore {
       allow update: if (isAdmin() && doesNotChange(serverFields()))
                     || (isOuvrier()
                         && resource.data.authorId == request.auth.uid
-                        && doesNotChange(['driveFileId', 'driveFileUrl', 'authorId']))
+                        && doesNotChange(['driveFileId', 'driveFileUrl', 'drivePdfMd5', 'authorId']))
                     || (isSecretaire() && onlyChanges(['status', 'updatedAt']));
 
       allow delete: if isAdmin();
