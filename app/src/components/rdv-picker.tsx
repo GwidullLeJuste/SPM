@@ -5,6 +5,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Chip } from '@/components/ui/chip';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing, Type } from '@/constants/theme';
@@ -92,32 +93,32 @@ export function AssigneePicker({
   ouvriers: AppUser[];
   label?: string;
 }) {
-  const { colors } = useDesign();
+  const options: SelectOption<string>[] = [
+    { value: NONE, label: 'Personne' },
+    ...ouvriers.map((u) => ({ value: u.uid, label: u.displayName, color: u.color })),
+  ];
+  // Plusieurs ouvriers déjà assignés (anciens bons) : on les affiche tels quels
+  if (value.length > 1) {
+    const names = value.map((id) => ouvriers.find((u) => u.uid === id)?.displayName).filter(Boolean).join(', ');
+    options.unshift({ value: MANY, label: names || 'Plusieurs ouvriers' });
+  }
   return (
-    <>
-      <Label>{label}</Label>
-      <View style={styles.wrapRow}>
-        <Chip label="Personne" selected={value.length === 0} onPress={() => onChange([])} />
-        {ouvriers.map((u) => {
-          const on = value.includes(u.uid);
-          return (
-            <Chip
-              key={u.uid}
-              label={u.displayName}
-              selected={on}
-              onPress={() => onChange(on ? value.filter((x) => x !== u.uid) : [...value, u.uid])}
-            />
-          );
-        })}
-      </View>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
-        {value.length === 0
-          ? "Non assigné : visible dans l'Agenda, à attribuer plus tard."
-          : 'Plusieurs ouvriers possibles.'}
-      </Text>
-    </>
+    <Select
+      label={label}
+      value={value.length === 0 ? NONE : value.length > 1 ? MANY : value[0]}
+      options={options}
+      onChange={(v) => {
+        if (v === MANY) return;
+        onChange(v === NONE ? [] : [v]);
+      }}
+      hint={value.length === 0 ? "Non assigné : visible dans l'Agenda, à attribuer plus tard." : undefined}
+      testID="assigne-a"
+    />
   );
 }
+
+const NONE = '__personne__';
+const MANY = '__plusieurs__';
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },

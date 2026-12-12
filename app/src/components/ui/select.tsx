@@ -1,0 +1,119 @@
+/**
+ * Menu déroulant : un champ qui affiche le choix actuel ; au toucher, la liste s'ouvre
+ * juste en dessous et un choix la referme. Fonctionne aussi dans une feuille (Sheet).
+ */
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { useSurface } from '@/components/ui/glass-surface';
+import { Icon, Icons } from '@/components/ui/icon';
+import { MinTouchSize, Radius, Spacing, Type } from '@/constants/theme';
+import { useDesign } from '@/hooks/use-design';
+
+export interface SelectOption<T extends string> {
+  value: T;
+  label: string;
+  /** Pastille de couleur devant le libellé (couleur de l'ouvrier) */
+  color?: string;
+}
+
+export function Select<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder = 'Choisir…',
+  hint,
+  testID,
+}: {
+  label: string;
+  value: T | null;
+  options: SelectOption<T>[];
+  onChange: (v: T) => void;
+  placeholder?: string;
+  hint?: string;
+  testID?: string;
+}) {
+  const { colors } = useDesign();
+  const surface = useSurface({ variant: 'control' });
+  const list = useSurface({ variant: 'card' });
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value);
+
+  return (
+    <View style={styles.container}>
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <Pressable
+        testID={testID}
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="combobox"
+        accessibilityLabel={label}
+        accessibilityValue={{ text: current?.label ?? placeholder }}
+        accessibilityState={{ expanded: open }}
+        style={[styles.field, surface.style, styles.border, open ? { borderColor: colors.primary } : null]}>
+        {surface.layers}
+        {current?.color ? <View style={[styles.dot, { backgroundColor: current.color }]} /> : null}
+        <Text numberOfLines={1} style={[styles.value, { color: current ? colors.text : colors.textSecondary }]}>
+          {current?.label ?? placeholder}
+        </Text>
+        <View style={open ? styles.flip : null}>
+          <Icon name={Icons.chevronDown} size={22} color={colors.textSecondary} />
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={[styles.list, list.style, styles.border]} accessibilityRole="menu">
+          {list.layers}
+          <ScrollView style={styles.scroll} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            {options.map((o, i) => {
+              const on = o.value === value;
+              return (
+                <Pressable
+                  key={o.value}
+                  onPress={() => {
+                    onChange(o.value);
+                    setOpen(false);
+                  }}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ selected: on }}
+                  style={({ pressed }) => [
+                    styles.item,
+                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+                    (pressed || on) && { backgroundColor: colors.primary + '14' },
+                  ]}>
+                  {o.color ? <View style={[styles.dot, { backgroundColor: o.color }]} /> : <View style={styles.dotSpace} />}
+                  <Text style={[styles.itemText, { color: on ? colors.primary : colors.text, fontWeight: on ? '700' : '500' }]}>
+                    {o.label}
+                  </Text>
+                  {on ? <Icon name={Icons.check} size={20} color={colors.primary} /> : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+      {hint ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: Spacing.one, alignSelf: 'stretch' },
+  label: { fontSize: Type.body, fontWeight: '600' },
+  border: { borderWidth: 1.5 },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: MinTouchSize,
+    paddingHorizontal: Spacing.three,
+  },
+  value: { flex: 1, fontSize: Type.bodyLarge },
+  flip: { transform: [{ rotate: '180deg' }] },
+  list: { borderRadius: Radius.medium, overflow: 'hidden' },
+  scroll: { maxHeight: 300 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: MinTouchSize, paddingHorizontal: Spacing.three },
+  itemText: { flex: 1, fontSize: Type.bodyLarge },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  dotSpace: { width: 12 },
+  hint: { fontSize: Type.small },
+});
