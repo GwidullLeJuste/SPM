@@ -4,96 +4,124 @@
  * Paramètres : ?date=yyyy-mm-dd&time=HH:mm (depuis l'Agenda) ; ?urgence=1 pour une urgence
  * sans bon de travaux (message du gestionnaire joint en photo, formulaire rempli à la main).
  */
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useMemo, useState } from "react";
+import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 
-import { BonAttachment, type AttachedFile } from '@/components/bon-attachment';
-import { Label, RdvPicker, rdvSlot, type RdvValue } from '@/components/rdv-picker';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Icons } from '@/components/ui/icon';
-import { Chip } from '@/components/ui/chip';
-import { Screen } from '@/components/ui/screen';
-import { SectionTitle } from '@/components/ui/section-title';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { TextField } from '@/components/ui/text-field';
-import { Spacing, Type } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
-import { useUsers } from '@/hooks/use-collection';
-import { useDesign } from '@/hooks/use-design';
-import { TIME_OPTIONS, parseDateFr } from '@/lib/calendar';
-import { computeDateEcheance, isIsoDate } from '@/lib/dates';
-import { numeroUrgence } from '@/lib/bonLabels';
-import { formatDateLongFr, formatDateShortFr } from '@/lib/format';
-import { moveUploadToSource } from '@/services/uploads';
-import { useContacts } from '@/hooks/use-collection';
-import { majAnnuaire } from '@/lib/annuaire-update';
-import { showToast } from '@/lib/toast';
-import { createWorkOrder, findByNumeroBon, updateWorkOrder } from '@/services/workOrders';
-import type { ExtractedFields, LieuType } from '@/types/models';
+import { BonAttachment, type AttachedFile } from "@/components/bon-attachment";
+import {
+  Label,
+  RdvPicker,
+  rdvSlot,
+  type RdvValue,
+} from "@/components/rdv-picker";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Icons } from "@/components/ui/icon";
+import { Select } from "@/components/ui/select";
+import { Screen } from "@/components/ui/screen";
+import { SectionTitle } from "@/components/ui/section-title";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { TextField } from "@/components/ui/text-field";
+import { Spacing, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
+import { useUsers } from "@/hooks/use-collection";
+import { useDesign } from "@/hooks/use-design";
+import { TIME_OPTIONS, parseDateFr } from "@/lib/calendar";
+import { computeDateEcheance, isIsoDate } from "@/lib/dates";
+import { numeroUrgence } from "@/lib/bonLabels";
+import { formatDateLongFr, formatDateShortFr } from "@/lib/format";
+import { moveUploadToSource } from "@/services/uploads";
+import { useContacts } from "@/hooks/use-collection";
+import { majAnnuaire } from "@/lib/annuaire-update";
+import { showToast } from "@/lib/toast";
+import {
+  createWorkOrder,
+  findByNumeroBon,
+  updateWorkOrder,
+} from "@/services/workOrders";
+import type { ExtractedFields, LieuType } from "@/types/models";
 
 const BAILLEURS = [
-  { nom: 'Erilia', delai: 15 },
-  { nom: 'CDC Habitat', delai: 10 },
-  { nom: 'Batigère', delai: 15 },
+  { nom: "Erilia", delai: 15 },
+  { nom: "CDC Habitat", delai: 10 },
+  { nom: "Batigère", delai: 15 },
   { nom: "Côte d'Azur Habitat", delai: 8 },
-  { nom: 'Métropole Nice', delai: 15 },
+  { nom: "Métropole Nice", delai: 15 },
 ] as const;
 
 const LIEUX = [
-  { value: 'logement_occupe', label: 'Occupé' },
-  { value: 'logement_vide', label: 'Vide' },
-  { value: 'parties_communes', label: 'Communs' },
+  { value: "logement_occupe", label: "Occupé" },
+  { value: "logement_vide", label: "Vide" },
+  { value: "parties_communes", label: "Communs" },
 ] as const satisfies readonly { value: LieuType; label: string }[];
 
 function notify(title: string, message: string) {
-  if (Platform.OS === 'web') window.alert(`${title}\n\n${message}`);
+  if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
   else Alert.alert(title, message);
 }
 
 export default function SaisieBonScreen() {
-  const params = useLocalSearchParams<{ date?: string; time?: string; urgence?: string }>();
-  const urgence = params.urgence === '1';
+  const params = useLocalSearchParams<{
+    date?: string;
+    time?: string;
+    urgence?: string;
+  }>();
+  const urgence = params.urgence === "1";
   const { user, role } = useAuth();
   const { data: contacts } = useContacts();
   const { colors } = useDesign();
-  const { data: users } = useUsers(role !== 'ouvrier');
+  const { data: users } = useUsers(role !== "ouvrier");
   const ouvriers = useMemo(
-    () => (users ?? []).filter((u) => u.active && u.role !== 'secretaire').sort((a, b) => a.displayName.localeCompare(b.displayName)),
+    () =>
+      (users ?? [])
+        .filter((u) => u.active && u.role !== "secretaire")
+        .sort((a, b) => a.displayName.localeCompare(b.displayName)),
     [users],
   );
 
-  const [bailleur, setBailleur] = useState('');
+  const [bailleur, setBailleur] = useState("");
   const [autreBailleur, setAutreBailleur] = useState(false);
-  const [numero, setNumero] = useState('');
-  const [residence, setResidence] = useState('');
-  const [rue, setRue] = useState('');
-  const [codePostal, setCodePostal] = useState('');
-  const [ville, setVille] = useState('');
-  const [lieu, setLieu] = useState<LieuType>('logement_occupe');
-  const [locNom, setLocNom] = useState('');
-  const [locTel, setLocTel] = useState('');
-  const [objet, setObjet] = useState('');
+  const [numero, setNumero] = useState("");
+  const [residence, setResidence] = useState("");
+  const [rue, setRue] = useState("");
+  const [codePostal, setCodePostal] = useState("");
+  const [ville, setVille] = useState("");
+  const [lieu, setLieu] = useState<LieuType>("logement_occupe");
+  const [locNom, setLocNom] = useState("");
+  const [locTel, setLocTel] = useState("");
+  const [objet, setObjet] = useState("");
   const [emission, setEmission] = useState(formatDateShortFr(new Date()));
-  const [delai, setDelai] = useState(urgence ? '1' : '');
-  const [avecRdv, setAvecRdv] = useState<'non' | 'oui'>(params.date ? 'oui' : 'non');
+  const [delai, setDelai] = useState(urgence ? "1" : "");
+  const [avecRdv, setAvecRdv] = useState<"non" | "oui">(
+    params.date ? "oui" : "non",
+  );
   const [rdv, setRdv] = useState<RdvValue>({
-    dateText: params.date && isIsoDate(params.date) ? formatDateShortFr(params.date) : '',
-    time: params.time && TIME_OPTIONS.includes(params.time) ? params.time : '08:00',
-    duration: '60',
-    assignedTo: role === 'ouvrier' && user ? [user.uid] : [],
+    dateText:
+      params.date && isIsoDate(params.date)
+        ? formatDateShortFr(params.date)
+        : "",
+    time:
+      params.time && TIME_OPTIONS.includes(params.time) ? params.time : "08:00",
+    duration: "60",
+    assignedTo: role === "ouvrier" && user ? [user.uid] : [],
   });
   const [echeanceLue, setEcheanceLue] = useState<string | null>(null);
   const [file, setFile] = useState<AttachedFile | null>(null);
-  const [summary, setSummary] = useState<{ filled: number; warnings: string[] } | null>(null);
+  const [summary, setSummary] = useState<{
+    filled: number;
+    warnings: string[];
+  } | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const emissionIso = parseDateFr(emission);
-  const delaiJours = delai.trim() === '' ? null : Number(delai);
+  const delaiJours = delai.trim() === "" ? null : Number(delai);
   const echeance =
-    echeanceLue ?? (emissionIso && delaiJours != null && delaiJours >= 0 ? computeDateEcheance(emissionIso, delaiJours) : null);
+    echeanceLue ??
+    (emissionIso && delaiJours != null && delaiJours >= 0
+      ? computeDateEcheance(emissionIso, delaiJours)
+      : null);
 
   /** Pré-remplit le formulaire avec les champs lus sur le bon. */
   function applyFields(f: ExtractedFields, attached: AttachedFile) {
@@ -135,13 +163,20 @@ export default function SaisieBonScreen() {
   }
 
   const errors = {
-    bailleur: !bailleur.trim() ? 'Choisissez le bailleur' : null,
-    numero: !urgence && !numero.trim() ? 'Numéro obligatoire' : null,
-    ville: !ville.trim() ? 'Ville obligatoire (sert au tri par secteur)' : null,
+    bailleur: !bailleur.trim() ? "Choisissez le bailleur" : null,
+    numero: !urgence && !numero.trim() ? "Numéro obligatoire" : null,
+    ville: !ville.trim() ? "Ville obligatoire (sert au tri par secteur)" : null,
     objet: !objet.trim() ? "Objet de l'intervention obligatoire" : null,
-    emission: !emissionIso ? 'Date invalide (jj/mm/aaaa)' : null,
-    delai: delai.trim() !== '' && !(Number.isInteger(delaiJours) && (delaiJours ?? -1) >= 0) ? 'Nombre de jours' : null,
-    rdv: avecRdv === 'oui' && !rdvSlot(rdv) ? 'Date de rendez-vous invalide' : null,
+    emission: !emissionIso ? "Date invalide (jj/mm/aaaa)" : null,
+    delai:
+      delai.trim() !== "" &&
+      !(Number.isInteger(delaiJours) && (delaiJours ?? -1) >= 0)
+        ? "Nombre de jours"
+        : null,
+    rdv:
+      avecRdv === "oui" && !rdvSlot(rdv)
+        ? "Date de rendez-vous invalide"
+        : null,
   };
   const show = (k: keyof typeof errors) => (tried ? errors[k] : null);
 
@@ -155,55 +190,77 @@ export default function SaisieBonScreen() {
     setTried(true);
     const first = Object.values(errors).find(Boolean);
     if (first) {
-      notify(urgence ? 'Urgence incomplète' : 'Bon incomplet', first);
+      notify(urgence ? "Urgence incomplète" : "Bon incomplet", first);
       return;
     }
     setSaving(true);
     try {
       const existing = urgence ? null : await findByNumeroBon(numero);
       if (existing) {
-        notify('Bon déjà saisi', `Le bon ${existing.numeroBon} (${existing.bailleur}) existe déjà.`);
+        notify(
+          "Bon déjà saisi",
+          `Le bon ${existing.numeroBon} (${existing.bailleur}) existe déjà.`,
+        );
         return;
       }
-      const slot = avecRdv === 'oui' ? rdvSlot(rdv) : null;
+      const slot = avecRdv === "oui" ? rdvSlot(rdv) : null;
       const id = await createWorkOrder({
         numeroBon: urgence ? numeroUrgence() : numero.trim(),
         ...(urgence ? { urgence: true } : {}),
         bailleur: bailleur.trim(),
         residence: residence.trim(),
-        adresse: { rue: rue.trim(), codePostal: codePostal.trim() || undefined, ville: ville.trim() },
+        adresse: {
+          rue: rue.trim(),
+          codePostal: codePostal.trim() || undefined,
+          ville: ville.trim(),
+        },
         lieuType: lieu,
-        locataire: lieu === 'logement_occupe' && locNom.trim() ? { nom: locNom.trim(), telephone: locTel.trim() || undefined } : null,
+        locataire:
+          lieu === "logement_occupe" && locNom.trim()
+            ? { nom: locNom.trim(), telephone: locTel.trim() || undefined }
+            : null,
         objet: objet.trim(),
         dateEmission: emissionIso!,
         delaiJours,
         dateEcheance: echeance,
-        status: slot ? 'planifie' : 'a_planifier',
+        status: slot ? "planifie" : "a_planifier",
         assignedTo: slot ? rdv.assignedTo : [],
         rdv: slot,
       });
       let sourceFilePath: string | undefined;
       if (file) {
         try {
-          sourceFilePath = await moveUploadToSource(file.uploadPath, id, file.name, file.uri);
+          sourceFilePath = await moveUploadToSource(
+            file.uploadPath,
+            id,
+            file.name,
+            file.uri,
+          );
           await updateWorkOrder(id, { sourceFilePath });
         } catch {
           notify(
-            urgence ? 'Urgence enregistrée' : 'Bon enregistré',
-            `${urgence ? "L'urgence est enregistrée" : 'Le bon est enregistré'}, mais le fichier n'a pas pu être joint.`,
+            urgence ? "Urgence enregistrée" : "Bon enregistré",
+            `${urgence ? "L'urgence est enregistrée" : "Le bon est enregistré"}, mais le fichier n'a pas pu être joint.`,
           );
         }
       }
       // Annuaire mis à jour (résidence, fiche du locataire, n° de bon), sans attendre
       void majAnnuaire(
         {
-          numeroBon: urgence ? '' : numero.trim(),
+          numeroBon: urgence ? "" : numero.trim(),
           urgence,
           bailleur: bailleur.trim(),
           residence: residence.trim(),
-          adresse: { rue: rue.trim(), codePostal: codePostal.trim() || undefined, ville: ville.trim() },
+          adresse: {
+            rue: rue.trim(),
+            codePostal: codePostal.trim() || undefined,
+            ville: ville.trim(),
+          },
           lieuType: lieu,
-          locataire: lieu === 'logement_occupe' && locNom.trim() ? { nom: locNom.trim(), telephone: locTel.trim() || undefined } : null,
+          locataire:
+            lieu === "logement_occupe" && locNom.trim()
+              ? { nom: locNom.trim(), telephone: locTel.trim() || undefined }
+              : null,
           objet: objet.trim(),
           workOrderId: id,
           sourceFilePath,
@@ -212,9 +269,12 @@ export default function SaisieBonScreen() {
         contacts,
       ).then((m) => m && showToast(m));
       if (router.canGoBack()) router.back();
-      else router.replace('/calendrier');
+      else router.replace("/calendrier");
     } catch (e) {
-      notify('Erreur', e instanceof Error ? e.message : "Le bon n'a pas pu être enregistré.");
+      notify(
+        "Erreur",
+        e instanceof Error ? e.message : "Le bon n'a pas pu être enregistré.",
+      );
     } finally {
       setSaving(false);
     }
@@ -222,38 +282,63 @@ export default function SaisieBonScreen() {
 
   return (
     <Screen keyboardAvoiding testID="saisie-bon">
-      {urgence ? <Stack.Screen options={{ title: 'Nouvelle urgence' }} /> : null}
+      {urgence ? (
+        <Stack.Screen options={{ title: "Nouvelle urgence" }} />
+      ) : null}
       <BonAttachment
         file={file}
         onRead={urgence ? (_f, attached) => setFile(attached) : applyFields}
         onRemove={removeFile}
         summary={summary}
-        mode={urgence ? 'piece' : 'bon'}
+        mode={urgence ? "piece" : "bon"}
       />
       <SectionTitle title="Bailleur" />
-      <View style={styles.wrapRow}>
-        {BAILLEURS.map((b) => (
-          <Chip key={b.nom} label={b.nom} selected={!autreBailleur && bailleur === b.nom} onPress={() => pickBailleur(b.nom, b.delai)} />
-        ))}
-        <Chip
-          label="Autre"
-          selected={autreBailleur}
-          onPress={() => {
+      <Select
+        label="Bailleur"
+        value={autreBailleur ? AUTRE : bailleur || null}
+        placeholder="Choisir le bailleur"
+        options={[
+          ...BAILLEURS.map((b) => ({ value: b.nom, label: b.nom })),
+          { value: AUTRE, label: "Autre" },
+        ]}
+        onChange={(v) => {
+          if (v === AUTRE) {
             setAutreBailleur(true);
-            setBailleur('');
-          }}
+            setBailleur("");
+          } else {
+            const b = BAILLEURS.find((x) => x.nom === v);
+            if (b) pickBailleur(b.nom, b.delai);
+          }
+        }}
+        testID="choix-bailleur"
+      />
+      {autreBailleur ? (
+        <TextField
+          label="Nom du bailleur"
+          value={bailleur}
+          onChangeText={setBailleur}
+          required
         />
-      </View>
-      {autreBailleur ? <TextField label="Nom du bailleur" value={bailleur} onChangeText={setBailleur} required /> : null}
-      {show('bailleur') ? <Text style={{ color: colors.danger }}>{errors.bailleur}</Text> : null}
+      ) : null}
+      {show("bailleur") ? (
+        <Text style={{ color: colors.danger }}>{errors.bailleur}</Text>
+      ) : null}
 
-      <SectionTitle title={urgence ? 'Urgence' : 'Bon de travaux'} />
+      <SectionTitle title={urgence ? "Urgence" : "Bon de travaux"} />
       {urgence ? (
         <Text style={[styles.info, { color: colors.textSecondary }]}>
-          Pas de bon de travaux : elle apparaîtra comme « Urgence » dans l&apos;agenda.
+          Pas de bon de travaux : elle apparaîtra comme « Urgence » dans
+          l&apos;agenda.
         </Text>
       ) : (
-        <TextField label="N° du bon" value={numero} onChangeText={setNumero} required error={show('numero')} autoCapitalize="characters" />
+        <TextField
+          label="N° du bon"
+          value={numero}
+          onChangeText={setNumero}
+          required
+          error={show("numero")}
+          autoCapitalize="characters"
+        />
       )}
       <TextField
         label="Objet de l'intervention"
@@ -261,12 +346,12 @@ export default function SaisieBonScreen() {
         onChangeText={setObjet}
         required
         multiline
-        error={show('objet')}
+        error={show("objet")}
         placeholder="Ex. : volet roulant chambre bloqué"
       />
       <View style={styles.row}>
         <TextField
-          label={urgence ? 'Reçue le' : 'Émis le'}
+          label={urgence ? "Reçue le" : "Émis le"}
           value={emission}
           onChangeText={(t) => {
             setEmission(t);
@@ -274,7 +359,7 @@ export default function SaisieBonScreen() {
           }}
           placeholder="jj/mm/aaaa"
           keyboardType="numbers-and-punctuation"
-          error={show('emission')}
+          error={show("emission")}
           containerStyle={styles.flex}
         />
         <TextField
@@ -285,61 +370,121 @@ export default function SaisieBonScreen() {
             setEcheanceLue(null);
           }}
           keyboardType="number-pad"
-          error={show('delai')}
+          error={show("delai")}
           containerStyle={styles.flex}
         />
       </View>
       {echeance ? (
-        <Text style={[styles.info, { color: colors.textSecondary }]}>À réaliser avant le {formatDateLongFr(echeance)}</Text>
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          À réaliser avant le {formatDateLongFr(echeance)}
+        </Text>
       ) : null}
 
       <SectionTitle title="Lieu" />
-      <TextField label="Résidence" value={residence} onChangeText={setResidence} placeholder="Ex. : Les Mimosas" />
-      <TextField label="Adresse" value={rue} onChangeText={setRue} placeholder="N°, rue, bâtiment, appartement" />
+      <TextField
+        label="Résidence"
+        value={residence}
+        onChangeText={setResidence}
+        placeholder="Ex. : Les Mimosas"
+      />
+      <TextField
+        label="Adresse"
+        value={rue}
+        onChangeText={setRue}
+        placeholder="N°, rue, bâtiment, appartement"
+      />
       <View style={styles.row}>
-        <TextField label="Code postal" value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" containerStyle={styles.cp} />
-        <TextField label="Ville" value={ville} onChangeText={setVille} required error={show('ville')} containerStyle={styles.flex} />
+        <TextField
+          label="Code postal"
+          value={codePostal}
+          onChangeText={setCodePostal}
+          keyboardType="number-pad"
+          containerStyle={styles.cp}
+        />
+        <TextField
+          label="Ville"
+          value={ville}
+          onChangeText={setVille}
+          required
+          error={show("ville")}
+          containerStyle={styles.flex}
+        />
       </View>
       <Label>Logement</Label>
-      <SegmentedControl options={LIEUX} value={lieu} onChange={setLieu} accessibilityLabel="Type de lieu" />
-      {lieu === 'logement_occupe' ? (
+      <SegmentedControl
+        options={LIEUX}
+        value={lieu}
+        onChange={setLieu}
+        accessibilityLabel="Type de lieu"
+      />
+      {lieu === "logement_occupe" ? (
         <>
-          <TextField label="Locataire" value={locNom} onChangeText={setLocNom} placeholder="Nom du locataire" />
-          <TextField label="Téléphone du locataire" value={locTel} onChangeText={setLocTel} keyboardType="phone-pad" />
+          <TextField
+            label="Locataire"
+            value={locNom}
+            onChangeText={setLocNom}
+            placeholder="Nom du locataire"
+          />
+          <TextField
+            label="Téléphone du locataire"
+            value={locTel}
+            onChangeText={setLocTel}
+            keyboardType="phone-pad"
+          />
         </>
       ) : (
-        <Text style={[styles.info, { color: colors.textSecondary }]}>Pas de locataire à prévenir.</Text>
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          Pas de locataire à prévenir.
+        </Text>
       )}
 
       <SectionTitle title="Rendez-vous" />
       <SegmentedControl
         options={[
-          { value: 'non', label: 'Plus tard' },
-          { value: 'oui', label: 'Fixer maintenant' },
+          { value: "non", label: "Plus tard" },
+          { value: "oui", label: "Fixer maintenant" },
         ]}
         value={avecRdv}
         onChange={setAvecRdv}
         accessibilityLabel="Rendez-vous"
       />
-      {avecRdv === 'oui' ? (
+      {avecRdv === "oui" ? (
         <Card>
-          <RdvPicker value={rdv} onChange={setRdv} ouvriers={role === 'ouvrier' ? [] : ouvriers} />
-          {show('rdv') ? <Text style={{ color: colors.danger }}>{errors.rdv}</Text> : null}
+          <RdvPicker
+            value={rdv}
+            onChange={setRdv}
+            ouvriers={role === "ouvrier" ? [] : ouvriers}
+          />
+          {show("rdv") ? (
+            <Text style={{ color: colors.danger }}>{errors.rdv}</Text>
+          ) : null}
         </Card>
       ) : (
-        <Text style={[styles.info, { color: colors.textSecondary }]}>{urgence ? "L'urgence" : 'Le bon'} ira dans « À planifier ».</Text>
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          {urgence ? "L'urgence" : "Le bon"} ira dans « À planifier ».
+        </Text>
       )}
 
-      <Button title={urgence ? "Enregistrer l'urgence" : 'Enregistrer le bon'} icon={Icons.check} onPress={save} loading={saving} fullWidth style={styles.save} testID="enregistrer-bon" />
+      <Button
+        title={urgence ? "Enregistrer l'urgence" : "Enregistrer le bon"}
+        icon={Icons.check}
+        onPress={save}
+        loading={saving}
+        fullWidth
+        style={styles.save}
+        testID="enregistrer-bon"
+      />
     </Screen>
   );
 }
 
+const AUTRE = "__autre__";
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   cp: { width: 130 },
-  row: { flexDirection: 'row', gap: Spacing.two },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  row: { flexDirection: "row", gap: Spacing.two },
+  wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   info: { fontSize: Type.small, paddingHorizontal: Spacing.one },
   save: { marginTop: Spacing.three },
 });

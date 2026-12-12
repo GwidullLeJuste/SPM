@@ -4,45 +4,57 @@
  * Fiche : appeler, itinéraire, mail, codes d'accès, documents rangés, et en direct les bons,
  * attestations et devis du locataire ou de la résidence. Tenu à jour par les saisies (voir annuaire-auto).
  */
-import { useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from "react";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Chip } from '@/components/ui/chip';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Icons } from '@/components/ui/icon';
-import { IconButton } from '@/components/ui/icon-button';
-import { ListGroup, ListRow } from '@/components/ui/list-row';
-import { LoadingView } from '@/components/ui/loading-view';
-import { Screen } from '@/components/ui/screen';
-import { SearchField } from '@/components/ui/search-field';
-import { Sheet } from '@/components/ui/sheet';
-import { Radius, Spacing, Type } from '@/constants/theme';
-import { useAllWorkOrders, useContacts, useReports } from '@/hooks/use-collection';
-import { PdfBon, PdfDocument } from '@/components/bouton-pdf';
-import { useAuth } from '@/hooks/use-auth';
-import { FicheEdition } from '@/components/fiche-edition';
-import { interventionsDeFiche } from '@/lib/annuaire-auto';
-import { router } from 'expo-router';
-import { useDesign } from '@/hooks/use-design';
-import { CATEGORIES, filterContacts } from '@/lib/annuaire';
-import { formatDateShortFr, formatPhoneFr, statusLabel } from '@/lib/format';
-import { bonRef } from '@/lib/bonLabels';
-import { contactMail, contactPhone, copyAdresse, copyMail, copyPhone, openItinerary } from '@/lib/contact-actions';
-import { openStoredFile } from '@/lib/open-file';
-import type { Contact, ContactCategory } from '@/types/models';
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icons } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { LoadingView } from "@/components/ui/loading-view";
+import { Screen } from "@/components/ui/screen";
+import { SearchField } from "@/components/ui/search-field";
+import { Sheet } from "@/components/ui/sheet";
+import { Radius, Spacing, Type } from "@/constants/theme";
+import {
+  useAllWorkOrders,
+  useContacts,
+  useReports,
+} from "@/hooks/use-collection";
+import { PdfBon, PdfDocument } from "@/components/bouton-pdf";
+import { LigneBon } from "@/components/ligne-bon";
+import { useAuth } from "@/hooks/use-auth";
+import { FicheEdition } from "@/components/fiche-edition";
+import { interventionsDeFiche } from "@/lib/annuaire-auto";
+import { router } from "expo-router";
+import { useDesign } from "@/hooks/use-design";
+import { CATEGORIES, filterContacts } from "@/lib/annuaire";
+import { formatDateShortFr, formatPhoneFr, statusLabel } from "@/lib/format";
+import {
+  contactMail,
+  contactPhone,
+  copyAdresse,
+  copyMail,
+  copyPhone,
+  openItinerary,
+} from "@/lib/contact-actions";
+import { openStoredFile } from "@/lib/open-file";
+import type { Contact, ContactCategory } from "@/types/models";
 
-const BAILLEURS = ['Erilia', 'CDC Habitat', 'Batigère'];
+const BAILLEURS = ["Erilia", "CDC Habitat", "Batigère"];
 /** Nombre de fiches affichées avant « Afficher plus » */
 const PAGE = 60;
 
-const notifyWeb = (m: string) => (Platform.OS === 'web' ? window.alert(m) : undefined);
+const notifyWeb = (m: string) =>
+  Platform.OS === "web" ? window.alert(m) : undefined;
 
 export default function AnnuaireScreen() {
   const { colors } = useDesign();
   const { data, loading } = useContacts();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState("");
   const [cat, setCat] = useState<ContactCategory | null>(null);
   const [bailleur, setBailleur] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -50,18 +62,34 @@ export default function AnnuaireScreen() {
   const [edition, setEdition] = useState(false);
   const { user, role } = useAuth();
   /** Patron, secrétaires : toutes les fiches ; technicien : locataires et ses propres fiches */
-  const peutModifier = (c: Contact) => role === 'admin' || role === 'secretaire' || c.cat === 'Locataires' || (!!user && c.createdBy === user.uid);
+  const peutModifier = (c: Contact) =>
+    role === "admin" ||
+    role === "secretaire" ||
+    c.cat === "Locataires" ||
+    (!!user && c.createdBy === user.uid);
   const { data: bons } = useAllWorkOrders();
   const { data: docs } = useReports();
 
   const all = useMemo(() => data ?? [], [data]);
   // Fiche ouverte relue en direct : elle suit les mises à jour (saisies, collègues)
-  const open = useMemo(() => (openId ? (all.find((c) => c.id === openId) ?? null) : null), [all, openId]);
-  const liees = useMemo(() => (open ? interventionsDeFiche(open, bons ?? [], docs ?? []) : null), [open, bons, docs]);
+  const open = useMemo(
+    () => (openId ? (all.find((c) => c.id === openId) ?? null) : null),
+    [all, openId],
+  );
+  const liees = useMemo(
+    () => (open ? interventionsDeFiche(open, bons ?? [], docs ?? []) : null),
+    [open, bons, docs],
+  );
   const setOpen = (c: Contact | null) => setOpenId(c?.id ?? null);
   // Compteurs par catégorie, selon la recherche et le bailleur en cours
-  const base = useMemo(() => filterContacts(all, { q, bailleur }), [all, q, bailleur]);
-  const results = useMemo(() => (cat ? base.filter((c) => c.cat === cat) : base), [base, cat]);
+  const base = useMemo(
+    () => filterContacts(all, { q, bailleur }),
+    [all, q, bailleur],
+  );
+  const results = useMemo(
+    () => (cat ? base.filter((c) => c.cat === cat) : base),
+    [base, cat],
+  );
   const counts = useMemo(() => {
     const m = new Map<ContactCategory, number>();
     for (const c of base) m.set(c.cat, (m.get(c.cat) ?? 0) + 1);
@@ -83,28 +111,49 @@ export default function AnnuaireScreen() {
       <SearchField
         value={q}
         onChangeText={(t) => reset(() => setQ(t))}
-        onClear={() => reset(() => setQ(''))}
+        onClear={() => reset(() => setQ(""))}
         placeholder="Nom, téléphone, code, résidence, rue, n° de bon…"
       />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label="Tous bailleurs" selected={bailleur === null} onPress={() => reset(() => setBailleur(null))} />
-        {BAILLEURS.map((b) => (
-          <Chip key={b} label={b} selected={bailleur === b} onPress={() => reset(() => setBailleur(bailleur === b ? null : b))} />
-        ))}
-      </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label="Tout" count={base.length} selected={cat === null} onPress={() => reset(() => setCat(null))} />
-        {CATEGORIES.filter((c) => counts.get(c)).map((c) => (
-          <Chip key={c} label={c} count={counts.get(c)} selected={cat === c} onPress={() => reset(() => setCat(cat === c ? null : c))} />
-        ))}
-      </ScrollView>
+      <View style={styles.menus}>
+        <Select
+          label="Bailleur"
+          value={bailleur ?? TOUS}
+          options={[
+            { value: TOUS, label: "Tous" },
+            ...BAILLEURS.map((b) => ({ value: b, label: b })),
+          ]}
+          onChange={(v) => reset(() => setBailleur(v === TOUS ? null : v))}
+          style={styles.menu}
+          testID="filtre-bailleur"
+        />
+        <Select
+          label="Catégorie"
+          value={cat ?? TOUS}
+          options={[
+            { value: TOUS, label: `Tout (${base.length})` },
+            ...CATEGORIES.filter((c) => counts.get(c)).map((c) => ({
+              value: c as string,
+              label: `${c} (${counts.get(c)})`,
+            })),
+          ]}
+          onChange={(v) =>
+            reset(() => setCat(v === TOUS ? null : (v as typeof cat)))
+          }
+          style={styles.menu}
+          testID="filtre-categorie"
+        />
+      </View>
 
       {results.length === 0 ? (
         <EmptyState
           icon={Icons.search}
-          title={all.length ? 'Aucune fiche trouvée' : 'Annuaire vide'}
-          message={all.length ? 'Essayez un autre mot : nom, numéro, code, résidence…' : "Aucune fiche pour l'instant."}
+          title={all.length ? "Aucune fiche trouvée" : "Annuaire vide"}
+          message={
+            all.length
+              ? "Essayez un autre mot : nom, numéro, code, résidence…"
+              : "Aucune fiche pour l'instant."
+          }
         />
       ) : (
         <ListGroup>
@@ -112,7 +161,7 @@ export default function AnnuaireScreen() {
             <ListRow
               key={c.id}
               title={c.nom}
-              subtitle={[c.sub, c.ville].filter(Boolean).join(' · ') || c.cat}
+              subtitle={[c.sub, c.ville].filter(Boolean).join(" · ") || c.cat}
               onPress={() => setOpen(c)}
               chevron={false}
               right={
@@ -133,29 +182,76 @@ export default function AnnuaireScreen() {
         </ListGroup>
       )}
       {results.length > limit ? (
-        <Button title={`Afficher plus (${results.length - limit} restantes)`} variant="secondary" onPress={() => setLimit(limit + PAGE * 2)} />
+        <Button
+          title={`Afficher plus (${results.length - limit} restantes)`}
+          variant="secondary"
+          onPress={() => setLimit(limit + PAGE * 2)}
+        />
       ) : null}
 
-      <FicheEdition visible={edition && open !== null} onClose={() => setEdition(false)} fiche={open} bons={bons ?? []} docs={docs ?? []} />
+      <FicheEdition
+        visible={edition && open !== null}
+        onClose={() => setEdition(false)}
+        fiche={open}
+        bons={bons ?? []}
+        docs={docs ?? []}
+      />
 
-      <Sheet visible={open !== null && !edition} onClose={() => setOpen(null)} title={open?.nom ?? ''}>
+      <Sheet
+        visible={open !== null && !edition}
+        onClose={() => setOpen(null)}
+        title={open?.nom ?? ""}
+      >
         {open ? (
-          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet}>
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={styles.sheet}
+          >
             <View style={styles.badges}>
               <Badge label={open.cat} tone="primary" />
               {open.bailleur ? <Badge label={open.bailleur} /> : null}
             </View>
-            {open.sub ? <Text style={[styles.sub, { color: colors.textSecondary }]}>{open.sub}</Text> : null}
+            {open.sub ? (
+              <Text style={[styles.sub, { color: colors.textSecondary }]}>
+                {open.sub}
+              </Text>
+            ) : null}
             {peutModifier(open) ? (
-              <Button title="Modifier la fiche" icon={Icons.edit} variant="secondary" size="medium" onPress={() => setEdition(true)} testID="modifier-fiche" />
+              <Button
+                title="Modifier la fiche"
+                icon={Icons.edit}
+                variant="secondary"
+                size="medium"
+                onPress={() => setEdition(true)}
+                testID="modifier-fiche"
+              />
             ) : null}
 
             {open.codes.length ? (
               <View style={styles.codes}>
                 {open.codes.map((k, i) => (
-                  <View key={i} style={[styles.code, { backgroundColor: colors.warning + '1F', borderColor: colors.warning + '55' }]}>
-                    <Text style={[styles.codeLabel, { color: colors.textSecondary }]}>{k.label}</Text>
-                    <Text selectable style={[styles.codeValue, { color: colors.text }]}>
+                  <View
+                    key={i}
+                    style={[
+                      styles.code,
+                      {
+                        backgroundColor: colors.warning + "1F",
+                        borderColor: colors.warning + "55",
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.codeLabel,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {k.label}
+                    </Text>
+                    <Text
+                      selectable
+                      style={[styles.codeValue, { color: colors.text }]}
+                    >
                       {k.code}
                     </Text>
                   </View>
@@ -165,28 +261,59 @@ export default function AnnuaireScreen() {
 
             <ListGroup>
               {open.adresse ? (
-                <ListRow icon={Icons.location} title={open.adresse} subtitle="Itinéraire" onPress={() => go(open.adresse)} onLongPress={() => copyAdresse(open.adresse)} />
+                <ListRow
+                  icon={Icons.location}
+                  title={open.adresse}
+                  subtitle="Itinéraire"
+                  onPress={() => go(open.adresse)}
+                  onLongPress={() => copyAdresse(open.adresse)}
+                />
               ) : null}
               {open.tels.map((t, i) => (
-                <ListRow key={i} icon={Icons.phone} iconTone="success" title={formatPhoneFr(t.numero) || t.numero} subtitle={t.label} onPress={() => call(t.numero, open.nom)} onLongPress={() => copyPhone(t.numero)} />
+                <ListRow
+                  key={i}
+                  icon={Icons.phone}
+                  iconTone="success"
+                  title={formatPhoneFr(t.numero) || t.numero}
+                  subtitle={t.label}
+                  onPress={() => call(t.numero, open.nom)}
+                  onLongPress={() => copyPhone(t.numero)}
+                />
               ))}
               {open.mail ? (
-                <ListRow icon={Icons.mail} title={open.mail} subtitle="E-mail · appui long pour copier" onPress={() => contactMail(open.mail, open.nom)} onLongPress={() => copyMail(open.mail)} />
+                <ListRow
+                  icon={Icons.mail}
+                  title={open.mail}
+                  subtitle="E-mail · appui long pour copier"
+                  onPress={() => contactMail(open.mail, open.nom)}
+                  onLongPress={() => copyMail(open.mail)}
+                />
               ) : null}
             </ListGroup>
 
             {open.docs.length ? (
               <>
-                <Text style={[styles.section, { color: colors.textSecondary }]}>Documents</Text>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>
+                  Documents
+                </Text>
                 <ListGroup>
                   {open.docs.map((d, i) => (
                     <ListRow
                       key={i}
                       icon={Icons.pdf}
                       iconTone="danger"
-                      title={`${d.type === 'Devis' ? 'Devis · ' : ''}${d.numero}`}
-                      subtitle={[d.date ? formatDateShortFr(d.date) : '', d.objet].filter(Boolean).join(' · ')}
-                      onPress={() => openStoredFile(d.storagePath).catch(() => notifyWeb("Le document n'a pas pu être ouvert."))}
+                      title={`${d.type === "Devis" ? "Devis · " : ""}${d.numero}`}
+                      subtitle={[
+                        d.date ? formatDateShortFr(d.date) : "",
+                        d.objet,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      onPress={() =>
+                        openStoredFile(d.storagePath).catch(() =>
+                          notifyWeb("Le document n'a pas pu être ouvert."),
+                        )
+                      }
                     />
                   ))}
                 </ListGroup>
@@ -195,19 +322,27 @@ export default function AnnuaireScreen() {
 
             {liees?.bons.length ? (
               <>
-                <Text style={[styles.section, { color: colors.textSecondary }]}>Bons de travaux ({liees.bons.length})</Text>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>
+                  Bons de travaux ({liees.bons.length})
+                </Text>
                 <ListGroup>
                   {liees.bons.slice(0, 20).map((w) => (
-                    <ListRow
+                    <LigneBon
                       key={w.id}
-                      icon={Icons.documents}
-                      title={`${bonRef(w)} · ${statusLabel(w.status)}`}
-                      subtitle={[w.dateEmission ? formatDateShortFr(w.dateEmission) : '', w.objet].filter(Boolean).join(' · ')}
+                      wo={w}
+                      infos={[
+                        w.dateEmission ? formatDateShortFr(w.dateEmission) : "",
+                        statusLabel(w.status),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                       right={<PdfBon wo={w} />}
-                      chevron
                       onPress={() => {
                         setOpen(null);
-                        router.push({ pathname: '/bon/[id]', params: { id: w.id } });
+                        router.push({
+                          pathname: "/bon/[id]",
+                          params: { id: w.id },
+                        });
                       }}
                       testID={`fiche-bon-${w.id}`}
                     />
@@ -218,15 +353,23 @@ export default function AnnuaireScreen() {
 
             {liees?.docs.length ? (
               <>
-                <Text style={[styles.section, { color: colors.textSecondary }]}>Attestations et devis ({liees.docs.length})</Text>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>
+                  Attestations et devis ({liees.docs.length})
+                </Text>
                 <ListGroup>
                   {liees.docs.slice(0, 20).map((r) => (
                     <ListRow
                       key={r.id}
                       icon={Icons.pdf}
-                      iconTone={r.type === 'devis' ? 'primary' : 'success'}
-                      title={`${r.type === 'devis' ? 'Devis' : 'Attestation'}${r.status === 'brouillon' ? ' (brouillon)' : ''}`}
-                      subtitle={[formatDateShortFr(r.dateIntervention), r.numeroBon, r.objet].filter(Boolean).join(' · ')}
+                      iconTone={r.type === "devis" ? "primary" : "success"}
+                      title={`${r.type === "devis" ? "Devis" : "Attestation"}${r.status === "brouillon" ? " (brouillon)" : ""}`}
+                      subtitle={[
+                        formatDateShortFr(r.dateIntervention),
+                        r.numeroBon,
+                        r.objet,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                       right={<PdfDocument report={r} />}
                       chevron
                       onPress={() => {
@@ -242,10 +385,17 @@ export default function AnnuaireScreen() {
 
             {open.bons?.length ? (
               <>
-                <Text style={[styles.section, { color: colors.textSecondary }]}>Bons (sans PDF)</Text>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>
+                  Bons (sans PDF)
+                </Text>
                 <ListGroup>
                   {open.bons.map((b, i) => (
-                    <ListRow key={i} icon={Icons.documents} title={b.numero} subtitle={b.objet} />
+                    <ListRow
+                      key={i}
+                      icon={Icons.documents}
+                      title={b.numero}
+                      subtitle={b.objet}
+                    />
                   ))}
                 </ListGroup>
               </>
@@ -257,15 +407,41 @@ export default function AnnuaireScreen() {
   );
 }
 
+/** Valeur « tous » des menus de filtre */
+const TOUS = "__tous__";
+
 const styles = StyleSheet.create({
+  menus: {
+    flexDirection: "row",
+    gap: Spacing.two,
+    alignItems: "flex-start",
+    zIndex: 2,
+  },
+  menu: { flex: 1 },
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   sheetScroll: { maxHeight: 620 },
   sheet: { gap: Spacing.three, paddingBottom: Spacing.three },
-  badges: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
+  badges: { flexDirection: "row", gap: Spacing.two, flexWrap: "wrap" },
   sub: { fontSize: Type.body, lineHeight: 22 },
-  codes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  code: { borderWidth: 1, borderRadius: Radius.medium, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, minWidth: 110 },
-  codeLabel: { fontSize: Type.small, fontWeight: '600' },
-  codeValue: { fontSize: Type.section, fontWeight: '800', letterSpacing: 1, fontVariant: ['tabular-nums'] },
-  section: { fontSize: Type.caption, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase' },
+  codes: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  code: {
+    borderWidth: 1,
+    borderRadius: Radius.medium,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    minWidth: 110,
+  },
+  codeLabel: { fontSize: Type.small, fontWeight: "600" },
+  codeValue: {
+    fontSize: Type.section,
+    fontWeight: "800",
+    letterSpacing: 1,
+    fontVariant: ["tabular-nums"],
+  },
+  section: {
+    fontSize: Type.caption,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
 });

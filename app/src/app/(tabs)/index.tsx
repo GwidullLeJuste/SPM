@@ -6,12 +6,11 @@
  */
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Chip } from "@/components/ui/chip";
+import { Select } from "@/components/ui/select";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { LoadingView } from "@/components/ui/loading-view";
@@ -22,13 +21,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { useOpenWorkOrders, useUsers } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
-import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
+import { locataireLabel, objetCourt } from "@/lib/bonLabels";
 import { daysLate, daysUntilDue, isOverdue, toIsoDate } from "@/lib/dates";
 import { formatDateLongFr, formatTime } from "@/lib/format";
 import { dueSoon, groupOverdueByCity } from "@/lib/overdue";
 import type { AppUser, WorkOrder } from "@/types/models";
 import { AvatarTech } from "@/components/avatar-tech";
 import { BoutonPdf } from "@/components/bouton-pdf";
+import { LigneBon } from "@/components/ligne-bon";
 import { SectionRepliable } from "@/components/ui/section-repliable";
 import { useExpenses, useReports } from "@/hooks/use-collection";
 import {
@@ -65,22 +65,6 @@ const LISTE_TITRE: Record<ListeId, string> = {
 
 function openBon(id: string) {
   router.push({ pathname: "/bon/[id]", params: { id } });
-}
-
-/** « Résidence · Ville » */
-function lieu(wo: WorkOrder): string {
-  return [wo.residence, wo.adresse?.ville].filter(Boolean).join(" · ");
-}
-
-/** « Locataire · BT 2026 130400 » */
-function bonTitle(wo: WorkOrder): string {
-  // Parties communes : le nom de la résidence est plus parlant
-  return `${wo.locataire?.nom ? locataireLabel(wo) : wo.residence || locataireLabel(wo)} · ${bonRef(wo)}`;
-}
-
-/** « Objet court » puis « Résidence · Ville » */
-function bonSub(wo: WorkOrder, extra = ""): string {
-  return `${objetCourt(wo.objet)}\n${lieu(wo)}${extra}`;
 }
 
 function names(wo: WorkOrder, users: Map<string, AppUser>): string {
@@ -264,20 +248,14 @@ function AccueilAdmin() {
     n: number,
     opts: { badge?: Marque | null; avant?: string } = {},
   ) => (
-    <ListRow
+    <LigneBon
       key={wo.id}
+      wo={wo}
       left={pastille(wo)}
-      title={`${opts.avant ?? ""}${bonTitle(wo)}`}
-      subtitle={`${!desktop && opts.badge ? `${opts.badge.label} · ` : ""}${bonSub(wo, technicien ? "" : names(wo, users) ? `\n${names(wo, users)}` : "")}`}
-      right={
-        <View style={styles.droite}>
-          {desktop && opts.badge ? (
-            <Badge label={opts.badge.label} tone={opts.badge.tone} />
-          ) : null}
-          {pdfBon(wo)}
-        </View>
-      }
-      separator={i < n - 1}
+      right={pdfBon(wo)}
+      marque={opts.badge}
+      avant={opts.avant}
+      infos={technicien ? undefined : names(wo, users) || "Non assigné"}
       onPress={() => {
         setListe(null);
         openBon(wo.id);
@@ -287,7 +265,7 @@ function AccueilAdmin() {
   );
 
   const badgeBon = (wo: WorkOrder): Marque | null => {
-    if (wo.urgence) return { label: "Urgence", tone: "danger" };
+    // « Urgence » est déjà écrit en rouge sur la ligne
     const late = daysLate(wo, todayIso);
     if (late > 0) return { label: `${late} j de retard`, tone: "danger" };
     const d = daysUntilDue(wo, todayIso);
@@ -491,29 +469,22 @@ function AccueilAdmin() {
         ) : (
           <>
             {overdueGroups.length > 1 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}
-              >
-                <Chip
-                  label="Toutes"
-                  selected={ville === null}
-                  onPress={() => setVille(null)}
-                  count={overdueCount}
-                  tone="danger"
-                />
-                {overdueGroups.map((g) => (
-                  <Chip
-                    key={g.key}
-                    label={g.ville}
-                    count={g.count}
-                    tone="danger"
-                    selected={ville === g.key}
-                    onPress={() => setVille(ville === g.key ? null : g.key)}
-                  />
-                ))}
-              </ScrollView>
+              <Select
+                label="Ville"
+                value={ville ?? "__toutes__"}
+                options={[
+                  {
+                    value: "__toutes__",
+                    label: `Toutes les villes (${overdueCount})`,
+                  },
+                  ...overdueGroups.map((g) => ({
+                    value: g.key,
+                    label: `${g.ville} (${g.count})`,
+                  })),
+                ]}
+                onChange={(v) => setVille(v === "__toutes__" ? null : v)}
+                testID="filtre-ville"
+              />
             ) : null}
             {shownGroups.map((g) => (
               <View key={g.key} style={styles.group}>

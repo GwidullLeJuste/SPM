@@ -2,23 +2,26 @@
  * Choix d'un rendez-vous : date (jj/mm/aaaa), heure, durée, ouvriers.
  * Utilisé par la saisie d'un bon et par « Planifier » dans l'Agenda.
  */
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from "react-native";
 
-import { Chip } from '@/components/ui/chip';
-import { MultiSelect, type SelectOption } from '@/components/ui/select';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { TextField } from '@/components/ui/text-field';
-import { Spacing, Type } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
-import { DURATION_OPTIONS, TIME_OPTIONS, makeSlot, parseDateFr } from '@/lib/calendar';
-import { formatDateLongFr } from '@/lib/format';
-import type { AppUser, CalendarSlot } from '@/types/models';
+import { MultiSelect, Select, type SelectOption } from "@/components/ui/select";
+import { TextField } from "@/components/ui/text-field";
+import { Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
+import {
+  DURATION_OPTIONS,
+  TIME_OPTIONS,
+  makeSlot,
+  parseDateFr,
+} from "@/lib/calendar";
+import { formatDateLongFr } from "@/lib/format";
+import type { AppUser, CalendarSlot } from "@/types/models";
 
 export interface RdvValue {
   /** Saisie libre jj/mm/aaaa */
   dateText: string;
   time: string;
-  duration: (typeof DURATION_OPTIONS)[number]['value'];
+  duration: (typeof DURATION_OPTIONS)[number]["value"];
   assignedTo: string[];
 }
 
@@ -30,7 +33,11 @@ export function rdvSlot(v: RdvValue): CalendarSlot | null {
 
 export function Label({ children }: { children: string }) {
   const { colors } = useDesign();
-  return <Text style={[styles.label, { color: colors.textSecondary }]}>{children}</Text>;
+  return (
+    <Text style={[styles.label, { color: colors.textSecondary }]}>
+      {children}
+    </Text>
+  );
 }
 
 export function RdvPicker({
@@ -43,7 +50,6 @@ export function RdvPicker({
   /** Ouvriers proposés (vide pour un ouvrier qui se planifie lui-même) */
   ouvriers: AppUser[];
 }) {
-  const { colors } = useDesign();
   const iso = parseDateFr(value.dateText);
   const set = (patch: Partial<RdvValue>) => onChange({ ...value, ...patch });
 
@@ -55,24 +61,34 @@ export function RdvPicker({
         onChangeText={(dateText) => set({ dateText })}
         placeholder="jj/mm/aaaa"
         keyboardType="numbers-and-punctuation"
-        error={value.dateText && !iso ? 'Date invalide (jj/mm/aaaa)' : null}
+        error={value.dateText && !iso ? "Date invalide (jj/mm/aaaa)" : null}
         hint={iso ? formatDateLongFr(iso) : undefined}
       />
-      <Label>Heure</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {TIME_OPTIONS.map((t) => (
-          <Chip key={t} label={t} selected={value.time === t} onPress={() => set({ time: t })} />
-        ))}
-      </ScrollView>
-      <Label>Durée</Label>
-      <SegmentedControl
-        options={DURATION_OPTIONS}
+      <Select
+        label="Heure"
+        value={value.time}
+        options={TIME_OPTIONS.map((t) => ({ value: t, label: t }))}
+        onChange={(time) => set({ time })}
+        testID="choix-heure"
+      />
+      <Select
+        label="Durée"
         value={value.duration}
-        onChange={(duration) => set({ duration })}
-        accessibilityLabel="Durée"
+        options={DURATION_OPTIONS.map((d) => ({
+          value: d.value,
+          label: d.label,
+        }))}
+        onChange={(duration) =>
+          set({ duration: duration as typeof value.duration })
+        }
+        testID="choix-duree"
       />
       {ouvriers.length > 0 ? (
-        <AssigneePicker value={value.assignedTo} onChange={(assignedTo) => set({ assignedTo })} ouvriers={ouvriers} />
+        <AssigneePicker
+          value={value.assignedTo}
+          onChange={(assignedTo) => set({ assignedTo })}
+          ouvriers={ouvriers}
+        />
       ) : null}
     </View>
   );
@@ -86,7 +102,7 @@ export function AssigneePicker({
   value,
   onChange,
   ouvriers,
-  label = 'Assigné à',
+  label = "Assigné à",
 }: {
   value: string[];
   onChange: (v: string[]) => void;
@@ -94,8 +110,12 @@ export function AssigneePicker({
   label?: string;
 }) {
   const options: SelectOption<string>[] = [
-    { value: NONE, label: 'Personne' },
-    ...ouvriers.map((u) => ({ value: u.uid, label: u.displayName, color: u.color })),
+    { value: NONE, label: "Personne" },
+    ...ouvriers.map((u) => ({
+      value: u.uid,
+      label: u.displayName,
+      color: u.color,
+    })),
   ];
   return (
     <MultiSelect
@@ -109,19 +129,25 @@ export function AssigneePicker({
           ? "Non assigné : visible dans l'Agenda, à attribuer plus tard."
           : value.length > 1
             ? `${value.length} personnes sur ce rendez-vous : il apparaît dans le planning de chacune.`
-            : 'Touchez plusieurs noms pour planifier plusieurs personnes.'
+            : "Touchez plusieurs noms pour planifier plusieurs personnes."
       }
       testID="assigne-a"
     />
   );
 }
 
-const NONE = '__personne__';
+const NONE = "__personne__";
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   row: { gap: Spacing.two, paddingVertical: Spacing.one },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  label: { fontSize: Type.caption, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', marginTop: Spacing.two },
+  wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  label: {
+    fontSize: Type.caption,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    marginTop: Spacing.two,
+  },
   hint: { fontSize: Type.small },
 });

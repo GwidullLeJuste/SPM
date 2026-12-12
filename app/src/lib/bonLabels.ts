@@ -51,3 +51,14 @@ export function objetCourt(objet: string | null | undefined, max = 42): string {
   const sp = cut.lastIndexOf(' ');
   return `${(sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[\s,;:.\-–]+$/, '')}…`;
 }
+
+/**
+ * Qui ou où : le locataire, sinon l'endroit (« Parties communes · Bât A », « Logement vide · Bât B, Apt 12 »),
+ * repris de l'adresse après la rue.
+ */
+export function quiOuOu(wo: Pick<WorkOrder, 'locataire' | 'lieuType' | 'adresse'>): string {
+  const nom = wo.locataire?.nom?.trim();
+  if (nom) return nom;
+  const precision = (wo.adresse?.rue ?? '').split(',').slice(1).map((s) => s.trim()).filter(Boolean).join(', ');
+  return [locataireLabel(wo), precision].filter(Boolean).join(' · ');
+}

@@ -74,7 +74,8 @@ import {
   copyPhone,
   openItinerary,
 } from "@/lib/contact-actions";
-import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
+import { bonRef, locataireLabel, objetCourt, quiOuOu } from "@/lib/bonLabels";
+import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { contactFromFiche, majAnnuaire } from "@/lib/annuaire-update";
@@ -429,7 +430,7 @@ export default function AgendaScreen() {
       start: wo.rdv!.start,
       end: wo.rdv!.end,
       color: colorOf(wo),
-      title: [locataireLabel(wo), bonRef(wo)].filter(Boolean).join(" · "),
+      title: [bonRef(wo), quiOuOu(wo)].filter(Boolean).join(" · "),
       sub: [residenceVille(wo), objetCourt(wo.objet, 60)]
         .filter(Boolean)
         .join(" · "),
@@ -1008,16 +1009,21 @@ export default function AgendaScreen() {
         <ScrollView style={styles.sheetScroll}>
           <ListGroup>
             {aPlanifier.map((wo) => (
-              <ListRow
+              <LigneBon
                 key={wo.id}
-                title={`${locataireLabel(wo)} · ${bonRef(wo)}`}
-                subtitle={`${objetCourt(wo.objet)}\n${residenceVille(wo)}${wo.dateEcheance ? ` · avant le ${formatDateShortFr(wo.dateEcheance)}` : ""}`}
-                right={
-                  isOverdue(wo) ? (
-                    <Badge label={`+${daysLate(wo)} j`} tone="danger" />
-                  ) : undefined
+                wo={wo}
+                marque={
+                  isOverdue(wo)
+                    ? { label: `${daysLate(wo)} j de retard`, tone: "danger" }
+                    : null
+                }
+                infos={
+                  wo.dateEcheance
+                    ? `À faire avant le ${formatDateShortFr(wo.dateEcheance)}`
+                    : undefined
                 }
                 onPress={() => openPlanning(wo)}
+                testID={`a-planifier-${wo.id}`}
               />
             ))}
           </ListGroup>

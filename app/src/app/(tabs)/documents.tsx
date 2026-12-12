@@ -4,7 +4,7 @@
  */
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Text } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -34,15 +34,11 @@ import {
 import { todayIso } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateExpense } from "@/services/expenses";
-import {
-  formatAdresse,
-  formatDateShortFr,
-  formatEuro,
-  statusLabel,
-} from "@/lib/format";
+import { formatDateShortFr, formatEuro, statusLabel } from "@/lib/format";
 import { isEditorRole } from "@/lib/permissions";
 import { Card } from "@/components/ui/card";
 import { BoutonPdf } from "@/components/bouton-pdf";
+import { LigneBon } from "@/components/ligne-bon";
 import { AvatarTech } from "@/components/avatar-tech";
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
@@ -465,9 +461,10 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           testID={`bt-mois-${g.key}`}
         >
           <ListGroup>
-            {g.items.map((w, i) => (
-              <ListRow
+            {g.items.map((w) => (
+              <LigneBon
                 key={w.id}
+                wo={w}
                 left={
                   <AvatarTech
                     assignedTo={w.assignedTo}
@@ -475,18 +472,8 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                     testID={`tech-${w.id}`}
                   />
                 }
-                title={[
-                  libelleBon(w.numeroBon),
-                  w.locataire?.nom || w.residence,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                subtitle={[
+                infos={[
                   w.bailleur,
-                  w.objet,
-                  w.residence && w.locataire?.nom
-                    ? w.residence
-                    : formatAdresse(w.adresse),
                   formatDateShortFr(w.dateEmission),
                   statusLabel(w.status),
                 ]
@@ -505,7 +492,6 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                     testID={`pdf-bt-${w.id}`}
                   />
                 }
-                separator={i < g.items.length - 1}
                 onPress={() =>
                   router.push({ pathname: "/bon/[id]", params: { id: w.id } })
                 }
