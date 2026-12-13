@@ -52,7 +52,7 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 - En-tête en barre pleine largeur (titre large pour les onglets, « Retour » + titre centré ailleurs), icônes de liste en carrés de couleur, contrôle segmenté à pastille blanche, boutons en pilule (secondaire teinté sans bordure).
 
 **Sans verre (défaut)**
-- Fond uni `background`, cartes `card` et champs `backgroundElement` pleins, sans bordure ni ombre (angles 12 / 10 px).
+- Fond uni `background` (#E0E2E9 en clair, plus sombre que le gris Apple ; noir en sombre), cartes `card` et champs `backgroundElement` pleins, sans bordure ni ombre (angles 12 / 10 px).
 - Barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26+).
 
 **Avec verre**

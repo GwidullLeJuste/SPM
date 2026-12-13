@@ -87,10 +87,12 @@ export const Colors = {
 export const IosColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
   light: {
     text: "#000000",
-    background: "#F2F2F7",
+    // Plus sombre que le gris système d'Apple (#F2F2F7) : cartes blanches mieux détachées
+    background: "#E0E2E9",
     backgroundElement: "#E9E9EE",
     backgroundSelected: "#D1D1D6",
-    textSecondary: "#6C6C70",
+    // Contraste ≥ 4,5:1 sur le fond
+    textSecondary: "#58585D",
     card: "#FFFFFF",
     border: "#C6C6C8",
     separator: "rgba(60, 60, 67, 0.29)",
@@ -133,7 +135,8 @@ export const IosColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
  */
 export const VerreColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
   light: {
-    background: "#E9EDF5",
+    background: "#C3CADA",
+    textSecondary: "#48484D",
     glass: "rgba(255, 255, 255, 0.40)",
     glassStrong: "rgba(255, 255, 255, 0.58)",
     glassVeil: "rgba(255, 255, 255, 0.22)",

@@ -12,8 +12,10 @@ export type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
  */
 export function AppBackground({ style }: AppBackgroundProps) {
   const { isGlass, colors, scheme } = useDesign();
-  const fort = scheme === "dark" ? 0.55 : 0.42;
-  const moyen = scheme === "dark" ? 0.35 : 0.26;
+  // Taches plus marquées en bas et à droite (sous les cartes) qu'en haut à gauche
+  // (sous le titre et la date, qui doivent rester lisibles)
+  const [haut, moyen, fort] =
+    scheme === "dark" ? [0.3, 0.22, 0.38] : [0.2, 0.32, 0.45];
   return (
     <View
       pointerEvents="none"
@@ -23,7 +25,7 @@ export function AppBackground({ style }: AppBackgroundProps) {
         isGlass && {
           // Fond d'écran coloré : sans lui, le verre n'aurait rien à flouter
           backgroundImage:
-            `radial-gradient(circle at 0% 0%, ${alpha(colors.primary, fort)} 0%, transparent 52%), ` +
+            `radial-gradient(circle at 0% 0%, ${alpha(colors.primary, haut)} 0%, transparent 52%), ` +
             `radial-gradient(circle at 100% 30%, ${alpha(colors.primary, moyen)} 0%, transparent 46%), ` +
             `radial-gradient(circle at 15% 70%, ${colors.bgTint2} 0%, transparent 42%), ` +
             `radial-gradient(circle at 90% 100%, ${alpha(colors.primary, fort)} 0%, transparent 50%), ` +
