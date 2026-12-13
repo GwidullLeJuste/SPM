@@ -1,5 +1,5 @@
 /**
- * Appli Apple Watch de SPM Bons. Connectée une fois au compte par l'iPhone, elle
+ * Appli Apple Watch de SPM. Connectée une fois au compte par l'iPhone, elle
  * fonctionne ensuite seule (Wi-Fi ou cellulaire) : tournée, fiche avec codes d'accès,
  * itinéraire, « Je commence », « Terminé », « Matériel récupéré ».
  * Pas de bon ni de photo sur la montre.
@@ -8,7 +8,7 @@
 module.exports = () => ({
   type: "watch",
   name: "SPMMontre",
-  displayName: "SPM Bons",
+  displayName: "SPM",
   bundleIdentifier: ".watchkitapp",
   deploymentTarget: "10.0",
   icon: "../../assets/images/icon.png",

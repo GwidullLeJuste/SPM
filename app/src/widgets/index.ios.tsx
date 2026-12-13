@@ -56,7 +56,7 @@ const Prochaine = createWidget<PropsRdv>(
     if (!p.pour)
       return (
         <Text modifiers={[font({ textStyle: "footnote" })]}>
-          Ouvrez SPM Bons pour afficher vos interventions.
+          Ouvrez SPM pour afficher vos interventions.
         </Text>
       );
     if (!r) {
@@ -225,7 +225,7 @@ const Journee = createWidget<PropsRdv>(
         </HStack>
         {!p.pour ? (
           <Text modifiers={[font({ textStyle: "footnote" })]}>
-            Ouvrez SPM Bons pour afficher vos interventions.
+            Ouvrez SPM pour afficher vos interventions.
           </Text>
         ) : liste.length === 0 ? (
           <Text modifiers={[font({ textStyle: "footnote" })]}>
@@ -304,7 +304,7 @@ const Materiel = createWidget<PropsMateriel>(
         </Text>
         {!p.pour ? (
           <Text modifiers={[font({ textStyle: "footnote" })]}>
-            Ouvrez SPM Bons.
+            Ouvrez SPM.
           </Text>
         ) : l.length === 0 ? (
           <Text modifiers={[font({ textStyle: "footnote" })]}>

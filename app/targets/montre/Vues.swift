@@ -34,7 +34,7 @@ struct ConnexionVue: View {
           .foregroundStyle(.tint)
         Text("Connecter la montre")
           .font(.headline)
-        Text("Sur l'iPhone, ouvrez SPM Bons, puis Paramètres et « Connecter la montre ». Ensuite la montre fonctionne seule.")
+        Text("Sur l'iPhone, ouvrez SPM, puis Paramètres et « Connecter la montre ». Ensuite la montre fonctionne seule.")
           .font(.footnote)
           .multilineTextAlignment(.center)
           .foregroundStyle(.secondary)

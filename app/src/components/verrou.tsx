@@ -29,7 +29,7 @@ export function Verrou() {
     enCours.current = true;
     try {
       const r = await LocalAuthentication.authenticateAsync({
-        promptMessage: "Ouvrir SPM Bons",
+        promptMessage: "Ouvrir SPM",
         cancelLabel: "Annuler",
         disableDeviceFallback: false, // le code du téléphone est accepté
       });
@@ -79,7 +79,7 @@ export function Verrou() {
     >
       <Icon name={Icons.lock} size={44} color={colors.primary} />
       <Text style={[styles.titre, { color: colors.text }]}>
-        SPM Bons est verrouillé
+        SPM est verrouillé
       </Text>
       <Text style={[styles.texte, { color: colors.textSecondary }]}>
         Face ID, l'empreinte ou le code du téléphone protège les bons, les

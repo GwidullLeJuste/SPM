@@ -1,5 +1,5 @@
 /**
- * Écran CarPlay de SPM Bons (catégorie « Driving Task »).
+ * Écran CarPlay de SPM (catégorie « Driving Task »).
  *
  * - Ajoute la scène CarPlay à l'Info.plist et le fichier CarPlaySceneDelegate.swift au projet iOS.
  * - L'entitlement « com.apple.developer.carplay-driving-task » n'est ajouté que si

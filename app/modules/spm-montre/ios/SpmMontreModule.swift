@@ -20,7 +20,7 @@ public class SpmMontreModule: Module {
       Liaison.shared.activer()
     }
 
-    /// Une montre jumelée, avec l'appli SPM Bons installée
+    /// Une montre jumelée, avec l'appli SPM installée
     Function("disponible") { () -> Bool in
       Liaison.shared.disponible()
     }

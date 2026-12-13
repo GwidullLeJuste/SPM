@@ -160,14 +160,14 @@ export function Sidebar({ items, compact = false, footer }: SidebarProps) {
           style={[styles.brand, compact && styles.brandCompact]}
           accessibilityRole="header"
         >
-          <View style={[styles.logo, { backgroundColor: colors.primary }]}>
-            <Text style={[styles.logoText, { color: colors.onPrimary }]}>
+          <View style={[styles.logo, { backgroundColor: "#000000" }]}>
+            <Text style={[styles.logoText, { color: "#FFC72C" }]}>
               SPM
             </Text>
           </View>
           {compact ? null : (
             <Text style={[styles.brandText, { color: colors.text }]}>
-              SPM Bons
+              Bons de travaux
             </Text>
           )}
         </View>

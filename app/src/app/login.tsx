@@ -161,7 +161,7 @@ export default function LoginScreen() {
       <Appear index={0} style={styles.brand}>
         <View
           accessibilityRole="header"
-          accessibilityLabel="SPM Bons"
+          accessibilityLabel="SPM"
           style={styles.brand}
         >
           <Text style={[styles.wordmark, { color: theme.primary }]}>SPM</Text>

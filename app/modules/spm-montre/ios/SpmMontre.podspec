@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
   s.name           = 'SpmMontre'
   s.version        = '1.0.0'
-  s.summary        = 'Liaison iPhone - Apple Watch de SPM Bons'
-  s.description    = 'Transmet à la montre le jeton de connexion au compte SPM Bons.'
+  s.summary        = 'Liaison iPhone - Apple Watch de SPM'
+  s.description    = 'Transmet à la montre le jeton de connexion au compte SPM.'
   s.license        = 'UNLICENSED'
   s.author         = 'SPM'
   s.homepage       = 'https://example.invalid/spm-montre'

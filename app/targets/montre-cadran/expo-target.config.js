@@ -6,7 +6,7 @@
 module.exports = () => ({
   type: "watch-widget",
   name: "SPMCadran",
-  displayName: "SPM Bons",
+  displayName: "SPM",
   bundleIdentifier: ".watchkitapp.cadran",
   deploymentTarget: "10.0",
   colors: {

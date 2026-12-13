@@ -45,7 +45,7 @@ export async function saveLogin(
   await SecureStore.setItemAsync(
     SECRET,
     JSON.stringify({ email: email.trim(), password }),
-    protectedOpts(`Activer ${biometricLabel} pour SPM Bons`),
+    protectedOpts(`Activer ${biometricLabel} pour SPM`),
   );
   await SecureStore.setItemAsync(EMAIL, email.trim());
 }
@@ -58,7 +58,7 @@ export async function loadLogin(): Promise<{
   try {
     const raw = await SecureStore.getItemAsync(
       SECRET,
-      protectedOpts("Se connecter à SPM Bons"),
+      protectedOpts("Se connecter à SPM"),
     );
     return raw
       ? (JSON.parse(raw) as { email: string; password: string })

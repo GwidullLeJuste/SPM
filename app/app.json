@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SPM Bons",
+    "name": "SPM",
     "slug": "spm-bons",
     "version": "1.0.0",
     "orientation": "default",
@@ -11,12 +11,15 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "fr.spm.bons",
       "infoPlist": {
-        "LSApplicationQueriesSchemes": ["comgooglemaps", "waze"]
+        "LSApplicationQueriesSchemes": [
+          "comgooglemaps",
+          "waze"
+        ]
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -27,23 +30,23 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
-      "name": "SPM Bons"
+      "name": "SPM"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#000000",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 200
         }
       ],
       "expo-sharing",
       [
         "expo-secure-store",
         {
-          "faceIDPermission": "Face ID permet de vous connecter à SPM Bons sans retaper votre mot de passe."
+          "faceIDPermission": "Face ID permet de vous connecter à SPM sans retaper votre mot de passe."
         }
       ],
       [
@@ -94,7 +97,10 @@
               "displayName": "Ma journée",
               "description": "Les interventions qui restent aujourd'hui, avec l'état du matériel.",
               "ios": {
-                "supportedFamilies": ["systemMedium", "systemLarge"]
+                "supportedFamilies": [
+                  "systemMedium",
+                  "systemLarge"
+                ]
               },
               "android": {
                 "minWidth": 250,

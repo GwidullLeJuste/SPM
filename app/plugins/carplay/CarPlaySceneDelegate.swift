@@ -1,4 +1,4 @@
-// Écran CarPlay de SPM Bons (catégorie « Driving Task » d'Apple).
+// Écran CarPlay de SPM (catégorie « Driving Task » d'Apple).
 //
 // Lecture seule : les interventions des prochains jours et le matériel à récupérer, tels que
 // l'appli les a déjà préparés pour les widgets (même App Group). Aucun accès réseau ici,
@@ -158,7 +158,7 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
 
   private func sectionsTournee() -> [CPListSection] {
     if DonneesCarPlay.pour().isEmpty {
-      return vide("Ouvrez SPM Bons sur le téléphone")
+      return vide("Ouvrez SPM sur le téléphone")
     }
     let rdvs = Array(DonneesCarPlay.rdvs().prefix(CPListTemplate.maximumItemCount))
     if rdvs.isEmpty { return vide("Aucune intervention prévue") }
@@ -189,7 +189,7 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
 
   private func sectionsMateriel() -> [CPListSection] {
     if DonneesCarPlay.pour().isEmpty {
-      return vide("Ouvrez SPM Bons sur le téléphone")
+      return vide("Ouvrez SPM sur le téléphone")
     }
     let liste = DonneesCarPlay.materiel().prefix(CPListTemplate.maximumItemCount)
     if liste.isEmpty { return vide("Rien à récupérer") }

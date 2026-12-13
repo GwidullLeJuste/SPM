@@ -39,7 +39,7 @@ export async function enregistrerAppareil(uid: string): Promise<void> {
   try {
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
-        name: "SPM Bons",
+        name: "SPM",
         importance: Notifications.AndroidImportance.HIGH,
       });
     }

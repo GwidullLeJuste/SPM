@@ -91,7 +91,7 @@ struct CadranVue: View {
         case .accessoryInline: Text("SPM · rien de prévu")
         case .accessoryRectangular:
           VStack(alignment: .leading) {
-            Text("SPM Bons").font(.headline)
+            Text("SPM").font(.headline)
             Text("Rien de prévu").font(.caption)
           }
           .frame(maxWidth: .infinity, alignment: .leading)

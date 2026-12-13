@@ -71,7 +71,7 @@ const Prochaine = createWidget<PropsRdv>(
       return (
         <Column modifiers={cadre.concat([openURL("spmbons:///")])}>
           <Text color={texte} style={{ fontSize: 15, fontWeight: "bold" }}>
-            {p.pour ? "Rien de prévu" : "SPM Bons"}
+            {p.pour ? "Rien de prévu" : "SPM"}
           </Text>
           <Text color={gris} style={{ fontSize: 13 }}>
             {p.pour
@@ -170,7 +170,7 @@ const Journee = createWidget<PropsRdv>(
         </Text>
         {!p.pour ? (
           <Text color={gris} style={{ fontSize: 13 }}>
-            Ouvrez SPM Bons pour afficher vos interventions.
+            Ouvrez SPM pour afficher vos interventions.
           </Text>
         ) : liste.length === 0 ? (
           <Text color={gris} style={{ fontSize: 13 }}>
@@ -239,7 +239,7 @@ const Materiel = createWidget<PropsMateriel>(
         </Text>
         {!p.pour ? (
           <Text color={gris} style={{ fontSize: 13 }}>
-            Ouvrez SPM Bons.
+            Ouvrez SPM.
           </Text>
         ) : l.length === 0 ? (
           <Text color={gris} style={{ fontSize: 13 }}>

@@ -1,4 +1,4 @@
-// Appli Apple Watch de SPM Bons.
+// Appli Apple Watch de SPM.
 
 import SwiftUI
 import WatchKit
