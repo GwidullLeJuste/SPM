@@ -17,6 +17,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { Icons } from "@/components/ui/icon";
+import { NumerotationDevis } from "@/components/numerotation-devis";
 import { ENTREPRISE_DEFAUT, type Entreprise } from "@/constants/entreprise";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
@@ -273,6 +274,15 @@ export default function ParametresScreen() {
         testID="enregistrer-parametres"
       />
 
+      <NumerotationDevis
+        par={par}
+        onJournal={() =>
+          void getJournalParametres()
+            .then(setJournal)
+            .catch(() => undefined)
+        }
+      />
+
       <Card style={styles.carte}>
         <SectionTitle title="Cachet (attestations)" />
         {cachet ? (
@@ -313,7 +323,9 @@ export default function ParametresScreen() {
                 .map((c) =>
                   c === "cachet"
                     ? "cachet"
-                    : (CHAMPS_ENTREPRISE[c as keyof Entreprise]?.label ?? c),
+                    : c === "numeroDevis"
+                      ? "prochain n° de devis"
+                      : (CHAMPS_ENTREPRISE[c as keyof Entreprise]?.label ?? c),
                 )
                 .join(", ")}
             </Text>

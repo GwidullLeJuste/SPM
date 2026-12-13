@@ -367,8 +367,10 @@ export interface Report {
   resteAFaire?: string;
   /** Mesures relevées (menuiserie, volet… remplacé) */
   mesures?: Mesure[];
-  /** Devis : numéro (ex. D29855) */
+  /** Devis : numéro donné par l'application (« D » + nombre), jamais modifié */
   numeroDevis?: string;
+  /** Devis : le nombre du numéro (vérifié par le serveur avec le compteur) */
+  numeroDevisN?: number;
   /** Devis : postes de travaux */
   postes?: DevisPoste[];
   /** Bâtiment / escalier / étage, et logement (n°, porte, type) */

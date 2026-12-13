@@ -1133,7 +1133,8 @@ export function buildSeed(): DemoState {
             };
       }
     } else {
-      rep.numeroDevis = `D${29_800 + reports.length}`;
+      rep.numeroDevisN = 1000 + reports.length;
+      rep.numeroDevis = `D${rep.numeroDevisN}`;
       rep.postes = [{ titre: rep.objet, description: t.travaux }];
       rep.lignes = rep.lignes.map((l) => ({ ...l, poste: 0 }));
       if (rep.locataire == null && wo == null) rep.objet = t.objet;

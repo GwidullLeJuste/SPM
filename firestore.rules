@@ -275,16 +275,39 @@ service cloud.firestore {
         return i != null && i.get('uid', '') == request.auth.uid;
       }
 
-      // Création : tout le monde, auteur = soi-même, sans champs Drive
+      // N° de devis : donné par le compteur (compteurs/devis) dans la même transaction, puis figé.
+      // Personne ne le tape ni ne le change, pas même le patron.
+      function numeroDuCompteur(d) {
+        let c = /databases/$(database)/documents/compteurs/devis;
+        return d.type == 'devis'
+            && d.numeroDevisN is int
+            && d.numeroDevis == 'D' + string(d.numeroDevisN)
+            && get(c).data.prochain == d.numeroDevisN
+            && getAfter(c).data.prochain == d.numeroDevisN + 1;
+      }
+      function numeroDevisOk() {
+        let a = resource.data;
+        let d = request.resource.data;
+        return a.get('numeroDevis', '') != ''
+            ? (d.get('numeroDevis', '') == a.numeroDevis
+               && d.get('numeroDevisN', null) == a.get('numeroDevisN', null))
+            : (d.get('numeroDevis', '') == '' && !('numeroDevisN' in d))
+              || numeroDuCompteur(d);
+      }
+
+      // Création : tout le monde, auteur = soi-même, sans champs Drive, sans n° de devis
       allow create: if hasRole()
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
-                    && !request.resource.data.keys().hasAny(serverFields());
+                    && !request.resource.data.keys().hasAny(serverFields())
+                    && request.resource.data.get('numeroDevis', '') == ''
+                    && !('numeroDevisN' in request.resource.data);
 
       // Mise à jour (chaque modification garde une version, voir versions/) :
       //  - patron / secrétaire : tout sauf champs Drive et auteur
       //  - ouvrier : ses attestations / devis, ou celles où il est l'intervenant
-      allow update: if (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
+      allow update: if numeroDevisOk() && (
+                       (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())
                         && doesNotChange(serverFields().concat(['authorId'])))
@@ -292,7 +315,7 @@ service cloud.firestore {
                     || (isOuvrier() && resource.data.status != 'envoye'
                         && onlyChanges(['locataire', 'updatedAt', 'updatedBy'])
                         && request.resource.data.locataire is map
-                        && isNonEmptyString(request.resource.data.locataire.nom));
+                        && isNonEmptyString(request.resource.data.locataire.nom)));
 
       allow delete: if isEditor();
     }
@@ -311,6 +334,29 @@ service cloud.firestore {
       allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
                     && peutModifierParent();
       allow update, delete: if false;
+    }
+
+    // Compteur des n° de devis. Le patron règle le prochain numéro ; sinon il n'avance que de 1,
+    // dans la transaction qui donne ce numéro au devis indiqué (dernierDevis) et qui n'en avait pas.
+    match /compteurs/{id} {
+      function compteurValide(d) {
+        return d.keys().hasOnly(['prochain', 'updatedBy', 'updatedAt', 'dernierDevis'])
+            && d.prochain is int && d.prochain >= 1 && d.prochain <= 99999999
+            && d.updatedBy == request.auth.uid && d.updatedAt is int;
+      }
+      function avanceDeUn() {
+        let d = request.resource.data;
+        let r = /databases/$(database)/documents/reports/$(d.dernierDevis);
+        return d.prochain == resource.data.prochain + 1
+            && d.dernierDevis is string
+            && get(r).data.get('numeroDevis', '') == ''
+            && getAfter(r).data.get('numeroDevisN', -1) == resource.data.prochain;
+      }
+      allow read: if hasRole() && id == 'devis';
+      allow create: if isAdmin() && id == 'devis' && compteurValide(request.resource.data);
+      allow update: if id == 'devis' && compteurValide(request.resource.data)
+                    && (isAdmin() || (hasRole() && avanceDeUn()));
+      allow delete: if false;
     }
 
     // Coordonnées de l'entreprise (en-tête, pied de page et RIB des PDF).

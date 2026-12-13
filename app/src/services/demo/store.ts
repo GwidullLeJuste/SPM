@@ -42,6 +42,8 @@ export interface DemoState {
   files: Record<string, string>;
   /** Paramètres modifiés dans la démo (coordonnées, journal) */
   parametres?: { entreprise?: Entreprise; journal?: JournalParametres[] };
+  /** Prochain numéro de devis (absent des sauvegardes plus anciennes) */
+  compteurs?: { devis?: number };
   /** uid de l'utilisateur connecté (démo) */
   sessionUid: string | null;
 }

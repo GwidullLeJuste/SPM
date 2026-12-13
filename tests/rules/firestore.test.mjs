@@ -1,5 +1,5 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, deleteDoc, getDoc, addDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteDoc, getDoc, addDoc, collection, getDocs, query, where, runTransaction } from 'firebase/firestore';
 const env = await initializeTestEnvironment({ projectId: 'demo-spm', firestore: { host: '127.0.0.1', port: 8080, rules: (await import('fs')).readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') } });
 const db = (uid, role) => env.authenticatedContext(uid, { role }).firestore();
 const techBureau = env.authenticatedContext('L', { role: 'ouvrier', droitsSecretaire: true }).firestore();
@@ -14,6 +14,9 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'reports/r-envoye'), { type: 'attestation', authorId: 'A', constat: '', status: 'envoye', locataire: { nom: 'X' } });
   await setDoc(doc(f, 'reports/r-fin'), { type: 'attestation', authorId: 'A', constat: '', status: 'finalise', locataire: { nom: 'X' } });
   await setDoc(doc(f, 'reports/r-old'), { type: 'attestation', authorId: 'A', constat: '' });
+  await setDoc(doc(f, 'reports/d-ouv'), { type: 'devis', authorId: 'O', constat: '', numeroDevis: '' });
+  await setDoc(doc(f, 'reports/d-ouv2'), { type: 'devis', authorId: 'O', constat: '' });
+  await setDoc(doc(f, 'reports/d-ancien'), { type: 'devis', authorId: 'O', constat: '', numeroDevis: 'D77' });
   await setDoc(doc(f, 'contacts/c1'), { cat: 'Résidences', nom: 'R', sub: '', tels: [] });
   await setDoc(doc(f, 'contacts/c-ouv'), { cat: 'Locataires', nom: 'L', sub: '', tels: [], createdBy: 'O' });
   await setDoc(doc(f, 'reports/r-old/versions/v1'), { savedBy: 'A' });
@@ -165,6 +168,30 @@ await t('il NE change PAS le matériel commandé', updateDoc(doc(ouv2, 'commande
 await t('récupérée : livrée, gardée par celui qui l’a reçue', updateDoc(doc(ouv2, 'commandes/k-dispo'), { statut: 'recuperee', recupereeLe: 7, recupereePar: 'O2', livree: true, rangement: 'personne', detenteur: 'O2', updatedAt: 7 }), false);
 await t('technicien supprime sa demande pas encore commandée', deleteDoc(doc(ouv, 'commandes/k-new')), true);
 await t('technicien NE supprime PAS la demande d’un autre', deleteDoc(doc(ouv, 'commandes/k-autre')), false);
+
+// N° de devis
+const numeroter = (base, id, n, extra = {}) => runTransaction(base, async (tx) => {
+  const c = doc(base, 'compteurs/devis'), rr = doc(base, `reports/${id}`);
+  await tx.get(c); await tx.get(rr);
+  tx.update(c, { prochain: n + 1, dernierDevis: id, updatedBy: extra.uid ?? 'O', updatedAt: 1 });
+  tx.update(rr, { numeroDevis: `D${n}`, numeroDevisN: n, ...(extra.patch ?? {}) });
+});
+await t('devis NON créé avec un n° tapé', setDoc(doc(ouv, 'reports/d-tape'), { type: 'devis', authorId: 'O', numeroDevis: 'D5' }), false);
+await t('technicien NE règle PAS le compteur', setDoc(doc(ouv, 'compteurs/devis'), { prochain: 500, updatedBy: 'O', updatedAt: 1 }), false);
+await t('patron règle le prochain n°', setDoc(doc(admin, 'compteurs/devis'), { prochain: 500, updatedBy: 'A', updatedAt: 1 }), true);
+await t('technicien lit le compteur', getDoc(doc(ouv, 'compteurs/devis')), true);
+await t('n° NON tapé à la main', updateDoc(doc(ouv, 'reports/d-ouv'), { numeroDevis: 'D500', numeroDevisN: 500 }), false);
+await t('compteur NON avancé seul', updateDoc(doc(ouv, 'compteurs/devis'), { prochain: 501, dernierDevis: 'd-ouv', updatedBy: 'O', updatedAt: 2 }), false);
+await t('n° NON pris en sautant le compteur', numeroter(ouv, 'd-ouv', 600), false);
+await t('n° donné par le compteur', numeroter(ouv, 'd-ouv', 500), true);
+await t('le même devis NE reçoit PAS un 2e n°', numeroter(ouv, 'd-ouv', 501), false);
+await t('n° suivant pour un autre devis', numeroter(ouv, 'd-ouv2', 501), true);
+await t('n° NON modifié ensuite', updateDoc(doc(ouv, 'reports/d-ouv'), { numeroDevis: 'D1' }), false);
+await t('n° NON modifié par le patron', updateDoc(doc(admin, 'reports/d-ouv'), { numeroDevis: 'D1', numeroDevisN: 1 }), false);
+await t('n° NON effacé', updateDoc(doc(admin, 'reports/d-ouv'), { numeroDevis: '' }), false);
+await t('ancien n° (tapé avant) gardé tel quel', updateDoc(doc(ouv, 'reports/d-ancien'), { constat: 'b' }), true);
+await t('devis numéroté encore modifiable (constat)', updateDoc(doc(ouv, 'reports/d-ouv'), { constat: 'c' }), true);
+await t('attestation NE reçoit PAS de n° de devis', numeroter(sec, 'r-old', 502, { uid: 'S' }), false);
 
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();

@@ -70,6 +70,8 @@ import {
 } from "@/lib/format";
 import { canEditReport, canSeeVersions } from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
+import { enLigne } from "@/lib/hors-ligne/reseau";
+import { attribuerNumeroDevis, CompteurNonRegle } from "@/services/compteurs";
 import { majAnnuaire } from "@/lib/annuaire-update";
 import {
   addReportVersion,
@@ -116,7 +118,6 @@ type Form = Pick<
     batiment: string;
     logement: string;
     objet: string;
-    numeroDevis: string;
   };
 
 const isoToFr = (iso: string) =>
@@ -151,7 +152,6 @@ function formFrom(r: Report): Form {
     batiment: r.batiment ?? "",
     logement: r.logement ?? "",
     objet: r.objet ?? "",
-    numeroDevis: r.numeroDevis ?? "",
   };
 }
 
@@ -185,7 +185,6 @@ function patchFrom(f: Form): ReportPatch {
     batiment: f.batiment,
     logement: f.logement,
     objet: f.objet,
-    numeroDevis: f.numeroDevis,
   };
 }
 
@@ -268,6 +267,31 @@ function Editor({ report }: { report: Report }) {
   const latest = useRef(report);
   latest.current = report;
   const [dateText, setDateText] = useState(isoToFr(report.dateIntervention));
+
+  // N° de devis : donné par le compteur dès que le devis est sur le serveur, jamais tapé
+  const [numeroAttente, setNumeroAttente] = useState<string | null>(null);
+  const numeroEnCours = useRef(false);
+  useEffect(() => {
+    if (!devis || report.numeroDevis?.trim() || !editable || !uid) return;
+    if (numeroEnCours.current) return;
+    if (!enLigne()) {
+      setNumeroAttente("Le numéro sera donné dès le retour du réseau.");
+      return;
+    }
+    numeroEnCours.current = true;
+    attribuerNumeroDevis(report.id, uid)
+      .then(() => setNumeroAttente(null))
+      .catch((e: unknown) =>
+        setNumeroAttente(
+          e instanceof CompteurNonRegle
+            ? e.message
+            : "Le numéro sera donné dès que le devis sera arrivé au serveur.",
+        ),
+      )
+      .finally(() => {
+        numeroEnCours.current = false;
+      });
+  }, [devis, report.id, report.numeroDevis, report.updatedAt, editable, uid]);
 
   const set = (p: Partial<Form>) => {
     if (!editable || verrouille) return;
@@ -369,6 +393,7 @@ function Editor({ report }: { report: Report }) {
         ...(f.constat.trim() ? [] : ["le constat"]),
         ...(f.travauxRealises.trim() ? [] : ["les travaux proposés"]),
         ...(f.lignes.length ? [] : ["au moins une ligne de prix"]),
+        ...(report.numeroDevis?.trim() ? [] : ["le numéro du devis"]),
       ]
     : [
         ...attestationManques({
@@ -760,10 +785,13 @@ function Editor({ report }: { report: Report }) {
           <>
             <TextField
               label="N° de devis"
-              value={f.numeroDevis}
-              editable={!ro}
-              placeholder="D29855"
-              onChangeText={(t) => set({ numeroDevis: t })}
+              value={report.numeroDevis?.trim() || "En attente"}
+              editable={false}
+              hint={
+                report.numeroDevis?.trim()
+                  ? "Donné automatiquement, non modifiable."
+                  : (numeroAttente ?? "Attribution du numéro…")
+              }
               testID="devis-numero"
             />
             <TextField
