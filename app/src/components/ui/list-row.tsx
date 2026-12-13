@@ -11,7 +11,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { GlassSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { MinTouchSize, Spacing, Type } from "@/constants/theme";
+import { MinTouchSize, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export type ListRowProps = {
@@ -61,7 +61,7 @@ export function ListRow({
   style,
   testID,
 }: ListRowProps) {
-  const { colors, isIos, isGlass } = useDesign();
+  const { colors, isIos, isGlass, scheme } = useDesign();
   const soft = {
     primary: colors.primarySoft,
     danger: colors.dangerSoft,
@@ -78,8 +78,20 @@ export function ListRow({
         (icon ? (
           isIos ? (
             // iOS : petit carré coloré, pictogramme blanc (comme dans Réglages)
-            <View style={[styles.iconWrapIos, { backgroundColor: strong }]}>
-              <Icon name={icon} size={18} color="#FFFFFF" />
+            // (style verre : teinte douce, pictogramme de la couleur)
+            <View
+              style={[
+                styles.iconWrapIos,
+                isGlass
+                  ? teinteDouce(strong, scheme)
+                  : { backgroundColor: strong },
+              ]}
+            >
+              <Icon
+                name={icon}
+                size={18}
+                color={isGlass ? strong : "#FFFFFF"}
+              />
             </View>
           ) : (
             <View style={[styles.iconWrap, { backgroundColor: soft }]}>

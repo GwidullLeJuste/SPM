@@ -6,7 +6,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { Radius, Spacing, Type } from "@/constants/theme";
+import { avecAlpha, Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export type BadgeTone =
@@ -24,7 +24,7 @@ export type BadgeProps = {
 
 /** Étiquette d'état (ex. « En retard » en rouge). Pilule dans les deux styles. */
 export function Badge({ label, tone = "neutral", style }: BadgeProps) {
-  const { colors } = useDesign();
+  const { colors, isGlass } = useDesign();
   const palette = {
     neutral: { bg: colors.backgroundSelected, fg: colors.text },
     primary: { bg: colors.primarySoft, fg: colors.primary },
@@ -35,7 +35,15 @@ export function Badge({ label, tone = "neutral", style }: BadgeProps) {
 
   return (
     <View
-      style={[styles.badge, { backgroundColor: palette.bg }, style]}
+      style={[
+        styles.badge,
+        { backgroundColor: palette.bg },
+        // Style verre : teinte douce bordée de la couleur, comme les pastilles et boutons
+        isGlass && tone !== "neutral"
+          ? { borderWidth: 1, borderColor: avecAlpha(palette.fg, 0.55) }
+          : null,
+        style,
+      ]}
       accessible
       accessibilityLabel={label}
     >

@@ -752,3 +752,19 @@ export function avecAlpha(hex: string, a: number): string {
   const n = parseInt(m[1], 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
+
+/** Style verre : teinte douce d'une couleur (fond léger + contour) ; le contenu prend la couleur */
+export function teinteDouce(
+  couleur: string,
+  scheme: "light" | "dark",
+  presse = false,
+) {
+  return {
+    backgroundColor: avecAlpha(
+      couleur,
+      (scheme === "dark" ? 0.24 : 0.16) + (presse ? 0.12 : 0),
+    ),
+    borderWidth: 1,
+    borderColor: avecAlpha(couleur, 0.55),
+  };
+}

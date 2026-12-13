@@ -8,30 +8,30 @@ import { StyleSheet, Text, View } from "react-native";
 import { Pastille } from "@/components/ui/pastille";
 
 const normaliser = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[’']/g, " ");
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ");
 
-const CONNUS: { test: RegExp; sigle: string; court: string; couleur: string }[] =
-  [
-    { test: /erilia/, sigle: "ERI", court: "Erilia", couleur: "#0A6FD6" },
-    { test: /cdc/, sigle: "CDC", court: "CDC", couleur: "#2E9E5B" },
-    {
-      test: /cote d\s*azur habitat/,
-      sigle: "CAH",
-      court: "Côte d'Azur",
-      couleur: "#C2410C",
-    },
-    { test: /batig/, sigle: "BAT", court: "Batigère", couleur: "#7C3AED" },
-    {
-      test: /metropole|ville de nice/,
-      sigle: "MNCA",
-      court: "Métropole",
-      couleur: "#B91C1C",
-    },
-  ];
+const CONNUS: {
+  test: RegExp;
+  sigle: string;
+  court: string;
+  couleur: string;
+}[] = [
+  { test: /erilia/, sigle: "ERI", court: "Erilia", couleur: "#0A6FD6" },
+  { test: /cdc/, sigle: "CDC", court: "CDC", couleur: "#2E9E5B" },
+  {
+    test: /cote d\s*azur habitat/,
+    sigle: "CAH",
+    court: "Côte d'Azur",
+    couleur: "#C2410C",
+  },
+  { test: /batig/, sigle: "BAT", court: "Batigère", couleur: "#7C3AED" },
+  {
+    test: /metropole|ville de nice/,
+    sigle: "MNCA",
+    court: "Métropole",
+    couleur: "#B91C1C",
+  },
+];
 
 const AUTRES = ["#0E7490", "#A16207", "#BE185D", "#4D7C0F", "#475569"];
 

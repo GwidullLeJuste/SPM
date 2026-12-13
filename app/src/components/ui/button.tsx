@@ -11,7 +11,13 @@ import {
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { MinTouchSize, Radius, Spacing, Type } from "@/constants/theme";
+import {
+  MinTouchSize,
+  Radius,
+  Spacing,
+  teinteDouce,
+  Type,
+} from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
@@ -36,7 +42,7 @@ export type ButtonProps = {
 /**
  * Bouton en pilule (style iOS, avec ou sans verre).
  * primary = plein accent, secondary = surface (verre / doux) texte accent, danger = plein rouge,
- * ghost = texte seul.
+ * ghost = texte seul. En style verre, primary et danger passent en teinte douce.
  */
 export function Button({
   title,
@@ -51,17 +57,16 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const { isGlass, colors, elevation } = useDesign();
+  const { isGlass, colors, scheme } = useDesign();
   const inactive = disabled || loading;
   const radius = Radius.pill;
-  // Effet verre : boutons de couleur en verre teinté (comme iOS 26)
   const teinte =
     variant === "primary"
       ? colors.primary
       : variant === "danger"
         ? colors.danger
         : undefined;
-  const glassControl = useSurface({ variant: "control", radius, teinte });
+  const glassControl = useSurface({ variant: "control", radius });
 
   const palette = {
     primary: {
@@ -97,8 +102,10 @@ export function Button({
       border: "transparent",
     },
   }[variant];
-  const useGlass = isGlass && variant !== "ghost";
-  const teinteVerre = useGlass && !!teinte;
+  // Style verre : boutons de couleur en teinte douce (fond léger, contour et texte de la couleur)
+  const douce = isGlass && teinte ? teinte : undefined;
+  const useGlass = isGlass && variant !== "ghost" && !douce;
+  const fg = douce ?? palette.fg;
 
   return (
     <PressableScale
@@ -119,22 +126,18 @@ export function Button({
             borderRadius: radius,
             minHeight: size === "large" ? 56 : MinTouchSize,
           },
-          teinteVerre
-            ? null // la couleur vient du verre teinté
+          douce
+            ? teinteDouce(douce, scheme, pressed)
             : pressed
               ? { backgroundColor: palette.pressed }
               : palette.bg
                 ? { backgroundColor: palette.bg }
                 : null,
-          teinteVerre &&
-            !inactive && {
-              boxShadow: `${elevation.accent}, ${glassControl.style.boxShadow}`,
-            },
           {
             opacity:
               inactive && !loading
                 ? 0.5
-                : pressed && (variant === "danger" || teinteVerre)
+                : pressed && variant === "danger" && !douce
                   ? 0.85
                   : 1,
           },
@@ -146,11 +149,11 @@ export function Button({
       {useGlass ? glassControl.layers : null}
       <View style={styles.content}>
         {loading ? (
-          <ActivityIndicator color={palette.fg} />
+          <ActivityIndicator color={fg} />
         ) : (
-          icon && <Icon name={icon} size={22} color={palette.fg} />
+          icon && <Icon name={icon} size={22} color={fg} />
         )}
-        <Text style={[styles.label, { color: palette.fg }]} numberOfLines={2}>
+        <Text style={[styles.label, { color: fg }]} numberOfLines={2}>
           {title}
         </Text>
       </View>

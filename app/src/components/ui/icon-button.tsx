@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Layout, MinTouchSize } from "@/constants/theme";
+import { Layout, MinTouchSize, teinteDouce } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export type IconButtonVariant = "glass" | "tinted" | "filled" | "plain";
@@ -47,19 +47,13 @@ export function IconButton({
   style,
   testID,
 }: IconButtonProps) {
-  const { colors, isGlass } = useDesign();
+  const { colors, isGlass, scheme } = useDesign();
   const surface = useSurface({ variant: "control", radius: size / 2 });
-  // Effet verre : bouton plein en verre teinté de la couleur d'accent
-  const teinte = useSurface({
-    variant: "control",
-    radius: size / 2,
-    teinte: colors.primary,
-  });
   const filled = variant === "filled" || active;
   const verreTeinte = isGlass && filled;
   const fg =
     color ??
-    (filled
+    (filled && !verreTeinte
       ? colors.onPrimary
       : variant === "glass"
         ? colors.text
@@ -85,7 +79,8 @@ export function IconButton({
           variant === "tinted" && !filled
             ? { backgroundColor: colors.primarySoft }
             : null,
-          verreTeinte ? teinte.style : null,
+          // Style verre : bouton plein en teinte douce de l'accent
+          verreTeinte ? teinteDouce(colors.primary, scheme, pressed) : null,
           filled && !verreTeinte ? { backgroundColor: colors.primary } : null,
           pressed && !filled
             ? { backgroundColor: colors.backgroundSelected }
@@ -93,14 +88,12 @@ export function IconButton({
           pressed && filled && !verreTeinte
             ? { backgroundColor: colors.primaryPressed }
             : null,
-          pressed && verreTeinte ? { opacity: 0.82 } : null,
           disabled && styles.disabled,
           style,
         ];
       }}
     >
       {variant === "glass" && !filled ? surface.layers : null}
-      {verreTeinte ? teinte.layers : null}
       <Icon name={icon} size={Math.round(size * 0.5)} color={fg} />
       {dot ? (
         <View

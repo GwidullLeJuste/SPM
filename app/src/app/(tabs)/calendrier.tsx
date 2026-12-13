@@ -37,7 +37,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Screen } from "@/components/ui/screen";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet } from "@/components/ui/sheet";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import { Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import {
   useCommandes,
@@ -151,7 +151,7 @@ const ALL = "__tous__";
 
 export default function AgendaScreen() {
   const { user, role } = useAuth();
-  const { colors } = useDesign();
+  const { colors, isGlass, scheme } = useDesign();
   const desktop = useIsDesktop();
   const isOuvrier = role === "ouvrier";
 
@@ -560,7 +560,10 @@ export default function AgendaScreen() {
                   <View
                     style={[
                       styles.dayNum,
-                      isToday && { backgroundColor: colors.primary },
+                      isToday &&
+                        (isGlass
+                          ? teinteDouce(colors.primary, scheme)
+                          : { backgroundColor: colors.primary }),
                     ]}
                   >
                     <Text
@@ -568,7 +571,9 @@ export default function AgendaScreen() {
                         styles.dayText,
                         {
                           color: isToday
-                            ? "#fff"
+                            ? isGlass
+                              ? colors.primary
+                              : "#fff"
                             : c.inMonth
                               ? colors.text
                               : colors.textSecondary,

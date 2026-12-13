@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import { Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { formatTime } from "@/lib/format";
 import { placer, plageHeures } from "@/lib/timeline";
@@ -51,7 +51,7 @@ export function DayTimeline({
   onPressHour,
   onMaintenant,
 }: DayTimelineProps) {
-  const { colors, isGlass } = useDesign();
+  const { colors, isGlass, scheme } = useDesign();
   const jour0 = useMemo(() => new Date(`${day}T00:00:00`).getTime(), [day]);
   const creneaux = useMemo(
     () => items.map((it) => ({ id: it.id, start: it.start, end: it.end })),
@@ -222,10 +222,15 @@ export function DayTimeline({
                           backgroundColor: colors.successSoft,
                           color: colors.success,
                         }
-                      : {
-                          backgroundColor: colors[it.materiel.ton],
-                          color: colors.onPrimary,
-                        },
+                      : isGlass
+                        ? {
+                            ...teinteDouce(colors[it.materiel.ton], scheme),
+                            color: colors[it.materiel.ton],
+                          }
+                        : {
+                            backgroundColor: colors[it.materiel.ton],
+                            color: colors.onPrimary,
+                          },
                   ]}
                   numberOfLines={1}
                   testID={`rdv-materiel-${it.id}`}
@@ -237,7 +242,15 @@ export function DayTimeline({
                 <Text
                   style={[
                     styles.badgeEnCours,
-                    { backgroundColor: colors.danger, color: colors.onPrimary },
+                    isGlass
+                      ? {
+                          ...teinteDouce(colors.danger, scheme),
+                          color: colors.danger,
+                        }
+                      : {
+                          backgroundColor: colors.danger,
+                          color: colors.onPrimary,
+                        },
                   ]}
                   numberOfLines={1}
                 >
@@ -283,7 +296,12 @@ export function DayTimeline({
           <Text
             style={[
               styles.heureMaintenant,
-              { backgroundColor: colors.danger, color: colors.onPrimary },
+              isGlass
+                ? {
+                    ...teinteDouce(colors.danger, scheme),
+                    color: colors.danger,
+                  }
+                : { backgroundColor: colors.danger, color: colors.onPrimary },
             ]}
           >
             {formatTime(maintenant)}
