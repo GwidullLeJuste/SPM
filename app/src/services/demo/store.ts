@@ -44,6 +44,31 @@ export interface DemoState {
 }
 
 let state: DemoState = buildSeed();
+
+const base = () => (globalThis as { __B?: string }).__B ?? "/";
+
+/**
+ * Exemples privés (vrais documents de l'entreprise) : fichier exemples/exemples.json servi
+ * avec la démo seulement, jamais dans le dépôt. Ajoutés s'ils ne sont pas déjà là, pour
+ * garder les modifications faites dans la démo.
+ */
+type Exemples = { reports?: Report[]; workOrders?: WorkOrder[] };
+let exemplesPromise: Promise<Exemples | null> | null = null;
+function chargerExemples(): Promise<Exemples | null> {
+  exemplesPromise ??= fetch(`${base()}exemples/exemples.json`)
+    .then((r) =>
+      r.ok && /json/.test(r.headers.get("content-type") ?? "json")
+        ? (r.json() as Promise<Exemples>)
+        : null,
+    )
+    .catch(() => null);
+  return exemplesPromise;
+}
+async function ajouterExemples(s: DemoState) {
+  const ex = typeof fetch === "function" ? await chargerExemples() : null;
+  for (const r of ex?.reports ?? []) s.reports[r.id] ??= r;
+  for (const w of ex?.workOrders ?? []) s.workOrders[w.id] ??= w;
+}
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -57,6 +82,7 @@ export const ready: Promise<void> = (async () => {
   } catch {
     // stockage illisible : on garde les données d'exemple
   }
+  await ajouterExemples(state);
   loaded = true;
 })();
 
@@ -97,6 +123,7 @@ export async function demoReset(): Promise<void> {
   await ready;
   const sessionUid = state.sessionUid;
   state = { ...buildSeed(), sessionUid };
+  await ajouterExemples(state);
   persist();
   notify();
 }
