@@ -257,7 +257,9 @@ export function parseCdc(doc: Doc): Draft {
   if (communes) lieu = "parties_communes";
   else if (cond && /VACANT|VIDE|LIBRE/.test(cond[1])) lieu = "logement_vide";
   else if (cond && /OCCUPE/.test(cond[1])) lieu = "logement_occupe";
-  d.lieuType =
-    lieu ?? guessLieuType([d.objet, designation], Boolean(d.locataire));
+  // Un locataire nommé : logement occupé
+  d.lieuType = d.locataire?.nom
+    ? "logement_occupe"
+    : (lieu ?? guessLieuType([d.objet, designation], false));
   return d;
 }

@@ -181,6 +181,24 @@ TOTAL HT. 86,00
     expect(f.dateEcheance).toBe("2026-12-08");
   });
 
+  test("locataire nommé = logement occupé, même pour une porte d'entrée", () => {
+    const erilia = parseBon(
+      ocrFromText(
+        ERILIA.replace(
+          "Volet roulant de la chambre bloqué en position basse",
+          "Barre de seuil porte d'entrée décollée",
+        ),
+      ),
+    );
+    expect(erilia.locataire?.nom).toBeTruthy();
+    expect(erilia.lieuType).toBe("logement_occupe");
+    const cdc = parseBon(
+      ocrFromText(CDC.replace("REV FEN PVC", "FERME-PORTE HALL")),
+    );
+    expect(cdc.locataire?.nom).toBeTruthy();
+    expect(cdc.lieuType).toBe("logement_occupe");
+  });
+
   test("DT Batigère", () => {
     const f = parseBon(ocrFromText(BATIGERE), "DT-2026-4242.pdf");
     expect(f.bailleur).toBe("Batigère");

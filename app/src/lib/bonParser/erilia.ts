@@ -337,6 +337,8 @@ export function parseErilia(doc: Doc, fileName?: string): Draft {
     [d.objet, designations.join(" ")],
     Boolean(d.locataire),
   );
+  // Un locataire nommé : logement occupé (même si l'objet parle de porte d'entrée, box…)
+  if (d.locataire?.nom) d.lieuType = "logement_occupe";
   if (!d.locataire && d.lieuType === "logement_occupe") d.lieuType = undefined;
   if (d.lieuType && d.lieuType !== "logement_occupe")
     d.locataire = d.locataire ?? null;
