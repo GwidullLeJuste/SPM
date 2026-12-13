@@ -4,7 +4,7 @@
  */
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Text } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -26,21 +26,22 @@ import { canScan } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { normalizeSearch } from "@/lib/annuaire";
-import {
-  CATEGORIE_LABELS,
-  dettesParOuvrier,
-  montantDu,
-  statutFacture,
-} from "@/lib/factures";
+import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
 import { todayIso } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateExpense } from "@/services/expenses";
-import { formatDateShortFr, formatEuro, statusLabel } from "@/lib/format";
+import { formatDateShortFr, formatEuro } from "@/lib/format";
 import { isEditorRole } from "@/lib/permissions";
 import { Card } from "@/components/ui/card";
 import { BoutonPdf } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
 import { AvatarTech } from "@/components/avatar-tech";
+import { StatutIcone } from "@/components/statut-icone";
+import {
+  statutBon,
+  statutDocument,
+  statutFactureVisuel,
+} from "@/lib/statut-visuel";
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
 import { SectionTitle } from "@/components/ui/section-title";
@@ -50,12 +51,6 @@ import { Select } from "@/components/ui/select";
 import type { Report, ReportType, WorkOrder } from "@/types/models";
 
 type Onglet = ReportType | "facture" | "bt" | "commande";
-
-const STATUT: Record<Report["status"], string> = {
-  brouillon: "Brouillon",
-  finalise: "Validé",
-  envoye: "Envoyé",
-};
 
 /** Valeur « toutes les périodes » */
 const TOUTES = "__toutes__";
@@ -259,23 +254,34 @@ export default function Documents() {
                           r.type === "devis" && r.totalHT
                             ? `${formatEuro(r.totalHT)} HT`
                             : (r.intervenant?.nom ?? ""),
-                          STATUT[r.status],
                         ]
                           .filter(Boolean)
                           .join(" · ")}
                         // PDF seulement pour les documents finalisés, jamais les brouillons
                         right={
-                          r.status === "brouillon" ? undefined : (
-                            <BoutonPdf
-                              label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
-                              onExport={() =>
-                                exportAttestation(r, {
-                                  etabliPar: user?.displayName,
-                                })
-                              }
-                              testID={`pdf-${r.id}`}
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 6,
+                            }}
+                          >
+                            {r.status === "brouillon" ? null : (
+                              <BoutonPdf
+                                label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
+                                onExport={() =>
+                                  exportAttestation(r, {
+                                    etabliPar: user?.displayName,
+                                  })
+                                }
+                                testID={`pdf-${r.id}`}
+                              />
+                            )}
+                            <StatutIcone
+                              statut={statutDocument(r.status)}
+                              testID={`statut-${r.id}`}
                             />
-                          )
+                          </View>
                         }
                         separator={i < items.length - 1}
                         onPress={() => router.push(`/document/${r.id}`)}
@@ -441,10 +447,16 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 formatDateShortFr(e.date),
                 CATEGORIE_LABELS[e.categorie],
                 gestion ? e.authorName : "",
-                du ? `À rembourser ${formatEuro(du)}` : statutFacture(e),
+                du ? `À rembourser ${formatEuro(du)}` : "",
               ]
                 .filter(Boolean)
                 .join(" · ")}
+              right={
+                <StatutIcone
+                  statut={statutFactureVisuel(e.status)}
+                  testID={`statut-facture-${e.id}`}
+                />
+              }
               chevron
               separator={i < arr.length - 1}
               onPress={() => router.push(`/facture/${e.id}`)}
@@ -589,25 +601,29 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 testID={`tech-${w.id}`}
               />
             }
-            infos={[
-              w.bailleur,
-              formatDateShortFr(w.dateEmission),
-              statusLabel(w.status),
-            ]
+            infos={[w.bailleur, formatDateShortFr(w.dateEmission)]
               .filter(Boolean)
               .join(" · ")}
             right={
-              <BoutonPdf
-                label="PDF du bon, afficher et partager"
-                onExport={() =>
-                  exportBon(w, {
-                    noms: w.assignedTo
-                      .map((u) => nomDe.get(u))
-                      .filter((n): n is string => !!n),
-                  })
-                }
-                testID={`pdf-bt-${w.id}`}
-              />
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+              >
+                <BoutonPdf
+                  label="PDF du bon, afficher et partager"
+                  onExport={() =>
+                    exportBon(w, {
+                      noms: w.assignedTo
+                        .map((u) => nomDe.get(u))
+                        .filter((n): n is string => !!n),
+                    })
+                  }
+                  testID={`pdf-bt-${w.id}`}
+                />
+                <StatutIcone
+                  statut={statutBon(w.status)}
+                  testID={`statut-bt-${w.id}`}
+                />
+              </View>
             }
             onPress={() =>
               router.push({ pathname: "/bon/[id]", params: { id: w.id } })

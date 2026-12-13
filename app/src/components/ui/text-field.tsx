@@ -1,5 +1,6 @@
 import { useState, type Ref } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -88,6 +89,8 @@ export function TextField({
           style={[
             styles.input,
             { color: theme.text },
+            // Web : pas de contour carré du navigateur, le cadre du champ passe en couleur
+            Platform.OS === "web" ? ({ outlineWidth: 0 } as object) : null,
             multiline && styles.multiline,
             style,
           ]}
@@ -139,6 +142,8 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
+    // Au-dessus des calques du verre (sur le web, un champ non positionné passe dessous)
+    position: "relative",
     fontSize: Type.bodyLarge,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { AvatarTech } from "@/components/avatar-tech";
 import { CommandeFlux } from "@/components/commande-flux";
 import { preparerMail } from "@/components/commande-sheet";
 import { Badge } from "@/components/ui/badge";
@@ -59,6 +60,11 @@ export function CommandesContenu({
     () => (contacts ?? []).filter((c) => c.cat === "Fournisseurs"),
     [contacts],
   );
+  const equipe = useMemo(() => {
+    const m = new Map((users ?? []).map((u) => [u.uid, u]));
+    if (user && !m.has(user.uid)) m.set(user.uid, user);
+    return m;
+  }, [users, user]);
   const nomDe = (id?: string | null) =>
     (users ?? []).find((u) => u.uid === id)?.displayName ?? "";
 
@@ -157,13 +163,14 @@ export function CommandesContenu({
                 .filter(Boolean)
                 .join("\n")}
               subtitleLines={5}
-              icon={
-                c.urgent && c.statut === "a_commander"
-                  ? Icons.urgent
-                  : Icons.documents
-              }
-              iconTone={
-                c.urgent && c.statut === "a_commander" ? "danger" : "primary"
+              // Pastille aux couleurs de la personne qui a demandé la commande
+              left={
+                <AvatarTech
+                  assignedTo={c.demandePar ? [c.demandePar] : []}
+                  users={equipe}
+                  prefixe="Demandé par"
+                  testID={`demandeur-${c.id}`}
+                />
               }
               right={
                 c.urgent && c.statut !== "recuperee" ? (

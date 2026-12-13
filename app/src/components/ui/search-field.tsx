@@ -91,6 +91,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
+    position: "relative",
     fontSize: Type.body,
     minHeight: MinTouchSize,
     paddingVertical: 0,

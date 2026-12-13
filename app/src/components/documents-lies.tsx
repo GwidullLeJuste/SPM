@@ -1,19 +1,15 @@
 /** Liste des attestations / devis liés à un bon, avec accès direct. */
 import { router } from "expo-router";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 
 import { PdfDocument } from "@/components/bouton-pdf";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { StatutIcone } from "@/components/statut-icone";
+import { statutDocument } from "@/lib/statut-visuel";
 import { useDesign } from "@/hooks/use-design";
 import { formatDateShortFr, formatEuro } from "@/lib/format";
 import type { Report } from "@/types/models";
-
-const STATUT: Record<Report["status"], string> = {
-  brouillon: "Brouillon",
-  finalise: "Terminé",
-  envoye: "Envoyé",
-};
 
 export function DocumentsLies({
   reports,
@@ -36,7 +32,7 @@ export function DocumentsLies({
           key={r.id}
           icon={r.type === "devis" ? Icons.pdf : Icons.documents}
           iconTone={r.status === "brouillon" ? "warning" : "success"}
-          title={`${r.type === "devis" ? "Devis" : "Attestation"}${r.type === "devis" && r.numeroDevis ? ` ${r.numeroDevis}` : ""} · ${STATUT[r.status]}`}
+          title={`${r.type === "devis" ? "Devis" : "Attestation"}${r.type === "devis" && r.numeroDevis ? ` ${r.numeroDevis}` : ""}`}
           subtitle={[
             formatDateShortFr(r.dateIntervention),
             r.type === "devis" && r.totalHT
@@ -46,7 +42,17 @@ export function DocumentsLies({
           ]
             .filter(Boolean)
             .join(" · ")}
-          right={<PdfDocument report={r} />}
+          right={
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+            >
+              <PdfDocument report={r} />
+              <StatutIcone
+                statut={statutDocument(r.status)}
+                testID={`statut-lie-${r.id}`}
+              />
+            </View>
+          }
           chevron
           separator={i < reports.length - 1}
           onPress={() => {

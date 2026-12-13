@@ -15,10 +15,13 @@ type Personne = Pick<AppUser, "uid" | "displayName" | "color">;
 export function AvatarTech({
   assignedTo,
   users,
+  prefixe = "Assigné à",
   testID,
 }: {
   assignedTo: readonly string[];
   users: ReadonlyMap<string, Personne>;
+  /** Début du libellé lu par VoiceOver (« Demandé par » pour une commande) */
+  prefixe?: string;
   testID?: string;
 }) {
   const { colors } = useDesign();
@@ -63,7 +66,7 @@ export function AvatarTech({
         second ? { borderWidth: 3, borderColor: second } : null,
       ]}
       testID={testID}
-      accessibilityLabel={`Assigné à ${techs.map((t) => t.displayName).join(", ")}`}
+      accessibilityLabel={`${prefixe} ${techs.map((t) => t.displayName).join(", ")}`}
     >
       <Text style={styles.texte}>{texte}</Text>
     </View>

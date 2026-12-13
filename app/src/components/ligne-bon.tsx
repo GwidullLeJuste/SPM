@@ -43,7 +43,7 @@ export function LigneBon({
   onPress,
   testID,
 }: Props) {
-  const { colors } = useDesign();
+  const { colors, isGlass } = useDesign();
   const numero = bonRef(wo);
   const qui = quiOuOu(wo);
   const ou = [wo.residence, wo.adresse?.ville].filter(Boolean).join(" · ");
@@ -59,7 +59,11 @@ export function LigneBon({
         .join(", ")}
       style={({ pressed, hovered }) => [
         styles.row,
-        (pressed || hovered) && { backgroundColor: colors.backgroundSelected },
+        (pressed || hovered) && {
+          backgroundColor: isGlass
+            ? colors.glassStrong
+            : colors.backgroundSelected,
+        },
       ]}
     >
       {left}

@@ -115,6 +115,16 @@ export const Icons = {
   copy: { ios: "doc.on.doc", android: "content_copy", web: "content_copy" },
   image: { ios: "photo", android: "image", web: "image" },
   urgent: { ios: "bolt.fill", android: "bolt", web: "bolt" },
+  brouillon: {
+    ios: "square.and.pencil",
+    android: "edit_note",
+    web: "edit_note",
+  },
+  envoye: { ios: "paperplane.fill", android: "send", web: "send" },
+  aTraiter: { ios: "clock.fill", android: "schedule", web: "schedule" },
+  enCours: { ios: "hammer.fill", android: "construction", web: "construction" },
+  refuse: { ios: "xmark", android: "close", web: "close" },
+  euro: { ios: "eurosign", android: "euro", web: "euro" },
   magic: {
     ios: "text.viewfinder",
     android: "document_scanner",
