@@ -311,6 +311,15 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       return words.every((w) => t.includes(w));
     });
   }, [all, q, qui]);
+  const [periodeF, setPeriodeF] = useState(TOUTES);
+  const [limiteF, setLimiteF] = useState(PAGE_LIGNES);
+  const visiblesF = useMemo(
+    () =>
+      periodeF === TOUTES
+        ? list
+        : list.filter((e) => cleMois(e.date) === periodeF),
+    [list, periodeF],
+  );
   const moi = dettes.find((d) => d.authorId === user?.uid);
 
   return (
@@ -397,48 +406,94 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           message="Scannez ou importez une facture fournisseur ou d'essence."
         />
       ) : null}
-      {parMois(list, (e) => e.date).map((g) => (
-        <SectionRepliable
-          key={`${g.key}-${q || qui ? "r" : ""}`}
-          title={g.label}
-          count={g.items.length}
-          initialOpen={!!q.trim() || !!qui}
-          resume={`${formatEuro(g.items.reduce((t, e) => t + e.montantTTC, 0))} TTC`}
-          testID={`factures-${g.key}`}
-        >
-          <ListGroup>
-            {g.items.map((e, i) => {
-              const du = montantDu(e);
-              return (
-                <ListRow
-                  key={e.id}
-                  icon={
-                    e.categorie === "carburant"
-                      ? Icons.navigate
-                      : Icons.documents
-                  }
-                  title={`${e.fournisseur} · ${formatEuro(e.montantTTC)}`}
-                  subtitle={[
-                    formatDateShortFr(e.date),
-                    CATEGORIE_LABELS[e.categorie],
-                    gestion ? e.authorName : "",
-                    du ? `À rembourser ${formatEuro(du)}` : statutFacture(e),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  chevron
-                  separator={i < g.items.length - 1}
-                  onPress={() => router.push(`/facture/${e.id}`)}
-                  testID={`facture-${e.id}`}
-                />
-              );
-            })}
-          </ListGroup>
-        </SectionRepliable>
-      ))}
+      {all && list.length ? (
+        <MenuPeriode
+          items={list}
+          date={(e) => e.date}
+          value={periodeF}
+          onChange={(v) => {
+            setPeriodeF(v);
+            setLimiteF(PAGE_LIGNES);
+          }}
+          testID="periode-factures"
+        />
+      ) : null}
+      {visiblesF.length ? (
+        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+          {`${visiblesF.length} facture${visiblesF.length > 1 ? "s" : ""} · ${formatEuro(visiblesF.reduce((t, e) => t + e.montantTTC, 0))} TTC`}
+        </Text>
+      ) : null}
+      <ListGroup>
+        {visiblesF.slice(0, limiteF).map((e, i, arr) => {
+          const du = montantDu(e);
+          return (
+            <ListRow
+              key={e.id}
+              icon={
+                e.categorie === "carburant" ? Icons.navigate : Icons.documents
+              }
+              title={`${e.fournisseur} · ${formatEuro(e.montantTTC)}`}
+              subtitle={[
+                formatDateShortFr(e.date),
+                CATEGORIE_LABELS[e.categorie],
+                gestion ? e.authorName : "",
+                du ? `À rembourser ${formatEuro(du)}` : statutFacture(e),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              chevron
+              separator={i < arr.length - 1}
+              onPress={() => router.push(`/facture/${e.id}`)}
+              testID={`facture-${e.id}`}
+            />
+          );
+        })}
+      </ListGroup>
+      {visiblesF.length > limiteF ? (
+        <Button
+          title={`Afficher plus (${visiblesF.length - limiteF} restantes)`}
+          variant="secondary"
+          onPress={() => setLimiteF(limiteF + PAGE_LIGNES)}
+        />
+      ) : null}
     </>
   );
 }
+
+/** Menu « Période » : toutes les périodes, puis chaque mois (du plus récent au plus ancien). */
+function MenuPeriode<T>({
+  items,
+  date,
+  value,
+  onChange,
+  testID,
+}: {
+  items: readonly T[];
+  date: (t: T) => string | number | null | undefined;
+  value: string;
+  onChange: (v: string) => void;
+  testID: string;
+}) {
+  const mois = parMois(items, date);
+  return (
+    <Select
+      label="Période"
+      value={value}
+      options={[
+        { value: TOUTES, label: `Toutes les périodes (${items.length})` },
+        ...mois.map((g) => ({
+          value: g.key,
+          label: `${g.label} (${g.items.length})`,
+        })),
+      ]}
+      onChange={onChange}
+      testID={testID}
+    />
+  );
+}
+
+/** Nombre de lignes affichées avant « Afficher plus » */
+const PAGE_LIGNES = 50;
 
 /** « BT 123 », sans doubler le préfixe quand le n° commence déjà par BT. */
 const libelleBon = (n: string) =>
@@ -460,6 +515,15 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
     [equipe],
   );
   const list = useMemo(() => filtrerBons(bons ?? [], q), [bons, q]);
+  const [periode, setPeriode] = useState(TOUTES);
+  const [limite, setLimite] = useState(PAGE_LIGNES);
+  const visibles = useMemo(
+    () =>
+      periode === TOUTES
+        ? list
+        : list.filter((w) => cleMois(w.dateEmission) === periode),
+    [list, periode],
+  );
 
   return (
     <>
@@ -497,59 +561,64 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           }
         />
       ) : null}
-      {parMois(list, (w) => w.dateEmission).map((g) => (
-        <SectionRepliable
-          key={`${g.key}-${q ? "r" : ""}`}
-          title={g.label}
-          count={g.items.length}
-          initialOpen={!!q.trim()}
-          resume={[
-            `${g.items.filter((w) => !["termine", "facture", "annule"].includes(w.status)).length} non intervenu${g.items.filter((w) => !["termine", "facture", "annule"].includes(w.status)).length > 1 ? "s" : ""}`,
-            `${g.items.filter((w) => w.status === "facture").length} facturé${g.items.filter((w) => w.status === "facture").length > 1 ? "s" : ""}`,
-          ].join(" · ")}
-          testID={`bt-mois-${g.key}`}
-        >
-          <ListGroup>
-            {g.items.map((w) => (
-              <LigneBon
-                key={w.id}
-                wo={w}
-                left={
-                  <AvatarTech
-                    assignedTo={w.assignedTo}
-                    users={equipe}
-                    testID={`tech-${w.id}`}
-                  />
-                }
-                infos={[
-                  w.bailleur,
-                  formatDateShortFr(w.dateEmission),
-                  statusLabel(w.status),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                right={
-                  <BoutonPdf
-                    label="PDF du bon, afficher et partager"
-                    onExport={() =>
-                      exportBon(w, {
-                        noms: w.assignedTo
-                          .map((u) => nomDe.get(u))
-                          .filter((n): n is string => !!n),
-                      })
-                    }
-                    testID={`pdf-bt-${w.id}`}
-                  />
-                }
-                onPress={() =>
-                  router.push({ pathname: "/bon/[id]", params: { id: w.id } })
-                }
-                testID={`bt-${w.id}`}
+      {bons && list.length ? (
+        <MenuPeriode
+          items={list}
+          date={(w) => w.dateEmission}
+          value={periode}
+          onChange={(v) => {
+            setPeriode(v);
+            setLimite(PAGE_LIGNES);
+          }}
+          testID="periode-bt"
+        />
+      ) : null}
+      <ListGroup>
+        {visibles.slice(0, limite).map((w) => (
+          <LigneBon
+            key={w.id}
+            wo={w}
+            left={
+              <AvatarTech
+                assignedTo={w.assignedTo}
+                users={equipe}
+                testID={`tech-${w.id}`}
               />
-            ))}
-          </ListGroup>
-        </SectionRepliable>
-      ))}
+            }
+            infos={[
+              w.bailleur,
+              formatDateShortFr(w.dateEmission),
+              statusLabel(w.status),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            right={
+              <BoutonPdf
+                label="PDF du bon, afficher et partager"
+                onExport={() =>
+                  exportBon(w, {
+                    noms: w.assignedTo
+                      .map((u) => nomDe.get(u))
+                      .filter((n): n is string => !!n),
+                  })
+                }
+                testID={`pdf-bt-${w.id}`}
+              />
+            }
+            onPress={() =>
+              router.push({ pathname: "/bon/[id]", params: { id: w.id } })
+            }
+            testID={`bt-${w.id}`}
+          />
+        ))}
+      </ListGroup>
+      {visibles.length > limite ? (
+        <Button
+          title={`Afficher plus (${visibles.length - limite} restants)`}
+          variant="secondary"
+          onPress={() => setLimite(limite + PAGE_LIGNES)}
+        />
+      ) : null}
     </>
   );
 }

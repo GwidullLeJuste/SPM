@@ -27,7 +27,7 @@ export type SheetProps = {
   onClose: () => void;
   title?: string;
   children: ReactNode;
-  /** Plein écran sur mobile, grand panneau sur ordinateur : pour les listes à lire. */
+  /** Ordinateur : grand panneau (listes à lire). Sur téléphone, toutes les fenêtres sont en plein écran. */
   plein?: boolean;
 };
 
@@ -40,11 +40,13 @@ export function Sheet({
   onClose,
   title,
   children,
-  plein = false,
+  plein: pleinDemande,
 }: SheetProps) {
   const { colors } = useDesign();
   const insets = useSafeAreaInsets();
   const desktop = useIsDesktop();
+  // Téléphone : toujours plein écran (plus lisible) ; ordinateur : grand panneau seulement si demandé
+  const plein = !desktop || pleinDemande === true;
 
   return (
     <Modal

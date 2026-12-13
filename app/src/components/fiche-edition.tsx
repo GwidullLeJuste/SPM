@@ -51,6 +51,7 @@ export function FicheEdition({
   const [mail, setMail] = useState("");
   const [tels, setTels] = useState<ContactPhone[]>([]);
   const [codes, setCodes] = useState<AccessCode[]>([]);
+  const [noteAcces, setNoteAcces] = useState("");
   const [saving, setSaving] = useState(false);
   const [essai, setEssai] = useState(false);
 
@@ -73,6 +74,7 @@ export function FicheEdition({
           ],
     );
     setCodes(fiche.codes);
+    setNoteAcces(fiche.noteAcces ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, fiche?.id]);
 
@@ -102,6 +104,7 @@ export function FicheEdition({
         mail: mail.trim() || undefined,
         tels: propres,
         codes: lesCodes,
+        noteAcces: noteAcces.trim(),
       };
       await updateContact(fiche.id, {
         ...patch,
@@ -257,6 +260,14 @@ export function FicheEdition({
           icon={Icons.add}
           variant="ghost"
           onPress={() => setCodes((l) => [...l, { label: "", code: "" }])}
+        />
+        <TextField
+          label="Note d'accès (affichée sur les rendez-vous)"
+          value={noteAcces}
+          onChangeText={setNoteAcces}
+          placeholder="Clé chez le gardien, interphone 12…"
+          multiline
+          testID="fiche-note-acces"
         />
 
         <Button

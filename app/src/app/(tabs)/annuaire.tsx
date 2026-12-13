@@ -292,6 +292,14 @@ export default function AnnuaireScreen() {
                 ))}
               </View>
             ) : null}
+            {open.noteAcces ? (
+              <Text
+                style={[styles.noteAcces, { color: colors.text }]}
+                testID="note-acces"
+              >
+                Accès : {open.noteAcces}
+              </Text>
+            ) : null}
 
             <ListGroup>
               {open.adresse ? (
@@ -458,6 +466,7 @@ const styles = StyleSheet.create({
   badges: { flexDirection: "row", gap: Spacing.two, flexWrap: "wrap" },
   sub: { fontSize: Type.body, lineHeight: 22 },
   codes: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  noteAcces: { fontSize: Type.body, lineHeight: 22 },
   code: {
     borderWidth: 1,
     borderRadius: Radius.medium,

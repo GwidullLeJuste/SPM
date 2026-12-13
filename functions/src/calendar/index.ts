@@ -1,6 +1,7 @@
 /**
  * Agenda sur le téléphone : chaque personne a un lien secret d'abonnement (.ics)
- * qui ne contient que SES rendez-vous (bons où elle est assignée).
+ * qui ne contient que SES rendez-vous (bons où elle est assignée) et les événements sans bon
+ * qui la concernent (ou toute l'équipe).
  *   getCalendarLink()        -> { url }   crée le lien s'il n'existe pas
  *   resetCalendarLink()      -> { url }   nouveau lien, l'ancien cesse de marcher
  *   calendarFeed (HTTP GET)  /calendarFeed/<jeton>.ics
@@ -11,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { getFirestore } from 'firebase-admin/firestore';
-import type { AppUser, WorkOrder } from '../shared/models';
+import type { AppUser, Evenement, WorkOrder } from '../shared/models';
 import { buildIcs } from './ics';
 
 const FEEDS = 'calendarFeeds';
@@ -81,9 +82,19 @@ export const calendarFeed = onRequest({ cors: false }, async (req, res) => {
   const bons = snap.docs
     .map((d) => ({ ...(d.data() as Omit<WorkOrder, 'id'>), id: d.id }))
     .filter((w) => w.rdv && w.rdv.end >= since);
+  // Événements sans bon : ceux où la personne est nommée, et ceux pour toute l'équipe (liste vide)
+  const [miens, equipe] = await Promise.all([
+    db.collection('evenements').where('assignedTo', 'array-contains', uid).get(),
+    db.collection('evenements').where('assignedTo', '==', []).get(),
+  ]);
+  const vus = new Set<string>();
+  const evenements = [...miens.docs, ...equipe.docs]
+    .filter((d) => (vus.has(d.id) ? false : (vus.add(d.id), true)))
+    .map((d) => ({ ...(d.data() as Omit<Evenement, 'id'>), id: d.id }))
+    .filter((e) => e.rdv && e.rdv.end >= since);
   const first = user.displayName?.split(' ')[0] ?? '';
-  const ics = buildIcs(bons, { calendarName: first ? `SPM – ${first}` : 'SPM – Mon planning' });
-  logger.info('calendarFeed', { uid, events: bons.length });
+  const ics = buildIcs(bons, { calendarName: first ? `SPM – ${first}` : 'SPM – Mon planning' }, evenements);
+  logger.info('calendarFeed', { uid, bons: bons.length, evenements: evenements.length });
   res.set('Content-Type', 'text/calendar; charset=utf-8');
   res.set('Content-Disposition', 'inline; filename="spm-planning.ics"');
   res.set('Cache-Control', 'private, max-age=300');

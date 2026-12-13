@@ -1,20 +1,28 @@
-import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
-import { Badge, type BadgeTone } from '@/components/ui/badge';
-import { GlassSurface } from '@/components/ui/glass-surface';
-import { Icon, Icons, type IconName } from '@/components/ui/icon';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { MinTouchSize, Spacing, Type } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { GlassSurface } from "@/components/ui/glass-surface";
+import { Icon, Icons, type IconName } from "@/components/ui/icon";
+import { PressableScale } from "@/components/ui/pressable-scale";
+import { MinTouchSize, Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
 
 export type ListRowProps = {
   title: string;
   subtitle?: string;
+  /** Lignes maximum du sous-titre (2 par défaut) */
+  subtitleLines?: number;
   /** Icône au trait dans une pastille ronde à gauche */
   icon?: IconName;
   /** Couleur de la pastille d'icône (défaut primary) */
-  iconTone?: Exclude<BadgeTone, 'neutral'>;
+  iconTone?: Exclude<BadgeTone, "neutral">;
   /** Élément libre à gauche (remplace `icon`, ex. avatar) */
   left?: ReactNode;
   /** Accessoire à droite (badge, texte, interrupteur…) */
@@ -38,8 +46,9 @@ export type ListRowProps = {
 export function ListRow({
   title,
   subtitle,
+  subtitleLines = 2,
   icon,
-  iconTone = 'primary',
+  iconTone = "primary",
   left,
   right,
   chevron,
@@ -53,7 +62,12 @@ export function ListRow({
   testID,
 }: ListRowProps) {
   const { colors } = useDesign();
-  const soft = { primary: colors.primarySoft, danger: colors.dangerSoft, success: colors.successSoft, warning: colors.warningSoft }[iconTone];
+  const soft = {
+    primary: colors.primarySoft,
+    danger: colors.dangerSoft,
+    success: colors.successSoft,
+    warning: colors.warningSoft,
+  }[iconTone];
   const strong = colors[iconTone];
   const showChevron = chevron ?? Boolean(onPress);
   const hasLeft = Boolean(left || icon);
@@ -67,20 +81,43 @@ export function ListRow({
           </View>
         ) : null)}
       <View style={styles.texts}>
-        <Text style={[styles.title, { color: destructive ? colors.danger : colors.text }]} numberOfLines={2}>
+        <Text
+          style={[
+            styles.title,
+            { color: destructive ? colors.danger : colors.text },
+          ]}
+          numberOfLines={2}
+        >
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
+          <Text
+            style={[styles.subtitle, { color: colors.textSecondary }]}
+            numberOfLines={subtitleLines}
+          >
             {subtitle}
           </Text>
         ) : null}
       </View>
       {right}
-      {showChevron ? <Icon name={Icons.chevronRight} size={16} color={colors.textSecondary} /> : null}
+      {showChevron ? (
+        <Icon
+          name={Icons.chevronRight}
+          size={16}
+          color={colors.textSecondary}
+        />
+      ) : null}
       {separator ? (
         <View
-          style={[styles.separator, { left: hasLeft ? Spacing.three + 36 + Spacing.three : Spacing.three, backgroundColor: colors.separator }]}
+          style={[
+            styles.separator,
+            {
+              left: hasLeft
+                ? Spacing.three + 36 + Spacing.three
+                : Spacing.three,
+              backgroundColor: colors.separator,
+            },
+          ]}
         />
       ) : null}
     </>
@@ -88,7 +125,12 @@ export function ListRow({
 
   if (!onPress) {
     return (
-      <View testID={testID} style={[styles.row, style]} accessible={Boolean(accessibilityLabel)} accessibilityLabel={accessibilityLabel}>
+      <View
+        testID={testID}
+        style={[styles.row, style]}
+        accessible={Boolean(accessibilityLabel)}
+        accessibilityLabel={accessibilityLabel}
+      >
         {body}
       </View>
     );
@@ -101,9 +143,16 @@ export function ListRow({
       delayLongPress={450}
       pressedScale={0.985}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)}
+      accessibilityLabel={
+        accessibilityLabel ?? (subtitle ? `${title}, ${subtitle}` : title)
+      }
       accessibilityHint={accessibilityHint}
-      style={({ pressed, hovered }) => [styles.row, (pressed || hovered) && { backgroundColor: colors.backgroundSelected }, style]}>
+      style={({ pressed, hovered }) => [
+        styles.row,
+        (pressed || hovered) && { backgroundColor: colors.backgroundSelected },
+        style,
+      ]}
+    >
       {body}
     </PressableScale>
   );
@@ -112,7 +161,15 @@ export function ListRow({
 /** Trait de séparation entre deux lignes (ItemSeparatorComponent d'une FlatList). */
 export function ListSeparator({ inset = Spacing.three }: { inset?: number }) {
   const { colors } = useDesign();
-  return <View style={{ height: StyleSheet.hairlineWidth, marginLeft: inset, backgroundColor: colors.separator }} />;
+  return (
+    <View
+      style={{
+        height: StyleSheet.hairlineWidth,
+        marginLeft: inset,
+        backgroundColor: colors.separator,
+      }}
+    />
+  );
 }
 
 export type ListGroupProps = {
@@ -137,17 +194,28 @@ export function ListGroup({ children, style }: ListGroupProps) {
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.three,
     minHeight: MinTouchSize + 4,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 2,
   },
-  iconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  iconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   texts: { flex: 1, gap: 2 },
-  title: { fontSize: Type.body, fontWeight: '600' },
+  title: { fontSize: Type.body, fontWeight: "600" },
   subtitle: { fontSize: Type.small, lineHeight: 20 },
-  separator: { position: 'absolute', right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
-  group: { overflow: 'hidden' },
+  separator: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
+  },
+  group: { overflow: "hidden" },
 });

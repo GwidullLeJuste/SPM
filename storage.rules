@@ -71,9 +71,16 @@ service firebase.storage {
     }
 
     // Cachet de l'entreprise (PDF des attestations et devis) : déposé par le patron
+    // Cachet de l'entreprise : lu par l'équipe (PDF) ; remplacé par le patron seul, image JPEG ou PNG
+    // de 2 Mo au plus, après avoir retapé son mot de passe (moins de 5 minutes). Jamais supprimé.
     match /parametres/{fileName} {
       allow read: if hasRole();
-      allow write: if role() == 'admin' && isValidFile();
+      allow create, update: if isSignedIn() && role() == 'admin'
+                            && fileName == 'cachet.jpg'
+                            && request.resource.size <= 2 * 1024 * 1024
+                            && request.resource.contentType.matches('image/(jpeg|png)')
+                            && request.auth.token.auth_time > request.time.toMillis() / 1000 - 300;
+      allow delete: if false;
     }
 
     // Tout le reste est refusé

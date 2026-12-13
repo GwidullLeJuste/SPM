@@ -3,6 +3,7 @@
  * et ses attestations / devis associés (création directe depuis le bon).
  */
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { AccesBon } from "@/components/acces-bon";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
@@ -198,6 +199,8 @@ export default function BonScreen() {
           testID="voir-fichier"
         />
       </Card>
+
+      <AccesBon wo={wo} contacts={contacts} />
 
       <ListGroup>
         <ListRow

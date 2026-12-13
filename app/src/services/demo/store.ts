@@ -3,13 +3,24 @@
  * (localStorage sur le web), avec un petit système d'abonnements pour imiter
  * les mises à jour temps réel de Firestore.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Entreprise } from "@/constants/entreprise";
+import type { JournalParametres } from "@/lib/parametres";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import type { AppUser, Bailleur, Contact, Evenement, Expense, Report, ReportVersion, WorkOrder } from '@/types/models';
+import type {
+  AppUser,
+  Bailleur,
+  Contact,
+  Evenement,
+  Expense,
+  Report,
+  ReportVersion,
+  WorkOrder,
+} from "@/types/models";
 
-import { buildSeed } from './seed';
+import { buildSeed } from "./seed";
 
-const STORAGE_KEY = 'spm-demo-state-v3';
+const STORAGE_KEY = "spm-demo-state-v3";
 
 export interface DemoState {
   version: 1;
@@ -26,6 +37,8 @@ export interface DemoState {
   bailleurs: Record<string, Bailleur>;
   /** chemin « Storage » -> URI locale (file://, blob:, data:) */
   files: Record<string, string>;
+  /** Paramètres modifiés dans la démo (coordonnées, journal) */
+  parametres?: { entreprise?: Entreprise; journal?: JournalParametres[] };
   /** uid de l'utilisateur connecté (démo) */
   sessionUid: string | null;
 }
@@ -60,7 +73,9 @@ function persist() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(
+      () => undefined,
+    );
   }, 200);
 }
 
@@ -94,13 +109,16 @@ export function clone<T>(value: T): T {
  * Abonnement temps réel : `compute` est relancé à chaque modification ;
  * `cb` reçoit une copie du résultat (seulement s'il a changé).
  */
-export function watch<T>(compute: (s: DemoState) => T, cb: (value: T) => void): () => void {
+export function watch<T>(
+  compute: (s: DemoState) => T,
+  cb: (value: T) => void,
+): () => void {
   let active = true;
   let last: string | undefined;
   const run = () => {
     if (!active) return;
     const value = compute(state);
-    const json = JSON.stringify(value) ?? 'undefined';
+    const json = JSON.stringify(value) ?? "undefined";
     if (json === last) return;
     last = json;
     cb(clone(value));

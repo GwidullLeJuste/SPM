@@ -459,3 +459,17 @@ export interface ExtractedReceipt {
   confidence?: number;
   warnings?: string[];
 }
+
+/** Événement de l'agenda sans bon (copie de app/src/types/models.ts). */
+export interface Evenement {
+  id: string;
+  titre: string;
+  lieu?: string;
+  notes?: string;
+  rdv: CalendarSlot;
+  /** uids des personnes concernées (vide = tout le monde) */
+  assignedTo: string[];
+  createdBy: string;
+  createdAt: number;
+  updatedAt: number;
+}

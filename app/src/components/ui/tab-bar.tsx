@@ -118,9 +118,12 @@ export function TabBar({ items, onHeight }: TabBarProps) {
                 style={[
                   styles.label,
                   { color: fg },
+                  item.label.length > 8 && styles.labelLong,
                   item.focused && styles.bold,
                 ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 {item.label}
               </Text>
@@ -259,7 +262,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pill: { borderRadius: Radius.tabBar - 6 },
-  label: { fontSize: 13, fontWeight: "600" },
+  label: { fontSize: 12, fontWeight: "600", letterSpacing: -0.3 },
+  labelLong: { fontSize: 11, letterSpacing: -0.4 },
   bold: { fontWeight: "700" },
   dot: {
     position: "absolute",

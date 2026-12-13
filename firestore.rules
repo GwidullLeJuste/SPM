@@ -32,6 +32,11 @@ service cloud.firestore {
       return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'];
     }
 
+    // Mot de passe retapé il y a moins de 5 minutes (opérations sensibles : RIB, cachet)
+    function authRecente() {
+      return request.auth.token.auth_time > request.time.toMillis() / 1000 - 300;
+    }
+
     function isAdmin() {
       return isSignedIn() && role() == 'admin';
     }
@@ -202,10 +207,49 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Coordonnées de l'entreprise (en-tête, pied de page et RIB des PDF)
+    // Coordonnées de l'entreprise (en-tête, pied de page et RIB des PDF).
+    // Lecture : l'équipe (les PDF sont fabriqués sur le téléphone). Écriture : le patron seul,
+    // champs connus et bornés, signée (updatedBy) ; changer le RIB exige d'avoir retapé
+    // son mot de passe il y a moins de 5 minutes. Jamais de suppression.
     match /parametres/{docId} {
+      function chaineBornee(d, k, max) {
+        return !(k in d) || (d[k] is string && d[k].size() <= max);
+      }
+      function entrepriseValide(d) {
+        return d.keys().hasOnly(['sigle', 'nom', 'adresse', 'ville', 'telIntervention', 'telFacturation',
+                                 'email', 'mentions', 'rib', 'updatedBy', 'updatedAt'])
+            && isNonEmptyString(d.sigle) && d.sigle.size() <= 20
+            && isNonEmptyString(d.nom) && d.nom.size() <= 120
+            && chaineBornee(d, 'adresse', 200) && chaineBornee(d, 'ville', 60)
+            && chaineBornee(d, 'telIntervention', 30) && chaineBornee(d, 'telFacturation', 30)
+            && chaineBornee(d, 'email', 120) && chaineBornee(d, 'mentions', 600)
+            && chaineBornee(d, 'rib', 300)
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt is int;
+      }
+      function ribChange() {
+        return resource == null
+            ? request.resource.data.get('rib', '') != ''
+            : request.resource.data.get('rib', '') != resource.data.get('rib', '');
+      }
       allow read: if hasRole();
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() && docId == 'entreprise'
+                            && entrepriseValide(request.resource.data)
+                            && (!ribChange() || authRecente());
+      allow delete: if false;
+    }
+
+    // Journal des changements des paramètres : qui, quand, quels champs (jamais les valeurs).
+    // Écrit par le patron avec chaque modification ; lu par lui seul ; ni modifié ni effacé.
+    match /parametresJournal/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+                    && request.resource.data.keys().hasOnly(['par', 'parNom', 'le', 'champs'])
+                    && request.resource.data.par == request.auth.uid
+                    && request.resource.data.parNom is string && request.resource.data.parNom.size() <= 80
+                    && request.resource.data.le is int
+                    && request.resource.data.champs is list && request.resource.data.champs.size() <= 12;
+      allow update, delete: if false;
     }
 
     match /bpu/{bpuId} {

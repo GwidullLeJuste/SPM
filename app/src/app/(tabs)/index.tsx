@@ -8,6 +8,7 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icon";
@@ -38,7 +39,8 @@ import { normalizeSearch } from "@/lib/annuaire";
 import { grouper } from "@/lib/grouper";
 import { cleMois, libelleMois } from "@/lib/par-mois";
 import { enCeMoment } from "@/lib/en-ce-moment";
-import { useExpenses, useReports } from "@/hooks/use-collection";
+import { useContacts, useExpenses, useReports } from "@/hooks/use-collection";
+import { AccesBon } from "@/components/acces-bon";
 import {
   avancesNonRemboursees,
   bonsNonIntervenus,
@@ -193,7 +195,8 @@ function AccueilAdmin() {
     technicien ? (user?.uid ?? null) : null,
     editeur || (technicien && !!user),
   );
-  const { data: tousBons } = useAllWorkOrders(technicien);
+  const { data: tousBons } = useAllWorkOrders(technicien || editeur);
+  const { data: contacts } = useContacts();
   // Heure actuelle, mise à jour chaque minute pour « En ce moment »
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -283,6 +286,26 @@ function AccueilAdmin() {
     () => (technicien && uid ? avancesNonRemboursees(expenses ?? [], uid) : []),
     [technicien, uid, expenses],
   );
+
+  /** Patron et secrétaires : par technicien, interventions sans attestation et brouillons restants */
+  const [suiviUid, setSuiviUid] = useState<string | null>(null);
+  const suivi = useMemo(() => {
+    if (!editeur) return [];
+    return (userList ?? [])
+      .filter((u) => u.active && u.role === "ouvrier")
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+      .map((u) => ({
+        u,
+        sans: interventionsSansAttestation(
+          tousBons ?? [],
+          reports ?? [],
+          u.uid,
+        ),
+        bAtt: brouillons(reports ?? [], "attestation", u.uid),
+        bDevis: brouillons(reports ?? [], "devis", u.uid),
+      }));
+  }, [editeur, userList, tousBons, reports]);
+  const suiviOuvert = suivi.find((x) => x.u.uid === suiviUid) ?? null;
 
   /** Patron et secrétaires : toute l'équipe qui intervient ; technicien : lui seul */
   const techsSuivis = useMemo(() => {
@@ -820,6 +843,94 @@ function AccueilAdmin() {
         {liste ? contenuListe(liste) : null}
       </Sheet>
 
+      {/* ---------- Patron, secrétaires : ce qu'il reste à rédiger à chaque technicien ---------- */}
+      {editeur && suivi.length ? (
+        <View style={styles.moment} testID="suivi-techniciens">
+          <Text
+            style={[styles.momentTitre, { color: colors.text }]}
+            accessibilityRole="header"
+          >
+            Attestations des techniciens
+          </Text>
+          <ListGroup>
+            {suivi.map(({ u, sans, bAtt, bDevis }, i) => {
+              const rien = !sans.length && !bAtt.length && !bDevis.length;
+              return (
+                <ListRow
+                  key={u.uid}
+                  left={
+                    <View
+                      style={[
+                        styles.momentPoint,
+                        { backgroundColor: u.color ?? colors.primary },
+                      ]}
+                    />
+                  }
+                  title={u.displayName}
+                  subtitleLines={3}
+                  subtitle={
+                    rien
+                      ? "Tout est à jour"
+                      : [
+                          `Sans attestation : ${sans.length}`,
+                          `Brouillons attestation : ${bAtt.length}`,
+                          `Brouillons devis : ${bDevis.length}`,
+                        ].join("\n")
+                  }
+                  right={
+                    rien ? undefined : (
+                      <Badge
+                        label={String(
+                          sans.length + bAtt.length + bDevis.length,
+                        )}
+                        tone={sans.length ? "danger" : "warning"}
+                      />
+                    )
+                  }
+                  chevron={!rien}
+                  separator={i < suivi.length - 1}
+                  onPress={rien ? undefined : () => setSuiviUid(u.uid)}
+                  testID={`suivi-${u.uid}`}
+                />
+              );
+            })}
+          </ListGroup>
+        </View>
+      ) : null}
+
+      <Sheet
+        visible={suiviOuvert !== null}
+        onClose={() => setSuiviUid(null)}
+        title={suiviOuvert ? `${suiviOuvert.u.displayName} : à rédiger` : ""}
+      >
+        {suiviOuvert ? (
+          <View style={styles.liste}>
+            {blocTech(
+              "Interventions sans attestation",
+              suiviOuvert.sans.length,
+              suiviOuvert.sans.map((wo, i) =>
+                ligneBon(wo, i, suiviOuvert.sans.length, {
+                  badge: { label: "Pas d'attestation", tone: "danger" },
+                  infos: wo.rdv
+                    ? `Intervention du ${formatDateFr(toIsoDate(wo.rdv.start))}`
+                    : undefined,
+                }),
+              ),
+            )}
+            {blocTech(
+              "Brouillons d'attestation",
+              suiviOuvert.bAtt.length,
+              suiviOuvert.bAtt.map((r) => ligneDoc(r)),
+            )}
+            {blocTech(
+              "Brouillons de devis",
+              suiviOuvert.bDevis.length,
+              suiviOuvert.bDevis.map((r) => ligneDoc(r)),
+            )}
+          </View>
+        ) : null}
+      </Sheet>
+
       {/* ---------- En ce moment : l'intervention de chaque technicien d'après le planning ---------- */}
       <View style={styles.moment} testID="en-ce-moment">
         <Text
@@ -873,6 +984,7 @@ function AccueilAdmin() {
                     />
                   </ListGroup>
                 ) : null}
+                {actuel ? <AccesBon wo={actuel} contacts={contacts} /> : null}
                 {prochain ? (
                   <>
                     <Text
@@ -891,6 +1003,9 @@ function AccueilAdmin() {
                         testID={`moment-prochain-${prochain.id}`}
                       />
                     </ListGroup>
+                    {actuel ? null : (
+                      <AccesBon wo={prochain} contacts={contacts} />
+                    )}
                   </>
                 ) : null}
               </Card>

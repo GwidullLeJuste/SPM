@@ -45,3 +45,16 @@ describe('ics', () => {
     expect(ics).toContain('X-WR-CALNAME:SPM – Julien');
   });
 });
+
+describe('événements sans bon', () => {
+  it('ajoute les événements avec titre, lieu et note', () => {
+    const ics = buildIcs([], { calendarName: 'SPM', now: Date.UTC(2026, 11, 12) }, [
+      { id: 'e1', titre: "Réunion d'équipe", lieu: 'Dépôt', notes: 'Apporter les bons', rdv: { start: Date.UTC(2026, 11, 14, 7, 30), end: Date.UTC(2026, 11, 14, 8, 0) }, updatedAt: 1 },
+    ]);
+    expect(ics).toContain('UID:ev-e1@spm-bons');
+    expect(ics).toContain("SUMMARY:Réunion d'équipe");
+    expect(ics).toContain('LOCATION:Dépôt');
+    expect(ics).toContain('DESCRIPTION:Apporter les bons');
+    expect(ics).toContain('DTSTART:20261214T073000Z');
+  });
+});

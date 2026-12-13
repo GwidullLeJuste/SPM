@@ -1,26 +1,29 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import type { NativeStackHeaderProps } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { Platform } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import type { NativeStackHeaderProps } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { Platform } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { FileViewerHost } from '@/components/file-viewer';
-import { ChoiceHost } from '@/components/choice-sheet';
-import { ToastHost } from '@/components/toast';
-import { PrintPreviewHost } from '@/components/print-preview';
-import { AppHeader } from '@/components/ui/app-header';
-import { LoadingView } from '@/components/ui/loading-view';
-import { Colors, FONDS, type FondId } from '@/constants/theme';
-import type { ReactNode } from 'react';
-import { AppStyleProvider, useAppStyle } from '@/hooks/use-app-style';
-import { AuthProvider, useAuth } from '@/hooks/use-auth';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useDesign } from '@/hooks/use-design';
-import { useReduceMotion } from '@/hooks/use-reduce-motion';
+import { FileViewerHost } from "@/components/file-viewer";
+import { ChoiceHost } from "@/components/choice-sheet";
+import { ToastHost } from "@/components/toast";
+import { PrintPreviewHost } from "@/components/print-preview";
+import { AppHeader } from "@/components/ui/app-header";
+import { LoadingView } from "@/components/ui/loading-view";
+import { Colors, FONDS, type FondId } from "@/constants/theme";
+import type { ReactNode } from "react";
+import { AppStyleProvider, useAppStyle } from "@/hooks/use-app-style";
+import { AuthProvider, useAuth } from "@/hooks/use-auth";
+import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useDesign } from "@/hooks/use-design";
+import { useReduceMotion } from "@/hooks/use-reduce-motion";
 
 function navigationTheme(dark: boolean, fond: FondId) {
   const base = dark ? DarkTheme : DefaultTheme;
-  const c = { ...(dark ? Colors.dark : Colors.light), ...(fond === 'bleu' ? {} : FONDS[fond][dark ? 'dark' : 'light']) };
+  const c = {
+    ...(dark ? Colors.dark : Colors.light),
+    ...(fond === "bleu" ? {} : FONDS[fond][dark ? "dark" : "light"]),
+  };
   return {
     ...base,
     colors: {
@@ -38,20 +41,33 @@ function navigationTheme(dark: boolean, fond: FondId) {
 /** Thème de navigation qui suit la couleur de fond choisie. */
 function ThemeFond({ dark, children }: { dark: boolean; children: ReactNode }) {
   const { fond } = useAppStyle();
-  return <ThemeProvider value={navigationTheme(dark, fond)}>{children}</ThemeProvider>;
+  return (
+    <ThemeProvider value={navigationTheme(dark, fond)}>
+      {children}
+    </ThemeProvider>
+  );
 }
 
 /** En-tête des écrans empilés (fiche bon, document…) : bulle flottante avec bouton Retour. */
-function StackHeader({ back, options, route, navigation }: NativeStackHeaderProps) {
+function StackHeader({
+  back,
+  options,
+  route,
+  navigation,
+}: NativeStackHeaderProps) {
   const { colors } = useDesign();
-  const title = typeof options.title === 'string' ? options.title : route.name;
-  const modal = options.presentation === 'modal' || options.presentation === 'formSheet';
+  const title = typeof options.title === "string" ? options.title : route.name;
+  const modal =
+    options.presentation === "modal" || options.presentation === "formSheet";
   return (
     <AppHeader
       title={title}
       onBack={back ? () => navigation.goBack() : undefined}
-      right={options.headerRight?.({ tintColor: colors.primary, canGoBack: Boolean(back) })}
-      safeTop={!(modal && Platform.OS === 'ios')}
+      right={options.headerRight?.({
+        tintColor: colors.primary,
+        canGoBack: Boolean(back),
+      })}
+      safeTop={!(modal && Platform.OS === "ios")}
     />
   );
 }
@@ -67,26 +83,31 @@ function RootNavigator() {
   return (
     <Stack
       screenOptions={{
-        headerBackButtonDisplayMode: 'minimal',
+        headerBackButtonDisplayMode: "minimal",
         // En-tête flottant : le contenu défile dessous (<Screen> réserve la place)
         headerTransparent: true,
         header: (props) => <StackHeader {...props} />,
-        animation: reduceMotion ? 'none' : 'default',
-      }}>
+        animation: reduceMotion ? "none" : "default",
+      }}
+    >
       {/* Écrans réservés aux utilisateurs connectés ; sinon redirection vers /login */}
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="bon/nouveau"
-          options={{ title: 'Saisir un bon', presentation: 'modal' }}
+          options={{ title: "Saisir un bon", presentation: "modal" }}
         />
-        <Stack.Screen name="bon/[id]" options={{ title: 'Bon de travaux' }} />
+        <Stack.Screen name="bon/[id]" options={{ title: "Bon de travaux" }} />
         <Stack.Screen
           name="document/nouveau"
-          options={{ title: 'Nouveau document', presentation: 'modal' }}
+          options={{ title: "Nouveau document", presentation: "modal" }}
         />
-        <Stack.Screen name="document/[id]" options={{ title: 'Document' }} />
-        <Stack.Screen name="contact/[id]" options={{ title: 'Fiche' }} />
+        <Stack.Screen name="document/[id]" options={{ title: "Document" }} />
+        <Stack.Screen name="contact/[id]" options={{ title: "Fiche" }} />
+        <Stack.Screen
+          name="parametres"
+          options={{ title: "Paramètres de l'entreprise" }}
+        />
       </Stack.Protected>
 
       {/* Connecté sur /login → l'écran disparaît et on revient sur (tabs) */}
@@ -99,7 +120,7 @@ function RootNavigator() {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const dark = colorScheme === 'dark';
+  const dark = colorScheme === "dark";
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -111,7 +132,7 @@ export default function RootLayout() {
             <ChoiceHost />
             <ToastHost />
             <PrintPreviewHost />
-            <StatusBar style={dark ? 'light' : 'dark'} />
+            <StatusBar style={dark ? "light" : "dark"} />
           </AuthProvider>
         </ThemeFond>
       </AppStyleProvider>

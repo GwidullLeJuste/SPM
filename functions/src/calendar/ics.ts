@@ -2,7 +2,10 @@
  * Flux iCalendar (.ics) du planning d'une personne, pour l'abonnement depuis
  * Apple Calendrier, Google Agenda, Outlook… Logique pure, testée.
  */
-import type { WorkOrder } from '../shared/models';
+import type { Evenement, WorkOrder } from '../shared/models';
+
+/** Événement de l'agenda sans bon (réunion, dépôt, garage…) */
+export type EvenementIcs = Pick<Evenement, 'id' | 'titre' | 'lieu' | 'notes' | 'rdv' | 'updatedAt'>;
 
 type Bon = Pick<
   WorkOrder,
@@ -76,7 +79,11 @@ export function eventLocation(wo: Bon): string {
   return [a?.rue, [a?.codePostal, a?.ville].filter(Boolean).join(' ')].filter((s) => s && s.trim()).join(', ');
 }
 
-export function buildIcs(bons: Bon[], opts: { calendarName: string; now?: number; host?: string }): string {
+export function buildIcs(
+  bons: Bon[],
+  opts: { calendarName: string; now?: number; host?: string },
+  evenements: EvenementIcs[] = [],
+): string {
   const now = opts.now ?? Date.now();
   const host = opts.host ?? 'spm-bons';
   const lines = [
@@ -107,6 +114,20 @@ export function buildIcs(bons: Bon[], opts: { calendarName: string; now?: number
     const loc = eventLocation(wo);
     if (loc) lines.push(`LOCATION:${escapeText(loc)}`);
     if (wo.status === 'termine' || wo.status === 'facture') lines.push('STATUS:CONFIRMED');
+    lines.push('END:VEVENT');
+  }
+  for (const ev of [...evenements].sort((a, b) => a.rdv.start - b.rdv.start)) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:ev-${ev.id}@${host}`,
+      `DTSTAMP:${icsDate(now)}`,
+      `LAST-MODIFIED:${icsDate(ev.updatedAt || now)}`,
+      `DTSTART:${icsDate(ev.rdv.start)}`,
+      `DTEND:${icsDate(ev.rdv.end)}`,
+      `SUMMARY:${escapeText(ev.titre.trim() || 'Événement')}`,
+    );
+    if (ev.notes?.trim()) lines.push(`DESCRIPTION:${escapeText(ev.notes.trim())}`);
+    if (ev.lieu?.trim()) lines.push(`LOCATION:${escapeText(ev.lieu.trim())}`);
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');
