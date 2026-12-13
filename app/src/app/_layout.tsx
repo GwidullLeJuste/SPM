@@ -34,6 +34,10 @@ import { vider } from "@/services/file-envoi";
 import { MontreSync } from "@/components/montre-sync";
 import { WidgetsSync } from "@/components/widgets-sync";
 import { viderWidgets } from "@/widgets";
+import { installerToucherWeb } from "@/lib/toucher-web";
+
+// Web tactile (iPhone) : aucun toucher perdu sur les boutons
+installerToucherWeb();
 
 function navigationTheme(dark: boolean, fond: FondId) {
   const base = dark ? DarkTheme : DefaultTheme;

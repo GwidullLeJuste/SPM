@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { MARGE_BAS_CADRE } from "@/lib/cadre";
 import {
   Modal,
   Platform,
@@ -93,8 +92,7 @@ export function Sheet({
                   {
                     marginBottom: desktop
                       ? 0
-                      : Math.max(insets.bottom, Layout.chromeMargin) +
-                        MARGE_BAS_CADRE,
+                      : Math.max(insets.bottom, Layout.chromeMargin),
                   },
                 ]
           }
@@ -108,7 +106,7 @@ export function Sheet({
               plein &&
                 !desktop && {
                   paddingTop: insets.top + Spacing.two,
-                  paddingBottom: insets.bottom + Spacing.two + MARGE_BAS_CADRE,
+                  paddingBottom: insets.bottom + Spacing.two,
                   paddingLeft: insets.left,
                   paddingRight: insets.right,
                   backgroundColor: colors.background,

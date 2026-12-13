@@ -105,9 +105,6 @@ function tabItems({
           });
           if (!focused && !event.defaultPrevented) navigateToTab(route.key);
         },
-        onLongPress: () => {
-          emitter.emit({ type: "tabLongPress", target: route.key });
-        },
       },
     ];
   });
@@ -139,7 +136,6 @@ function AppTabBar({
       accessibilityLabel: "Paramètres",
       testID: "account-button",
       onPress: onAccount,
-      onLongPress: () => {},
     };
     return (
       <TabBar items={[...items, compte]} onHeight={(h) => setHeight?.(h)} />
