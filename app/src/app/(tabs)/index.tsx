@@ -45,8 +45,10 @@ import {
   useCommandes,
   useContacts,
   useExpenses,
+  useRelances,
   useReports,
 } from "@/hooks/use-collection";
+import { dettesParOuvrier } from "@/lib/factures";
 import {
   bonsAvecAttestation,
   commandePosee,
@@ -68,7 +70,7 @@ import {
 } from "@/lib/accueil";
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
-import { formatDateFr } from "@/lib/format";
+import { formatDateFr, formatEuro } from "@/lib/format";
 import type { Expense, Report } from "@/types/models";
 
 type ListeId =
@@ -212,6 +214,15 @@ function AccueilAdmin() {
     editeur || (technicien && !!user),
   );
   const { data: tousBons } = useAllWorkOrders(technicien || editeur);
+  const { data: relances } = useRelances(user?.uid, editeur);
+  /** Remboursements demandés et pas encore faits : en haut de l'accueil */
+  const demandesRemb = useMemo(() => {
+    const dettes = dettesParOuvrier(expenses ?? []);
+    return (relances ?? [])
+      .map((r) => ({ r, d: dettes.find((d) => d.authorId === r.authorId) }))
+      .filter((x): x is { r: typeof x.r; d: NonNullable<typeof x.d> } => !!x.d)
+      .sort((a, b) => a.r.demandeLe - b.r.demandeLe);
+  }, [relances, expenses]);
   const { data: contacts } = useContacts();
   const { data: commandes } = useCommandes(user?.uid, editeur);
   const nCmd = compterCommandes(commandes ?? []);
@@ -843,6 +854,35 @@ function AccueilAdmin() {
         />
       </View>
 
+      {demandesRemb.length ? (
+        <Card accent="danger" testID="accueil-remboursements">
+          <ListGroup>
+            {demandesRemb.map(({ r, d }, i) => (
+              <ListRow
+                key={r.authorId}
+                icon={Icons.envoye}
+                iconTone="danger"
+                title={
+                  editeur
+                    ? `${d.nom} · ${formatEuro(d.total)}`
+                    : `On vous doit ${formatEuro(d.total)}`
+                }
+                subtitle={`Remboursement demandé le ${formatDateFr(r.demandeLe)} · ${d.nombre} facture${d.nombre > 1 ? "s" : ""}`}
+                chevron
+                separator={i < demandesRemb.length - 1}
+                onPress={() =>
+                  router.push({
+                    pathname: "/documents",
+                    params: { onglet: "facture" },
+                  })
+                }
+                testID={`accueil-remboursement-${r.authorId}`}
+              />
+            ))}
+          </ListGroup>
+        </Card>
+      ) : null}
+
       {error ? (
         <Card accent="danger">
           <Text style={{ color: colors.danger, fontSize: Type.body }}>
@@ -996,7 +1036,7 @@ function AccueilAdmin() {
               title={LIBELLE_STATUT.recuperee}
               subtitle={
                 recupereurs.length
-                  ? `Par ${recupereurs.map((u) => nomTech(u) ?? "?").join(", ")} · disparaît une fois l'attestation faite`
+                  ? `Par ${recupereurs.map((u) => nomTech(u) ?? "?").join(", ")}`
                   : "Matériel récupéré, pas encore posé"
               }
               right={

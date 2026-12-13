@@ -169,6 +169,8 @@ export default function AgendaScreen() {
   const [nowY, setNowY] = useState<number | null>(null);
   const dejaDefile = useRef("");
   useEffect(() => {
+    // Seulement en vue Jour : en vue Mois, la page reste en haut sur le mois
+    if (view !== "jour") return;
     if (grilleY === null || nowY === null || day !== todayIso()) return;
     const cle = `${view}|${day}`;
     if (dejaDefile.current === cle) return;
@@ -943,6 +945,7 @@ export default function AgendaScreen() {
           (evOuvert !== null && peutModifier(evOuvert))
         }
         namesOf={nomsDe}
+        contacts={contacts}
         onSaved={(ms) => setDay(toIsoDate(ms))}
       />
 

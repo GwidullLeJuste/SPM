@@ -45,3 +45,59 @@ export function accesDuBon(wo: Bon, contacts: Contact[]): AccesBon {
 export function resumeAcces(a: AccesBon): string {
   return a.codes.map((k) => `${k.label} ${k.code}`).join(" · ");
 }
+
+/** Code d'accès saisi sur un événement de l'agenda, reporté dans une fiche de l'annuaire */
+export interface CodeEvenement {
+  contactId: string;
+  label: string;
+  code: string;
+}
+
+const cleLabel = (t: string) =>
+  t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+/**
+ * Codes de la fiche une fois le code ajouté : même libellé → code remplacé (mis à jour),
+ * sinon ajouté à la fin. null si la fiche a déjà exactement ce code.
+ */
+export function codesAvecNouveau(
+  codes: Contact["codes"],
+  label: string,
+  code: string,
+): Contact["codes"] | null {
+  const l = label.trim() || "Code";
+  const c = code.trim();
+  if (!c) return null;
+  const i = codes.findIndex((k) => cleLabel(k.label) === cleLabel(l));
+  if (i >= 0) {
+    if (codes[i].code.trim() === c) return null;
+    return codes.map((k, j) => (j === i ? { label: k.label, code: c } : k));
+  }
+  if (codes.some((k) => k.code.trim() === c && !k.label.trim())) return null;
+  return [...codes, { label: l, code: c }];
+}
+
+/** Fiches proposées pour un code d'accès (résidences, puis locataires), selon la recherche */
+export function fichesPourCode(
+  contacts: Contact[],
+  recherche: string,
+  max = 5,
+): Contact[] {
+  const q = cleLabel(recherche);
+  if (q.length < 2) return [];
+  const mots = q.split(/\s+/).filter(Boolean);
+  return contacts
+    .filter(
+      (c) =>
+        (c.cat === "Résidences" || c.cat === "Locataires") &&
+        mots.every((m) =>
+          (c.searchText || cleLabel(`${c.nom} ${c.adresse}`)).includes(m),
+        ),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.cat === "Résidences") - Number(a.cat === "Résidences") ||
+        a.nom.localeCompare(b.nom, "fr"),
+    )
+    .slice(0, max);
+}

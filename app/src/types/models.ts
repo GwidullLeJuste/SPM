@@ -175,6 +175,8 @@ export interface Evenement {
   rdv: CalendarSlot;
   /** Récupération d'une commande de matériel */
   commandeId?: string;
+  /** Code d'accès noté sur l'événement, reporté dans la fiche de l'annuaire (null = retiré) */
+  codeAcces?: { contactId: string; label: string; code: string } | null;
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
@@ -631,6 +633,21 @@ export interface Expense {
   driveFileIds?: string[]; // un id Drive par ticket, dans l'ordre de photoPaths
   createdAt: number;
   updatedAt: number;
+}
+
+/**
+ * Demande de remboursement d'un technicien (« On vous doit … » → pastille « Demander ») :
+ * prévient le patron et les secrétaires, et reste en haut de l'accueil tant qu'il reste
+ * une somme due. Collection relancesRemboursement/{uid} (une par technicien).
+ */
+export interface RelanceRemboursement {
+  id: string; // = authorId
+  authorId: string;
+  authorName: string;
+  /** Somme due au moment de la demande */
+  total: number;
+  nombre: number;
+  demandeLe: number;
 }
 
 /** Champs lus automatiquement sur la photo du ticket (OCR sur le téléphone, sans IA) */

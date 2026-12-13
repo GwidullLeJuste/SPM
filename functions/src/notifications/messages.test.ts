@@ -2,6 +2,7 @@ import {
   notifsBon,
   notifsCommande,
   notifsFacture,
+  notifsRelance,
   quandFr,
   texteRappel,
 } from "./messages";
@@ -285,5 +286,34 @@ describe("commande de matériel", () => {
         url: "/commandes?id=k1",
       },
     ]);
+  });
+});
+
+describe("notifsRelance", () => {
+  const r = {
+    authorId: "R",
+    authorName: "Romain",
+    total: 45.5,
+    nombre: 2,
+    demandeLe: 1,
+  };
+  it("prévient le bureau (sans le demandeur)", () => {
+    expect(notifsRelance(null, r, ["A", "S", "R"])).toEqual([
+      {
+        uids: ["A", "S"],
+        titre: "Remboursement demandé",
+        corps: "Romain demande 45,50 € (2 factures).",
+        url: "/documents?onglet=facture",
+      },
+    ]);
+  });
+  it("relance : nouvelle date", () => {
+    expect(notifsRelance(r, { ...r, demandeLe: 2 }, ["A"])[0].titre).toBe(
+      "Relance : remboursement demandé",
+    );
+  });
+  it("rien si la date ne change pas ou si supprimée", () => {
+    expect(notifsRelance(r, { ...r }, ["A"])).toEqual([]);
+    expect(notifsRelance(r, null, ["A"])).toEqual([]);
   });
 });

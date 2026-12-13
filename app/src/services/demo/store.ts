@@ -17,6 +17,7 @@ import type {
   Report,
   ReportVersion,
   WorkOrder,
+  RelanceRemboursement,
 } from "@/types/models";
 
 import { buildSeed } from "./seed";
@@ -37,6 +38,8 @@ export interface DemoState {
   evenements?: Record<string, Evenement>;
   /** Commandes de matériel (absent des sauvegardes plus anciennes) */
   commandes?: Record<string, Commande>;
+  /** Demandes de remboursement des techniciens (absent des sauvegardes plus anciennes) */
+  relances?: Record<string, RelanceRemboursement>;
   bailleurs: Record<string, Bailleur>;
   /** chemin « Storage » -> URI locale (file://, blob:, data:) */
   files: Record<string, string>;

@@ -17,6 +17,7 @@ import { subscribeCommandes } from "@/services/commandes";
 import { subscribeContacts } from "@/services/contacts";
 import { subscribeEvenementsForRange } from "@/services/evenements";
 import { subscribeExpense, subscribeExpenses } from "@/services/expenses";
+import { subscribeRelances } from "@/services/relances";
 import {
   subscribeReport,
   subscribeReports,
@@ -36,6 +37,7 @@ import type {
   Contact,
   Evenement,
   Expense,
+  RelanceRemboursement,
   Report,
   ReportType,
   ReportVersion,
@@ -358,6 +360,22 @@ export function useBpus(): SubscriptionState<Bpu[]> {
   return useSubscription<Bpu[]>((ok, ko) => subscribeBpus(ok, ko), [], {
     cle: "bpu|tous",
   });
+}
+
+/** Demandes de remboursement : la sienne (`uid`) ou toutes (`tout`, patron / secrétaires). */
+export function useRelances(
+  uid: string | null | undefined,
+  tout: boolean,
+): SubscriptionState<RelanceRemboursement[]> {
+  return useSubscription<RelanceRemboursement[]>(
+    (ok, ko) =>
+      tout
+        ? subscribeRelances(null, ok, ko)
+        : uid
+          ? subscribeRelances(uid, ok, ko)
+          : null,
+    [uid, tout],
+  );
 }
 
 /** Factures et tickets ; `authorId` : seulement les siennes (ouvrier). `enabled` faux => pas d'abonnement. */
