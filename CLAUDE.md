@@ -7,7 +7,9 @@
   (démo web, téléphone ~390 px de large), avant de garder la version finale.
 - Poser des questions à Ludwig quand un choix lui revient (quoi garder, quoi masquer,
   sur quels écrans appliquer le changement…), avec une variante recommandée en premier.
-- Ne pas republier la démo (artefact « SPM Bons – démo ») tant que Ludwig n'a pas choisi.
+- La démo en ligne est sur GitHub Pages (https://gwidulllejuste.github.io/SPM/), publiée par
+  `.github/workflows/demo-pages.yml` à chaque mise à jour de `main`. L'ancien artefact
+  « SPM Bons – démo » est supprimé : ne plus créer ni publier d'artefact de démo.
 
 ## Projet
 
