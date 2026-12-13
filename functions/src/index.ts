@@ -12,4 +12,4 @@ export { inviteUser, updateUser, resendInvite } from './users';
 export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from './drive';
 export { onWorkOrderForAnnuaire, onReportForAnnuaire } from './annuaire';
 export { getCalendarLink, resetCalendarLink, calendarFeed } from './calendar';
-export { notifierBon, notifierFacture, rappelDuSoir } from './notifications';
+export { notifierBon, notifierCommande, notifierFacture, rappelDuSoir } from './notifications';

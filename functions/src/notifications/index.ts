@@ -2,6 +2,7 @@
  * Notifications sur les téléphones de l'équipe (service de notifications d'Expo) :
  *  - bon : nouveau rendez-vous, rendez-vous déplacé ou retiré (techniciens concernés) ;
  *  - facture : nouvelle facture à traiter (bureau), remboursée ou refusée (son auteur) ;
+ *  - commande de matériel : nouvelle demande d'un technicien (bureau) ;
  *  - rappel du soir, du lundi au vendredi à 18 h : attestations et devis à finir.
  * Les jetons des téléphones sont dans users/{uid}/appareils (écrits par l'application).
  */
@@ -12,7 +13,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import type { AppUser, Expense, WorkOrder } from '../shared/models';
 
-import { notifsBon, notifsFacture, texteRappel, type Notif } from './messages';
+import { notifsBon, notifsCommande, notifsFacture, texteRappel, type CommandeNotif, type Notif } from './messages';
 
 const EXPO_PUSH = 'https://exp.host/--/api/v2/push/send';
 
@@ -83,6 +84,15 @@ export const notifierFacture = onDocumentWritten('expenses/{id}', async (event) 
   const apres = event.data?.after?.exists ? (event.data.after.data() as Expense) : null;
   if (!apres || (avant && avant.status === apres.status)) return;
   const notifs = notifsFacture(event.params.id, avant, apres, avant ? [] : await bureau());
+  if (notifs.length) await envoyer(notifs);
+});
+
+export const notifierCommande = onDocumentWritten('commandes/{id}', async (event) => {
+  // Seulement à la création d'une demande
+  if (event.data?.before?.exists || !event.data?.after?.exists) return;
+  const apres = event.data.after.data() as CommandeNotif;
+  const demandeur = (await getFirestore().collection('users').doc(apres.demandePar).get()).get('displayName');
+  const notifs = notifsCommande(event.params.id, null, apres, await bureau(), typeof demandeur === 'string' ? demandeur : '');
   if (notifs.length) await envoyer(notifs);
 });
 

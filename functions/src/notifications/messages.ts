@@ -89,6 +89,41 @@ export function notifsFacture(id: string, avant: Facture | null, apres: Facture 
   return [];
 }
 
+/** Commande de matériel (champs utiles aux notifications) */
+export type CommandeNotif = {
+  materiel: string;
+  quantite: number;
+  urgent?: boolean;
+  details?: Record<string, string>;
+  demandePar: string;
+};
+
+/** Nouvelle demande de matériel d'un technicien : pour le bureau (sauf le demandeur). */
+export function notifsCommande(
+  id: string,
+  avant: CommandeNotif | null,
+  apres: CommandeNotif | null,
+  bureau: string[],
+  nomDemandeur: string,
+): Notif[] {
+  if (avant || !apres) return [];
+  const uids = bureau.filter((u) => u && u !== apres.demandePar);
+  if (!uids.length) return [];
+  const q = apres.quantite && apres.quantite !== 1 ? `${apres.quantite} × ` : '';
+  const l = apres.details?.largeur?.trim();
+  const h = apres.details?.hauteur?.trim();
+  const dims = l && h ? ` (L ${l} × H ${h} mm)` : '';
+  const quoi = `${q}${apres.materiel?.trim() || 'Matériel'}${dims}`;
+  return [
+    {
+      uids,
+      titre: apres.urgent ? 'Matériel à commander · urgent' : 'Matériel à commander',
+      corps: `${nomDemandeur.trim() || 'Un technicien'} : ${quoi.length > 120 ? `${quoi.slice(0, 119)}…` : quoi}`,
+      url: `/commandes?id=${encodeURIComponent(id)}`,
+    },
+  ];
+}
+
 /** Rappel du soir : « il vous reste… » ; null s'il ne reste rien. */
 export function texteRappel(r: { attestations: number; devis: number; sansAttestation: number }): string | null {
   const pl = (n: number, s: string, p: string) => `${n} ${n > 1 ? p : s}`;

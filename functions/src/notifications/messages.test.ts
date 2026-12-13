@@ -1,4 +1,4 @@
-import { notifsBon, notifsFacture, quandFr, texteRappel } from './messages';
+import { notifsBon, notifsCommande, notifsFacture, quandFr, texteRappel } from './messages';
 
 const t = (j: number, h: number, m = 0) => Date.UTC(2026, 11, j, h - 1, m); // heure de Paris
 const now = t(14, 8);
@@ -52,5 +52,18 @@ describe('notifications', () => {
     expect(texteRappel({ attestations: 2, devis: 1, sansAttestation: 0 })).toBe('Il vous reste 2 attestations à finir et 1 devis à finir.');
     expect(texteRappel({ attestations: 0, devis: 0, sansAttestation: 1 })).toBe("Il vous reste 1 intervention d'aujourd'hui sans attestation.");
     expect(texteRappel({ attestations: 0, devis: 0, sansAttestation: 0 })).toBeNull();
+  });
+});
+
+describe('commande de matériel', () => {
+  const c = { materiel: 'Tablier de volet roulant', quantite: 1, urgent: true, details: { largeur: '770', hauteur: '2300' }, demandePar: 'T1' };
+  it('prévient le bureau à la création, sauf le demandeur', () => {
+    const n = notifsCommande('k1', null, c, ['A', 'S', 'T1'], 'Romain');
+    expect(n).toEqual([
+      { uids: ['A', 'S'], titre: 'Matériel à commander · urgent', corps: 'Romain : Tablier de volet roulant (L 770 × H 2300 mm)', url: '/commandes?id=k1' },
+    ]);
+  });
+  it('rien à la modification', () => {
+    expect(notifsCommande('k1', c, { ...c, quantite: 2 }, ['A'], 'Romain')).toEqual([]);
   });
 });
