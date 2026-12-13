@@ -166,10 +166,16 @@ export interface Evenement {
 /* ------------------------------------------------------------------ */
 
 /** À commander → Commandée → À récupérer (prête chez le fournisseur) → Récupérée */
-export type CommandeStatut = "a_commander" | "commandee" | "a_recuperer" | "recuperee";
+export type CommandeStatut =
+  | "a_commander"
+  | "commandee"
+  | "a_recuperer"
+  | "recuperee";
 
 /** Un rendez-vous du planning : bon de travaux ou événement sans bon */
 export interface PlanningLien {
+  /** Personnes du rendez-vous (pas enregistré dans planning : recopié dans commande.equipe) */
+  equipe?: string[];
   /** Référence de commande proposée : locataire et résidence, ou l'endroit dans la résidence */
   reference?: string;
   type: "bon" | "evenement";
@@ -195,7 +201,13 @@ export interface Commande {
   reference?: string;
   urgent: boolean;
   /** Fournisseur : fiche de l'annuaire (catégorie Fournisseurs) ou saisi à la main */
-  fournisseur?: { contactId?: string; nom: string; adresse?: string; telephone?: string; mail?: string } | null;
+  fournisseur?: {
+    contactId?: string;
+    nom: string;
+    adresse?: string;
+    telephone?: string;
+    mail?: string;
+  } | null;
   notes?: string;
   /** Photos (étiquette, ancienne pièce…) */
   photos?: EvenementPhoto[];
@@ -228,6 +240,11 @@ export interface Commande {
   /** Où est le matériel une fois récupéré : au bureau, ou avec une personne (detenteur) */
   rangement?: "bureau" | "personne" | null;
   detenteur?: string | null;
+  /**
+   * Personnes assignées au rendez-vous (« tous » : événement pour toute l'équipe) : elles
+   * voient l'état du matériel. Tenu à jour par le serveur quand le rendez-vous change.
+   */
+  equipe?: string[];
   createdAt: number;
   updatedAt: number;
   updatedBy?: string;

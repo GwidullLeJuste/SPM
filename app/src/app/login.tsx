@@ -1,35 +1,58 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type TextInputInstance,
+} from "react-native";
 
-import { Appear } from '@/components/ui/appear';
-import { Button } from '@/components/ui/button';
-import { GlassSurface } from '@/components/ui/glass-surface';
-import { Icon, Icons } from '@/components/ui/icon';
-import { Screen } from '@/components/ui/screen';
-import { TextField } from '@/components/ui/text-field';
-import { Radius, Spacing, Type } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
-import { useDesign } from '@/hooks/use-design';
-import { biometricLabel, forgetLogin, loadLogin, quickLoginAvailable, saveLogin, savedLoginEmail } from '@/lib/quick-login';
-import { authErrorMessage } from '@/services/auth';
-import { IS_DEMO } from '@/services/flag';
+import { Appear } from "@/components/ui/appear";
+import { Button } from "@/components/ui/button";
+import { GlassSurface } from "@/components/ui/glass-surface";
+import { Icon, Icons } from "@/components/ui/icon";
+import { Screen } from "@/components/ui/screen";
+import { TextField } from "@/components/ui/text-field";
+import { Radius, Spacing, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
+import { useDesign } from "@/hooks/use-design";
+import {
+  biometricLabel,
+  forgetLogin,
+  loadLogin,
+  quickLoginAvailable,
+  saveLogin,
+  savedLoginEmail,
+} from "@/lib/quick-login";
+import { authErrorMessage } from "@/services/auth";
+import { IS_DEMO } from "@/services/flag";
 
 /** Comptes fictifs de la démo : un appui connecte directement (mot de passe : demo). */
 const COMPTES_DEMO = [
-  { nom: 'Phillipe', role: 'Patron', email: 'phillipe@spm-demo.fr' },
-  { nom: 'Samantha', role: 'Secrétaire', email: 'samantha@spm-demo.fr' },
-  { nom: 'Justine', role: 'Secrétaire', email: 'justine@spm-demo.fr' },
-  { nom: 'Ludwig', role: 'Technicien · droits de secrétaire', email: 'ludwig@spm-demo.fr' },
-  { nom: 'Romain', role: 'Technicien', email: 'romain@spm-demo.fr' },
+  { nom: "Phillipe", role: "Patron", email: "phillipe@spm-demo.fr" },
+  { nom: "Samantha", role: "Secrétaire", email: "samantha@spm-demo.fr" },
+  { nom: "Justine", role: "Secrétaire", email: "justine@spm-demo.fr" },
+  {
+    nom: "Ludwig",
+    role: "Technicien · droits de secrétaire",
+    email: "ludwig@spm-demo.fr",
+  },
+  { nom: "Romain", role: "Technicien", email: "romain@spm-demo.fr" },
 ] as const;
 
 export default function LoginScreen() {
   const { colors: theme } = useDesign();
-  const { signIn, sendPasswordReset, error: sessionError, clearError } = useAuth();
+  const {
+    signIn,
+    sendPasswordReset,
+    error: sessionError,
+    clearError,
+  } = useAuth();
   const passwordRef = useRef<TextInputInstance>(null);
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +89,8 @@ export default function LoginScreen() {
     try {
       await signIn(email, password);
       // La navigation vers les onglets est faite par le garde du layout racine.
-      if (canQuick && quickEmail !== email.trim()) offerQuickLogin(email, password);
+      if (canQuick && quickEmail !== email.trim())
+        offerQuickLogin(email, password);
     } catch (e) {
       setError(authErrorMessage(e));
     } finally {
@@ -80,8 +104,11 @@ export default function LoginScreen() {
       `Se connecter avec ${biometricLabel} ?`,
       `La prochaine fois, ${biometricLabel} suffira. Vos identifiants restent dans le trousseau sécurisé de ce téléphone.`,
       [
-        { text: 'Plus tard', style: 'cancel' },
-        { text: 'Activer', onPress: () => saveLogin(mail, pass).catch(() => {}) },
+        { text: "Plus tard", style: "cancel" },
+        {
+          text: "Activer",
+          onPress: () => saveLogin(mail, pass).catch(() => {}),
+        },
       ],
     );
   }
@@ -126,11 +153,21 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen keyboardAvoiding edges={['top', 'bottom']} contentStyle={styles.content}>
+    <Screen
+      keyboardAvoiding
+      edges={["top", "bottom"]}
+      contentStyle={styles.content}
+    >
       <Appear index={0} style={styles.brand}>
-        <View accessibilityRole="header" accessibilityLabel="SPM Bons" style={styles.brand}>
+        <View
+          accessibilityRole="header"
+          accessibilityLabel="SPM Bons"
+          style={styles.brand}
+        >
           <Text style={[styles.wordmark, { color: theme.primary }]}>SPM</Text>
-          <Text style={[styles.title, { color: theme.text }]}>Bons de travaux</Text>
+          <Text style={[styles.title, { color: theme.text }]}>
+            Bons de travaux
+          </Text>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
             Attestations, devis et annuaire
           </Text>
@@ -174,17 +211,23 @@ export default function LoginScreen() {
             <View
               style={[styles.message, { backgroundColor: theme.dangerSoft }]}
               accessibilityRole="alert"
-              accessibilityLiveRegion="assertive">
+              accessibilityLiveRegion="assertive"
+            >
               <Icon name={Icons.warning} size={22} color={theme.danger} />
-              <Text style={[styles.messageText, { color: theme.danger }]}>{shownError}</Text>
+              <Text style={[styles.messageText, { color: theme.danger }]}>
+                {shownError}
+              </Text>
             </View>
           ) : null}
           {info ? (
             <View
               style={[styles.message, { backgroundColor: theme.successSoft }]}
-              accessibilityLiveRegion="polite">
+              accessibilityLiveRegion="polite"
+            >
               <Icon name={Icons.success} size={22} color={theme.success} />
-              <Text style={[styles.messageText, { color: theme.success }]}>{info}</Text>
+              <Text style={[styles.messageText, { color: theme.success }]}>
+                {info}
+              </Text>
             </View>
           ) : null}
 
@@ -200,7 +243,7 @@ export default function LoginScreen() {
           ) : null}
           <Button
             title="Se connecter"
-            variant={quickEmail ? 'secondary' : 'primary'}
+            variant={quickEmail ? "secondary" : "primary"}
             onPress={handleSignIn}
             loading={submitting}
             disabled={busy}
@@ -221,8 +264,14 @@ export default function LoginScreen() {
 
       {IS_DEMO ? (
         <Appear index={2}>
-          <GlassSurface variant="sheet" style={styles.form} testID="comptes-demo">
-            <Text style={[styles.demoTitre, { color: theme.text }]}>Comptes de la démo</Text>
+          <GlassSurface
+            variant="sheet"
+            style={styles.form}
+            testID="comptes-demo"
+          >
+            <Text style={[styles.demoTitre, { color: theme.text }]}>
+              Comptes de la démo
+            </Text>
             <Text style={[styles.demoAide, { color: theme.textSecondary }]}>
               Touchez un compte pour vous connecter. Mot de passe : demo
             </Text>
@@ -235,23 +284,38 @@ export default function LoginScreen() {
                 disabled={busy}
                 onPress={() => {
                   setEmail(c.email);
-                  setPassword('demo');
+                  setPassword("demo");
                   setSubmitting(true);
-                  signIn(c.email, 'demo')
+                  signIn(c.email, "demo")
                     .catch((e) => setError(authErrorMessage(e)))
                     .finally(() => setSubmitting(false));
                 }}
                 style={({ pressed }) => [
                   styles.demoLigne,
                   { borderColor: theme.border, opacity: pressed ? 0.6 : 1 },
-                ]}>
+                ]}
+              >
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.demoNom, { color: theme.text }]}>
-                    {c.nom} <Text style={{ color: theme.textSecondary, fontWeight: '400' }}>· {c.role}</Text>
+                    {c.nom}{" "}
+                    <Text
+                      style={{ color: theme.textSecondary, fontWeight: "400" }}
+                    >
+                      · {c.role}
+                    </Text>
                   </Text>
-                  <Text selectable style={[styles.demoAide, { color: theme.primary }]}>{c.email}</Text>
+                  <Text
+                    selectable
+                    style={[styles.demoAide, { color: theme.primary }]}
+                  >
+                    {c.email}
+                  </Text>
                 </View>
-                <Icon name={Icons.chevronRight} size={20} color={theme.textSecondary} />
+                <Icon
+                  name={Icons.chevronRight}
+                  size={20}
+                  color={theme.textSecondary}
+                />
               </Pressable>
             ))}
           </GlassSurface>
@@ -266,29 +330,39 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  demoTitre: { fontSize: Type.section, fontWeight: '700' },
+  demoTitre: { fontSize: Type.section, fontWeight: "700" },
   demoAide: { fontSize: Type.small },
-  demoNom: { fontSize: Type.body, fontWeight: '600' },
+  demoNom: { fontSize: Type.body, fontWeight: "600" },
   demoLigne: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.two,
     paddingVertical: Spacing.two,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  content: { flexGrow: 1, justifyContent: 'center', maxWidth: 460, gap: Spacing.four },
-  brand: { alignItems: 'center', gap: Spacing.one },
-  wordmark: { fontSize: 64, lineHeight: 70, fontWeight: '900', letterSpacing: 6 },
-  title: { fontSize: Type.title, fontWeight: '700', letterSpacing: -0.3 },
-  subtitle: { fontSize: Type.body, textAlign: 'center' },
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    maxWidth: 460,
+    gap: Spacing.four,
+  },
+  brand: { alignItems: "center", gap: Spacing.one },
+  wordmark: {
+    fontSize: 64,
+    lineHeight: 70,
+    fontWeight: "900",
+    letterSpacing: 6,
+  },
+  title: { fontSize: Type.title, fontWeight: "700", letterSpacing: -0.3 },
+  subtitle: { fontSize: Type.body, textAlign: "center" },
   form: { gap: Spacing.three, padding: Spacing.four },
   message: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: Spacing.two,
     padding: Spacing.three,
     borderRadius: Radius.medium,
   },
-  messageText: { flex: 1, fontSize: Type.small + 1, fontWeight: '600' },
-  footer: { textAlign: 'center', fontSize: Type.small },
+  messageText: { flex: 1, fontSize: Type.small + 1, fontWeight: "600" },
+  footer: { textAlign: "center", fontSize: Type.small },
 });

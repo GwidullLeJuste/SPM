@@ -289,7 +289,9 @@ export function referenceBon(
 /** Rendez-vous d'un bon, pour rattacher une commande */
 export function lienBon(
   wo: Pick<WorkOrder, "id" | "numeroBon" | "residence" | "rdv"> &
-    Partial<Pick<WorkOrder, "locataire" | "endroit" | "lieuType">>,
+    Partial<
+      Pick<WorkOrder, "locataire" | "endroit" | "lieuType" | "assignedTo">
+    >,
 ): PlanningLien {
   const reference = referenceBon(wo);
   const start = wo.rdv?.start ?? null;
@@ -302,12 +304,23 @@ export function lienBon(
       .filter(Boolean)
       .join(" · "),
     ...(reference ? { reference } : {}),
+    ...(wo.assignedTo ? { equipe: equipeRdv(wo.assignedTo, "bon") } : {}),
   };
+}
+
+/** Qui voit le matériel d'un rendez-vous : les personnes assignées ; « tous » pour un événement d'équipe */
+export function equipeRdv(
+  assignedTo: readonly string[] | null | undefined,
+  type: "bon" | "evenement",
+): string[] {
+  const l = [...new Set((assignedTo ?? []).filter(Boolean))];
+  return l.length ? l : type === "evenement" ? ["tous"] : [];
 }
 
 /** Événement sans bon, pour rattacher une commande */
 export function lienEvenement(
-  e: Pick<Evenement, "id" | "titre" | "rdv" | "lieu">,
+  e: Pick<Evenement, "id" | "titre" | "rdv" | "lieu"> &
+    Partial<Pick<Evenement, "assignedTo">>,
 ): PlanningLien {
   return {
     type: "evenement",
@@ -317,6 +330,7 @@ export function lienEvenement(
       .filter(Boolean)
       .join(" · "),
     ...(e.lieu?.trim() ? { reference: e.lieu.trim() } : {}),
+    ...(e.assignedTo ? { equipe: equipeRdv(e.assignedTo, "evenement") } : {}),
   };
 }
 

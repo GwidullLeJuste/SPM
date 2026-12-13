@@ -1,30 +1,47 @@
 /**
  * MODE DÉMO — remplace services/workOrders.ts (mêmes exports, données en mémoire).
  */
-import type { Unsubscribe } from 'firebase/firestore';
+import type { Unsubscribe } from "firebase/firestore";
 
-import { computeDateEcheance, OPEN_STATUSES } from '@/lib/dates';
-import type { CalendarSlot, ContactSurPlace, WorkOrder } from '@/types/models';
+import { computeDateEcheance, OPEN_STATUSES } from "@/lib/dates";
+import type { CalendarSlot, ContactSurPlace, WorkOrder } from "@/types/models";
 
-import { auth } from './firebase';
-import { clone, getState, mutate, newId, ready, watch } from './store';
+import { auth } from "./firebase";
+import { clone, getState, mutate, newId, ready, watch } from "./store";
 
-export const WORK_ORDERS = 'workOrders';
+export const WORK_ORDERS = "workOrders";
 
 export type ErrorCallback = (error: Error) => void;
 
 export type WorkOrderInput = Omit<
   WorkOrder,
-  'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'driveFolderId' | 'driveFolderUrl'
+  | "id"
+  | "createdAt"
+  | "updatedAt"
+  | "createdBy"
+  | "driveFolderId"
+  | "driveFolderUrl"
 >;
 
 export type WorkOrderPatch = Partial<
-  Omit<WorkOrder, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'driveFolderId' | 'driveFolderUrl'>
+  Omit<
+    WorkOrder,
+    | "id"
+    | "createdAt"
+    | "updatedAt"
+    | "createdBy"
+    | "driveFolderId"
+    | "driveFolderUrl"
+  >
 >;
 
 export function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v) => stripUndefined(v)) as T;
-  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+  if (
+    value &&
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (v !== undefined) out[k] = stripUndefined(v);
@@ -36,12 +53,16 @@ export function stripUndefined<T>(value: T): T {
 
 export function requireUid(): string {
   const uid = auth.currentUser?.uid;
-  if (!uid) throw new Error('Vous devez être connecté pour effectuer cette action.');
+  if (!uid)
+    throw new Error("Vous devez être connecté pour effectuer cette action.");
   return uid;
 }
 
 /** Démo : pas de snapshot Firestore ; normalise un objet brut. */
-export function workOrderFromSnapshot(snap: { id: string; data: () => Record<string, unknown> | undefined }): WorkOrder {
+export function workOrderFromSnapshot(snap: {
+  id: string;
+  data: () => Record<string, unknown> | undefined;
+}): WorkOrder {
   return {
     assignedTo: [],
     rdv: null,
@@ -60,15 +81,28 @@ function byEcheance(a: WorkOrder, b: WorkOrder): number {
   return a.dateEcheance < b.dateEcheance ? -1 : 1;
 }
 
-export function subscribeOpenWorkOrders(cb: (workOrders: WorkOrder[]) => void, _onError?: ErrorCallback): Unsubscribe {
+export function subscribeOpenWorkOrders(
+  cb: (workOrders: WorkOrder[]) => void,
+  _onError?: ErrorCallback,
+): Unsubscribe {
   return watch(
-    (s) => Object.values(s.workOrders).filter((w) => OPEN_STATUSES.includes(w.status)).sort(byEcheance),
+    (s) =>
+      Object.values(s.workOrders)
+        .filter((w) => OPEN_STATUSES.includes(w.status))
+        .sort(byEcheance),
     cb,
   );
 }
 
-export function subscribeAllWorkOrders(cb: (workOrders: WorkOrder[]) => void, _onError?: ErrorCallback): Unsubscribe {
-  return watch((s) => Object.values(s.workOrders).sort((a, b) => b.createdAt - a.createdAt), cb);
+export function subscribeAllWorkOrders(
+  cb: (workOrders: WorkOrder[]) => void,
+  _onError?: ErrorCallback,
+): Unsubscribe {
+  return watch(
+    (s) =>
+      Object.values(s.workOrders).sort((a, b) => b.createdAt - a.createdAt),
+    cb,
+  );
 }
 
 export function subscribeWorkOrder(
@@ -90,7 +124,10 @@ export function subscribeWorkOrdersForRange(
     (s) =>
       Object.values(s.workOrders)
         .filter((w) => w.rdv && w.rdv.start >= startMs && w.rdv.start < endMs)
-        .filter((w) => !options.assignedTo || w.assignedTo.includes(options.assignedTo))
+        .filter(
+          (w) =>
+            !options.assignedTo || w.assignedTo.includes(options.assignedTo),
+        )
         .sort((a, b) => a.rdv!.start - b.rdv!.start),
     cb,
   );
@@ -99,7 +136,7 @@ export function subscribeWorkOrdersForRange(
 export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
   const uid = requireUid();
   const now = Date.now();
-  const id = newId('wo');
+  const id = newId("wo");
   const data: WorkOrder = {
     ...clone(input),
     id,
@@ -109,7 +146,9 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
     rdv: input.rdv ?? null,
     locataire: input.locataire ?? null,
     delaiJours: input.delaiJours ?? null,
-    dateEcheance: input.dateEcheance || computeDateEcheance(input.dateEmission, input.delaiJours),
+    dateEcheance:
+      input.dateEcheance ||
+      computeDateEcheance(input.dateEmission, input.delaiJours),
     createdBy: uid,
     createdAt: now,
     updatedAt: now,
@@ -121,13 +160,26 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
 }
 
 function notFound(): Error {
-  return new Error('Élément introuvable.');
+  return new Error("Élément introuvable.");
 }
 
-export async function updateWorkOrder(id: string, patch: WorkOrderPatch): Promise<void> {
-  const data: Record<string, unknown> = { ...clone(patch), updatedAt: Date.now() };
-  if (patch.dateEcheance === undefined && patch.dateEmission !== undefined && patch.delaiJours !== undefined) {
-    data.dateEcheance = computeDateEcheance(patch.dateEmission, patch.delaiJours);
+export async function updateWorkOrder(
+  id: string,
+  patch: WorkOrderPatch,
+): Promise<void> {
+  const data: Record<string, unknown> = {
+    ...clone(patch),
+    updatedAt: Date.now(),
+  };
+  if (
+    patch.dateEcheance === undefined &&
+    patch.dateEmission !== undefined &&
+    patch.delaiJours !== undefined
+  ) {
+    data.dateEcheance = computeDateEcheance(
+      patch.dateEmission,
+      patch.delaiJours,
+    );
   }
   await mutate((s) => {
     const cur = s.workOrders[id];
@@ -149,17 +201,27 @@ export async function setRdv(
       ...cur,
       rdv: slot ? { start: slot.start, end: slot.end } : null,
       assignedTo: [...assignedTo],
-      ...(contactSurPlace !== undefined ? { contactSurPlace: contactSurPlace ? stripUndefined({ ...contactSurPlace }) : null } : {}),
-      status: slot ? 'planifie' : 'a_planifier',
+      ...(contactSurPlace !== undefined
+        ? {
+            contactSurPlace: contactSurPlace
+              ? stripUndefined({ ...contactSurPlace })
+              : null,
+          }
+        : {}),
+      status: slot ? "planifie" : "a_planifier",
       updatedAt: Date.now(),
     };
   });
 }
 
-export async function findByNumeroBon(numeroBon: string): Promise<WorkOrder | null> {
+export async function findByNumeroBon(
+  numeroBon: string,
+): Promise<WorkOrder | null> {
   const n = numeroBon.trim();
   if (!n) return null;
   await ready;
-  const found = Object.values(getState().workOrders).find((w) => w.numeroBon === n);
+  const found = Object.values(getState().workOrders).find(
+    (w) => w.numeroBon === n,
+  );
   return found ? clone(found) : null;
 }

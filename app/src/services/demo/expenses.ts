@@ -1,17 +1,31 @@
 /** MODE DÉMO — remplace services/expenses.ts (mêmes exports, données en mémoire). */
-import type { Unsubscribe } from 'firebase/firestore';
+import type { Unsubscribe } from "firebase/firestore";
 
-import type { Expense } from '@/types/models';
+import type { Expense } from "@/types/models";
 
-import { clone, mutate, newId, watch } from './store';
-import { type ErrorCallback, stripUndefined } from './workOrders';
+import { clone, mutate, newId, watch } from "./store";
+import { type ErrorCallback, stripUndefined } from "./workOrders";
 
-export const EXPENSES = 'expenses';
+export const EXPENSES = "expenses";
 
-export type ExpenseDraft = Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>;
-export type ExpensePatch = Partial<Omit<Expense, 'id' | 'createdAt' | 'authorId' | 'driveFileId' | 'driveFileUrl' | 'driveFileIds'>>;
+export type ExpenseDraft = Omit<Expense, "id" | "createdAt" | "updatedAt">;
+export type ExpensePatch = Partial<
+  Omit<
+    Expense,
+    | "id"
+    | "createdAt"
+    | "authorId"
+    | "driveFileId"
+    | "driveFileUrl"
+    | "driveFileIds"
+  >
+>;
 
-export function subscribeExpenses(filter: { authorId?: string | null }, cb: (list: Expense[]) => void, _onError?: ErrorCallback): Unsubscribe {
+export function subscribeExpenses(
+  filter: { authorId?: string | null },
+  cb: (list: Expense[]) => void,
+  _onError?: ErrorCallback,
+): Unsubscribe {
   return watch(
     (s) =>
       Object.values(s.expenses)
@@ -21,19 +35,31 @@ export function subscribeExpenses(filter: { authorId?: string | null }, cb: (lis
   );
 }
 
-export function subscribeExpense(id: string, cb: (e: Expense | null) => void, _onError?: ErrorCallback): Unsubscribe {
+export function subscribeExpense(
+  id: string,
+  cb: (e: Expense | null) => void,
+  _onError?: ErrorCallback,
+): Unsubscribe {
   return watch((s) => s.expenses[id] ?? null, cb);
 }
 
-export async function createExpenseWithId(id: string, draft: ExpenseDraft): Promise<void> {
+export async function createExpenseWithId(
+  id: string,
+  draft: ExpenseDraft,
+): Promise<void> {
   const now = Date.now();
   await mutate((s) => {
-    s.expenses[id] = stripUndefined({ ...clone(draft), id, createdAt: now, updatedAt: now }) as Expense;
+    s.expenses[id] = stripUndefined({
+      ...clone(draft),
+      id,
+      createdAt: now,
+      updatedAt: now,
+    }) as Expense;
   });
 }
 
 export function newExpenseId(): string {
-  return newId('exp');
+  return newId("exp");
 }
 
 export async function createExpense(draft: ExpenseDraft): Promise<string> {
@@ -42,11 +68,18 @@ export async function createExpense(draft: ExpenseDraft): Promise<string> {
   return id;
 }
 
-export async function updateExpense(id: string, patch: ExpensePatch): Promise<void> {
+export async function updateExpense(
+  id: string,
+  patch: ExpensePatch,
+): Promise<void> {
   await mutate((s) => {
     const cur = s.expenses[id];
-    if (!cur) throw new Error('Facture introuvable.');
-    s.expenses[id] = { ...cur, ...stripUndefined(clone(patch)), updatedAt: Date.now() } as Expense;
+    if (!cur) throw new Error("Facture introuvable.");
+    s.expenses[id] = {
+      ...cur,
+      ...stripUndefined(clone(patch)),
+      updatedAt: Date.now(),
+    } as Expense;
   });
 }
 

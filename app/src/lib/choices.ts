@@ -3,12 +3,21 @@
  * iPhone : feuille d'actions du système ; Android : boîte de dialogue ; web : fenêtre dans l'app
  * (components/choice-sheet.web), toujours au-dessus des fiches déjà ouvertes.
  */
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Alert, Platform } from "react-native";
 
-import type { IconName } from '@/components/ui/icon';
+import type { IconName } from "@/components/ui/icon";
 
-export type Choice = { label: string; icon?: IconName; run: () => void; testID?: string };
-export type ChoiceRequest = { title: string; message?: string; choices: Choice[] };
+export type Choice = {
+  label: string;
+  icon?: IconName;
+  run: () => void;
+  testID?: string;
+};
+export type ChoiceRequest = {
+  title: string;
+  message?: string;
+  choices: Choice[];
+};
 
 type Listener = (r: ChoiceRequest | null) => void;
 const listeners = new Set<Listener>();
@@ -27,7 +36,7 @@ export function closeChoice(): void {
 export function askChoice(req: ChoiceRequest): void {
   const { choices } = req;
   if (!choices.length) return;
-  if (Platform.OS === 'web') {
+  if (Platform.OS === "web") {
     listeners.forEach((l) => l(req));
     return;
   }
@@ -35,9 +44,14 @@ export function askChoice(req: ChoiceRequest): void {
     choices[0].run();
     return;
   }
-  if (Platform.OS === 'ios') {
+  if (Platform.OS === "ios") {
     ActionSheetIOS.showActionSheetWithOptions(
-      { title: req.title, message: req.message, options: [...choices.map((c) => c.label), 'Annuler'], cancelButtonIndex: choices.length },
+      {
+        title: req.title,
+        message: req.message,
+        options: [...choices.map((c) => c.label), "Annuler"],
+        cancelButtonIndex: choices.length,
+      },
       (i) => {
         if (i < choices.length) choices[i].run();
       },
@@ -46,6 +60,6 @@ export function askChoice(req: ChoiceRequest): void {
   }
   Alert.alert(req.title, req.message, [
     ...choices.slice(0, 2).map((c) => ({ text: c.label, onPress: c.run })),
-    { text: 'Annuler', style: 'cancel' as const },
+    { text: "Annuler", style: "cancel" as const },
   ]);
 }

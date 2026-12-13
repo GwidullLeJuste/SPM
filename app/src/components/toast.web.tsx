@@ -1,10 +1,10 @@
 /** Web : message bref au-dessus de tout (même des fiches ouvertes), qui disparaît seul. */
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { StyleSheet, Text, View } from "react-native";
 
-import { Spacing, Type } from '@/constants/theme';
-import { onToast } from '@/lib/toast';
+import { Spacing, Type } from "@/constants/theme";
+import { onToast } from "@/lib/toast";
 
 export function ToastHost() {
   const [message, setMessage] = useState<string | null>(null);
@@ -12,8 +12,17 @@ export function ToastHost() {
   useEffect(() => onToast((m) => setMessage(m)), []);
   useEffect(() => {
     if (!message) return;
-    const el = document.createElement('div');
-    Object.assign(el.style, { position: 'fixed', left: '0', right: '0', bottom: '96px', zIndex: '2147483100', display: 'flex', justifyContent: 'center', pointerEvents: 'none' });
+    const el = document.createElement("div");
+    Object.assign(el.style, {
+      position: "fixed",
+      left: "0",
+      right: "0",
+      bottom: "96px",
+      zIndex: "2147483100",
+      display: "flex",
+      justifyContent: "center",
+      pointerEvents: "none",
+    });
     document.body.appendChild(el);
     setLayer(el);
     const t = setTimeout(() => setMessage(null), 1800);
@@ -33,6 +42,11 @@ export function ToastHost() {
 }
 
 const styles = StyleSheet.create({
-  toast: { backgroundColor: 'rgba(20,24,32,0.92)', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  text: { color: '#fff', fontSize: Type.body, fontWeight: '600' },
+  toast: {
+    backgroundColor: "rgba(20,24,32,0.92)",
+    borderRadius: 999,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  text: { color: "#fff", fontSize: Type.body, fontWeight: "600" },
 });

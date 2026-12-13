@@ -4,38 +4,54 @@
  *  - ?contact=<id> (devis depuis l'annuaire) : créé à partir de la fiche résidence / locataire ;
  *  - sinon : choix dans l'agenda (rendez-vous du jour d'abord) ou, pour un devis, dans l'annuaire.
  */
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { EmptyState } from '@/components/ui/empty-state';
-import { Icons } from '@/components/ui/icon';
-import { ListGroup, ListRow } from '@/components/ui/list-row';
-import { Screen } from '@/components/ui/screen';
-import { SearchField } from '@/components/ui/search-field';
-import { SectionTitle } from '@/components/ui/section-title';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Spacing, Type } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
-import { useBpus, useContacts, useReports, useWorkOrder, useWorkOrdersForRange } from '@/hooks/use-collection';
-import { useDesign } from '@/hooks/use-design';
-import { normalizeSearch } from '@/lib/annuaire';
-import { planningCandidates } from '@/lib/attestation';
-import { bonRef, locataireLabel, objetCourt } from '@/lib/bonLabels';
-import { agenceOf, bpuPourBon } from '@/lib/bpu';
-import { reportFromContact } from '@/lib/devis';
-import { formatDateShortFr, formatTime } from '@/lib/format';
-import { findGestionnaire, findResidence } from '@/lib/gestionnaire';
-import { createReport, reportFromWorkOrder } from '@/services/reports';
-import type { ReportType, WorkOrder } from '@/types/models';
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icons } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { Screen } from "@/components/ui/screen";
+import { SearchField } from "@/components/ui/search-field";
+import { SectionTitle } from "@/components/ui/section-title";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Spacing, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  useBpus,
+  useContacts,
+  useReports,
+  useWorkOrder,
+  useWorkOrdersForRange,
+} from "@/hooks/use-collection";
+import { useDesign } from "@/hooks/use-design";
+import { normalizeSearch } from "@/lib/annuaire";
+import { planningCandidates } from "@/lib/attestation";
+import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
+import { agenceOf, bpuPourBon } from "@/lib/bpu";
+import { reportFromContact } from "@/lib/devis";
+import { formatDateShortFr, formatTime } from "@/lib/format";
+import { findGestionnaire, findResidence } from "@/lib/gestionnaire";
+import { createReport, reportFromWorkOrder } from "@/services/reports";
+import type { ReportType, WorkOrder } from "@/types/models";
 
 const DAY = 86_400_000;
-const LABEL: Record<ReportType, string> = { attestation: "l'attestation", devis: 'le devis' };
+const LABEL: Record<ReportType, string> = {
+  attestation: "l'attestation",
+  devis: "le devis",
+};
 
-function useCreate(type: ReportType, woId: string | undefined, contactId: string | undefined, force = false) {
+function useCreate(
+  type: ReportType,
+  woId: string | undefined,
+  contactId: string | undefined,
+  force = false,
+) {
   const { user } = useAuth();
   const { data: wo } = useWorkOrder(woId);
-  const { data: existing } = useReports(woId ? { workOrderId: woId, type } : {});
+  const { data: existing } = useReports(
+    woId ? { workOrderId: woId, type } : {},
+  );
   const { data: contacts } = useContacts();
   const { data: bpus } = useBpus();
   const started = useRef(false);
@@ -61,91 +77,156 @@ function useCreate(type: ReportType, woId: string | undefined, contactId: string
     } else if (contactId) {
       const c = contacts.find((x) => x.id === contactId);
       if (!c) {
-        setError('Fiche introuvable dans l’annuaire.');
+        setError("Fiche introuvable dans l’annuaire.");
         return;
       }
       started.current = true;
-      const residence = c.cat === 'Résidences' ? c : contacts.find((x) => x.id === c.residenceContactId) ?? null;
+      const residence =
+        c.cat === "Résidences"
+          ? c
+          : (contacts.find((x) => x.id === c.residenceContactId) ?? null);
       draft = reportFromContact(c, contacts, type, user.uid);
       draft.bpuId = bpuPourBon(draft.bailleur, agenceOf(residence), bpus)?.id;
     } else return;
     createReport({
       ...draft,
-      ...(type === 'attestation' ? { etatIntervention: 'terminee' as const, signature: null } : {}),
-      defautsConstates: '',
+      ...(type === "attestation"
+        ? { etatIntervention: "terminee" as const, signature: null }
+        : {}),
+      defautsConstates: "",
       photos: [],
       mesures: [],
     })
       .then((id) => router.replace(`/document/${id}`))
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : `Impossible de créer ${LABEL[type]}.`));
+      .catch((e: unknown) =>
+        setError(
+          e instanceof Error
+            ? e.message
+            : `Impossible de créer ${LABEL[type]}.`,
+        ),
+      );
   }, [type, woId, contactId, wo, existing, contacts, bpus, user]);
 
   return error;
 }
 
 export default function NouveauDocument() {
-  const params = useLocalSearchParams<{ wo?: string; contact?: string; type?: string; nouveau?: string }>();
-  const type: ReportType = params.type === 'devis' ? 'devis' : 'attestation';
+  const params = useLocalSearchParams<{
+    wo?: string;
+    contact?: string;
+    type?: string;
+    nouveau?: string;
+  }>();
+  const type: ReportType = params.type === "devis" ? "devis" : "attestation";
   const { colors } = useDesign();
   const { user, role } = useAuth();
-  const error = useCreate(type, params.wo, params.contact, params.nouveau === '1');
-  const [q, setQ] = useState('');
-  const [source, setSource] = useState<'agenda' | 'annuaire'>('agenda');
-  const title = type === 'devis' ? 'Nouveau devis' : 'Nouvelle attestation';
+  const error = useCreate(
+    type,
+    params.wo,
+    params.contact,
+    params.nouveau === "1",
+  );
+  const [q, setQ] = useState("");
+  const [source, setSource] = useState<"agenda" | "annuaire">("agenda");
+  const title = type === "devis" ? "Nouveau devis" : "Nouvelle attestation";
 
   const [range] = useState(() => {
     const now = Date.now();
-    return { start: now - 45 * DAY, end: now + (type === 'devis' ? 60 : 15) * DAY };
+    return {
+      start: now - 45 * DAY,
+      end: now + (type === "devis" ? 60 : 15) * DAY,
+    };
   });
-  const { data: events } = useWorkOrdersForRange(range.start, range.end, role === 'ouvrier' ? user?.uid : null);
+  const { data: events } = useWorkOrdersForRange(
+    range.start,
+    range.end,
+    role === "ouvrier" ? user?.uid : null,
+  );
   const { data: contacts } = useContacts();
   const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
   const list = useMemo(() => {
     const all = planningCandidates(events ?? []);
     if (!words.length) return all;
     return all.filter((wo) => {
-      const t = normalizeSearch(wo.numeroBon, wo.residence, wo.adresse.ville, wo.adresse.rue, wo.locataire?.nom, wo.objet);
+      const t = normalizeSearch(
+        wo.numeroBon,
+        wo.residence,
+        wo.adresse.ville,
+        wo.adresse.rue,
+        wo.locataire?.nom,
+        wo.objet,
+      );
       return words.every((w) => t.includes(w));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events, q]);
   const fiches = useMemo(() => {
-    if (source !== 'annuaire') return [];
-    const all = (contacts ?? []).filter((c) => c.cat === 'Locataires' || c.cat === 'Résidences');
+    if (source !== "annuaire") return [];
+    const all = (contacts ?? []).filter(
+      (c) => c.cat === "Locataires" || c.cat === "Résidences",
+    );
     if (!words.length) return [];
-    return all.filter((c) => words.every((w) => c.searchText.includes(w))).slice(0, 40);
+    return all
+      .filter((c) => words.every((w) => c.searchText.includes(w)))
+      .slice(0, 40);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contacts, q, source]);
 
   if (params.wo || params.contact) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: type === 'devis' ? 'Devis' : 'Attestation' }} />
+        <Stack.Screen
+          options={{ title: type === "devis" ? "Devis" : "Attestation" }}
+        />
         <View style={styles.center}>
-          {error ? <Text style={{ color: colors.danger }}>{error}</Text> : <ActivityIndicator color={colors.primary} />}
-          {!error ? <Text style={[styles.info, { color: colors.textSecondary }]}>Préparation de {LABEL[type]}…</Text> : null}
+          {error ? (
+            <Text style={{ color: colors.danger }}>{error}</Text>
+          ) : (
+            <ActivityIndicator color={colors.primary} />
+          )}
+          {!error ? (
+            <Text style={[styles.info, { color: colors.textSecondary }]}>
+              Préparation de {LABEL[type]}…
+            </Text>
+          ) : null}
         </View>
       </Screen>
     );
   }
 
   const today = new Date();
-  const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const dayStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  ).getTime();
   const groups: { title: string; items: WorkOrder[] }[] = [
-    { title: "Aujourd'hui", items: list.filter((w) => w.rdv!.start >= dayStart && w.rdv!.start < dayStart + DAY) },
-    { title: 'Interventions précédentes', items: list.filter((w) => w.rdv!.start < dayStart) },
-    { title: 'À venir', items: list.filter((w) => w.rdv!.start >= dayStart + DAY) },
+    {
+      title: "Aujourd'hui",
+      items: list.filter(
+        (w) => w.rdv!.start >= dayStart && w.rdv!.start < dayStart + DAY,
+      ),
+    },
+    {
+      title: "Interventions précédentes",
+      items: list.filter((w) => w.rdv!.start < dayStart),
+    },
+    {
+      title: "À venir",
+      items: list.filter((w) => w.rdv!.start >= dayStart + DAY),
+    },
   ];
-  const go = (p: { wo?: string; contact?: string }) => router.replace({ pathname: '/document/nouveau', params: { ...p, type } });
+  const go = (p: { wo?: string; contact?: string }) =>
+    router.replace({ pathname: "/document/nouveau", params: { ...p, type } });
 
   return (
     <Screen testID="nouveau-document">
       <Stack.Screen options={{ title }} />
-      {type === 'devis' ? (
+      {type === "devis" ? (
         <SegmentedControl
           options={[
-            { value: 'agenda', label: 'Agenda' },
-            { value: 'annuaire', label: 'Annuaire' },
+            { value: "agenda", label: "Agenda" },
+            { value: "annuaire", label: "Annuaire" },
           ]}
           value={source}
           onChange={setSource}
@@ -153,25 +234,34 @@ export default function NouveauDocument() {
         />
       ) : null}
       <Text style={[styles.info, { color: colors.textSecondary }]}>
-        {source === 'annuaire'
-          ? 'Cherchez la résidence ou le locataire : adresse, bailleur et gestionnaire sont repris de l’annuaire.'
+        {source === "annuaire"
+          ? "Cherchez la résidence ou le locataire : adresse, bailleur et gestionnaire sont repris de l’annuaire."
           : "Choisissez le rendez-vous de l'agenda : bon, adresse, locataire et gestionnaire sont repris automatiquement."}
       </Text>
       <SearchField
         value={q}
         onChangeText={setQ}
-        placeholder={source === 'annuaire' ? 'Résidence, locataire, adresse…' : 'N° de bon, résidence, locataire…'}
-        onClear={() => setQ('')}
+        placeholder={
+          source === "annuaire"
+            ? "Résidence, locataire, adresse…"
+            : "N° de bon, résidence, locataire…"
+        }
+        onClear={() => setQ("")}
       />
-      {source === 'annuaire' ? (
+      {source === "annuaire" ? (
         fiches.length ? (
           <ListGroup>
             {fiches.map((c, i) => (
               <ListRow
                 key={c.id}
-                icon={c.cat === 'Résidences' ? Icons.home : Icons.person}
+                icon={c.cat === "Résidences" ? Icons.home : Icons.person}
                 title={c.nom}
-                subtitle={[c.cat === 'Locataires' ? c.residence : c.bailleur, c.adresse].filter(Boolean).join(' · ')}
+                subtitle={[
+                  c.cat === "Locataires" ? c.residence : c.bailleur,
+                  c.adresse,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 chevron
                 separator={i < fiches.length - 1}
                 onPress={() => go({ contact: c.id })}
@@ -180,12 +270,22 @@ export default function NouveauDocument() {
             ))}
           </ListGroup>
         ) : (
-          <Text style={[styles.info, { color: colors.textSecondary }]}>{words.length ? 'Aucune fiche trouvée.' : 'Tapez un nom pour chercher.'}</Text>
+          <Text style={[styles.info, { color: colors.textSecondary }]}>
+            {words.length
+              ? "Aucune fiche trouvée."
+              : "Tapez un nom pour chercher."}
+          </Text>
         )
       ) : (
         <>
           {!events ? <ActivityIndicator color={colors.primary} /> : null}
-          {events && !list.length ? <EmptyState icon={Icons.calendar} title="Aucune intervention" message="Aucun rendez-vous trouvé sur les dernières semaines." /> : null}
+          {events && !list.length ? (
+            <EmptyState
+              icon={Icons.calendar}
+              title="Aucune intervention"
+              message="Aucun rendez-vous trouvé sur les dernières semaines."
+            />
+          ) : null}
           {groups.map((g) =>
             g.items.length ? (
               <View key={g.title} style={styles.group}>
@@ -214,7 +314,7 @@ export default function NouveauDocument() {
 }
 
 const styles = StyleSheet.create({
-  center: { alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.five },
+  center: { alignItems: "center", gap: Spacing.two, paddingTop: Spacing.five },
   info: { fontSize: Type.body },
   group: { gap: Spacing.two },
 });

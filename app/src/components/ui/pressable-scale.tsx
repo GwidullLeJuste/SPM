@@ -1,11 +1,22 @@
-import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useState, type ReactNode } from "react";
+import {
+  Platform,
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
-import { Motion } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
-import { useKeyboardNavigation } from '@/hooks/use-input-modality';
-import { useReduceMotion } from '@/hooks/use-reduce-motion';
+import { Motion } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
+import { useKeyboardNavigation } from "@/hooks/use-input-modality";
+import { useReduceMotion } from "@/hooks/use-reduce-motion";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const ease = Easing.bezier(...Motion.bezier);
@@ -18,7 +29,7 @@ export type PressState = {
   focused: boolean;
 };
 
-export type PressableScaleProps = Omit<PressableProps, 'style' | 'children'> & {
+export type PressableScaleProps = Omit<PressableProps, "style" | "children"> & {
   style?: StyleProp<ViewStyle> | ((state: PressState) => StyleProp<ViewStyle>);
   children?: ReactNode | ((state: PressState) => ReactNode);
   /** Échelle quand on appuie (défaut 0.97) */
@@ -51,8 +62,14 @@ export function PressableScale({
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const scale = useSharedValue(1);
-  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const state: PressState = { pressed, hovered: hovered && !disabled, focused: focused && keyboardNav };
+  const animated = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+  const state: PressState = {
+    pressed,
+    hovered: hovered && !disabled,
+    focused: focused && keyboardNav,
+  };
 
   return (
     <AnimatedPressable
@@ -60,12 +77,18 @@ export function PressableScale({
       disabled={disabled}
       onPressIn={(e) => {
         setPressed(true);
-        if (!reduce) scale.value = withTiming(pressedScale, { duration: 120, easing: ease });
+        if (!reduce)
+          scale.value = withTiming(pressedScale, {
+            duration: 120,
+            easing: ease,
+          });
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
         setPressed(false);
-        scale.value = reduce ? 1 : withTiming(1, { duration: Motion.duration.fast, easing: ease });
+        scale.value = reduce
+          ? 1
+          : withTiming(1, { duration: Motion.duration.fast, easing: ease });
         onPressOut?.(e);
       }}
       onHoverIn={(e) => {
@@ -85,12 +108,22 @@ export function PressableScale({
         onBlur?.(e);
       }}
       style={[
-        Platform.OS === 'web' ? { cursor: disabled ? 'auto' : 'pointer', outlineWidth: 0 } : null,
-        typeof style === 'function' ? style(state) : style,
-        state.focused ? { outlineWidth: 2.5, outlineStyle: 'solid', outlineColor: colors.primary, outlineOffset: 2 } : null,
+        Platform.OS === "web"
+          ? { cursor: disabled ? "auto" : "pointer", outlineWidth: 0 }
+          : null,
+        typeof style === "function" ? style(state) : style,
+        state.focused
+          ? {
+              outlineWidth: 2.5,
+              outlineStyle: "solid",
+              outlineColor: colors.primary,
+              outlineOffset: 2,
+            }
+          : null,
         animated,
-      ]}>
-      {typeof children === 'function' ? children(state) : children}
+      ]}
+    >
+      {typeof children === "function" ? children(state) : children}
     </AnimatedPressable>
   );
 }

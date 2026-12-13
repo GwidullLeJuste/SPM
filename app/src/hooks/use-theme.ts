@@ -3,12 +3,12 @@
  * Pour le style d'affichage (Verre / Classique) et les ombres : useDesign().
  */
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Colors } from "@/constants/theme";
+import { useColorScheme } from "@/hooks/use-color-scheme";
 
 export function useTheme() {
   const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
+  const theme = scheme === "dark" ? "dark" : "light";
 
   return Colors[theme];
 }

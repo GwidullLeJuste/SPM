@@ -71,8 +71,18 @@ const COTES: ChampModele = {
   options: ["Cotes hors tout", "Cotes de l'existant"],
   requis: true,
 };
-const LARGEUR_COTES: ChampModele = { cle: "largeur", label: "Largeur (mm)", type: "mm", requis: true };
-const HAUTEUR_COTES: ChampModele = { cle: "hauteur", label: "Hauteur (mm)", type: "mm", requis: true };
+const LARGEUR_COTES: ChampModele = {
+  cle: "largeur",
+  label: "Largeur (mm)",
+  type: "mm",
+  requis: true,
+};
+const HAUTEUR_COTES: ChampModele = {
+  cle: "hauteur",
+  label: "Hauteur (mm)",
+  type: "mm",
+  requis: true,
+};
 
 const PROFILS_CLE = ["Bâtard", "MV1", "MV2", "MV3", "MV4", "160600"];
 
@@ -87,7 +97,8 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
   {
     id: "axe-vr",
     titre: "Axe complet de volet roulant",
-    photos: "Le coffre ouvert avec l'axe, les embouts et supports, la manœuvre (sangle, manivelle ou moteur).",
+    photos:
+      "Le coffre ouvert avec l'axe, les embouts et supports, la manœuvre (sangle, manivelle ou moteur).",
     champs: [
       {
         cle: "manoeuvre",
@@ -140,14 +151,16 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
   {
     id: "porte-garage",
     titre: "Porte de garage basculante",
-    photos: "La porte entière fermée (extérieur), l'intérieur avec le mécanisme, la serrure, les côtés et le linteau.",
+    photos:
+      "La porte entière fermée (extérieur), l'intérieur avec le mécanisme, la serrure, les côtés et le linteau.",
     champs: [COTES, LARGEUR_COTES, HAUTEUR_COTES, COLORIS],
   },
   {
     id: "fenetre",
     titre: "Fenêtre",
     fixe: ["Pose en rénovation"],
-    photos: "La fenêtre entière (intérieur et extérieur), le dormant de près, la poignée, l'appui.",
+    photos:
+      "La fenêtre entière (intérieur et extérieur), le dormant de près, la poignée, l'appui.",
     champs: [
       {
         cle: "type",
@@ -185,7 +198,13 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
         cle: "fixesCote",
         label: "Côté des parties fixes",
         type: "choix",
-        options: ["Gauche", "Droite", "Gauche et droite", "En haut (imposte)", "En bas (allège)"],
+        options: [
+          "Gauche",
+          "Droite",
+          "Gauche et droite",
+          "En haut (imposte)",
+          "En bas (allège)",
+        ],
         requis: true,
         si: { cle: "fixes", parmi: ["1", "2"] },
       },
@@ -197,8 +216,16 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
     titre: "Vitrage",
     photos: "Le vitrage entier, l'intercalaire et ses marquages, la parclose.",
     champs: [
-      { ...LARGEUR, label: "Largeur finie du vitrage (mm)", placeholder: "Ex. 640" },
-      { ...HAUTEUR, label: "Hauteur finie du vitrage (mm)", placeholder: "Ex. 1180" },
+      {
+        ...LARGEUR,
+        label: "Largeur finie du vitrage (mm)",
+        placeholder: "Ex. 640",
+      },
+      {
+        ...HAUTEUR,
+        label: "Hauteur finie du vitrage (mm)",
+        placeholder: "Ex. 1180",
+      },
       {
         cle: "composition",
         label: "Composition",
@@ -211,7 +238,8 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
   {
     id: "cylindre",
     titre: "Cylindre / verrou",
-    photos: "Le cylindre ou le verrou de près, la tranche de la porte (têtière), la clé.",
+    photos:
+      "Le cylindre ou le verrou de près, la tranche de la porte (têtière), la clé.",
     champs: [
       {
         cle: "type",
@@ -259,28 +287,46 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
     photos:
       "La serrure de près (obligatoire), la têtière sur la tranche de la porte, l'étiquette ou le marquage s'il y en a un.",
     champs: [
-      { cle: "marque", label: "Marque (si connue)", type: "texte", placeholder: "Ex. Fichet" },
-      { cle: "modele", label: "Modèle (si connu)", type: "texte", placeholder: "Ex. 690 S" },
+      {
+        cle: "marque",
+        label: "Marque (si connue)",
+        type: "texte",
+        placeholder: "Ex. Fichet",
+      },
+      {
+        cle: "modele",
+        label: "Modèle (si connu)",
+        type: "texte",
+        placeholder: "Ex. 690 S",
+      },
     ],
   },
   {
     id: "autre",
     titre: "Autre matériel",
-    photos: "L'élément à remplacer de près, son étiquette ou sa référence, l'endroit où il est posé.",
+    photos:
+      "L'élément à remplacer de près, son étiquette ou sa référence, l'endroit où il est posé.",
     champs: [],
   },
 ];
 
-export const modeleParId = (id: string | null | undefined): ModeleCommande | undefined =>
-  MODELES_COMMANDE.find((m) => m.id === id);
+export const modeleParId = (
+  id: string | null | undefined,
+): ModeleCommande | undefined => MODELES_COMMANDE.find((m) => m.id === id);
 
 /** Le champ est-il à afficher (sa condition `si` est remplie) ? */
-export function champVisible(c: ChampModele, details: Record<string, string>): boolean {
+export function champVisible(
+  c: ChampModele,
+  details: Record<string, string>,
+): boolean {
   return !c.si || c.si.parmi.includes((details[c.si.cle] ?? "").trim());
 }
 
 /** Champs affichés, dans l'ordre (un seul par clé) */
-export function champsVisibles(m: ModeleCommande, details: Record<string, string>): ChampModele[] {
+export function champsVisibles(
+  m: ModeleCommande,
+  details: Record<string, string>,
+): ChampModele[] {
   const vus = new Set<string>();
   return m.champs.filter((c) => {
     if (!champVisible(c, details) || vus.has(c.cle)) return false;
@@ -290,14 +336,20 @@ export function champsVisibles(m: ModeleCommande, details: Record<string, string
 }
 
 /** Champs obligatoires pas remplis (libellés) */
-export function champsManquants(m: ModeleCommande, details: Record<string, string>): string[] {
+export function champsManquants(
+  m: ModeleCommande,
+  details: Record<string, string>,
+): string[] {
   return champsVisibles(m, details)
     .filter((c) => c.requis && !(details[c.cle] ?? "").trim())
     .map((c) => c.label);
 }
 
 /** Ne garde que les champs affichés et remplis */
-export function detailsAGarder(m: ModeleCommande, details: Record<string, string>): Record<string, string> {
+export function detailsAGarder(
+  m: ModeleCommande,
+  details: Record<string, string>,
+): Record<string, string> {
   const cles = new Set(champsVisibles(m, details).map((c) => c.cle));
   return Object.fromEntries(
     Object.entries(details)
@@ -318,7 +370,9 @@ function choixLisible(c: ChampModele, v: string): string {
     case "principal":
       return `Vantail principal ${v.toLowerCase()}`;
     case "fixes":
-      return v === "Aucune" ? "Sans partie fixe" : `${v} partie${v === "1" ? "" : "s"} fixe${v === "1" ? "" : "s"}`;
+      return v === "Aucune"
+        ? "Sans partie fixe"
+        : `${v} partie${v === "1" ? "" : "s"} fixe${v === "1" ? "" : "s"}`;
     case "fixesCote":
       return `Fixe ${v.toLowerCase()}`;
     case "telecommande":
@@ -334,14 +388,22 @@ function choixLisible(c: ChampModele, v: string): string {
  * « L 770 × H 2300 mm · Blanc · PVC · Petite lame » ; avec le choix des cotes :
  * « L 1200 × H 1350 mm (cotes hors tout) · … · Pose en rénovation ».
  */
-export function resumeDetails(m: ModeleCommande | undefined, details: Record<string, string> | undefined): string {
+export function resumeDetails(
+  m: ModeleCommande | undefined,
+  details: Record<string, string> | undefined,
+): string {
   if (!m || !details) return "";
   const l = details.largeur?.trim();
   const h = details.hauteur?.trim();
   const dims = !!(l && h);
-  const cotesChoix = m.champs.includes(COTES) ? details.cotes?.trim() : undefined;
+  const cotesChoix = m.champs.includes(COTES)
+    ? details.cotes?.trim()
+    : undefined;
   const parts: string[] = [];
-  if (dims) parts.push(`L ${l} × H ${h} mm${cotesChoix ? ` (${cotesChoix.toLowerCase()})` : ""}`);
+  if (dims)
+    parts.push(
+      `L ${l} × H ${h} mm${cotesChoix ? ` (${cotesChoix.toLowerCase()})` : ""}`,
+    );
   for (const c of champsVisibles(m, details)) {
     const v = details[c.cle]?.trim();
     if (!v) continue;
@@ -355,7 +417,9 @@ export function resumeDetails(m: ModeleCommande | undefined, details: Record<str
       c.type === "choix"
         ? choixLisible(c, v)
         : `${c.label.replace(/ \(mm\)$/, "").replace(/ \(si connue?\)$/, "")} : ${valeurChamp(c, v)}${
-            c.type === "texte" && / \(mm\)$/.test(c.label) && !/mm\s*$/i.test(v) ? " mm" : ""
+            c.type === "texte" && / \(mm\)$/.test(c.label) && !/mm\s*$/i.test(v)
+              ? " mm"
+              : ""
           }`,
     );
   }

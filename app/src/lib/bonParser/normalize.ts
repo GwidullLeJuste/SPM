@@ -5,12 +5,12 @@
 /** Majuscules, sans accents, apostrophes et espaces normalisés. */
 export function norm(s: string): string {
   return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
     .replace(/[’‘`´]/g, "'")
     .replace(/[«»“”]/g, '"')
-    .replace(/[‐‑‒–—]/g, '-')
-    .replace(/\s+/g, ' ')
+    .replace(/[‐‑‒–—]/g, "-")
+    .replace(/\s+/g, " ")
     .toUpperCase()
     .trim();
 }
@@ -45,7 +45,7 @@ export interface FuzzyMatch {
 
 /** Nombre d'erreurs tolérées pour un libellé de cette longueur. */
 export function defaultTolerance(label: string): number {
-  const n = label.replace(/\s/g, '').length;
+  const n = label.replace(/\s/g, "").length;
   if (n <= 3) return 0;
   if (n <= 6) return 1;
   if (n <= 11) return 2;
@@ -56,15 +56,20 @@ export function defaultTolerance(label: string): number {
  * Recherche approximative d'un libellé (déjà normalisé ou non) dans un texte.
  * Le libellé doit commencer en début de mot. Renvoie la meilleure position.
  */
-export function fuzzyFind(text: string, label: string, maxErrors?: number): FuzzyMatch | null {
+export function fuzzyFind(
+  text: string,
+  label: string,
+  maxErrors?: number,
+): FuzzyMatch | null {
   const hay = norm(text);
   const needle = norm(label);
   if (!needle) return null;
   const exact = findWordStart(hay, needle);
-  if (exact >= 0) return { start: exact, end: exact + needle.length, errors: 0 };
+  if (exact >= 0)
+    return { start: exact, end: exact + needle.length, errors: 0 };
   const tol = maxErrors ?? defaultTolerance(needle);
   if (tol <= 0) return null;
-  const compactNeedle = needle.replace(/\s/g, '');
+  const compactNeedle = needle.replace(/\s/g, "");
   let best: FuzzyMatch | null = null;
   for (let i = 0; i < hay.length; i++) {
     if (i > 0 && /[A-Z0-9]/.test(hay[i - 1])) continue; // début de mot uniquement
@@ -75,8 +80,16 @@ export function fuzzyFind(text: string, label: string, maxErrors?: number): Fuzz
       if (len <= 0 || i + len > hay.length) continue;
       const cand = hay.slice(i, i + len);
       // la fin du candidat doit être en fin de mot
-      if (i + len < hay.length && /[A-Z0-9]/.test(hay[i + len]) && /[A-Z0-9]/.test(hay[i + len - 1])) continue;
-      const d = Math.min(levenshtein(cand, needle), levenshtein(cand.replace(/\s/g, ''), compactNeedle));
+      if (
+        i + len < hay.length &&
+        /[A-Z0-9]/.test(hay[i + len]) &&
+        /[A-Z0-9]/.test(hay[i + len - 1])
+      )
+        continue;
+      const d = Math.min(
+        levenshtein(cand, needle),
+        levenshtein(cand.replace(/\s/g, ""), compactNeedle),
+      );
       if (d <= tol && (!best || d < best.errors)) {
         best = { start: i, end: i + len, errors: d };
         if (d === 0) return best;
@@ -102,12 +115,20 @@ function findWordStart(hay: string, needle: string): number {
  * travaille sur une chaîne déjà débarrassée des espaces multiples : on
  * recalcule donc sur la version "simple" du texte d'origine.
  */
-export function afterLabel(text: string, label: string | string[], maxErrors?: number): string | null {
+export function afterLabel(
+  text: string,
+  label: string | string[],
+  maxErrors?: number,
+): string | null {
   const simple = simplifySpaces(text);
   const labels = Array.isArray(label) ? label : [label];
   for (const l of labels) {
     const m = fuzzyFind(simple, l, maxErrors);
-    if (m) return simple.slice(m.end).replace(/^[\s:.;,\-–=>]+/, '').trim();
+    if (m)
+      return simple
+        .slice(m.end)
+        .replace(/^[\s:.;,\-–=>]+/, "")
+        .trim();
   }
   return null;
 }
@@ -117,11 +138,11 @@ export function simplifySpaces(s: string): string {
   // norm() supprime les diacritiques combinants : on fait de même ici (NFC → NFD → retrait)
   // pour garder des index alignés, puis on recompose sans perte de lettres de base.
   return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
     .replace(/[’‘`´]/g, "'")
-    .replace(/[‐‑‒–—]/g, '-')
-    .replace(/\s+/g, ' ')
+    .replace(/[‐‑‒–—]/g, "-")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
@@ -129,11 +150,24 @@ export function simplifySpaces(s: string): string {
 /* Téléphones                                                          */
 /* ------------------------------------------------------------------ */
 
-const DIGIT_LIKE: Record<string, string> = { '©': '0', O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', i: '1', Z: '2', S: '5', B: '8' };
+const DIGIT_LIKE: Record<string, string> = {
+  "©": "0",
+  O: "0",
+  o: "0",
+  D: "0",
+  Q: "0",
+  I: "1",
+  l: "1",
+  "|": "1",
+  i: "1",
+  Z: "2",
+  S: "5",
+  B: "8",
+};
 
 /** Formate 10 chiffres en "06 00 00 00 01". */
 export function formatPhone(digits: string): string {
-  return digits.replace(/(\d{2})(?=\d)/g, '$1 ').trim();
+  return digits.replace(/(\d{2})(?=\d)/g, "$1 ").trim();
 }
 
 /**
@@ -144,12 +178,15 @@ export function formatPhone(digits: string): string {
 export function findPhones(text: string): string[] {
   const out: string[] = [];
   // séquences candidates : chiffres et confusions, séparées par espaces . - /
-  const re = /(?:\+\s?33\s?\(?0?\)?\s?|[0©])[\dOoIl|SBZDQ©](?:[\s./\-]{0,2}[\dOoIl|SBZDQ©]){7,10}/g;
+  const re =
+    /(?:\+\s?33\s?\(?0?\)?\s?|[0©])[\dOoIl|SBZDQ©](?:[\s./\-]{0,2}[\dOoIl|SBZDQ©]){7,10}/g;
   for (const m of text.matchAll(re)) {
     let raw = m[0];
     const plus = /^\+\s?33/.test(raw);
-    raw = raw.replace(/^\+\s?33\s?\(?0?\)?\s?/, plus ? '0' : '');
-    const digits = raw.replace(/[OoIl|SBZDQ©]/g, (c) => DIGIT_LIKE[c] ?? c).replace(/\D/g, '');
+    raw = raw.replace(/^\+\s?33\s?\(?0?\)?\s?/, plus ? "0" : "");
+    const digits = raw
+      .replace(/[OoIl|SBZDQ©]/g, (c) => DIGIT_LIKE[c] ?? c)
+      .replace(/\D/g, "");
     // Combien de "vraies" lettres ont été corrigées ? Au plus 2.
     const letters = (raw.match(/[OoIl|SBZDQ]/g) ?? []).length;
     if (letters > 3) continue;
@@ -172,7 +209,7 @@ export function normalizePhone(s: string): string | null {
 /* ------------------------------------------------------------------ */
 
 function pad(n: number): string {
-  return String(n).padStart(2, '0');
+  return String(n).padStart(2, "0");
 }
 
 function validDate(d: number, m: number, y: number): boolean {
@@ -186,7 +223,9 @@ const DATE_RE = /(\d{1,2})\s?[-/.]\s?(\d{1,2})\s?[-/.]\s?(\d{4}|\d{2})(?!\d)/g;
 /** Toutes les dates jj-mm-aaaa / jj/mm/aaaa / jj.mm.aa d'un texte, en ISO. */
 export function findDates(text: string): string[] {
   const out: string[] = [];
-  const fixed = text.replace(/[Oo]/g, (c, i: number) => (/\d/.test(text[i - 1] ?? '') || /\d/.test(text[i + 1] ?? '') ? '0' : c));
+  const fixed = text.replace(/[Oo]/g, (c, i: number) =>
+    /\d/.test(text[i - 1] ?? "") || /\d/.test(text[i + 1] ?? "") ? "0" : c,
+  );
   for (const m of fixed.matchAll(DATE_RE)) {
     const d = Number(m[1]);
     const mo = Number(m[2]);
@@ -204,7 +243,7 @@ export function parseDateFr(s: string): string | null {
 
 /** Ajoute des jours à une date ISO. */
 export function addDaysIso(iso: string, days: number): string {
-  const [y, m, d] = iso.split('-').map(Number);
+  const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
@@ -213,18 +252,72 @@ export function addDaysIso(iso: string, days: number): string {
 /* Casse : villes, rues, résidences, noms                              */
 /* ------------------------------------------------------------------ */
 
-const SMALL_WORDS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'sur', 'sous', 'en', 'et', 'aux', 'au', 'a', 'à', "l'", "d'"]);
+const SMALL_WORDS = new Set([
+  "de",
+  "du",
+  "des",
+  "la",
+  "le",
+  "les",
+  "sur",
+  "sous",
+  "en",
+  "et",
+  "aux",
+  "au",
+  "a",
+  "à",
+  "l'",
+  "d'",
+]);
 const STREET_WORDS = new Set([
-  'rue', 'avenue', 'av', 'av.', 'ave', 'boulevard', 'bd', 'bd.', 'chemin', 'ch', 'ch.', 'impasse', 'imp', 'allee', 'allée',
-  'place', 'pl', 'route', 'rte', 'traverse', 'quai', 'square', 'montee', 'montée', 'cours', 'voie', 'passage', 'promenade',
-  'esplanade', 'parvis', 'rond-point', 'lotissement', 'lot', 'résidence', 'residence', 'hameau', 'quartier', 'zac', 'bis', 'ter',
+  "rue",
+  "avenue",
+  "av",
+  "av.",
+  "ave",
+  "boulevard",
+  "bd",
+  "bd.",
+  "chemin",
+  "ch",
+  "ch.",
+  "impasse",
+  "imp",
+  "allee",
+  "allée",
+  "place",
+  "pl",
+  "route",
+  "rte",
+  "traverse",
+  "quai",
+  "square",
+  "montee",
+  "montée",
+  "cours",
+  "voie",
+  "passage",
+  "promenade",
+  "esplanade",
+  "parvis",
+  "rond-point",
+  "lotissement",
+  "lot",
+  "résidence",
+  "residence",
+  "hameau",
+  "quartier",
+  "zac",
+  "bis",
+  "ter",
 ]);
 
 function capWord(w: string): string {
   return w
-    .split('-')
+    .split("-")
     .map((p) => (p ? p.charAt(0).toUpperCase() + p.slice(1) : p))
-    .join('-');
+    .join("-");
 }
 
 /**
@@ -232,48 +325,61 @@ function capWord(w: string): string {
  * "CAGNES SUR MER" → "Cagnes sur Mer". Les textes déjà en casse mixte sont conservés.
  */
 export function titleCase(s: string, opts: { street?: boolean } = {}): string {
-  const t = s.replace(/\s+/g, ' ').trim();
+  const t = s.replace(/\s+/g, " ").trim();
   if (!t) return t;
-  if (/[a-zà-ÿ]/.test(t) && /[A-ZÀ-Ý]/.test(t) && t !== t.toUpperCase()) return t;
-  const words = t.toLowerCase().split(' ');
+  if (/[a-zà-ÿ]/.test(t) && /[A-ZÀ-Ý]/.test(t) && t !== t.toUpperCase())
+    return t;
+  const words = t.toLowerCase().split(" ");
   return words
     .map((w, i) => {
-      if (/^\d/.test(w)) return w.toUpperCase().replace(/(\d)(BIS|TER)$/, '$1 $2').toLowerCase().replace(/^(\d+)([a-z])$/, (_x, n: string, l: string) => n + l.toUpperCase());
+      if (/^\d/.test(w))
+        return w
+          .toUpperCase()
+          .replace(/(\d)(BIS|TER)$/, "$1 $2")
+          .toLowerCase()
+          .replace(
+            /^(\d+)([a-z])$/,
+            (_x, n: string, l: string) => n + l.toUpperCase(),
+          );
       const apo = w.match(/^([ldj]|qu)'(.+)$/);
-      if (apo) return (i === 0 ? capWord(apo[1]) : apo[1]) + "'" + capWord(apo[2]);
+      if (apo)
+        return (i === 0 ? capWord(apo[1]) : apo[1]) + "'" + capWord(apo[2]);
       if (i > 0 && SMALL_WORDS.has(w)) return w;
       if (opts.street && STREET_WORDS.has(w) && i > 0) return w;
       if (opts.street && STREET_WORDS.has(w) && i === 0) return capWord(w);
       return capWord(w);
     })
-    .join(' ');
+    .join(" ");
 }
 
 export function capitalizeCity(s: string): string {
-  return titleCase(s.replace(/\s+CEDEX(\s*\d+)?$/i, ''));
+  return titleCase(s.replace(/\s+CEDEX(\s*\d+)?$/i, ""));
 }
 
 /** Civilités reconnues en tête d'un nom d'occupant. */
-export const CIVILITY_RE = /^(M\.?\s?OU\s?MME|MR\s?OU\s?MME|MME|MADAME|MLLE|MADEMOISELLE|MR|M\.|M|MONSIEUR|MRS|MM|M\.\s?ET\s?MME|M\s?ET\s?MME|MR\s?ET\s?MME|MME\s?ET\s?M)\b\.?\s+/i;
+export const CIVILITY_RE =
+  /^(M\.?\s?OU\s?MME|MR\s?OU\s?MME|MME|MADAME|MLLE|MADEMOISELLE|MR|M\.|M|MONSIEUR|MRS|MM|M\.\s?ET\s?MME|M\s?ET\s?MME|MR\s?ET\s?MME|MME\s?ET\s?M)\b\.?\s+/i;
 
 /** "MME DUPONT MARIE" → "Mme Dupont Marie" */
 export function formatPersonName(s: string): string {
-  const t = s.replace(/\s+/g, ' ').trim();
+  const t = s.replace(/\s+/g, " ").trim();
   const m = t.match(CIVILITY_RE);
-  let civ = '';
+  let civ = "";
   let rest = t;
   if (m) {
-    const c = norm(m[1]).replace(/\s/g, '');
+    const c = norm(m[1]).replace(/\s/g, "");
     civ =
-      c === 'MME' || c === 'MADAME'
-        ? 'Mme'
-        : c === 'MLLE' || c === 'MADEMOISELLE'
-          ? 'Mlle'
-          : c.includes('ET') || c.includes('OU')
-            ? (c.includes('OU') ? 'M. ou Mme' : 'M. et Mme')
-            : c === 'MM' || c === 'MRS'
-              ? 'MM.'
-              : 'M.';
+      c === "MME" || c === "MADAME"
+        ? "Mme"
+        : c === "MLLE" || c === "MADEMOISELLE"
+          ? "Mlle"
+          : c.includes("ET") || c.includes("OU")
+            ? c.includes("OU")
+              ? "M. ou Mme"
+              : "M. et Mme"
+            : c === "MM" || c === "MRS"
+              ? "MM."
+              : "M.";
     rest = t.slice(m[0].length);
   }
   const name = titleCase(rest.toUpperCase());
@@ -296,14 +402,15 @@ export interface CpVille {
  * Tolère "06 110", "O6110" et une ponctuation parasite.
  */
 export function extractCpVille(s: string): CpVille | null {
-  const fixed = s.replace(/\b[Oo](?=\d{4}\b)/g, '0');
-  const re = /(?:^|[^\d])((?:0[1-9]|[1-8]\d|9[0-8])\s?\d{3})(?!\d)[\s,.\-]*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\- ]{1,40})/;
+  const fixed = s.replace(/\b[Oo](?=\d{4}\b)/g, "0");
+  const re =
+    /(?:^|[^\d])((?:0[1-9]|[1-8]\d|9[0-8])\s?\d{3})(?!\d)[\s,.\-]*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\- ]{1,40})/;
   const m = fixed.match(re);
   if (!m || m.index === undefined) return null;
-  const cp = m[1].replace(/\s/g, '');
+  const cp = m[1].replace(/\s/g, "");
   let ville = m[2]
-    .replace(/\s+(T[EÉ]L|TEL|FAX|PORTABLE|MOBILE|CEDEX)\b.*$/i, '')
-    .replace(/[\s'’\-]+$/, '')
+    .replace(/\s+(T[EÉ]L|TEL|FAX|PORTABLE|MOBILE|CEDEX)\b.*$/i, "")
+    .replace(/[\s'’\-]+$/, "")
     .trim();
   // une ville ne contient pas de mots de libellés
   ville = ville.split(/\s{2,}/)[0];
@@ -315,10 +422,16 @@ export function extractCpVille(s: string): CpVille | null {
 /** Indique si une ligne ressemble à une adresse postale (numéro + type de voie). */
 export function looksLikeStreet(s: string): boolean {
   const n = norm(s);
-  return /\b(RUE|AV|AVENUE|BD|BOULEVARD|CHEMIN|CHE|IMPASSE|ALLEE|PLACE|ROUTE|RTE|TRAVERSE|QUAI|SQUARE|MONTEE|COURS|VOIE|PASSAGE|PROMENADE|ESPLANADE|LOTISSEMENT|HAMEAU|QUARTIER|DOMAINE|RESIDENCE|PARC)\b/.test(n);
+  return /\b(RUE|AV|AVENUE|BD|BOULEVARD|CHEMIN|CHE|IMPASSE|ALLEE|PLACE|ROUTE|RTE|TRAVERSE|QUAI|SQUARE|MONTEE|COURS|VOIE|PASSAGE|PROMENADE|ESPLANADE|LOTISSEMENT|HAMEAU|QUARTIER|DOMAINE|RESIDENCE|PARC)\b/.test(
+    n,
+  );
 }
 
 /** Retire la ponctuation parasite en début/fin. */
 export function trimJunk(s: string): string {
-  return s.replace(/^[\s:;.,\-_|=<>»*]+/, '').replace(/[\s:;,\-_|=<«*]+$/, '').replace(/\s+/g, ' ').trim();
+  return s
+    .replace(/^[\s:;.,\-_|=<>»*]+/, "")
+    .replace(/[\s:;,\-_|=<«*]+$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }

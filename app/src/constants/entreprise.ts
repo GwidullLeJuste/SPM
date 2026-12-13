@@ -14,4 +14,7 @@ export interface Entreprise {
 }
 
 /** Valeurs par défaut ; le reste est saisi par le patron (parametres/entreprise), jamais dans le code. */
-export const ENTREPRISE_DEFAUT: Entreprise = { sigle: 'S.P.M.', nom: 'Société Provençale de Métallerie' };
+export const ENTREPRISE_DEFAUT: Entreprise = {
+  sigle: "S.P.M.",
+  nom: "Société Provençale de Métallerie",
+};

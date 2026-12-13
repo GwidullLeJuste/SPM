@@ -2,15 +2,15 @@
  * Pavé de signature au doigt (ou à la souris) : tracé en SVG, rendu en image SVG (data URI).
  * Pendant la signature, `onDrawing(true)` permet de bloquer le défilement de la page.
  */
-import { useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { useMemo, useRef, useState } from "react";
+import { PanResponder, Platform, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
-import { Button } from '@/components/ui/button';
-import { Icons } from '@/components/ui/icon';
-import { Radius, Spacing, Type } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
-import { type Stroke, signatureSvg, strokePath } from '@/lib/attestation';
+import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icon";
+import { Radius, Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
+import { type Stroke, signatureSvg, strokePath } from "@/lib/attestation";
 
 const HEIGHT = 190;
 
@@ -51,8 +51,14 @@ export function SignaturePad({
         },
         onPanResponderMove: (e) => {
           const { pageX, pageY } = e.nativeEvent;
-          const x = Math.max(0, Math.min(width.current, pageX - offset.current.x));
-          const y = Math.max(0, Math.min(heightRef.current, pageY - offset.current.y));
+          const x = Math.max(
+            0,
+            Math.min(width.current, pageX - offset.current.x),
+          );
+          const y = Math.max(
+            0,
+            Math.min(heightRef.current, pageY - offset.current.y),
+          );
           current.current = [...current.current, { x, y }];
           setStrokes([...strokesRef.current, current.current]);
         },
@@ -60,7 +66,9 @@ export function SignaturePad({
           strokesRef.current = [...strokesRef.current, current.current];
           current.current = [];
           setStrokes(strokesRef.current);
-          onChange(signatureSvg(strokesRef.current, width.current, heightRef.current));
+          onChange(
+            signatureSvg(strokesRef.current, width.current, heightRef.current),
+          );
           onDrawing?.(false);
         },
         onPanResponderTerminate: () => {
@@ -85,28 +93,63 @@ export function SignaturePad({
         onLayout={(e) => {
           width.current = e.nativeEvent.layout.width;
         }}
-        style={[styles.pad, { height, borderColor: colors.separator, backgroundColor: '#ffffff' }, Platform.OS === 'web' && ({ touchAction: 'none', cursor: 'crosshair' } as object)]}
-        {...responder.panHandlers}>
+        style={[
+          styles.pad,
+          { height, borderColor: colors.separator, backgroundColor: "#ffffff" },
+          Platform.OS === "web" &&
+            ({ touchAction: "none", cursor: "crosshair" } as object),
+        ]}
+        {...responder.panHandlers}
+      >
         <Svg width="100%" height={height} pointerEvents="none">
           {strokes.map((s, i) => (
-            <Path key={i} d={strokePath(s)} stroke="#111827" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <Path
+              key={i}
+              d={strokePath(s)}
+              stroke="#111827"
+              strokeWidth={2.5}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           ))}
         </Svg>
         {strokes.length === 0 ? (
-          <Text pointerEvents="none" style={[styles.placeholder, { top: height / 2 - 30 }, { color: '#9ca3af' }]}>
+          <Text
+            pointerEvents="none"
+            style={[
+              styles.placeholder,
+              { top: height / 2 - 30 },
+              { color: "#9ca3af" },
+            ]}
+          >
             Signez ici avec le doigt
           </Text>
         ) : null}
-        <View pointerEvents="none" style={[styles.line, { backgroundColor: '#d1d5db' }]} />
+        <View
+          pointerEvents="none"
+          style={[styles.line, { backgroundColor: "#d1d5db" }]}
+        />
       </View>
-      <Button title="Effacer la signature" icon={Icons.close} variant="ghost" size="medium" onPress={clear} disabled={!strokes.length} />
+      <Button
+        title="Effacer la signature"
+        icon={Icons.close}
+        variant="ghost"
+        size="medium"
+        onPress={clear}
+        disabled={!strokes.length}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one },
-  pad: { borderWidth: 1.5, borderRadius: Radius.medium, overflow: 'hidden' },
-  placeholder: { position: 'absolute', alignSelf: 'center', fontSize: Type.body },
-  line: { position: 'absolute', left: 24, right: 24, bottom: 40, height: 1 },
+  pad: { borderWidth: 1.5, borderRadius: Radius.medium, overflow: "hidden" },
+  placeholder: {
+    position: "absolute",
+    alignSelf: "center",
+    fontSize: Type.body,
+  },
+  line: { position: "absolute", left: 24, right: 24, bottom: 40, height: 1 },
 });

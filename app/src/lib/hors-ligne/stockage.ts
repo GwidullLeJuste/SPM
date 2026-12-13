@@ -3,19 +3,20 @@
  * fichiers JSON dans le dossier privé de l'application (chiffré par le téléphone,
  * inaccessible aux autres applis), effacés à la déconnexion.
  */
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from "expo-file-system";
 
-const nomFichier = (cle: string) => `${cle.replace(/[^\w.-]+/g, '_').slice(0, 150)}.json`;
+const nomFichier = (cle: string) =>
+  `${cle.replace(/[^\w.-]+/g, "_").slice(0, 150)}.json`;
 
 function dossier(): Directory {
-  const d = new Directory(Paths.document, 'hors-ligne');
+  const d = new Directory(Paths.document, "hors-ligne");
   if (!d.exists) d.create({ intermediates: true, idempotent: true });
   return d;
 }
 
 /** Dossier des photos et fichiers en attente d'envoi */
 export function dossierFichiers(): Directory {
-  const d = new Directory(Paths.document, 'hors-ligne', 'fichiers');
+  const d = new Directory(Paths.document, "hors-ligne", "fichiers");
   if (!d.exists) d.create({ intermediates: true, idempotent: true });
   return d;
 }
@@ -53,7 +54,7 @@ export function ecrire(cle: string, valeur: unknown): Promise<void> {
 /** Efface tout (déconnexion). */
 export function effacerTout(): void {
   try {
-    const d = new Directory(Paths.document, 'hors-ligne');
+    const d = new Directory(Paths.document, "hors-ligne");
     if (d.exists) d.delete();
   } catch {
     // rien à effacer

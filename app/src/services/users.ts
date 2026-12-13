@@ -16,26 +16,38 @@ import {
   type Unsubscribe,
   updateDoc,
   where,
-} from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+} from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
 
-import { type AppUser, FUNCTIONS, type InviteRequest, type UpdateUserRequest } from '@/types/models';
+import {
+  type AppUser,
+  FUNCTIONS,
+  type InviteRequest,
+  type UpdateUserRequest,
+} from "@/types/models";
 
-import { db, functions } from './firebase';
-import type { ErrorCallback } from './workOrders';
+import { db, functions } from "./firebase";
+import type { ErrorCallback } from "./workOrders";
 
-export const USERS = 'users';
+export const USERS = "users";
 
-export function userFromSnapshot(snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>): AppUser {
+export function userFromSnapshot(
+  snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
+): AppUser {
   const data: DocumentData = snap.data() ?? {};
   return { active: true, ...data, uid: snap.id } as AppUser;
 }
 
 const byName = (a: AppUser, b: AppUser) =>
-  (a.displayName || a.email).localeCompare(b.displayName || b.email, 'fr', { sensitivity: 'base' });
+  (a.displayName || a.email).localeCompare(b.displayName || b.email, "fr", {
+    sensitivity: "base",
+  });
 
 /** Tous les utilisateurs, triés par nom (admin / secrétaire). */
-export function subscribeUsers(cb: (users: AppUser[]) => void, onError?: ErrorCallback): Unsubscribe {
+export function subscribeUsers(
+  cb: (users: AppUser[]) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
   return onSnapshot(
     collection(db, USERS),
     (snap) => cb(snap.docs.map(userFromSnapshot).sort(byName)),
@@ -44,7 +56,11 @@ export function subscribeUsers(cb: (users: AppUser[]) => void, onError?: ErrorCa
 }
 
 /** Fiche d'un utilisateur en temps réel (ex. sa propre fiche). */
-export function subscribeUser(uid: string, cb: (user: AppUser | null) => void, onError?: ErrorCallback): Unsubscribe {
+export function subscribeUser(
+  uid: string,
+  cb: (user: AppUser | null) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
   return onSnapshot(
     doc(db, USERS, uid),
     (snap) => cb(snap.exists() ? userFromSnapshot(snap) : null),
@@ -55,33 +71,39 @@ export function subscribeUser(uid: string, cb: (user: AppUser | null) => void, o
 /** Ouvriers actifs, triés par nom. */
 export async function listOuvriers(): Promise<AppUser[]> {
   const snap = await getDocs(
-    query(collection(db, USERS), where('role', '==', 'ouvrier'), where('active', '==', true)),
+    query(
+      collection(db, USERS),
+      where("role", "==", "ouvrier"),
+      where("active", "==", true),
+    ),
   );
   return snap.docs.map(userFromSnapshot).sort(byName);
 }
 
 /** Traduit les erreurs des Cloud Functions en messages français. */
 export function callableErrorMessage(e: unknown): string {
-  const code = (e as { code?: string })?.code ?? '';
-  const message = (e as { message?: string })?.message ?? '';
-  switch (code.replace(/^functions\//, '')) {
-    case 'unauthenticated':
-      return 'Session expirée : veuillez vous reconnecter.';
-    case 'permission-denied':
+  const code = (e as { code?: string })?.code ?? "";
+  const message = (e as { message?: string })?.message ?? "";
+  switch (code.replace(/^functions\//, "")) {
+    case "unauthenticated":
+      return "Session expirée : veuillez vous reconnecter.";
+    case "permission-denied":
       return "Vous n'avez pas les droits pour cette action.";
-    case 'already-exists':
-      return 'Un compte existe déjà avec cette adresse e-mail.';
-    case 'invalid-argument':
-      return message || 'Informations invalides.';
-    case 'not-found':
-      return message || 'Élément introuvable.';
-    case 'unavailable':
-    case 'deadline-exceeded':
-      return 'Serveur injoignable : vérifiez la connexion internet et réessayez.';
-    case 'resource-exhausted':
-      return 'Trop de demandes : réessayez dans quelques minutes.';
+    case "already-exists":
+      return "Un compte existe déjà avec cette adresse e-mail.";
+    case "invalid-argument":
+      return message || "Informations invalides.";
+    case "not-found":
+      return message || "Élément introuvable.";
+    case "unavailable":
+    case "deadline-exceeded":
+      return "Serveur injoignable : vérifiez la connexion internet et réessayez.";
+    case "resource-exhausted":
+      return "Trop de demandes : réessayez dans quelques minutes.";
     default:
-      return message && !/^internal$/i.test(message) ? message : 'Une erreur est survenue. Réessayez.';
+      return message && !/^internal$/i.test(message)
+        ? message
+        : "Une erreur est survenue. Réessayez.";
   }
 }
 

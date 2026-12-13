@@ -33,6 +33,7 @@ export type CommandeInput = Pick<
   | "planning"
   | "dispo"
   | "detenteur"
+  | "equipe"
 >;
 
 export function subscribeCommandes(
@@ -47,7 +48,9 @@ export function subscribeCommandes(
           options.tout ||
           c.demandePar === options.uid ||
           c.recuperateur === options.uid ||
-          c.detenteur === options.uid,
+          c.detenteur === options.uid ||
+          !!c.equipe?.includes(options.uid) ||
+          !!c.equipe?.includes("tous"),
       ),
     cb,
   );

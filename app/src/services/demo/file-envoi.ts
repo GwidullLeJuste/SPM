@@ -1,10 +1,19 @@
 /** Démo : pas de file d'envoi (les données restent dans le navigateur). */
-import type { Donnees, Op } from '@/lib/hors-ligne/logique';
+import type { Donnees, Op } from "@/lib/hors-ligne/logique";
 
 export async function vider(): Promise<void> {}
 export async function initialiser(): Promise<void> {}
-export async function ecrireDoc(_o: { type: 'set' | 'update' | 'delete'; chemin: string; data?: Donnees; merge?: boolean }): Promise<void> {}
-export async function envoyerFichierPlusTard(_localUri: string, chemin: string, _contentType: string): Promise<string> {
+export async function ecrireDoc(_o: {
+  type: "set" | "update" | "delete";
+  chemin: string;
+  data?: Donnees;
+  merge?: boolean;
+}): Promise<void> {}
+export async function envoyerFichierPlusTard(
+  _localUri: string,
+  chemin: string,
+  _contentType: string,
+): Promise<string> {
   return chemin;
 }
 export function fichierEnAttente(_chemin: string): string | null {

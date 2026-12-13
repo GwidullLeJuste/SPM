@@ -1,7 +1,7 @@
-import { createContext } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext } from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { useDesign } from '@/hooks/use-design';
+import { useDesign } from "@/hooks/use-design";
 
 export type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
 

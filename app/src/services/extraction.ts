@@ -4,18 +4,18 @@
  * puis règles de mise en page par bailleur (lib/bonParser). Le fichier est aussi
  * envoyé dans uploads/{uid}/… pour être rattaché au bon à l'enregistrement.
  */
-import { parseBon } from '@/lib/bonParser';
-import { readDocument } from '@/lib/bonReader/read';
-import type { ExtractedFields } from '@/types/models';
+import { parseBon } from "@/lib/bonParser";
+import { readDocument } from "@/lib/bonReader/read";
+import type { ExtractedFields } from "@/types/models";
 
-import { guessContentType, safeFileName, uploadLocalFile } from './uploads';
-import { requireUid } from './workOrders';
+import { guessContentType, safeFileName, uploadLocalFile } from "./uploads";
+import { requireUid } from "./workOrders";
 
 export interface ExtractFileInput {
   localUri: string;
   mimeType?: string | null;
   fileName?: string | null;
-  kind: 'bon' | 'devis';
+  kind: "bon" | "devis";
   onProgress?: (message: string) => void;
 }
 
@@ -26,11 +26,21 @@ export interface ExtractFileResult {
 }
 
 /** Joint un fichier sans le lire (photo ou capture d'un message pour une urgence). */
-export async function attachFile({ localUri, mimeType, fileName }: Omit<ExtractFileInput, 'kind' | 'onProgress'>): Promise<string> {
+export async function attachFile({
+  localUri,
+  mimeType,
+  fileName,
+}: Omit<ExtractFileInput, "kind" | "onProgress">): Promise<string> {
   const uid = requireUid();
-  const name = safeFileName(fileName || localUri.split('/').pop() || 'piece-jointe');
+  const name = safeFileName(
+    fileName || localUri.split("/").pop() || "piece-jointe",
+  );
   const uploadPath = `uploads/${uid}/${Date.now()}-${name}`;
-  await uploadLocalFile(localUri, uploadPath, mimeType || guessContentType(name));
+  await uploadLocalFile(
+    localUri,
+    uploadPath,
+    mimeType || guessContentType(name),
+  );
   return uploadPath;
 }
 
@@ -38,19 +48,36 @@ export async function attachFile({ localUri, mimeType, fileName }: Omit<ExtractF
  * Lit le document et l'envoie en parallèle. Si la lecture échoue, les champs sont vides
  * (avec un avertissement) mais le fichier reste joint.
  */
-export async function extractFromFile({ localUri, mimeType, fileName, onProgress }: ExtractFileInput): Promise<ExtractFileResult> {
+export async function extractFromFile({
+  localUri,
+  mimeType,
+  fileName,
+  onProgress,
+}: ExtractFileInput): Promise<ExtractFileResult> {
   const uid = requireUid();
-  const name = safeFileName(fileName || localUri.split('/').pop() || 'document');
+  const name = safeFileName(
+    fileName || localUri.split("/").pop() || "document",
+  );
   const type = mimeType || guessContentType(name);
   const uploadPath = `uploads/${uid}/${Date.now()}-${name}`;
 
   const upload = uploadLocalFile(localUri, uploadPath, type);
   let fields: ExtractedFields;
   try {
-    const ocr = await readDocument({ uri: localUri, mimeType: type, name: fileName ?? name, onProgress });
+    const ocr = await readDocument({
+      uri: localUri,
+      mimeType: type,
+      name: fileName ?? name,
+      onProgress,
+    });
     fields = parseBon(ocr, fileName ?? name);
   } catch {
-    fields = { confidence: 0, warnings: ["Le document n'a pas pu être lu automatiquement : complétez les champs à la main."] };
+    fields = {
+      confidence: 0,
+      warnings: [
+        "Le document n'a pas pu être lu automatiquement : complétez les champs à la main.",
+      ],
+    };
   }
   await upload;
   return { fields, uploadPath };

@@ -2,19 +2,29 @@
  * Logique de dates pure (sans Firebase / React Native) — testée dans dates.test.ts.
  * Les dates « métier » sont des chaînes ISO locales yyyy-mm-dd.
  */
-import { addDays, differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
+import {
+  addDays,
+  differenceInCalendarDays,
+  format,
+  isValid,
+  parseISO,
+} from "date-fns";
 
-import type { WorkOrder, WorkOrderStatus } from '@/types/models';
+import type { WorkOrder, WorkOrderStatus } from "@/types/models";
 
 /** Statuts pour lesquels un bon n'est plus « ouvert » (ni en retard). */
-export const CLOSED_STATUSES: readonly WorkOrderStatus[] = ['termine', 'facture', 'annule'];
+export const CLOSED_STATUSES: readonly WorkOrderStatus[] = [
+  "termine",
+  "facture",
+  "annule",
+];
 
 /** Statuts d'un bon encore ouvert. */
 export const OPEN_STATUSES: readonly WorkOrderStatus[] = [
-  'a_planifier',
-  'planifie',
-  'en_cours',
-  'devis_a_faire',
+  "a_planifier",
+  "planifie",
+  "en_cours",
+  "devis_a_faire",
 ];
 
 /** Une date : objet Date, epoch ms ou chaîne ISO (yyyy-mm-dd ou date-heure complète). */
@@ -23,13 +33,13 @@ export type DateInput = Date | number | string;
 /** Convertit une entrée en Date (les chaînes yyyy-mm-dd sont lues en heure locale). */
 export function toDate(input: DateInput): Date {
   if (input instanceof Date) return input;
-  if (typeof input === 'number') return new Date(input);
+  if (typeof input === "number") return new Date(input);
   return parseISO(input);
 }
 
 /** Date locale au format ISO yyyy-mm-dd. */
 export function toIsoDate(input: DateInput): string {
-  return format(toDate(input), 'yyyy-MM-dd');
+  return format(toDate(input), "yyyy-MM-dd");
 }
 
 /** Date du jour (heure locale) au format yyyy-mm-dd. */
@@ -39,7 +49,11 @@ export function todayIso(): string {
 
 /** Vrai si la chaîne est une date ISO yyyy-mm-dd valide. */
 export function isIsoDate(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && isValid(parseISO(value));
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    isValid(parseISO(value))
+  );
 }
 
 /**
@@ -50,16 +64,21 @@ export function computeDateEcheance(
   dateEmission: string | null | undefined,
   delaiJours: number | null | undefined,
 ): string | null {
-  if (!dateEmission || delaiJours == null || !Number.isFinite(delaiJours) || delaiJours < 0) {
+  if (
+    !dateEmission ||
+    delaiJours == null ||
+    !Number.isFinite(delaiJours) ||
+    delaiJours < 0
+  ) {
     return null;
   }
   const d = parseISO(dateEmission);
   if (!isValid(d)) return null;
-  return format(addDays(d, Math.round(delaiJours)), 'yyyy-MM-dd');
+  return format(addDays(d, Math.round(delaiJours)), "yyyy-MM-dd");
 }
 
 /** Vrai si le bon est encore ouvert (pas terminé, facturé ni annulé). */
-export function isOpen(wo: Pick<WorkOrder, 'status'>): boolean {
+export function isOpen(wo: Pick<WorkOrder, "status">): boolean {
   return !CLOSED_STATUSES.includes(wo.status);
 }
 
@@ -68,16 +87,19 @@ export function isOpen(wo: Pick<WorkOrder, 'status'>): boolean {
  * Échéance le 10, aujourd'hui le 12 => 2 jours.
  */
 export function daysLate(
-  wo: Pick<WorkOrder, 'status' | 'dateEcheance'>,
+  wo: Pick<WorkOrder, "status" | "dateEcheance">,
   today: DateInput = new Date(),
 ): number {
   if (!isOverdue(wo, today)) return 0;
-  return differenceInCalendarDays(toDate(toIsoDate(today)), parseISO(wo.dateEcheance as string));
+  return differenceInCalendarDays(
+    toDate(toIsoDate(today)),
+    parseISO(wo.dateEcheance as string),
+  );
 }
 
 /** En retard : échéance strictement avant aujourd'hui et statut ouvert. */
 export function isOverdue(
-  wo: Pick<WorkOrder, 'status' | 'dateEcheance'>,
+  wo: Pick<WorkOrder, "status" | "dateEcheance">,
   today: DateInput = new Date(),
 ): boolean {
   if (!isOpen(wo) || !isIsoDate(wo.dateEcheance)) return false;
@@ -86,9 +108,12 @@ export function isOverdue(
 
 /** Nombre de jours avant l'échéance (négatif si dépassée, null si pas d'échéance). */
 export function daysUntilDue(
-  wo: Pick<WorkOrder, 'dateEcheance'>,
+  wo: Pick<WorkOrder, "dateEcheance">,
   today: DateInput = new Date(),
 ): number | null {
   if (!isIsoDate(wo.dateEcheance)) return null;
-  return differenceInCalendarDays(parseISO(wo.dateEcheance), toDate(toIsoDate(today)));
+  return differenceInCalendarDays(
+    parseISO(wo.dateEcheance),
+    toDate(toIsoDate(today)),
+  );
 }

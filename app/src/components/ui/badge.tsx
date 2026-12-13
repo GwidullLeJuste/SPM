@@ -1,9 +1,20 @@
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
-import { Radius, Spacing, Type } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
+import { Radius, Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
 
-export type BadgeTone = 'neutral' | 'primary' | 'danger' | 'success' | 'warning';
+export type BadgeTone =
+  | "neutral"
+  | "primary"
+  | "danger"
+  | "success"
+  | "warning";
 
 export type BadgeProps = {
   label: string;
@@ -12,7 +23,7 @@ export type BadgeProps = {
 };
 
 /** Étiquette d'état (ex. « En retard » en rouge). Pilule dans les deux styles. */
-export function Badge({ label, tone = 'neutral', style }: BadgeProps) {
+export function Badge({ label, tone = "neutral", style }: BadgeProps) {
   const { colors } = useDesign();
   const palette = {
     neutral: { bg: colors.backgroundSelected, fg: colors.text },
@@ -23,7 +34,11 @@ export function Badge({ label, tone = 'neutral', style }: BadgeProps) {
   }[tone];
 
   return (
-    <View style={[styles.badge, { backgroundColor: palette.bg }, style]} accessible accessibilityLabel={label}>
+    <View
+      style={[styles.badge, { backgroundColor: palette.bg }, style]}
+      accessible
+      accessibilityLabel={label}
+    >
       <View style={[styles.dot, { backgroundColor: palette.fg }]} />
       <Text style={[styles.text, { color: palette.fg }]} numberOfLines={1}>
         {label}
@@ -34,14 +49,14 @@ export function Badge({ label, tone = 'neutral', style }: BadgeProps) {
 
 const styles = StyleSheet.create({
   badge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.one,
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  text: { fontSize: Type.caption, fontWeight: '700' },
+  text: { fontSize: Type.caption, fontWeight: "700" },
 });

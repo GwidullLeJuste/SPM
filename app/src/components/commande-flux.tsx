@@ -52,21 +52,27 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
     fenetre.fin,
     filtre,
   );
-  const { data: evts } = useEvenementsForRange(
-    fenetre.debut,
-    fenetre.fin,
-    filtre,
-  );
+  // Tous les événements (ceux « pour toute l'équipe » n'ont personne d'assigné),
+  // puis ceux de la personne pour un technicien
+  const { data: evts } = useEvenementsForRange(fenetre.debut, fenetre.fin);
   const rdvs = useMemo(
     () =>
       trierLiens(
         [
           ...(bons ?? []).map(lienBon),
-          ...(evts ?? []).filter((e) => !e.commandeId).map(lienEvenement),
+          ...(evts ?? [])
+            .filter(
+              (e) =>
+                !e.commandeId &&
+                (!filtre ||
+                  e.assignedTo.length === 0 ||
+                  e.assignedTo.includes(filtre)),
+            )
+            .map(lienEvenement),
         ],
         fenetre.now,
       ),
-    [bons, evts, fenetre.now],
+    [bons, evts, filtre, fenetre.now],
   );
 
   const fournisseurs = useMemo(

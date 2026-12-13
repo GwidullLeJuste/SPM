@@ -2,14 +2,20 @@
  * Point d'entrée des Cloud Functions SPM (région europe-west1).
  * Chaque module est développé séparément ; ne pas mettre de logique ici.
  */
-import { setGlobalOptions } from 'firebase-functions/v2';
-import { initializeApp } from 'firebase-admin/app';
+import { setGlobalOptions } from "firebase-functions/v2";
+import { initializeApp } from "firebase-admin/app";
 
 initializeApp();
-setGlobalOptions({ region: 'europe-west1' });
+setGlobalOptions({ region: "europe-west1" });
 
-export { inviteUser, updateUser, resendInvite } from './users';
-export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from './drive';
-export { onWorkOrderForAnnuaire, onReportForAnnuaire } from './annuaire';
-export { getCalendarLink, resetCalendarLink, calendarFeed } from './calendar';
-export { notifierBon, notifierCommande, notifierFacture, rappelDuSoir } from './notifications';
+export { inviteUser, updateUser, resendInvite } from "./users";
+export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from "./drive";
+export { onWorkOrderForAnnuaire, onReportForAnnuaire } from "./annuaire";
+export { getCalendarLink, resetCalendarLink, calendarFeed } from "./calendar";
+export {
+  notifierBon,
+  notifierCommande,
+  notifierFacture,
+  rappelDuSoir,
+} from "./notifications";
+export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";

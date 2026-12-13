@@ -1,7 +1,7 @@
 /**
  * Lecteur de bons : textes de test entièrement inventés (mise en page des bons Erilia / DT Batigère).
  */
-import { ocrFromText, parseBon } from './index';
+import { ocrFromText, parseBon } from "./index";
 
 const ERILIA = `
                                                                         ERILIA                                                    PAGE N°       1
@@ -70,49 +70,69 @@ logement occupé.
                                                 Total HT                                    89,00 €
 `;
 
-describe('lecteur de bons', () => {
-  test('bon Erilia', () => {
-    const f = parseBon(ocrFromText(ERILIA), 'scan.pdf');
-    expect(f.bailleur).toBe('Erilia');
-    expect(f.numeroBon).toBe('BT 2026 135790');
-    expect(f.residence).toBe('Les Jardins Fictifs');
-    expect(f.adresse).toEqual({ codePostal: '06400', ville: 'Cannes', rue: '12 avenue des Essais, Bât B, Esc 02, Étage 3, Apt 31' });
-    expect(f.locataire).toEqual({ nom: 'Mme Martin Claire', telephone: '06 00 00 00 03' });
-    expect(f.objet).toBe('Volet roulant de la chambre bloqué en position basse');
+describe("lecteur de bons", () => {
+  test("bon Erilia", () => {
+    const f = parseBon(ocrFromText(ERILIA), "scan.pdf");
+    expect(f.bailleur).toBe("Erilia");
+    expect(f.numeroBon).toBe("BT 2026 135790");
+    expect(f.residence).toBe("Les Jardins Fictifs");
+    expect(f.adresse).toEqual({
+      codePostal: "06400",
+      ville: "Cannes",
+      rue: "12 avenue des Essais, Bât B, Esc 02, Étage 3, Apt 31",
+    });
+    expect(f.locataire).toEqual({
+      nom: "Mme Martin Claire",
+      telephone: "06 00 00 00 03",
+    });
+    expect(f.objet).toBe(
+      "Volet roulant de la chambre bloqué en position basse",
+    );
     expect(f.delaiJours).toBe(8);
-    expect(f.dateEmission).toBe('2026-11-02');
-    expect(f.dateEcheance).toBe('2026-11-09');
-    expect(f.lieuType).toBe('logement_occupe');
+    expect(f.dateEmission).toBe("2026-11-02");
+    expect(f.dateEcheance).toBe("2026-11-09");
+    expect(f.lieuType).toBe("logement_occupe");
     expect(f.confidence).toBe(1);
   });
 
-  test('le numéro du nom de fichier est prioritaire (BT-2026-123456.pdf)', () => {
-    expect(parseBon(ocrFromText(ERILIA), 'BT-2026-123456.pdf').numeroBon).toBe('BT 2026 123456');
+  test("le numéro du nom de fichier est prioritaire (BT-2026-123456.pdf)", () => {
+    expect(parseBon(ocrFromText(ERILIA), "BT-2026-123456.pdf").numeroBon).toBe(
+      "BT 2026 123456",
+    );
   });
 
-  test('DT Batigère', () => {
-    const f = parseBon(ocrFromText(BATIGERE), 'DT-2026-4242.pdf');
-    expect(f.bailleur).toBe('Batigère');
-    expect(f.numeroBon).toBe('DT2026-4242');
-    expect(f.adresse?.ville).toBe('Nice');
-    expect(f.adresse?.codePostal).toBe('06200');
-    expect(f.adresse?.rue).toBe('12 rue des Tests, Esc 01, RDC, Porte 12');
-    expect(f.objet).toBe('Serrure de la porte de cave cassée');
-    expect(f.dateEmission).toBe('2026-11-05');
-    expect(f.dateEcheance).toBe('2026-11-20');
-    expect(f.lieuType).toBe('parties_communes');
+  test("DT Batigère", () => {
+    const f = parseBon(ocrFromText(BATIGERE), "DT-2026-4242.pdf");
+    expect(f.bailleur).toBe("Batigère");
+    expect(f.numeroBon).toBe("DT2026-4242");
+    expect(f.adresse?.ville).toBe("Nice");
+    expect(f.adresse?.codePostal).toBe("06200");
+    expect(f.adresse?.rue).toBe("12 rue des Tests, Esc 01, RDC, Porte 12");
+    expect(f.objet).toBe("Serrure de la porte de cave cassée");
+    expect(f.dateEmission).toBe("2026-11-05");
+    expect(f.dateEcheance).toBe("2026-11-20");
+    expect(f.lieuType).toBe("parties_communes");
   });
-  test('bon de commande CDC Habitat', () => {
-    const f = parseBon(ocrFromText(CDC), 'scan.pdf');
-    expect(f.bailleur).toBe('CDC Habitat');
-    expect(f.numeroBon).toBe('F01/Y00001');
-    expect(f.dateEmission).toBe('2026-12-07');
-    expect(f.dateEcheance).toBe('2026-12-09');
-    expect(f.residence).toBe('Les Oliviers Fictifs');
-    expect(f.adresse).toEqual({ codePostal: '06340', ville: 'Drap', rue: 'Place des Essais, Les Pins Bât 4, Porte 25, Étage 2' });
-    expect(f.locataire).toEqual({ nom: 'Mme Martin Claire', telephone: '06 00 00 00 07' });
-    expect(f.objet).toBe('Réglage des paumelles. Revissage des accessoires (poignée, ....)');
+  test("bon de commande CDC Habitat", () => {
+    const f = parseBon(ocrFromText(CDC), "scan.pdf");
+    expect(f.bailleur).toBe("CDC Habitat");
+    expect(f.numeroBon).toBe("F01/Y00001");
+    expect(f.dateEmission).toBe("2026-12-07");
+    expect(f.dateEcheance).toBe("2026-12-09");
+    expect(f.residence).toBe("Les Oliviers Fictifs");
+    expect(f.adresse).toEqual({
+      codePostal: "06340",
+      ville: "Drap",
+      rue: "Place des Essais, Les Pins Bât 4, Porte 25, Étage 2",
+    });
+    expect(f.locataire).toEqual({
+      nom: "Mme Martin Claire",
+      telephone: "06 00 00 00 07",
+    });
+    expect(f.objet).toBe(
+      "Réglage des paumelles. Revissage des accessoires (poignée, ....)",
+    );
     expect(f.delaiJours).toBe(2);
-    expect(f.lieuType).toBe('logement_occupe');
+    expect(f.lieuType).toBe("logement_occupe");
   });
 });

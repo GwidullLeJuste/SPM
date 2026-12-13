@@ -358,7 +358,13 @@ export function CommandeSheet({
         fournisseur: fournisseurChoisi(),
         notes: notes.trim() || undefined,
         photos: photosRef.current.length ? photosRef.current : undefined,
-        ...(lien ? { planning: lien } : {}),
+        // Le lien sans la liste des personnes, recopiée à part (tenue à jour par le serveur)
+        ...(lien
+          ? {
+              planning: { ...lien, equipe: undefined },
+              ...(lien.equipe ? { equipe: lien.equipe } : {}),
+            }
+          : {}),
       };
       if (commande) await updateCommande(commande.id, data);
       else

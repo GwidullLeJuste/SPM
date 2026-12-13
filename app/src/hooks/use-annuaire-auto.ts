@@ -4,15 +4,24 @@
  * dans l'annuaire (résidence, fiche du locataire, téléphone, n° de bon).
  * Une saisie n'est traitée qu'une fois par version ; les écritures se font une à une.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 
-import { useAllWorkOrders, useContacts, useReports } from '@/hooks/use-collection';
-import { planAnnuaire, type Source } from '@/lib/annuaire-auto';
-import { majAnnuaire } from '@/lib/annuaire-update';
-import { annuairePlan } from '@/lib/annuaireSync';
-import type { Report, WorkOrder } from '@/types/models';
+import {
+  useAllWorkOrders,
+  useContacts,
+  useReports,
+} from "@/hooks/use-collection";
+import { planAnnuaire, type Source } from "@/lib/annuaire-auto";
+import { majAnnuaire } from "@/lib/annuaire-update";
+import { annuairePlan } from "@/lib/annuaireSync";
+import type { Report, WorkOrder } from "@/types/models";
 
-const depuisBon = (w: WorkOrder): Source => ({ ...w, workOrderId: w.id, sourceFilePath: w.sourceFilePath, dateEmission: w.dateEmission });
+const depuisBon = (w: WorkOrder): Source => ({
+  ...w,
+  workOrderId: w.id,
+  sourceFilePath: w.sourceFilePath,
+  dateEmission: w.dateEmission,
+});
 const depuisDoc = (r: Report): Source => ({
   numeroBon: r.numeroBon,
   bailleur: r.bailleur,
@@ -35,11 +44,15 @@ export function useAnnuaireAuto(enabled: boolean): void {
   useEffect(() => {
     if (!enabled || !bons || !contacts || enCours.current) return;
     const aFaire: { cle: string; src: Source }[] = [];
-    for (const w of bons) aFaire.push({ cle: `w:${w.id}:${w.updatedAt}`, src: depuisBon(w) });
-    for (const r of docs ?? []) aFaire.push({ cle: `r:${r.id}:${r.updatedAt}`, src: depuisDoc(r) });
+    for (const w of bons)
+      aFaire.push({ cle: `w:${w.id}:${w.updatedAt}`, src: depuisBon(w) });
+    for (const r of docs ?? [])
+      aFaire.push({ cle: `r:${r.id}:${r.updatedAt}`, src: depuisDoc(r) });
     const suivant = aFaire.find(({ cle, src }) => {
       if (vus.current.has(cle)) return false;
-      const utile = planAnnuaire(src, contacts).length > 0 || !!annuairePlan(src, contacts).create;
+      const utile =
+        planAnnuaire(src, contacts).length > 0 ||
+        !!annuairePlan(src, contacts).create;
       if (!utile) vus.current.add(cle);
       return utile;
     });

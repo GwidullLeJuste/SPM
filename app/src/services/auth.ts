@@ -238,14 +238,25 @@ export function subscribeToSession(
       const session = await loadSession(firebaseUser);
       if (current === seq) onChange(session);
       // gardée sur le téléphone pour ouvrir l'application sans réseau
-      if (session.user && session.role) void ecrire(CLE_SESSION, { uid: firebaseUser.uid, role: session.role, user: session.user });
+      if (session.user && session.role)
+        void ecrire(CLE_SESSION, {
+          uid: firebaseUser.uid,
+          role: session.role,
+          user: session.user,
+        });
     } catch (error) {
       // Sans réseau : dernière session de ce compte gardée sur le téléphone
-      const code = (error as { code?: string })?.code ?? '';
-      const reseau = code === 'auth/network-request-failed' || code === 'unavailable' || !enLigne();
-      const garde = reseau ? await lire<{ uid: string; role: Role; user: AppUser }>(CLE_SESSION) : undefined;
+      const code = (error as { code?: string })?.code ?? "";
+      const reseau =
+        code === "auth/network-request-failed" ||
+        code === "unavailable" ||
+        !enLigne();
+      const garde = reseau
+        ? await lire<{ uid: string; role: Role; user: AppUser }>(CLE_SESSION)
+        : undefined;
       if (current !== seq) return;
-      if (garde && garde.uid === firebaseUser.uid) onChange({ firebaseUser, role: garde.role, user: garde.user });
+      if (garde && garde.uid === firebaseUser.uid)
+        onChange({ firebaseUser, role: garde.role, user: garde.user });
       else onError(authErrorMessage(error));
     }
   });

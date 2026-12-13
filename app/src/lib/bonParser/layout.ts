@@ -3,8 +3,8 @@
  * recherche de libellés approximative et lecture des valeurs voisines.
  * Fonctionne aussi avec du texte brut (une ligne de texte = une rangée).
  */
-import { afterLabel, fuzzyFind, norm } from './normalize';
-import type { OcrLine, OcrResult } from './types';
+import { afterLabel, fuzzyFind, norm } from "./normalize";
+import type { OcrLine, OcrResult } from "./types";
 
 export interface DocLine extends OcrLine {
   /** Texte normalisé (majuscules sans accents) */
@@ -43,7 +43,14 @@ export function ocrFromText(text: string): OcrResult {
         x += part.length;
         continue;
       }
-      lines.push({ text: part.trim(), x: x * 10, y: idx * 20, w: part.length * 10, h: 16, page: 1 });
+      lines.push({
+        text: part.trim(),
+        x: x * 10,
+        y: idx * 20,
+        w: part.length * 10,
+        h: 16,
+        page: 1,
+      });
       x += part.length;
     }
   });
@@ -60,37 +67,69 @@ export class Doc {
   constructor(ocr: OcrResult) {
     const sorted = [...ocr.lines]
       .filter((l) => l.text && l.text.trim())
-      .sort((a, b) => a.page - b.page || a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x);
+      .sort(
+        (a, b) =>
+          a.page - b.page || a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x,
+      );
     // Regroupement en rangées : centres verticaux proches sur la même page
     const rows: Row[] = [];
     for (const l of sorted) {
       const cy = l.y + l.h / 2;
       const last = rows[rows.length - 1];
-      if (last && last.page === l.page && Math.abs(cy - (last.y + last.h / 2)) <= Math.max(4, Math.min(last.h, l.h) * 0.55)) {
+      if (
+        last &&
+        last.page === l.page &&
+        Math.abs(cy - (last.y + last.h / 2)) <=
+          Math.max(4, Math.min(last.h, l.h) * 0.55)
+      ) {
         last.lines.push(l as DocLine);
         continue;
       }
-      rows.push({ page: l.page, y: l.y, h: l.h, lines: [l as DocLine], text: '', n: '', i: rows.length });
+      rows.push({
+        page: l.page,
+        y: l.y,
+        h: l.h,
+        lines: [l as DocLine],
+        text: "",
+        n: "",
+        i: rows.length,
+      });
     }
     const lines: DocLine[] = [];
     for (const r of rows) {
       r.lines.sort((a, b) => a.x - b.x);
       r.lines = r.lines.map((l) => {
-        const dl: DocLine = { ...l, text: l.text.trim(), n: norm(l.text), i: lines.length, row: r.i };
+        const dl: DocLine = {
+          ...l,
+          text: l.text.trim(),
+          n: norm(l.text),
+          i: lines.length,
+          row: r.i,
+        };
         lines.push(dl);
         return dl;
       });
-      r.text = r.lines.map((l) => l.text).join('  ');
+      r.text = r.lines.map((l) => l.text).join("  ");
       r.n = norm(r.text);
     }
     this.lines = lines;
     this.rows = rows;
-    this.fullText = rows.map((r) => r.text).join('\n');
-    this.n = rows.map((r) => r.n).join('\n');
+    this.fullText = rows.map((r) => r.text).join("\n");
+    this.n = rows.map((r) => r.n).join("\n");
   }
 
   /** Recherche d'un libellé (approximatif) dans les lignes. */
-  findLabel(labels: string | string[], opts: { from?: number; to?: number; tol?: number; startOnly?: boolean; minX?: number; maxX?: number } = {}): LabelHit | null {
+  findLabel(
+    labels: string | string[],
+    opts: {
+      from?: number;
+      to?: number;
+      tol?: number;
+      startOnly?: boolean;
+      minX?: number;
+      maxX?: number;
+    } = {},
+  ): LabelHit | null {
     const list = Array.isArray(labels) ? labels : [labels];
     for (const label of list) {
       for (const l of this.lines) {
@@ -101,7 +140,7 @@ export class Doc {
         const m = fuzzyFind(l.text, label, opts.tol);
         if (!m) continue;
         if (opts.startOnly && m.start > 3) continue;
-        const rest = afterLabel(l.text, label, opts.tol) ?? '';
+        const rest = afterLabel(l.text, label, opts.tol) ?? "";
         return { line: l, rest };
       }
     }
@@ -112,7 +151,8 @@ export class Doc {
   findAll(label: string, tol?: number): LabelHit[] {
     const out: LabelHit[] = [];
     for (const l of this.lines) {
-      if (fuzzyFind(l.text, label, tol)) out.push({ line: l, rest: afterLabel(l.text, label, tol) ?? '' });
+      if (fuzzyFind(l.text, label, tol))
+        out.push({ line: l, rest: afterLabel(l.text, label, tol) ?? "" });
     }
     return out;
   }
@@ -130,15 +170,29 @@ export class Doc {
    * Lignes situées sous `l` dans la même colonne (chevauchement horizontal),
    * dans l'ordre vertical, sur la même page.
    */
-  below(l: { x: number; w: number; y: number; h: number; page: number; i?: number }, opts: { maxRows?: number; minX?: number; maxX?: number; slack?: number } = {}): DocLine[] {
+  below(
+    l: { x: number; w: number; y: number; h: number; page: number; i?: number },
+    opts: {
+      maxRows?: number;
+      minX?: number;
+      maxX?: number;
+      slack?: number;
+    } = {},
+  ): DocLine[] {
     const slack = opts.slack ?? 0;
     const x0 = opts.minX ?? l.x - slack;
     const x1 = opts.maxX ?? l.x + l.w + slack;
     const out: DocLine[] = [];
-    const startRow = this.rows.findIndex((r) => r.page === l.page && r.y + r.h / 2 > l.y + l.h * 0.8);
+    const startRow = this.rows.findIndex(
+      (r) => r.page === l.page && r.y + r.h / 2 > l.y + l.h * 0.8,
+    );
     if (startRow < 0) return out;
     const maxRows = opts.maxRows ?? 6;
-    for (let r = startRow; r < this.rows.length && r < startRow + maxRows; r++) {
+    for (
+      let r = startRow;
+      r < this.rows.length && r < startRow + maxRows;
+      r++
+    ) {
       const row = this.rows[r];
       if (row.page !== l.page) break;
       for (const o of row.lines) {
@@ -152,7 +206,10 @@ export class Doc {
    * Valeur associée à un libellé : texte après le libellé dans la ligne,
    * sinon la ligne à droite sur la même rangée, sinon la ligne en dessous.
    */
-  valueOf(labels: string | string[], opts: { tol?: number; below?: boolean } = {}): { value: string; hit: LabelHit } | null {
+  valueOf(
+    labels: string | string[],
+    opts: { tol?: number; below?: boolean } = {},
+  ): { value: string; hit: LabelHit } | null {
     const hit = this.findLabel(labels, { tol: opts.tol });
     if (!hit) return null;
     if (hit.rest) return { value: hit.rest, hit };
@@ -162,12 +219,14 @@ export class Doc {
       const b = this.below(hit.line, { maxRows: 2, slack: hit.line.w })[0];
       if (b) return { value: b.text, hit };
     }
-    return { value: '', hit };
+    return { value: "", hit };
   }
 
   /** Lignes dont le centre vertical est entre deux ordonnées (même page). */
   between(page: number, yTop: number, yBottom: number): DocLine[] {
-    return this.lines.filter((l) => l.page === page && l.y + l.h / 2 > yTop && l.y + l.h / 2 < yBottom);
+    return this.lines.filter(
+      (l) => l.page === page && l.y + l.h / 2 > yTop && l.y + l.h / 2 < yBottom,
+    );
   }
 
   /** Hauteur de ligne médiane (pour les tolérances en pixels). */

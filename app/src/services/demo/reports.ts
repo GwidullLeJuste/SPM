@@ -1,26 +1,50 @@
 /**
  * MODE DÉMO — remplace services/reports.ts (mêmes exports, données en mémoire).
  */
-import type { Unsubscribe } from 'firebase/firestore';
+import type { Unsubscribe } from "firebase/firestore";
 
-import { toIsoDate, todayIso } from '@/lib/dates';
-import { computeTotals } from '@/lib/format';
-import type { ExtractedFields, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
+import { toIsoDate, todayIso } from "@/lib/dates";
+import { computeTotals } from "@/lib/format";
+import type {
+  ExtractedFields,
+  Report,
+  ReportType,
+  ReportVersion,
+  WorkOrder,
+} from "@/types/models";
 
-import { clone, getState, mutate, newId, ready, watch } from './store';
-import { type ErrorCallback, requireUid, stripUndefined } from './workOrders';
+import { clone, getState, mutate, newId, ready, watch } from "./store";
+import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
-export const REPORTS = 'reports';
+export const REPORTS = "reports";
 export const DEFAULT_TAUX_TVA = 10;
 
-export type ReportDraft = Omit<Report, 'id'>;
+export type ReportDraft = Omit<Report, "id">;
 
 export type ReportPatch = Partial<
-  Omit<Report, 'id' | 'createdAt' | 'updatedAt' | 'authorId' | 'driveFileId' | 'driveFileUrl'>
+  Omit<
+    Report,
+    | "id"
+    | "createdAt"
+    | "updatedAt"
+    | "authorId"
+    | "driveFileId"
+    | "driveFileUrl"
+  >
 >;
 
-export function reportFromSnapshot(snap: { id: string; data: () => Record<string, unknown> | undefined }): Report {
-  return { lignes: [], photoPaths: [], locataire: null, workOrderId: null, ...(snap.data() ?? {}), id: snap.id } as unknown as Report;
+export function reportFromSnapshot(snap: {
+  id: string;
+  data: () => Record<string, unknown> | undefined;
+}): Report {
+  return {
+    lignes: [],
+    photoPaths: [],
+    locataire: null,
+    workOrderId: null,
+    ...(snap.data() ?? {}),
+    id: snap.id,
+  } as unknown as Report;
 }
 
 export function subscribeReports(
@@ -31,14 +55,20 @@ export function subscribeReports(
   return watch(
     (s) =>
       Object.values(s.reports)
-        .filter((r) => !filter.workOrderId || r.workOrderId === filter.workOrderId)
+        .filter(
+          (r) => !filter.workOrderId || r.workOrderId === filter.workOrderId,
+        )
         .filter((r) => !filter.type || r.type === filter.type)
         .sort((a, b) => b.createdAt - a.createdAt),
     cb,
   );
 }
 
-export function subscribeReport(id: string, cb: (report: Report | null) => void, _onError?: ErrorCallback): Unsubscribe {
+export function subscribeReport(
+  id: string,
+  cb: (report: Report | null) => void,
+  _onError?: ErrorCallback,
+): Unsubscribe {
   return watch((s) => s.reports[id] ?? null, cb);
 }
 
@@ -48,9 +78,11 @@ export async function getReport(id: string): Promise<Report | null> {
   return r ? clone(r) : null;
 }
 
-export async function createReport(draft: ReportDraft | Omit<ReportDraft, 'createdAt' | 'updatedAt'>): Promise<string> {
+export async function createReport(
+  draft: ReportDraft | Omit<ReportDraft, "createdAt" | "updatedAt">,
+): Promise<string> {
   const now = Date.now();
-  const id = newId('rep');
+  const id = newId("rep");
   const { totalHT, totalTTC } = computeTotals(draft.lignes, draft.tauxTVA);
   const data: Report = {
     ...clone(draft),
@@ -67,19 +99,34 @@ export async function createReport(draft: ReportDraft | Omit<ReportDraft, 'creat
   return id;
 }
 
-export async function updateReport(id: string, patch: ReportPatch): Promise<void> {
+export async function updateReport(
+  id: string,
+  patch: ReportPatch,
+): Promise<void> {
   await mutate((s) => {
     const cur = s.reports[id];
-    if (!cur) throw new Error('Élément introuvable.');
-    const next = { ...cur, ...stripUndefined(clone(patch)), updatedAt: Date.now(), updatedBy: s.sessionUid ?? undefined } as Report;
-    const { totalHT, totalTTC } = computeTotals(next.lignes ?? [], next.tauxTVA ?? DEFAULT_TAUX_TVA);
+    if (!cur) throw new Error("Élément introuvable.");
+    const next = {
+      ...cur,
+      ...stripUndefined(clone(patch)),
+      updatedAt: Date.now(),
+      updatedBy: s.sessionUid ?? undefined,
+    } as Report;
+    const { totalHT, totalTTC } = computeTotals(
+      next.lignes ?? [],
+      next.tauxTVA ?? DEFAULT_TAUX_TVA,
+    );
     next.totalHT = totalHT;
     next.totalTTC = totalTTC;
     s.reports[id] = next;
   });
 }
 
-export function reportFromWorkOrder(wo: WorkOrder, type: ReportType, authorId: string): ReportDraft {
+export function reportFromWorkOrder(
+  wo: WorkOrder,
+  type: ReportType,
+  authorId: string,
+): ReportDraft {
   const now = Date.now();
   return {
     type,
@@ -92,46 +139,54 @@ export function reportFromWorkOrder(wo: WorkOrder, type: ReportType, authorId: s
     locataire: wo.locataire ? { ...wo.locataire } : null,
     objet: wo.objet,
     dateIntervention: wo.rdv ? toIsoDate(wo.rdv.start) : todayIso(),
-    constat: '',
-    travauxRealises: '',
+    constat: "",
+    travauxRealises: "",
     lignes: [],
     tauxTVA: DEFAULT_TAUX_TVA,
     totalHT: 0,
     totalTTC: 0,
     photoPaths: [],
-    status: 'brouillon',
+    status: "brouillon",
     authorId,
     createdAt: now,
     updatedAt: now,
   };
 }
 
-export function reportFromExtracted(fields: ExtractedFields, type: ReportType, authorId: string): ReportDraft {
+export function reportFromExtracted(
+  fields: ExtractedFields,
+  type: ReportType,
+  authorId: string,
+): ReportDraft {
   const now = Date.now();
   const locataire = fields.locataire ? { ...fields.locataire } : null;
   return {
     type,
     workOrderId: null,
-    numeroBon: fields.numeroBon ?? '',
-    bailleur: fields.bailleur ?? '',
-    residence: fields.residence ?? '',
+    numeroBon: fields.numeroBon ?? "",
+    bailleur: fields.bailleur ?? "",
+    residence: fields.residence ?? "",
     adresse: {
-      rue: fields.adresse?.rue ?? '',
-      ville: fields.adresse?.ville ?? '',
-      ...(fields.adresse?.codePostal ? { codePostal: fields.adresse.codePostal } : {}),
+      rue: fields.adresse?.rue ?? "",
+      ville: fields.adresse?.ville ?? "",
+      ...(fields.adresse?.codePostal
+        ? { codePostal: fields.adresse.codePostal }
+        : {}),
     },
-    lieuType: fields.lieuType ?? (fields.locataire === null ? 'logement_vide' : 'logement_occupe'),
+    lieuType:
+      fields.lieuType ??
+      (fields.locataire === null ? "logement_vide" : "logement_occupe"),
     locataire,
-    objet: fields.objet ?? '',
+    objet: fields.objet ?? "",
     dateIntervention: todayIso(),
-    constat: '',
-    travauxRealises: '',
+    constat: "",
+    travauxRealises: "",
     lignes: [],
     tauxTVA: DEFAULT_TAUX_TVA,
     totalHT: 0,
     totalTTC: 0,
     photoPaths: [],
-    status: 'brouillon',
+    status: "brouillon",
     authorId,
     createdAt: now,
     updatedAt: now,
@@ -140,14 +195,22 @@ export function reportFromExtracted(fields: ExtractedFields, type: ReportType, a
 
 export async function addReportVersion(
   report: Report,
-  motif: ReportVersion['motif'],
+  motif: ReportVersion["motif"],
   by: { uid: string; nom: string },
 ): Promise<void> {
   const { id: reportId, ...data } = clone(report);
-  const id = newId('ver');
+  const id = newId("ver");
   await mutate((s) => {
     s.reportVersions ??= {};
-    s.reportVersions[id] = { id, reportId, data, motif, savedAt: Date.now(), savedBy: by.uid, savedByNom: by.nom };
+    s.reportVersions[id] = {
+      id,
+      reportId,
+      data,
+      motif,
+      savedAt: Date.now(),
+      savedBy: by.uid,
+      savedByNom: by.nom,
+    };
   });
 }
 
@@ -157,7 +220,10 @@ export function subscribeReportVersions(
   _onError?: ErrorCallback,
 ): Unsubscribe {
   return watch(
-    (s) => Object.values(s.reportVersions ?? {}).filter((v) => v.reportId === reportId).sort((a, b) => b.savedAt - a.savedAt),
+    (s) =>
+      Object.values(s.reportVersions ?? {})
+        .filter((v) => v.reportId === reportId)
+        .sort((a, b) => b.savedAt - a.savedAt),
     cb,
   );
 }

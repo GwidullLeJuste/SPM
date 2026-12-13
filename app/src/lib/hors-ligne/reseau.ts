@@ -1,6 +1,6 @@
 /** État du réseau (téléphone) : en ligne ou non, avec abonnement aux changements. */
-import * as Network from 'expo-network';
-import { useSyncExternalStore } from 'react';
+import * as Network from "expo-network";
+import { useSyncExternalStore } from "react";
 
 let enLigneActuel = true;
 const abonnes = new Set<() => void>();
@@ -11,7 +11,8 @@ function maj(v: boolean) {
   abonnes.forEach((f) => f());
 }
 
-const lireEtat = (s: Network.NetworkState) => s.isConnected !== false && s.isInternetReachable !== false;
+const lireEtat = (s: Network.NetworkState) =>
+  s.isConnected !== false && s.isInternetReachable !== false;
 
 try {
   void Network.getNetworkStateAsync()

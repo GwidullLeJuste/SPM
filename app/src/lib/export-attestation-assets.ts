@@ -1,11 +1,11 @@
 /** Photos et cachet d'une attestation, pour le PDF (data URI si `inline`). */
-import type { Entreprise } from '@/constants/entreprise';
-import { getCachetUrl } from '@/services/cachet';
-import { getEntreprise } from '@/services/entreprise';
-import { getDownloadUrl } from '@/services/uploads';
-import type { Report } from '@/types/models';
+import type { Entreprise } from "@/constants/entreprise";
+import { getCachetUrl } from "@/services/cachet";
+import { getEntreprise } from "@/services/entreprise";
+import { getDownloadUrl } from "@/services/uploads";
+import type { Report } from "@/types/models";
 
-import type { PdfPhoto } from './attestation-pdf';
+import type { PdfPhoto } from "./attestation-pdf";
 
 /** Image distante → data URI (le PDF est créé hors ligne). */
 export async function asDataUri(url: string): Promise<string> {
@@ -18,13 +18,24 @@ export async function asDataUri(url: string): Promise<string> {
   });
 }
 
-export async function attestationAssets(r: Report, inline = false): Promise<{ photos: PdfPhoto[]; cachet: string | null; entreprise: Entreprise }> {
+export async function attestationAssets(
+  r: Report,
+  inline = false,
+): Promise<{
+  photos: PdfPhoto[];
+  cachet: string | null;
+  entreprise: Entreprise;
+}> {
   const load = async (url: string) => (inline ? asDataUri(url) : url);
   const photos = (
     await Promise.all(
       (r.photos ?? []).map(async (p) => {
         try {
-          return { kind: p.kind, src: await load(await getDownloadUrl(p.path)), ...(p.legende ? { legende: p.legende } : {}) };
+          return {
+            kind: p.kind,
+            src: await load(await getDownloadUrl(p.path)),
+            ...(p.legende ? { legende: p.legende } : {}),
+          };
         } catch {
           return null;
         }
@@ -35,4 +46,3 @@ export async function attestationAssets(r: Report, inline = false): Promise<{ ph
   const cachet = cachetUrl ? await load(cachetUrl).catch(() => null) : null;
   return { photos, cachet, entreprise: await getEntreprise() };
 }
-

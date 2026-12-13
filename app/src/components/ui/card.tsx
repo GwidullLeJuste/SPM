@@ -1,12 +1,12 @@
-import type { PropsWithChildren } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
+import type { PropsWithChildren } from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated from "react-native-reanimated";
 
-import { appearAnimation } from '@/components/ui/appear';
-import { useSurface } from '@/components/ui/glass-surface';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { Spacing } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
+import { appearAnimation } from "@/components/ui/appear";
+import { useSurface } from "@/components/ui/glass-surface";
+import { PressableScale } from "@/components/ui/pressable-scale";
+import { Spacing } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
 
 export type CardProps = PropsWithChildren<{
   /** Rend la carte pressable (rôle bouton) */
@@ -14,7 +14,7 @@ export type CardProps = PropsWithChildren<{
   /** Libellé lu par VoiceOver / TalkBack si pressable */
   accessibilityLabel?: string;
   /** Liseré coloré à gauche (ex. 'danger' pour un bon en retard) */
-  accent?: 'primary' | 'danger' | 'success' | 'warning';
+  accent?: "primary" | "danger" | "success" | "warning";
   /** Liseré d'une couleur libre (ex. couleur du technicien assigné) ; prioritaire sur accent */
   accentColor?: string;
   style?: StyleProp<ViewStyle>;
@@ -27,22 +27,36 @@ export type CardProps = PropsWithChildren<{
 }>;
 
 /** Carte de contenu : verre translucide ou carte plate bordée, selon le style d'affichage. */
-export function Card({ children, onPress, accessibilityLabel, accent, accentColor, style, testID, index }: CardProps) {
+export function Card({
+  children,
+  onPress,
+  accessibilityLabel,
+  accent,
+  accentColor,
+  style,
+  testID,
+  index,
+}: CardProps) {
   const { colors, isGlass } = useDesign();
-  const surface = useSurface({ variant: 'card' });
+  const surface = useSurface({ variant: "card" });
 
-  const stripe = accentColor || accent ? (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.stripe,
-        {
-          backgroundColor: accentColor ?? colors[accent!],
-        },
-      ]}
-    />
-  ) : null;
-  const base = [styles.card, surface.style, (accent || accentColor) && styles.withStripe];
+  const stripe =
+    accentColor || accent ? (
+      <View
+        pointerEvents="none"
+        style={[
+          styles.stripe,
+          {
+            backgroundColor: accentColor ?? colors[accent!],
+          },
+        ]}
+      />
+    ) : null;
+  const base = [
+    styles.card,
+    surface.style,
+    (accent || accentColor) && styles.withStripe,
+  ];
 
   const content = onPress ? (
     <PressableScale
@@ -55,7 +69,8 @@ export function Card({ children, onPress, accessibilityLabel, accent, accentColo
         (pressed || hovered) && { backgroundColor: colors.backgroundSelected },
         hovered && isGlass && { borderColor: colors.primary },
         style,
-      ]}>
+      ]}
+    >
       {surface.layers}
       {stripe}
       {children}
@@ -69,7 +84,9 @@ export function Card({ children, onPress, accessibilityLabel, accent, accentColo
   );
 
   if (index === undefined) return content;
-  return <Animated.View entering={appearAnimation(index)}>{content}</Animated.View>;
+  return (
+    <Animated.View entering={appearAnimation(index)}>{content}</Animated.View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -78,6 +95,6 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   // overflow caché : la bande suit l'arrondi de la carte au lieu de dépasser
-  withStripe: { paddingLeft: Spacing.three + 6, overflow: 'hidden' },
-  stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
+  withStripe: { paddingLeft: Spacing.three + 6, overflow: "hidden" },
+  stripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
 });

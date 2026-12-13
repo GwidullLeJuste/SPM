@@ -48,6 +48,7 @@ export type CommandeInput = Pick<
   | "planning"
   | "dispo"
   | "detenteur"
+  | "equipe"
 >;
 
 const lire = (snap: { docs: { id: string; data: () => unknown }[] }) =>
@@ -71,56 +72,32 @@ export function subscribeCommandes(
       ko,
     );
   }
-  let a: Commande[] | null = null;
-  let b: Commande[] | null = null;
-  let d: Commande[] | null = null;
+  // Ses demandes, celles qu'il va chercher, le matériel qu'il a avec lui, et le matériel
+  // des rendez-vous où il est assigné (ou des événements pour toute l'équipe)
+  const requetes = [
+    where("demandePar", "==", options.uid),
+    where("recuperateur", "==", options.uid),
+    where("detenteur", "==", options.uid),
+    where("equipe", "array-contains", options.uid),
+    where("equipe", "array-contains", "tous"),
+  ];
+  const parts: (Commande[] | null)[] = requetes.map(() => null);
   const envoyer = () => {
-    if (!a || !b || !d) return;
-    const m = new Map([...a, ...b, ...d].map((c) => [c.id, c]));
+    if (parts.some((p) => p === null)) return;
+    const m = new Map(parts.flatMap((p) => p ?? []).map((c) => [c.id, c]));
     cb([...m.values()]);
   };
-  const s1 = onSnapshot(
-    query(
-      collection(db, COMMANDES),
-      where("demandePar", "==", options.uid),
-      limit(200),
+  const stops = requetes.map((w, k) =>
+    onSnapshot(
+      query(collection(db, COMMANDES), w, limit(200)),
+      (snap) => {
+        parts[k] = lire(snap);
+        envoyer();
+      },
+      ko,
     ),
-    (s) => {
-      a = lire(s);
-      envoyer();
-    },
-    ko,
   );
-  const s2 = onSnapshot(
-    query(
-      collection(db, COMMANDES),
-      where("recuperateur", "==", options.uid),
-      limit(200),
-    ),
-    (s) => {
-      b = lire(s);
-      envoyer();
-    },
-    ko,
-  );
-  // Matériel que la personne a avec elle
-  const s3 = onSnapshot(
-    query(
-      collection(db, COMMANDES),
-      where("detenteur", "==", options.uid),
-      limit(200),
-    ),
-    (s) => {
-      d = lire(s);
-      envoyer();
-    },
-    ko,
-  );
-  return () => {
-    s1();
-    s2();
-    s3();
-  };
+  return () => stops.forEach((f) => f());
 }
 
 export function newCommandeId(): string {

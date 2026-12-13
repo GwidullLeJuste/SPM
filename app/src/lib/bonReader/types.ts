@@ -1,5 +1,5 @@
 /** Lecture du texte d'un bon (PDF ou photo), 100 % sur l'appareil. */
-import type { OcrResult } from '@/lib/bonParser/types';
+import type { OcrResult } from "@/lib/bonParser/types";
 
 export interface ReadInput {
   /** URI locale (file://, content://, blob:, data:) */
@@ -13,7 +13,11 @@ export interface ReadInput {
 export type ReadDocument = (input: ReadInput) => Promise<OcrResult>;
 
 export function isPdf(input: ReadInput): boolean {
-  return (input.mimeType ?? '').includes('pdf') || /\.pdf$/i.test(input.name ?? '') || /\.pdf$/i.test(input.uri);
+  return (
+    (input.mimeType ?? "").includes("pdf") ||
+    /\.pdf$/i.test(input.name ?? "") ||
+    /\.pdf$/i.test(input.uri)
+  );
 }
 
 /** Nombre maximum de pages lues (les bons tiennent sur 1 à 2 pages). */

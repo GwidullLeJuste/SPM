@@ -1,35 +1,35 @@
 /** Couleur et initiales des techniciens assignés à un bon (accent visuel par personne). */
-import type { AppUser } from '@/types/models';
+import type { AppUser } from "@/types/models";
 
 /**
  * Couleurs proposées pour les techniciens (pastilles, agenda) : assez foncées pour un texte blanc
  * et assez différentes les unes des autres.
  */
 export const COULEURS_TECH = [
-  { nom: 'Bleu', hex: '#1F6FEB' },
-  { nom: 'Marine', hex: '#0D2B6B' },
-  { nom: 'Ciel', hex: '#0096D6' },
-  { nom: 'Turquoise', hex: '#00A89D' },
-  { nom: 'Sapin', hex: '#1B5E20' },
-  { nom: 'Vert', hex: '#2F9E44' },
-  { nom: 'Pomme', hex: '#7CB342' },
-  { nom: 'Olive', hex: '#7A7414' },
-  { nom: 'Moutarde', hex: '#E0A800' },
-  { nom: 'Orange', hex: '#F57C00' },
-  { nom: 'Brique', hex: '#B33A12' },
-  { nom: 'Rouge', hex: '#E53935' },
-  { nom: 'Corail', hex: '#FF7F66' },
-  { nom: 'Bordeaux', hex: '#7B1035' },
-  { nom: 'Framboise', hex: '#D81B60' },
-  { nom: 'Rose', hex: '#F06292' },
-  { nom: 'Prune', hex: '#6A1B6A' },
-  { nom: 'Violet', hex: '#9C4DDB' },
-  { nom: 'Indigo', hex: '#3F51B5' },
-  { nom: 'Lavande', hex: '#9FA8DA' },
-  { nom: 'Brun', hex: '#6D4C41' },
-  { nom: 'Taupe', hex: '#A1887F' },
-  { nom: 'Ardoise', hex: '#546E7A' },
-  { nom: 'Noir', hex: '#222222' },
+  { nom: "Bleu", hex: "#1F6FEB" },
+  { nom: "Marine", hex: "#0D2B6B" },
+  { nom: "Ciel", hex: "#0096D6" },
+  { nom: "Turquoise", hex: "#00A89D" },
+  { nom: "Sapin", hex: "#1B5E20" },
+  { nom: "Vert", hex: "#2F9E44" },
+  { nom: "Pomme", hex: "#7CB342" },
+  { nom: "Olive", hex: "#7A7414" },
+  { nom: "Moutarde", hex: "#E0A800" },
+  { nom: "Orange", hex: "#F57C00" },
+  { nom: "Brique", hex: "#B33A12" },
+  { nom: "Rouge", hex: "#E53935" },
+  { nom: "Corail", hex: "#FF7F66" },
+  { nom: "Bordeaux", hex: "#7B1035" },
+  { nom: "Framboise", hex: "#D81B60" },
+  { nom: "Rose", hex: "#F06292" },
+  { nom: "Prune", hex: "#6A1B6A" },
+  { nom: "Violet", hex: "#9C4DDB" },
+  { nom: "Indigo", hex: "#3F51B5" },
+  { nom: "Lavande", hex: "#9FA8DA" },
+  { nom: "Brun", hex: "#6D4C41" },
+  { nom: "Taupe", hex: "#A1887F" },
+  { nom: "Ardoise", hex: "#546E7A" },
+  { nom: "Noir", hex: "#222222" },
 ] as const;
 
 export const PALETTE_TECH = COULEURS_TECH.map((c) => c.hex);
@@ -38,7 +38,7 @@ export const PALETTE_TECH = COULEURS_TECH.map((c) => c.hex);
 export const ECART_MIN = 30;
 
 function lab(hex: string): [number, number, number] {
-  const h = hex.replace('#', '');
+  const h = hex.replace("#", "");
   const lin = (i: number) => {
     const c = parseInt(h.slice(i, i + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -59,29 +59,43 @@ export function ecartCouleurs(a: string, b: string): number {
 }
 
 /** La personne de l'équipe (autre que `uid`) dont la couleur est trop proche de `hex`, sinon null. */
-export function couleurTropProche<T extends Pick<AppUser, 'uid' | 'displayName' | 'color'>>(
-  hex: string,
-  uid: string,
-  equipe: readonly T[],
-): T | null {
-  return equipe.find((u) => u.uid !== uid && !!u.color && ecartCouleurs(u.color, hex) < ECART_MIN) ?? null;
+export function couleurTropProche<
+  T extends Pick<AppUser, "uid" | "displayName" | "color">,
+>(hex: string, uid: string, equipe: readonly T[]): T | null {
+  return (
+    equipe.find(
+      (u) =>
+        u.uid !== uid && !!u.color && ecartCouleurs(u.color, hex) < ECART_MIN,
+    ) ?? null
+  );
 }
 
-type Personne = Pick<AppUser, 'uid' | 'displayName' | 'color'>;
+type Personne = Pick<AppUser, "uid" | "displayName" | "color">;
 
 /** Les personnes assignées, dans l'ordre, celles inconnues ignorées. */
-export function techsDuBon(assignedTo: readonly string[], users: ReadonlyMap<string, Personne>): Personne[] {
+export function techsDuBon(
+  assignedTo: readonly string[],
+  users: ReadonlyMap<string, Personne>,
+): Personne[] {
   return assignedTo.map((u) => users.get(u)).filter((u): u is Personne => !!u);
 }
 
 /** Couleur d'accent d'un bon : celle du premier technicien assigné qui en a une. */
-export function couleurBon(assignedTo: readonly string[], users: ReadonlyMap<string, Personne>): string | null {
+export function couleurBon(
+  assignedTo: readonly string[],
+  users: ReadonlyMap<string, Personne>,
+): string | null {
   return techsDuBon(assignedTo, users).find((u) => u.color)?.color ?? null;
 }
 
 /** « Ludwig » → « L » ; « Jean Martin » → « JM » */
 export function initiales(nom: string): string {
-  const mots = nom.trim().split(/[\s-]+/).filter(Boolean);
-  if (!mots.length) return '?';
-  return (mots.length === 1 ? mots[0][0] : mots[0][0] + mots[mots.length - 1][0]).toUpperCase();
+  const mots = nom
+    .trim()
+    .split(/[\s-]+/)
+    .filter(Boolean);
+  if (!mots.length) return "?";
+  return (
+    mots.length === 1 ? mots[0][0] : mots[0][0] + mots[mots.length - 1][0]
+  ).toUpperCase();
 }

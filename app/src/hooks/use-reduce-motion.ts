@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { useEffect, useState } from "react";
+import { AccessibilityInfo } from "react-native";
 
 /** true quand le système demande de réduire les animations (iOS, Android, web). */
 export function useReduceMotion(): boolean {
@@ -11,7 +11,10 @@ export function useReduceMotion(): boolean {
         if (mounted) setReduce(value);
       })
       .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduce,
+    );
     return () => {
       mounted = false;
       sub.remove();

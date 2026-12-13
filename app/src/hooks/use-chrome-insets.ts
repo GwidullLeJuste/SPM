@@ -3,10 +3,10 @@
  * Le composant <Screen> l'applique tout seul ; à utiliser pour une FlatList / SectionList
  * plein écran : contentContainerStyle={{ paddingTop: top, paddingBottom: bottom }}.
  */
-import { use } from 'react';
-import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
-import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { use } from "react";
+import { HeaderHeightContext } from "expo-router/build/react-navigation/elements/Header/HeaderHeightContext";
+import { BottomTabBarHeightContext } from "expo-router/js-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export function useChromeInsets(): { top: number; bottom: number } {
   const safe = useSafeAreaInsets();

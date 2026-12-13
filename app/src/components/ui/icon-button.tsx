@@ -1,12 +1,12 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { useSurface } from '@/components/ui/glass-surface';
-import { Icon, type IconName } from '@/components/ui/icon';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { Layout, MinTouchSize } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
+import { useSurface } from "@/components/ui/glass-surface";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { PressableScale } from "@/components/ui/pressable-scale";
+import { Layout, MinTouchSize } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
 
-export type IconButtonVariant = 'glass' | 'tinted' | 'filled' | 'plain';
+export type IconButtonVariant = "glass" | "tinted" | "filled" | "plain";
 
 export type IconButtonProps = {
   icon: IconName;
@@ -37,7 +37,7 @@ export function IconButton({
   icon,
   accessibilityLabel,
   onPress,
-  variant = 'glass',
+  variant = "glass",
   size = Layout.headerButton,
   active = false,
   color,
@@ -48,9 +48,15 @@ export function IconButton({
   testID,
 }: IconButtonProps) {
   const { colors } = useDesign();
-  const surface = useSurface({ variant: 'control', radius: size / 2 });
-  const filled = variant === 'filled' || active;
-  const fg = color ?? (filled ? colors.onPrimary : variant === 'glass' ? colors.text : colors.primary);
+  const surface = useSurface({ variant: "control", radius: size / 2 });
+  const filled = variant === "filled" || active;
+  const fg =
+    color ??
+    (filled
+      ? colors.onPrimary
+      : variant === "glass"
+        ? colors.text
+        : colors.primary);
   const slop = Math.max(0, Math.ceil((MinTouchSize - size) / 2));
 
   return (
@@ -66,26 +72,46 @@ export function IconButton({
       style={({ pressed: down, hovered }) => {
         const pressed = down || hovered;
         return [
-        styles.base,
-        { width: size, height: size, borderRadius: size / 2 },
-        variant === 'glass' && !filled ? surface.style : null,
-        variant === 'tinted' && !filled ? { backgroundColor: colors.primarySoft } : null,
-        filled ? { backgroundColor: colors.primary } : null,
-        pressed && !filled ? { backgroundColor: colors.backgroundSelected } : null,
-        pressed && filled ? { backgroundColor: colors.primaryPressed } : null,
-        disabled && styles.disabled,
-        style,
-      ];
-      }}>
-      {variant === 'glass' && !filled ? surface.layers : null}
+          styles.base,
+          { width: size, height: size, borderRadius: size / 2 },
+          variant === "glass" && !filled ? surface.style : null,
+          variant === "tinted" && !filled
+            ? { backgroundColor: colors.primarySoft }
+            : null,
+          filled ? { backgroundColor: colors.primary } : null,
+          pressed && !filled
+            ? { backgroundColor: colors.backgroundSelected }
+            : null,
+          pressed && filled ? { backgroundColor: colors.primaryPressed } : null,
+          disabled && styles.disabled,
+          style,
+        ];
+      }}
+    >
+      {variant === "glass" && !filled ? surface.layers : null}
       <Icon name={icon} size={Math.round(size * 0.5)} color={fg} />
-      {dot ? <View style={[styles.dot, { backgroundColor: colors.danger, borderColor: colors.card }]} /> : null}
+      {dot ? (
+        <View
+          style={[
+            styles.dot,
+            { backgroundColor: colors.danger, borderColor: colors.card },
+          ]}
+        />
+      ) : null}
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  base: { alignItems: 'center', justifyContent: 'center' },
+  base: { alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.45 },
-  dot: { position: 'absolute', top: 6, right: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
+  dot: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
+  },
 });

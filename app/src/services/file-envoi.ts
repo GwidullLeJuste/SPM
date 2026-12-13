@@ -4,18 +4,31 @@
  * l'application a été fermée entre-temps. Les photos attendent dans le dossier privé de
  * l'application. Sur ordinateur, les modifications partent directement (rien n'est gardé).
  */
-import { deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
-import { ref, uploadBytes } from 'firebase/storage';
-import { useSyncExternalStore } from 'react';
+import { deleteDoc, doc, setDoc, updateDoc } from "firebase/firestore";
+import { ref, uploadBytes } from "firebase/storage";
+import { useSyncExternalStore } from "react";
 
-import { erreurDefinitive, type Donnees, type Op, type OpDoc, type OpFichier } from '@/lib/hors-ligne/logique';
-import { enLigne, surChangementReseau } from '@/lib/hors-ligne/reseau';
-import { ecrire, effacerTout, garderFichier, lire, stockageDisponible, supprimerFichier } from '@/lib/hors-ligne/stockage';
-import { showToast } from '@/lib/toast';
+import {
+  erreurDefinitive,
+  type Donnees,
+  type Op,
+  type OpDoc,
+  type OpFichier,
+} from "@/lib/hors-ligne/logique";
+import { enLigne, surChangementReseau } from "@/lib/hors-ligne/reseau";
+import {
+  ecrire,
+  effacerTout,
+  garderFichier,
+  lire,
+  stockageDisponible,
+  supprimerFichier,
+} from "@/lib/hors-ligne/stockage";
+import { showToast } from "@/lib/toast";
 
-import { auth, db, storage } from './firebase';
+import { auth, db, storage } from "./firebase";
 
-const CLE = 'file-envoi';
+const CLE = "file-envoi";
 
 let ops: Op[] = [];
 let charge: Promise<void> | null = null;
@@ -24,7 +37,8 @@ const abonnes = new Set<() => void>();
 let vidage: Promise<void> | null = null;
 let relance: ReturnType<typeof setTimeout> | null = null;
 
-const nouvelId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+const nouvelId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 function changer(next: Op[]) {
   ops = next;
@@ -38,7 +52,7 @@ function retirer(id: string) {
 
 function echec(op: Op) {
   showToast(
-    op.type === 'fichier'
+    op.type === "fichier"
       ? "Une photo n'a pas pu être envoyée (droits ou fichier refusé)."
       : "Une modification n'a pas pu être enregistrée sur le serveur (droits ou données refusées).",
   );
@@ -46,8 +60,9 @@ function echec(op: Op) {
 
 async function executerDoc(op: OpDoc): Promise<void> {
   const r = doc(db, op.chemin);
-  if (op.type === 'delete') await deleteDoc(r);
-  else if (op.type === 'set') await setDoc(r, op.data ?? {}, op.merge ? { merge: true } : {});
+  if (op.type === "delete") await deleteDoc(r);
+  else if (op.type === "set")
+    await setDoc(r, op.data ?? {}, op.merge ? { merge: true } : {});
   else await updateDoc(r, op.data ?? {});
 }
 
@@ -71,7 +86,7 @@ async function envoyerFichier(op: OpFichier): Promise<boolean> {
     const blob = await (await fetch(op.local)).blob();
     await uploadBytes(ref(storage, op.chemin), blob, {
       contentType: op.contentType,
-      customMetadata: { uploadedBy: auth.currentUser?.uid ?? '' },
+      customMetadata: { uploadedBy: auth.currentUser?.uid ?? "" },
     });
     retirer(op.id);
     supprimerFichier(op.local);
@@ -92,7 +107,7 @@ export function vider(): Promise<void> {
   vidage ??= (async () => {
     await initialiser();
     for (const op of [...ops]) {
-      if (op.type !== 'fichier') {
+      if (op.type !== "fichier") {
         lancerDoc(op);
         continue;
       }
@@ -128,9 +143,14 @@ if (stockageDisponible) {
  * Écrit un document. Téléphone : gardé puis envoyé (rend la main tout de suite, même sans
  * réseau). Ordinateur : envoyé directement (attend la réponse du serveur).
  */
-export async function ecrireDoc(o: { type: OpDoc['type']; chemin: string; data?: Donnees; merge?: boolean }): Promise<void> {
+export async function ecrireDoc(o: {
+  type: OpDoc["type"];
+  chemin: string;
+  data?: Donnees;
+  merge?: boolean;
+}): Promise<void> {
   if (!stockageDisponible) {
-    await executerDoc({ ...o, id: '', cree: 0 });
+    await executerDoc({ ...o, id: "", cree: 0 });
     return;
   }
   await initialiser();
@@ -143,24 +163,36 @@ export async function ecrireDoc(o: { type: OpDoc['type']; chemin: string; data?:
  * Envoie un fichier (photo, ticket, PDF). Téléphone : copié dans le dossier privé, envoyé
  * dès que possible ; renvoie tout de suite son chemin. Ordinateur : envoyé directement.
  */
-export async function envoyerFichierPlusTard(localUri: string, chemin: string, contentType: string): Promise<string> {
+export async function envoyerFichierPlusTard(
+  localUri: string,
+  chemin: string,
+  contentType: string,
+): Promise<string> {
   if (!stockageDisponible) {
     const blob = await (await fetch(localUri)).blob();
-    await uploadBytes(ref(storage, chemin), blob, { contentType, customMetadata: { uploadedBy: auth.currentUser?.uid ?? '' } });
+    await uploadBytes(ref(storage, chemin), blob, {
+      contentType,
+      customMetadata: { uploadedBy: auth.currentUser?.uid ?? "" },
+    });
     return chemin;
   }
   await initialiser();
   const id = nouvelId();
-  const ext = /\.(\w+)$/.exec(chemin)?.[1] ?? 'bin';
+  const ext = /\.(\w+)$/.exec(chemin)?.[1] ?? "bin";
   const local = await garderFichier(localUri, `${id}.${ext}`);
-  changer([...ops, { id, cree: Date.now(), type: 'fichier', chemin, local, contentType }]);
+  changer([
+    ...ops,
+    { id, cree: Date.now(), type: "fichier", chemin, local, contentType },
+  ]);
   void vider();
   return chemin;
 }
 
 /** Copie locale d'un fichier pas encore envoyé (pour l'afficher), sinon null. */
 export function fichierEnAttente(chemin: string): string | null {
-  const op = ops.find((o): o is OpFichier => o.type === 'fichier' && o.chemin === chemin);
+  const op = ops.find(
+    (o): o is OpFichier => o.type === "fichier" && o.chemin === chemin,
+  );
   return op?.local ?? null;
 }
 
@@ -173,7 +205,11 @@ function abonner(f: () => void) {
 
 /** Nombre de modifications pas encore envoyées */
 export function useEnAttente(): number {
-  return useSyncExternalStore(abonner, () => ops.length, () => 0);
+  return useSyncExternalStore(
+    abonner,
+    () => ops.length,
+    () => 0,
+  );
 }
 
 export const surChangementFile = abonner;

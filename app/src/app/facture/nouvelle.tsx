@@ -4,38 +4,38 @@
  * Le ticket est lu sur l'appareil pour pré-remplir fournisseur, date et montant.
  * « Payé de ma poche » : la somme due à l'ouvrier apparaît chez le patron et les secrétaires.
  */
-import * as DocumentPicker from 'expo-document-picker';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import * as DocumentPicker from "expo-document-picker";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Icon, Icons } from '@/components/ui/icon';
-import { Screen } from '@/components/ui/screen';
-import { SectionTitle } from '@/components/ui/section-title';
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Select } from '@/components/ui/select';
-import { TextField } from '@/components/ui/text-field';
-import { Spacing, Type } from '@/constants/theme';
-import { useAuth } from '@/hooks/use-auth';
-import { useDesign } from '@/hooks/use-design';
-import { readDocument } from '@/lib/bonReader/read';
-import { todayIso } from '@/lib/dates';
-import { CATEGORIE_LABELS, parseMontant } from '@/lib/factures';
-import { parseReceipt } from '@/lib/receiptParser';
-import { canScan, scanFacture } from '@/lib/scan-facture';
-import { showToast } from '@/lib/toast';
-import { createExpenseWithId, newExpenseId } from '@/services/expenses';
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Icon, Icons } from "@/components/ui/icon";
+import { Screen } from "@/components/ui/screen";
+import { SectionTitle } from "@/components/ui/section-title";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Select } from "@/components/ui/select";
+import { TextField } from "@/components/ui/text-field";
+import { Spacing, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
+import { useDesign } from "@/hooks/use-design";
+import { readDocument } from "@/lib/bonReader/read";
+import { todayIso } from "@/lib/dates";
+import { CATEGORIE_LABELS, parseMontant } from "@/lib/factures";
+import { parseReceipt } from "@/lib/receiptParser";
+import { canScan, scanFacture } from "@/lib/scan-facture";
+import { showToast } from "@/lib/toast";
+import { createExpenseWithId, newExpenseId } from "@/services/expenses";
 import { envoyerFichierPlusTard } from "@/services/uploads";
-import type { ExpenseCategory, PaymentMethod } from '@/types/models';
+import type { ExpenseCategory, PaymentMethod } from "@/types/models";
 
 type Fichier = { uri: string; mimeType: string; name: string; lecture: string };
 
-const isoToFr = (iso: string) => iso.split('-').reverse().join('/');
+const isoToFr = (iso: string) => iso.split("-").reverse().join("/");
 const frToIso = (fr: string) => {
   const m = fr.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
 };
 
 export default function NouvelleFacture() {
@@ -43,39 +43,54 @@ export default function NouvelleFacture() {
   const { user } = useAuth();
   const [fichier, setFichier] = useState<Fichier | null>(null);
   const [lecture, setLecture] = useState<string | null>(null);
-  const [categorie, setCategorie] = useState<ExpenseCategory>('materiel');
-  const [fournisseur, setFournisseur] = useState('');
+  const [categorie, setCategorie] = useState<ExpenseCategory>("materiel");
+  const [fournisseur, setFournisseur] = useState("");
   const [date, setDate] = useState(isoToFr(todayIso()));
-  const [ttc, setTtc] = useState('');
-  const [paiement, setPaiement] = useState<PaymentMethod>('carte_societe');
-  const [du, setDu] = useState('');
+  const [ttc, setTtc] = useState("");
+  const [paiement, setPaiement] = useState<PaymentMethod>("carte_societe");
+  const [du, setDu] = useState("");
   const [duTouche, setDuTouche] = useState(false);
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
   const lire = async (f: Fichier) => {
     setFichier(f);
-    setLecture('Lecture du ticket…');
+    setLecture("Lecture du ticket…");
     try {
-      const ocr = await readDocument({ uri: f.lecture, mimeType: f.lecture === f.uri ? f.mimeType : 'image/jpeg', name: f.name, onProgress: setLecture });
+      const ocr = await readDocument({
+        uri: f.lecture,
+        mimeType: f.lecture === f.uri ? f.mimeType : "image/jpeg",
+        name: f.name,
+        onProgress: setLecture,
+      });
       const r = parseReceipt({ lines: ocr.lines });
       if (r.fournisseur) setFournisseur((v) => v || r.fournisseur!);
       if (r.date) setDate(isoToFr(r.date));
       if (r.montantTTC != null) {
-        setTtc(String(r.montantTTC).replace('.', ','));
-        if (!duTouche) setDu(String(r.montantTTC).replace('.', ','));
+        setTtc(String(r.montantTTC).replace(".", ","));
+        if (!duTouche) setDu(String(r.montantTTC).replace(".", ","));
       }
       if (r.categorie) setCategorie(r.categorie);
-      setLecture(r.montantTTC != null || r.fournisseur ? 'Ticket lu : vérifiez les montants.' : 'Ticket illisible : saisissez les montants.');
+      setLecture(
+        r.montantTTC != null || r.fournisseur
+          ? "Ticket lu : vérifiez les montants."
+          : "Ticket illisible : saisissez les montants.",
+      );
     } catch {
-      setLecture('Ticket illisible : saisissez les montants.');
+      setLecture("Ticket illisible : saisissez les montants.");
     }
   };
 
   const scanner = async () => {
     try {
       const s = await scanFacture();
-      if (s) await lire({ uri: s.uri, mimeType: s.mimeType, name: s.name, lecture: s.firstPage });
+      if (s)
+        await lire({
+          uri: s.uri,
+          mimeType: s.mimeType,
+          name: s.name,
+          lecture: s.firstPage,
+        });
     } catch {
       showToast("Le scanner n'a pas pu s'ouvrir.");
     }
@@ -84,7 +99,7 @@ export default function NouvelleFacture() {
   const { scan } = useLocalSearchParams<{ scan?: string }>();
   const scanLance = useRef(false);
   useEffect(() => {
-    if (scan === '1' && canScan && !scanLance.current) {
+    if (scan === "1" && canScan && !scanLance.current) {
       scanLance.current = true;
       scanner();
     }
@@ -92,20 +107,28 @@ export default function NouvelleFacture() {
   }, [scan]);
 
   const importer = async () => {
-    const r = await DocumentPicker.getDocumentAsync({ type: canScan ? ['application/pdf'] : ['application/pdf', 'image/*'], copyToCacheDirectory: true });
+    const r = await DocumentPicker.getDocumentAsync({
+      type: canScan ? ["application/pdf"] : ["application/pdf", "image/*"],
+      copyToCacheDirectory: true,
+    });
     const a = r.canceled ? null : r.assets?.[0];
     if (!a) return;
-    const mimeType = a.mimeType ?? (a.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+    const mimeType =
+      a.mimeType ??
+      (a.name.toLowerCase().endsWith(".pdf")
+        ? "application/pdf"
+        : "image/jpeg");
     await lire({ uri: a.uri, mimeType, name: a.name, lecture: a.uri });
   };
   const montant = parseMontant(ttc);
-  const montantDu = paiement === 'avance_ouvrier' ? parseMontant(du) ?? montant : null;
+  const montantDu =
+    paiement === "avance_ouvrier" ? (parseMontant(du) ?? montant) : null;
   const dateIso = frToIso(date);
   const manques = [
-    ...(fichier ? [] : ['la facture (scan, PDF ou photo)']),
-    ...(fournisseur.trim() ? [] : ['le fournisseur']),
-    ...(montant == null ? ['le montant'] : []),
-    ...(dateIso ? [] : ['la date (jj/mm/aaaa)']),
+    ...(fichier ? [] : ["la facture (scan, PDF ou photo)"]),
+    ...(fournisseur.trim() ? [] : ["le fournisseur"]),
+    ...(montant == null ? ["le montant"] : []),
+    ...(dateIso ? [] : ["la date (jj/mm/aaaa)"]),
   ];
 
   const enregistrer = async () => {
@@ -113,7 +136,11 @@ export default function NouvelleFacture() {
     setSaving(true);
     try {
       const id = newExpenseId();
-      const ext = fichier.mimeType.includes('pdf') ? 'pdf' : fichier.mimeType.includes('png') ? 'png' : 'jpg';
+      const ext = fichier.mimeType.includes("pdf")
+        ? "pdf"
+        : fichier.mimeType.includes("png")
+          ? "png"
+          : "jpg";
       const path = `expenses/${user.uid}/${id}/1.${ext}`;
       await envoyerFichierPlusTard(fichier.uri, path, fichier.mimeType);
       await createExpenseWithId(id, {
@@ -127,9 +154,9 @@ export default function NouvelleFacture() {
         ...(montantDu != null ? { montantDu } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         photoPaths: [path],
-        status: 'a_traiter',
+        status: "a_traiter",
       });
-      showToast('Facture enregistrée');
+      showToast("Facture enregistrée");
       router.replace(`/facture/${id}`);
     } catch {
       showToast("La facture n'a pas pu être enregistrée.");
@@ -139,36 +166,60 @@ export default function NouvelleFacture() {
 
   return (
     <Screen keyboardAvoiding testID="nouvelle-facture">
-      <Stack.Screen options={{ title: 'Nouvelle facture' }} />
+      <Stack.Screen options={{ title: "Nouvelle facture" }} />
       <Card>
         <SectionTitle title="La facture" />
         {fichier ? (
           <View style={styles.fichier} testID="facture-fichier">
-            <Icon name={fichier.mimeType.includes('pdf') ? Icons.pdf : Icons.image} size={22} color={colors.primary} />
-            <Text style={[styles.flex, styles.body, { color: colors.text }]} numberOfLines={1}>
-              {fichier.mimeType.includes('pdf') ? 'PDF prêt' : 'Photo prête'} · {fichier.name}
+            <Icon
+              name={fichier.mimeType.includes("pdf") ? Icons.pdf : Icons.image}
+              size={22}
+              color={colors.primary}
+            />
+            <Text
+              style={[styles.flex, styles.body, { color: colors.text }]}
+              numberOfLines={1}
+            >
+              {fichier.mimeType.includes("pdf") ? "PDF prêt" : "Photo prête"} ·{" "}
+              {fichier.name}
             </Text>
           </View>
         ) : (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             {canScan
-              ? 'Posez la facture à plat : le scanner du téléphone (comme dans Notes) détecte la page, la redresse et en fait un PDF.'
-              : 'Le scanner fonctionne dans l’application sur le téléphone. Ici, importez le PDF de la facture.'}
+              ? "Posez la facture à plat : le scanner du téléphone (comme dans Notes) détecte la page, la redresse et en fait un PDF."
+              : "Le scanner fonctionne dans l’application sur le téléphone. Ici, importez le PDF de la facture."}
           </Text>
         )}
         {lecture ? (
           <View style={styles.fichier}>
-            {lecture.endsWith('…') ? <ActivityIndicator color={colors.primary} /> : null}
-            <Text style={[styles.small, { color: colors.textSecondary }]} testID="lecture-ticket">
+            {lecture.endsWith("…") ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : null}
+            <Text
+              style={[styles.small, { color: colors.textSecondary }]}
+              testID="lecture-ticket"
+            >
               {lecture}
             </Text>
           </View>
         ) : null}
-        {canScan ? <Button title={fichier ? 'Scanner à nouveau' : 'Scanner la facture'} icon={Icons.camera} onPress={scanner} testID="scanner" /> : null}
+        {canScan ? (
+          <Button
+            title={fichier ? "Scanner à nouveau" : "Scanner la facture"}
+            icon={Icons.camera}
+            onPress={scanner}
+            testID="scanner"
+          />
+        ) : null}
         <Button
-          title={canScan ? 'Importer un PDF reçu par mail' : 'Importer la facture (PDF ou scan)'}
+          title={
+            canScan
+              ? "Importer un PDF reçu par mail"
+              : "Importer la facture (PDF ou scan)"
+          }
           icon={Icons.attach}
-          variant={canScan ? 'ghost' : 'secondary'}
+          variant={canScan ? "ghost" : "secondary"}
           onPress={importer}
           testID="importer-facture"
         />
@@ -178,12 +229,27 @@ export default function NouvelleFacture() {
         <Select
           label="Type"
           value={categorie}
-          options={(Object.keys(CATEGORIE_LABELS) as ExpenseCategory[]).map((k) => ({ value: k, label: CATEGORIE_LABELS[k] }))}
+          options={(Object.keys(CATEGORIE_LABELS) as ExpenseCategory[]).map(
+            (k) => ({ value: k, label: CATEGORIE_LABELS[k] }),
+          )}
           onChange={setCategorie}
           testID="facture-type"
         />
-        <TextField label="Fournisseur" value={fournisseur} placeholder="Point P, Total, Leroy Merlin…" onChangeText={setFournisseur} testID="facture-fournisseur" />
-        <TextField label="Date" value={date} placeholder="jj/mm/aaaa" keyboardType="numbers-and-punctuation" onChangeText={setDate} testID="facture-date" />
+        <TextField
+          label="Fournisseur"
+          value={fournisseur}
+          placeholder="Point P, Total, Leroy Merlin…"
+          onChangeText={setFournisseur}
+          testID="facture-fournisseur"
+        />
+        <TextField
+          label="Date"
+          value={date}
+          placeholder="jj/mm/aaaa"
+          keyboardType="numbers-and-punctuation"
+          onChangeText={setDate}
+          testID="facture-date"
+        />
         <TextField
           label="Montant TTC (€)"
           value={ttc}
@@ -201,14 +267,14 @@ export default function NouvelleFacture() {
         <SectionTitle title="Qui a payé ?" />
         <SegmentedControl
           options={[
-            { value: 'carte_societe', label: "L'entreprise" },
-            { value: 'avance_ouvrier', label: 'De ma poche' },
+            { value: "carte_societe", label: "L'entreprise" },
+            { value: "avance_ouvrier", label: "De ma poche" },
           ]}
           value={paiement}
           onChange={setPaiement}
           testID="facture-paiement"
         />
-        {paiement === 'avance_ouvrier' ? (
+        {paiement === "avance_ouvrier" ? (
           <TextField
             label="Montant qu'on me doit (€)"
             hint="Il apparaît chez le patron et les secrétaires jusqu'au remboursement."
@@ -222,19 +288,36 @@ export default function NouvelleFacture() {
             testID="facture-du"
           />
         ) : null}
-        <TextField label="Note" value={notes} placeholder="Chantier, bon de travaux…" multiline onChangeText={setNotes} />
+        <TextField
+          label="Note"
+          value={notes}
+          placeholder="Chantier, bon de travaux…"
+          multiline
+          onChangeText={setNotes}
+        />
       </Card>
 
-      {manques.length ? <Text style={[styles.body, { color: colors.warning }]}>Il manque : {manques.join(', ')}.</Text> : null}
-      <Button title="Enregistrer la facture" icon={Icons.check} disabled={!!manques.length} loading={saving} onPress={enregistrer} testID="enregistrer-facture" />
+      {manques.length ? (
+        <Text style={[styles.body, { color: colors.warning }]}>
+          Il manque : {manques.join(", ")}.
+        </Text>
+      ) : null}
+      <Button
+        title="Enregistrer la facture"
+        icon={Icons.check}
+        disabled={!!manques.length}
+        loading={saving}
+        onPress={enregistrer}
+        testID="enregistrer-facture"
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  row: { flexDirection: 'row', gap: Spacing.two },
-  fichier: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  row: { flexDirection: "row", gap: Spacing.two },
+  fichier: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   body: { fontSize: Type.body },
   small: { fontSize: Type.small },
 });

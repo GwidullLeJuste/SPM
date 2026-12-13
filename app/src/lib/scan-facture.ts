@@ -2,23 +2,45 @@
  * Scanner une facture comme un vrai scanner (téléphone) : bords détectés et recadrés
  * (VisionKit sur iPhone, ML Kit sur Android), pages assemblées en un PDF.
  */
-import * as Print from 'expo-print';
-import DocumentScanner from 'react-native-document-scanner-plugin';
+import * as Print from "expo-print";
+import DocumentScanner from "react-native-document-scanner-plugin";
 
-import { asDataUri } from './export-attestation-assets';
+import { asDataUri } from "./export-attestation-assets";
 
-export type ScanResult = { uri: string; mimeType: string; name: string; firstPage: string };
+export type ScanResult = {
+  uri: string;
+  mimeType: string;
+  name: string;
+  firstPage: string;
+};
 
 export const canScan = true;
 
 export async function scanFacture(): Promise<ScanResult | null> {
-  const { scannedImages, status } = await DocumentScanner.scanDocument({ croppedImageQuality: 70 });
-  if (status === 'cancel' || !scannedImages?.length) return null;
-  const pages = await Promise.all(scannedImages.map((u) => asDataUri(u.startsWith('file:') || u.startsWith('content:') ? u : `file://${u}`)));
+  const { scannedImages, status } = await DocumentScanner.scanDocument({
+    croppedImageQuality: 70,
+  });
+  if (status === "cancel" || !scannedImages?.length) return null;
+  const pages = await Promise.all(
+    scannedImages.map((u) =>
+      asDataUri(
+        u.startsWith("file:") || u.startsWith("content:") ? u : `file://${u}`,
+      ),
+    ),
+  );
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}body{margin:0}img{display:block;width:100%;height:100vh;object-fit:contain;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body>${pages
     .map((p) => `<img src="${p}">`)
-    .join('')}</body></html>`;
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
+    .join("")}</body></html>`;
+  const { uri } = await Print.printToFileAsync({
+    html,
+    width: 595,
+    height: 842,
+  });
   const first = scannedImages[0];
-  return { uri, mimeType: 'application/pdf', name: `facture-${Date.now()}.pdf`, firstPage: first.startsWith('file:') ? first : `file://${first}` };
+  return {
+    uri,
+    mimeType: "application/pdf",
+    name: `facture-${Date.now()}.pdf`,
+    firstPage: first.startsWith("file:") ? first : `file://${first}`,
+  };
 }

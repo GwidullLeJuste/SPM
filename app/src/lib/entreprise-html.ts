@@ -1,12 +1,12 @@
 /** En-tête, RIB et pied de page de l'entreprise pour les PDF (devis, attestations). */
-import type { Entreprise } from '@/constants/entreprise';
+import type { Entreprise } from "@/constants/entreprise";
 
 const esc = (v: unknown) =>
-  String(v ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 export const ENTREPRISE_CSS = `
 .ent-sigle { font-family: "Times New Roman", Georgia, serif; font-weight: 800; font-size: 24pt; line-height: 1; }
@@ -18,13 +18,20 @@ export const ENTREPRISE_CSS = `
 `;
 
 export function entrepriseBloc(e: Entreprise): string {
-  const l = (label: string, v?: string) => (v?.trim() ? `<div class="ent-l"><b>${esc(label)}</b> : ${esc(v)}</div>` : '');
-  return `<div class="ent-sigle">${esc(e.sigle)}</div><div class="ent-nom">${esc(e.nom)}</div>${l('Adresse', e.adresse)}${l('Intervention', e.telIntervention)}${l('Facturation', e.telFacturation)}${l('Email', e.email)}`;
+  const l = (label: string, v?: string) =>
+    v?.trim()
+      ? `<div class="ent-l"><b>${esc(label)}</b> : ${esc(v)}</div>`
+      : "";
+  return `<div class="ent-sigle">${esc(e.sigle)}</div><div class="ent-nom">${esc(e.nom)}</div>${l("Adresse", e.adresse)}${l("Intervention", e.telIntervention)}${l("Facturation", e.telFacturation)}${l("Email", e.email)}`;
 }
 
-export const ribBloc = (e: Entreprise) => (e.rib?.trim() ? `<div class="rib"><b><u>RIB :</u></b> ${esc(e.rib).replace(/\n/g, '<br>')}</div>` : '');
+export const ribBloc = (e: Entreprise) =>
+  e.rib?.trim()
+    ? `<div class="rib"><b><u>RIB :</u></b> ${esc(e.rib).replace(/\n/g, "<br>")}</div>`
+    : "";
 
-export const mentionsBloc = (e: Entreprise) => (e.mentions?.trim() ? `<div class="mentions">${esc(e.mentions)}</div>` : '');
+export const mentionsBloc = (e: Entreprise) =>
+  e.mentions?.trim() ? `<div class="mentions">${esc(e.mentions)}</div>` : "";
 
 /** Styles communs aux PDF SPM : bandeau bleu, colonne d'infos grise, titres bleus, tableaux, photos. */
 export const STYLE_SPM = `
@@ -59,13 +66,24 @@ table.grille th { background: #eef2ff; }
 
 /** Champ de la colonne d'infos (rien si la valeur est vide). */
 export const champ = (label: string, value: string | undefined | null) =>
-  value?.trim() ? `<div class="champ"><div class="l">${esc(label)}</div><div class="v">${esc(value.trim())}</div></div>` : '';
+  value?.trim()
+    ? `<div class="champ"><div class="l">${esc(label)}</div><div class="v">${esc(value.trim())}</div></div>`
+    : "";
 
 /** Bandeau bleu (sigle et nom à gauche, titre à droite) puis ligne de coordonnées. */
-export function bandeau(ent: Entreprise, titre: string, sousTitre: string): string {
-  const coords = [ent.adresse, ent.telIntervention && `Intervention ${ent.telIntervention}`, ent.telFacturation && `Facturation ${ent.telFacturation}`, ent.email]
+export function bandeau(
+  ent: Entreprise,
+  titre: string,
+  sousTitre: string,
+): string {
+  const coords = [
+    ent.adresse,
+    ent.telIntervention && `Intervention ${ent.telIntervention}`,
+    ent.telFacturation && `Facturation ${ent.telFacturation}`,
+    ent.email,
+  ]
     .filter(Boolean)
     .map(esc)
-    .join(' · ');
-  return `<div class="bande"><div><div class="sigle">${esc(ent.sigle)}</div><div class="nom">${esc(ent.nom)}</div></div><div class="titre"><div class="t1">${esc(titre)}</div>${sousTitre ? `<div class="t2">${esc(sousTitre)}</div>` : ''}</div></div>${coords ? `<div class="coords">${coords}</div>` : ''}`;
+    .join(" · ");
+  return `<div class="bande"><div><div class="sigle">${esc(ent.sigle)}</div><div class="nom">${esc(ent.nom)}</div></div><div class="titre"><div class="t1">${esc(titre)}</div>${sousTitre ? `<div class="t2">${esc(sousTitre)}</div>` : ""}</div></div>${coords ? `<div class="coords">${coords}</div>` : ""}`;
 }

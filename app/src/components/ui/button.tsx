@@ -1,13 +1,20 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from "react";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
-import { useSurface } from '@/components/ui/glass-surface';
-import { Icon, type IconName } from '@/components/ui/icon';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { MinTouchSize, Radius, Spacing, Type } from '@/constants/theme';
-import { useDesign } from '@/hooks/use-design';
+import { useSurface } from "@/components/ui/glass-surface";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { PressableScale } from "@/components/ui/pressable-scale";
+import { MinTouchSize, Radius, Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
 export type ButtonProps = {
   title: string;
@@ -18,7 +25,7 @@ export type ButtonProps = {
   disabled?: boolean;
   icon?: IconName;
   /** 'large' (défaut, 56 px) ou 'medium' (MinTouchSize) */
-  size?: 'large' | 'medium';
+  size?: "large" | "medium";
   fullWidth?: boolean;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
@@ -34,11 +41,11 @@ export type ButtonProps = {
 export function Button({
   title,
   onPress,
-  variant = 'primary',
+  variant = "primary",
   loading = false,
   disabled = false,
   icon,
-  size = 'large',
+  size = "large",
   fullWidth = false,
   accessibilityHint,
   style,
@@ -47,17 +54,42 @@ export function Button({
   const { isGlass, colors, elevation } = useDesign();
   const inactive = disabled || loading;
   const radius = isGlass ? Radius.pill : Radius.medium;
-  const glassControl = useSurface({ variant: 'control', radius });
+  const glassControl = useSurface({ variant: "control", radius });
 
   const palette = {
-    primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: colors.onPrimary, border: colors.primary },
+    primary: {
+      bg: colors.primary,
+      pressed: colors.primaryPressed,
+      fg: colors.onPrimary,
+      border: colors.primary,
+    },
     secondary: isGlass
-      ? { bg: undefined, pressed: colors.primarySoft, fg: colors.primary, border: undefined }
-      : { bg: colors.primarySoft, pressed: colors.backgroundSelected, fg: colors.primary, border: colors.primary },
-    danger: { bg: colors.danger, pressed: colors.danger, fg: colors.onDanger, border: colors.danger },
-    ghost: { bg: 'transparent', pressed: colors.backgroundSelected, fg: colors.primary, border: 'transparent' },
+      ? {
+          bg: undefined,
+          pressed: colors.primarySoft,
+          fg: colors.primary,
+          border: undefined,
+        }
+      : {
+          bg: colors.primarySoft,
+          pressed: colors.backgroundSelected,
+          fg: colors.primary,
+          border: colors.primary,
+        },
+    danger: {
+      bg: colors.danger,
+      pressed: colors.danger,
+      fg: colors.onDanger,
+      border: colors.danger,
+    },
+    ghost: {
+      bg: "transparent",
+      pressed: colors.backgroundSelected,
+      fg: colors.primary,
+      border: "transparent",
+    },
   }[variant];
-  const useGlass = isGlass && variant === 'secondary';
+  const useGlass = isGlass && variant === "secondary";
 
   return (
     <PressableScale
@@ -72,16 +104,35 @@ export function Button({
       style={({ pressed: down, hovered }) => {
         const pressed = down || hovered;
         return [
-        styles.base,
-        useGlass ? glassControl.style : { borderWidth: 1.5, borderColor: palette.border },
-        { borderRadius: radius, minHeight: size === 'large' ? 56 : MinTouchSize },
-        pressed ? { backgroundColor: palette.pressed } : palette.bg ? { backgroundColor: palette.bg } : null,
-        isGlass && (variant === 'primary' || variant === 'danger') && !inactive && { boxShadow: elevation.accent },
-        { opacity: inactive && !loading ? 0.5 : pressed && variant === 'danger' ? 0.85 : 1 },
-        fullWidth && styles.fullWidth,
-        style,
-      ];
-      }}>
+          styles.base,
+          useGlass
+            ? glassControl.style
+            : { borderWidth: 1.5, borderColor: palette.border },
+          {
+            borderRadius: radius,
+            minHeight: size === "large" ? 56 : MinTouchSize,
+          },
+          pressed
+            ? { backgroundColor: palette.pressed }
+            : palette.bg
+              ? { backgroundColor: palette.bg }
+              : null,
+          isGlass &&
+            (variant === "primary" || variant === "danger") &&
+            !inactive && { boxShadow: elevation.accent },
+          {
+            opacity:
+              inactive && !loading
+                ? 0.5
+                : pressed && variant === "danger"
+                  ? 0.85
+                  : 1,
+          },
+          fullWidth && styles.fullWidth,
+          style,
+        ];
+      }}
+    >
       {useGlass ? glassControl.layers : null}
       <View style={styles.content}>
         {loading ? (
@@ -101,10 +152,10 @@ const styles = StyleSheet.create({
   base: {
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
-  fullWidth: { alignSelf: 'stretch' },
-  content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  label: { fontSize: Type.bodyLarge, fontWeight: '600', textAlign: 'center' },
+  fullWidth: { alignSelf: "stretch" },
+  content: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  label: { fontSize: Type.bodyLarge, fontWeight: "600", textAlign: "center" },
 });

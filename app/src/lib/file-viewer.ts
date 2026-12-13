@@ -21,7 +21,7 @@ export function onShowFile(l: Listener): () => void {
 
 /** « sources/wo-1/BT-2026.pdf » → « BT-2026.pdf » */
 export function fileLabel(path: string): string {
-  const last = path.split('?')[0].split('/').pop() ?? path;
+  const last = path.split("?")[0].split("/").pop() ?? path;
   try {
     return decodeURIComponent(last);
   } catch {

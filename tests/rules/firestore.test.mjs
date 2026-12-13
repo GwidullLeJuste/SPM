@@ -27,6 +27,8 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'commandes/k-cmd'), cmd({ statut: 'commandee' }));
   await setDoc(doc(f, 'commandes/k-pret'), cmd({ statut: 'a_recuperer', recuperateur: 'O2' }));
   await setDoc(doc(f, 'commandes/k-autre'), cmd({ statut: 'a_commander', demandePar: 'O2' }));
+  await setDoc(doc(f, 'commandes/k-eq'), cmd({ statut: 'commandee', demandePar: 'O2', equipe: ['O'] }));
+  await setDoc(doc(f, 'commandes/k-tous'), cmd({ statut: 'commandee', demandePar: 'O2', equipe: ['tous'] }));
   await setDoc(doc(f, 'users/O2'), { displayName: 'Technicien 2', role: 'ouvrier', color: '#2F9E44' });
 });
 const r = [];
@@ -135,6 +137,12 @@ await t('demande NON créée avec un lien de planning invalide', setDoc(doc(ouv,
 await t('demande rattachée à un événement', setDoc(doc(ouv, 'commandes/k-new7'), nc({ planning: { type: 'evenement', id: 'e1', libelle: 'x' } })), true);
 await t('quantité nulle refusée', setDoc(doc(ouv, 'commandes/k-new4'), nc({ quantite: 0 })), false);
 await t('technicien lit sa demande', getDoc(doc(ouv, 'commandes/k-ac')), true);
+await t('technicien assigné au rendez-vous voit le matériel', getDoc(doc(ouv, 'commandes/k-eq')), true);
+await t('matériel d’un événement pour toute l’équipe visible', getDoc(doc(ouv, 'commandes/k-tous')), true);
+await t('liste du matériel de ses rendez-vous', getDocs(query(collection(ouv, 'commandes'), where('equipe', 'array-contains', 'O'))), true);
+await t('liste du matériel des événements d’équipe', getDocs(query(collection(ouv, 'commandes'), where('equipe', 'array-contains', 'tous'))), true);
+await t('PAS la liste du matériel d’un autre', getDocs(query(collection(ouv, 'commandes'), where('equipe', 'array-contains', 'O2'))), false);
+await t('assigné : NE modifie PAS la commande d’un autre', updateDoc(doc(ouv, 'commandes/k-eq'), { quantite: 3, updatedAt: 3 }), false);
 await t('technicien NE lit PAS la demande d’un autre', getDoc(doc(ouv, 'commandes/k-autre')), false);
 await t('secrétaire lit toutes les commandes', getDocs(collection(sec, 'commandes')), true);
 await t('technicien NE liste PAS toutes les commandes', getDocs(collection(ouv, 'commandes')), false);

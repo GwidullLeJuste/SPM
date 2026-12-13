@@ -1,54 +1,75 @@
 /**
  * Envoi de fichiers locaux (file://, content://) vers Firebase Storage.
  */
-import { getBlob, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { getBlob, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 
-import { fichierEnAttente } from './file-envoi';
-import { auth, storage } from './firebase';
+import { fichierEnAttente } from "./file-envoi";
+import { auth, storage } from "./firebase";
 
 /** Nom de fichier sûr pour un chemin Storage (sans / ni caractères spéciaux). */
 export function safeFileName(name: string): string {
   const cleaned = name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\w.-]+/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^[_.]+/, '');
-  return cleaned || 'fichier';
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^\w.-]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^[_.]+/, "");
+  return cleaned || "fichier";
 }
 
 /** Lit un fichier local en Blob (fetch fonctionne avec les URI locales en React Native). */
 export async function readLocalFile(localUri: string): Promise<Blob> {
   const res = await fetch(localUri);
-  if (!res.ok && res.status !== 0) throw new Error('Impossible de lire le fichier sur le téléphone.');
+  if (!res.ok && res.status !== 0)
+    throw new Error("Impossible de lire le fichier sur le téléphone.");
   return res.blob();
 }
 
 /** Envoie un fichier local à `storagePath`. Retourne le chemin Storage. */
-export async function uploadLocalFile(localUri: string, storagePath: string, contentType: string): Promise<string> {
+export async function uploadLocalFile(
+  localUri: string,
+  storagePath: string,
+  contentType: string,
+): Promise<string> {
   let blob: Blob;
   try {
     blob = await readLocalFile(localUri);
   } catch {
-    throw new Error('Impossible de lire le fichier sur le téléphone.');
+    throw new Error("Impossible de lire le fichier sur le téléphone.");
   }
   return uploadBlob(blob, storagePath, contentType);
 }
 
 /** Envoie un Blob à `storagePath`. Retourne le chemin Storage. */
-export async function uploadBlob(blob: Blob, storagePath: string, contentType: string): Promise<string> {
+export async function uploadBlob(
+  blob: Blob,
+  storagePath: string,
+  contentType: string,
+): Promise<string> {
   try {
     // L'auteur de l'envoi est noté sur le fichier : les règles ne laissent que lui
     // (ou le patron / une secrétaire) le remplacer.
-    const uid = auth.currentUser?.uid ?? '';
-    await uploadBytes(ref(storage, storagePath), blob, { contentType, customMetadata: { uploadedBy: uid } });
+    const uid = auth.currentUser?.uid ?? "";
+    await uploadBytes(ref(storage, storagePath), blob, {
+      contentType,
+      customMetadata: { uploadedBy: uid },
+    });
   } catch (e) {
-    const code = (e as { code?: string })?.code ?? '';
-    if (code === 'storage/unauthorized') {
-      throw new Error("Envoi refusé : fichier trop volumineux (25 Mo max), format non accepté ou droits insuffisants.", { cause: e });
+    const code = (e as { code?: string })?.code ?? "";
+    if (code === "storage/unauthorized") {
+      throw new Error(
+        "Envoi refusé : fichier trop volumineux (25 Mo max), format non accepté ou droits insuffisants.",
+        { cause: e },
+      );
     }
-    if (code === 'storage/retry-limit-exceeded' || code === 'storage/canceled') {
-      throw new Error("L'envoi du fichier a échoué : vérifiez la connexion internet.", { cause: e });
+    if (
+      code === "storage/retry-limit-exceeded" ||
+      code === "storage/canceled"
+    ) {
+      throw new Error(
+        "L'envoi du fichier a échoué : vérifiez la connexion internet.",
+        { cause: e },
+      );
     }
     throw new Error("L'envoi du fichier a échoué.", { cause: e });
   } finally {
@@ -81,9 +102,14 @@ export async function moveUploadToSource(
   const dest = `sources/${workOrderId}/${safeFileName(fileName)}`;
   let blob: Blob;
   try {
-    blob = localUri ? await readLocalFile(localUri) : await getBlob(ref(storage, uploadPath));
+    blob = localUri
+      ? await readLocalFile(localUri)
+      : await getBlob(ref(storage, uploadPath));
   } catch (e) {
-    if (!localUri) throw new Error('Impossible de récupérer le fichier envoyé.', { cause: e });
+    if (!localUri)
+      throw new Error("Impossible de récupérer le fichier envoyé.", {
+        cause: e,
+      });
     blob = await getBlob(ref(storage, uploadPath));
   }
   return uploadBlob(blob, dest, blob.type || guessContentType(fileName));
@@ -91,20 +117,20 @@ export async function moveUploadToSource(
 
 /** Type MIME déduit de l'extension. */
 export function guessContentType(fileName: string): string {
-  const ext = fileName.split('.').pop()?.toLowerCase();
+  const ext = fileName.split(".").pop()?.toLowerCase();
   switch (ext) {
-    case 'pdf':
-      return 'application/pdf';
-    case 'png':
-      return 'image/png';
-    case 'heic':
-      return 'image/heic';
-    case 'webp':
-      return 'image/webp';
+    case "pdf":
+      return "application/pdf";
+    case "png":
+      return "image/png";
+    case "heic":
+      return "image/heic";
+    case "webp":
+      return "image/webp";
     default:
-      return 'image/jpeg';
+      return "image/jpeg";
   }
 }
 
 /** Photo, ticket ou PDF : envoyé tout de suite si possible, sinon dès le retour du réseau. */
-export { envoyerFichierPlusTard } from './file-envoi';
+export { envoyerFichierPlusTard } from "./file-envoi";

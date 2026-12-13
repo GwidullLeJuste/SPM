@@ -19,4 +19,4 @@ export interface OcrResult {
   fullText: string;
 }
 
-export type BonKind = 'bon' | 'devis';
+export type BonKind = "bon" | "devis";

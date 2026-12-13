@@ -149,7 +149,13 @@ service cloud.firestore {
             && (!('dispo' in d) || d.dispo == null || d.dispo in ['fournisseur', 'bureau', 'personne'])
             && (!('rangement' in d) || d.rangement == null || d.rangement in ['bureau', 'personne'])
             && (!('detenteur' in d) || d.detenteur == null || d.detenteur is string)
-            && (!('livree' in d) || d.livree is bool);
+            && (!('livree' in d) || d.livree is bool)
+            && (!('equipe' in d) || (d.equipe is list && d.equipe.size() <= 20));
+      }
+      // Assigné au rendez-vous de la commande (ou événement pour toute l'équipe) : voit le matériel
+      function equipe() {
+        return request.auth.uid in resource.data.get('equipe', [])
+            || 'tous' in resource.data.get('equipe', []);
       }
       function detenteur() {
         return resource.data.get('detenteur', null) == request.auth.uid;
@@ -170,7 +176,7 @@ service cloud.firestore {
       function recuperateur() {
         return resource.data.get('recuperateur', null) == request.auth.uid;
       }
-      allow read: if isEditor() || (hasRole() && (demandeur() || recuperateur() || detenteur()));
+      allow read: if isEditor() || (hasRole() && (demandeur() || recuperateur() || detenteur() || equipe()));
       // Une demande est créée « à commander », au nom de celui qui la fait,
       // et rattachée à un rendez-vous du planning (bon ou événement)
       allow create: if hasRole()
