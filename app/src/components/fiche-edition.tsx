@@ -55,6 +55,8 @@ export function FicheEdition({
   const [tels, setTels] = useState<ContactPhone[]>([]);
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [noteAcces, setNoteAcces] = useState("");
+  const [batiment, setBatiment] = useState("");
+  const [logement, setLogement] = useState("");
   /** Fournisseur : par défaut / conseillé pour chaque type de matériel */
   const [pourCommandes, setPourCommandes] = useState<
     Record<string, "defaut" | "propose">
@@ -84,6 +86,8 @@ export function FicheEdition({
     );
     setCodes(fiche.codes);
     setNoteAcces(fiche.noteAcces ?? "");
+    setBatiment(fiche.batiment ?? "");
+    setLogement(fiche.logement ?? "");
     setPourCommandes(fiche.commande ?? {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, fiche?.id]);
@@ -110,7 +114,13 @@ export function FicheEdition({
         sub: sub.trim(),
         adresse: adresse.trim(),
         ville: villeOf(adresse.trim()) || fiche.ville,
-        ...(locataire ? { residence: residence.trim() || undefined } : {}),
+        ...(locataire
+          ? {
+              residence: residence.trim() || undefined,
+              batiment: batiment.trim(),
+              logement: logement.trim(),
+            }
+          : {}),
         mail: mail.trim() || undefined,
         tels: propres,
         codes: lesCodes,
@@ -187,6 +197,25 @@ export function FicheEdition({
             onChangeText={setResidence}
             testID="fiche-residence"
           />
+        ) : null}
+        {locataire ? (
+          <>
+            <TextField
+              label="Bâtiment / Escalier / Étage"
+              value={batiment}
+              onChangeText={setBatiment}
+              placeholder="Bâtiment B / Escalier 2 / 3e étage"
+              hint="Repris sur les devis."
+              testID="fiche-batiment"
+            />
+            <TextField
+              label="Logement"
+              value={logement}
+              onChangeText={setLogement}
+              placeholder="Appartement n° 34, Type 3"
+              testID="fiche-logement"
+            />
+          </>
         ) : null}
         <TextField
           label="Adresse"

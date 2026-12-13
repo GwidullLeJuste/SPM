@@ -213,18 +213,27 @@ export type DocFiche = Pick<
   | "objet"
 >;
 
-export function interventionsDeFiche<W extends WorkOrder, R extends DocFiche>(
+export function interventionsDeFiche<
+  W extends WorkOrder,
+  R extends DocFiche,
+  C extends { workOrderId?: string | null; createdAt: number } = never,
+>(
   fiche: Contact,
   bons: readonly W[],
   docs: readonly R[],
-): { bons: W[]; docs: R[] } {
+  commandes: readonly C[] = [],
+): { bons: W[]; docs: R[]; commandes: C[] } {
   if (fiche.cat !== "Locataires" && fiche.cat !== "Résidences")
-    return { bons: [], docs: [] };
+    return { bons: [], docs: [], commandes: [] };
   const numeros = [
     ...fiche.docs.map((d) => d.numero),
     ...(fiche.bons ?? []).map((b) => b.numero),
   ];
   const idsBons = new Set(fiche.docs.map((d) => d.workOrderId).filter(Boolean));
+  // Résidence : seulement les parties communes (et logements vides), jamais ce qui concerne un locataire
+  const garder = (s: Pick<Source, "locataire" | "lieuType">) =>
+    fiche.cat === "Locataires" ||
+    (!s.locataire?.nom?.trim() && s.lieuType !== "logement_occupe");
   const concerne = (
     s: Pick<
       Source,
@@ -236,11 +245,18 @@ export function interventionsDeFiche<W extends WorkOrder, R extends DocFiche>(
       ? !!s.locataire?.nom && findLocataire(s, [fiche]) !== null
       : findResidence(s, [fiche]) !== null);
   const lesBons = bons
-    .filter((w) => idsBons.has(w.id) || concerne(w))
+    .filter((w) => (idsBons.has(w.id) || concerne(w)) && garder(w))
     .sort((a, b) => b.createdAt - a.createdAt);
   const ids = new Set(lesBons.map((w) => w.id));
   const lesDocs = docs
-    .filter((r) => (r.workOrderId && ids.has(r.workOrderId)) || concerne(r))
+    .filter(
+      (r) =>
+        ((r.workOrderId && ids.has(r.workOrderId)) || concerne(r)) && garder(r),
+    )
     .sort((a, b) => b.updatedAt - a.updatedAt);
-  return { bons: lesBons, docs: lesDocs };
+  // Matériel commandé pour l'un de ces bons
+  const lesCommandes = commandes
+    .filter((c) => !!c.workOrderId && ids.has(c.workOrderId))
+    .sort((a, b) => b.createdAt - a.createdAt);
+  return { bons: lesBons, docs: lesDocs, commandes: lesCommandes };
 }

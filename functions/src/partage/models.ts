@@ -368,8 +368,10 @@ export interface Report {
   resteAFaire?: string;
   /** Mesures relevées (menuiserie, volet… remplacé) */
   mesures?: Mesure[];
-  /** Devis : numéro (ex. D29855) */
+  /** Devis : numéro donné par l'application (« D » + nombre), jamais modifié */
   numeroDevis?: string;
+  /** Devis : le nombre du numéro (vérifié par le serveur avec le compteur) */
+  numeroDevisN?: number;
   /** Devis : postes de travaux */
   postes?: DevisPoste[];
   /** Bâtiment / escalier / étage, et logement (n°, porte, type) */
@@ -524,6 +526,9 @@ export interface Contact {
   codes: AccessCode[];
   /** Note d'accès affichée sur les rendez-vous (« clé chez le gardien », « sonner à l'interphone 12 »…) */
   noteAcces?: string;
+  /** Locataire : bâtiment / escalier / étage, et logement (repris sur les devis) */
+  batiment?: string;
+  logement?: string;
   /** Fournisseur : modèles de commande pour lesquels il est choisi par défaut ou proposé (« serrure » → « defaut ») */
   commande?: Record<string, "defaut" | "propose">;
   docs: ContactDoc[];

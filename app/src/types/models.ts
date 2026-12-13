@@ -525,6 +525,9 @@ export interface Contact {
   codes: AccessCode[];
   /** Note d'accès affichée sur les rendez-vous (« clé chez le gardien », « sonner à l'interphone 12 »…) */
   noteAcces?: string;
+  /** Locataire : bâtiment / escalier / étage, et logement (repris sur les devis) */
+  batiment?: string;
+  logement?: string;
   /** Fournisseur : modèles de commande pour lesquels il est choisi par défaut ou proposé (« serrure » → « defaut ») */
   commande?: Record<string, "defaut" | "propose">;
   docs: ContactDoc[];

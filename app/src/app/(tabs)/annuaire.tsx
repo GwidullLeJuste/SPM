@@ -2,7 +2,8 @@
  * Annuaire : locataires, résidences, gestionnaires, fournisseurs et BPU.
  * Recherche sur le nom, la résidence, l'adresse, les téléphones, les codes d'accès et les n° de bons.
  * Fiche : appeler, itinéraire, mail, codes d'accès, documents rangés, et en direct les bons,
- * attestations et devis du locataire ou de la résidence. Tenu à jour par les saisies (voir annuaire-auto).
+ * attestations, devis et matériel commandé du locataire ; pour une résidence, seulement les
+ * parties communes (jamais ce qui concerne un locataire). Tenu à jour par les saisies (voir annuaire-auto).
  */
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -21,9 +22,15 @@ import { Sheet } from "@/components/ui/sheet";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import {
   useAllWorkOrders,
+  useCommandes,
   useContacts,
   useReports,
+  useUsers,
 } from "@/hooks/use-collection";
+import { AvatarTech } from "@/components/avatar-tech";
+import { StatutIcone } from "@/components/statut-icone";
+import { detailsCommande } from "@/lib/commandes";
+import { statutBon, statutCommande, statutDocument } from "@/lib/statut-visuel";
 import { PdfBon, PdfDocument } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
 import { useAuth } from "@/hooks/use-auth";
@@ -32,7 +39,7 @@ import { interventionsDeFiche } from "@/lib/annuaire-auto";
 import { router } from "expo-router";
 import { useDesign } from "@/hooks/use-design";
 import { CATEGORIES, filterContacts } from "@/lib/annuaire";
-import { formatDateShortFr, formatPhoneFr, statusLabel } from "@/lib/format";
+import { formatDateShortFr, formatPhoneFr } from "@/lib/format";
 import {
   contactMail,
   contactPhone,
@@ -69,6 +76,17 @@ export default function AnnuaireScreen() {
     (!!user && c.createdBy === user.uid);
   const { data: bons } = useAllWorkOrders();
   const { data: docs } = useReports();
+  // Patron, secrétaires : toutes les commandes ; technicien : les siennes
+  const { data: commandes } = useCommandes(
+    user?.uid,
+    role === "admin" || role === "secretaire",
+  );
+  const { data: users } = useUsers(role !== "ouvrier");
+  const equipe = useMemo(() => {
+    const m = new Map((users ?? []).map((u) => [u.uid, u]));
+    if (user && !m.has(user.uid)) m.set(user.uid, user);
+    return m;
+  }, [users, user]);
 
   const all = useMemo(() => data ?? [], [data]);
   // Fiche ouverte relue en direct : elle suit les mises à jour (saisies, collègues)
@@ -77,8 +95,11 @@ export default function AnnuaireScreen() {
     [all, openId],
   );
   const liees = useMemo(
-    () => (open ? interventionsDeFiche(open, bons ?? [], docs ?? []) : null),
-    [open, bons, docs],
+    () =>
+      open
+        ? interventionsDeFiche(open, bons ?? [], docs ?? [], commandes ?? [])
+        : null,
+    [open, bons, docs, commandes],
   );
   const setOpen = (c: Contact | null) => setOpenId(c?.id ?? null);
   // Compteurs par catégorie, selon la recherche et le bailleur en cours
@@ -250,6 +271,14 @@ export default function AnnuaireScreen() {
                 {open.sub}
               </Text>
             ) : null}
+            {open.cat === "Locataires" && (open.batiment || open.logement) ? (
+              <Text
+                style={[styles.sub, { color: colors.text }]}
+                testID="fiche-bat-logt"
+              >
+                {[open.batiment, open.logement].filter(Boolean).join(" · ")}
+              </Text>
+            ) : null}
             {peutModifier(open) ? (
               <Button
                 title="Modifier la fiche"
@@ -365,20 +394,25 @@ export default function AnnuaireScreen() {
             {liees?.bons.length ? (
               <>
                 <Text style={[styles.section, { color: colors.textSecondary }]}>
-                  Bons de travaux ({liees.bons.length})
+                  {open.cat === "Résidences"
+                    ? "Bons des parties communes"
+                    : "Bons de travaux"}{" "}
+                  ({liees.bons.length})
                 </Text>
                 <ListGroup>
                   {liees.bons.slice(0, 20).map((w) => (
                     <LigneBon
                       key={w.id}
                       wo={w}
-                      infos={[
-                        w.dateEmission ? formatDateShortFr(w.dateEmission) : "",
-                        statusLabel(w.status),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      right={<PdfBon wo={w} />}
+                      infos={
+                        w.dateEmission ? formatDateShortFr(w.dateEmission) : ""
+                      }
+                      right={
+                        <View style={styles.droite}>
+                          <PdfBon wo={w} />
+                          <StatutIcone statut={statutBon(w.status)} />
+                        </View>
+                      }
                       onPress={() => {
                         setOpen(null);
                         router.push({
@@ -404,7 +438,7 @@ export default function AnnuaireScreen() {
                       key={r.id}
                       icon={Icons.pdf}
                       iconTone={r.type === "devis" ? "primary" : "success"}
-                      title={`${r.type === "devis" ? "Devis" : "Attestation"}${r.status === "brouillon" ? " (brouillon)" : ""}`}
+                      title={`${r.type === "devis" ? `Devis${r.numeroDevis ? ` ${r.numeroDevis}` : ""}` : "Attestation"}`}
                       subtitle={[
                         formatDateShortFr(r.dateIntervention),
                         r.numeroBon,
@@ -412,13 +446,57 @@ export default function AnnuaireScreen() {
                       ]
                         .filter(Boolean)
                         .join(" · ")}
-                      right={<PdfDocument report={r} />}
+                      right={
+                        <View style={styles.droite}>
+                          <PdfDocument report={r} />
+                          <StatutIcone statut={statutDocument(r.status)} />
+                        </View>
+                      }
                       chevron
                       onPress={() => {
                         setOpen(null);
                         router.push(`/document/${r.id}`);
                       }}
                       testID={`fiche-doc-${r.id}`}
+                    />
+                  ))}
+                </ListGroup>
+              </>
+            ) : null}
+
+            {liees?.commandes.length ? (
+              <>
+                <Text style={[styles.section, { color: colors.textSecondary }]}>
+                  Matériel commandé ({liees.commandes.length})
+                </Text>
+                <ListGroup>
+                  {liees.commandes.slice(0, 20).map((c) => (
+                    <ListRow
+                      key={c.id}
+                      left={
+                        <AvatarTech
+                          assignedTo={c.demandePar ? [c.demandePar] : []}
+                          users={equipe}
+                          prefixe="Demandé par"
+                        />
+                      }
+                      title={`${c.quantite !== 1 ? `${c.quantite} × ` : ""}${c.materiel}`}
+                      subtitle={[
+                        detailsCommande(c),
+                        formatDateShortFr(c.createdAt),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      right={<StatutIcone statut={statutCommande(c.statut)} />}
+                      chevron
+                      onPress={() => {
+                        setOpen(null);
+                        router.push({
+                          pathname: "/commandes",
+                          params: { id: c.id },
+                        });
+                      }}
+                      testID={`fiche-commande-${c.id}`}
                     />
                   ))}
                 </ListGroup>
@@ -460,6 +538,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   menu: { flex: 1 },
+  droite: { flexDirection: "row", alignItems: "center", gap: 6 },
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   sheetScroll: { maxHeight: 620 },
   sheet: { gap: Spacing.three, paddingBottom: Spacing.three },

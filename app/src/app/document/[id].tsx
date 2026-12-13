@@ -70,6 +70,8 @@ import {
 } from "@/lib/format";
 import { canEditReport, canSeeVersions } from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
+import { findLocataire } from "@/lib/annuaire-auto";
+import { updateContact } from "@/services/contacts";
 import { enLigne } from "@/lib/hors-ligne/reseau";
 import { attribuerNumeroDevis, CompteurNonRegle } from "@/services/compteurs";
 import { majAnnuaire } from "@/lib/annuaire-update";
@@ -458,6 +460,24 @@ function Editor({ report }: { report: Report }) {
     );
   };
 
+  /** Devis validé : bâtiment et logement gardés sur la fiche du locataire (repris au prochain devis) */
+  const majBatLogt = () => {
+    const batiment = f.batiment.trim();
+    const logement = f.logement.trim();
+    if (!contacts || (!batiment && !logement)) return;
+    const fiche =
+      contacts.find(
+        (c) => c.id === report.contactId && c.cat === "Locataires",
+      ) ?? (report.locataire?.nom ? findLocataire(report, contacts) : null);
+    if (!fiche) return;
+    const patch = {
+      ...(batiment && batiment !== fiche.batiment ? { batiment } : {}),
+      ...(logement && logement !== fiche.logement ? { logement } : {}),
+    };
+    if (Object.keys(patch).length)
+      void updateContact(fiche.id, patch).catch(() => undefined);
+  };
+
   const valider = async () => {
     setBusy("valider");
     try {
@@ -469,6 +489,7 @@ function Editor({ report }: { report: Report }) {
       };
       await addReportVersion(fresh as Report, "validation", by);
       versAnnuaire(fresh as Report);
+      if (devis) majBatLogt();
       if (report.workOrderId && !devis) {
         await updateWorkOrder(report.workOrderId, {
           status: f.etatIntervention === "terminee" ? "termine" : "en_cours",

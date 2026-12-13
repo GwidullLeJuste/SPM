@@ -29,6 +29,8 @@ import { normalizeSearch } from "@/lib/annuaire";
 import { planningCandidates } from "@/lib/attestation";
 import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
 import { agenceOf, bpuPourBon } from "@/lib/bpu";
+import { batLogtPour } from "@/lib/batiment-logement";
+import { todayIso } from "@/lib/dates";
 import { reportFromContact } from "@/lib/devis";
 import { formatDateShortFr, formatTime } from "@/lib/format";
 import { findGestionnaire, findResidence } from "@/lib/gestionnaire";
@@ -54,11 +56,13 @@ function useCreate(
   );
   const { data: contacts } = useContacts();
   const { data: bpus } = useBpus();
+  // Documents déjà faits : bâtiment et logement du même locataire
+  const { data: tousDocs } = useReports({});
   const started = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (started.current || !contacts || !bpus || !user) return;
+    if (started.current || !contacts || !bpus || !user || !tousDocs) return;
     let draft;
     if (woId) {
       if (!wo || !existing) return;
@@ -88,6 +92,14 @@ function useCreate(
       draft = reportFromContact(c, contacts, type, user.uid);
       draft.bpuId = bpuPourBon(draft.bailleur, agenceOf(residence), bpus)?.id;
     } else return;
+    if (type === "devis") {
+      // Devis : daté du jour ; bâtiment et logement repris de l'annuaire ou du dernier document
+      draft = {
+        ...draft,
+        dateIntervention: todayIso(),
+        ...batLogtPour(draft, contacts, tousDocs),
+      };
+    }
     createReport({
       ...draft,
       ...(type === "attestation"
@@ -105,7 +117,7 @@ function useCreate(
             : `Impossible de créer ${LABEL[type]}.`,
         ),
       );
-  }, [type, woId, contactId, wo, existing, contacts, bpus, user]);
+  }, [type, woId, contactId, wo, existing, contacts, bpus, user, tousDocs]);
 
   return error;
 }

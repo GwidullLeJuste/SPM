@@ -174,4 +174,53 @@ describe("interventionsDeFiche", () => {
     expect(res.bons.map((b: { id: string }) => b.id)).toEqual(["w3", "w1"]);
     expect(res.docs.map((d) => d.id)).toEqual(["r2", "r1"]);
   });
+  it("matériel commandé pour les bons du locataire", () => {
+    const loc = fiche({
+      id: "l1",
+      nom: "Mme Dupont Test",
+      residence: "Les Essais",
+      ville: "Nice",
+    });
+    const res = interventionsDeFiche(
+      loc,
+      [w("w1", {}), w("w2", { locataire: { nom: "M. Autre" } })],
+      [],
+      [
+        { id: "k1", workOrderId: "w1", createdAt: 1 },
+        { id: "k2", workOrderId: "w2", createdAt: 2 },
+        { id: "k3", workOrderId: null, createdAt: 3 },
+      ],
+    );
+    expect(res.commandes.map((c) => c.id)).toEqual(["k1"]);
+  });
+  it("résidence : seulement les parties communes, pas les locataires", () => {
+    const res = fiche({
+      id: "res",
+      cat: "Résidences",
+      nom: "Les Essais",
+      ville: "Nice",
+    });
+    const out = interventionsDeFiche(
+      res,
+      [w("w1", { locataire: null, lieuType: "parties_communes" }), w("w2", {})],
+      [
+        {
+          ...bon,
+          id: "r1",
+          workOrderId: "w1",
+          locataire: null,
+          lieuType: "parties_communes",
+          updatedAt: 1,
+        },
+        { ...bon, id: "r2", workOrderId: "w2", updatedAt: 2 },
+      ],
+      [
+        { id: "k1", workOrderId: "w1", createdAt: 1 },
+        { id: "k2", workOrderId: "w2", createdAt: 2 },
+      ],
+    );
+    expect(out.bons.map((b: { id: string }) => b.id)).toEqual(["w1"]);
+    expect(out.docs.map((d) => d.id)).toEqual(["r1"]);
+    expect(out.commandes.map((c) => c.id)).toEqual(["k1"]);
+  });
 });

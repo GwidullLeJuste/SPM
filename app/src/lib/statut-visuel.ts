@@ -3,7 +3,12 @@
  * une couleur, un pictogramme et un mot court, pour voir l'état d'un coup d'œil.
  */
 import type { Icons } from "@/components/ui/icon";
-import type { ExpenseStatus, Report, WorkOrderStatus } from "@/types/models";
+import type {
+  CommandeStatut,
+  ExpenseStatus,
+  Report,
+  WorkOrderStatus,
+} from "@/types/models";
 
 export type TonStatut =
   | "warning"
@@ -51,3 +56,13 @@ export const statutFactureVisuel = (s: ExpenseStatus): StatutVisuel =>
   FACTURE[s] ?? FACTURE.a_traiter;
 export const statutBon = (s: WorkOrderStatus): StatutVisuel =>
   BON[s] ?? BON.a_planifier;
+
+const COMMANDE: Record<CommandeStatut, StatutVisuel> = {
+  a_commander: { ton: "warning", libelle: "À commander", picto: "aTraiter" },
+  commandee: { ton: "primary", libelle: "Commandée", picto: "envoye" },
+  a_recuperer: { ton: "danger", libelle: "À récupérer", picto: "location" },
+  recuperee: { ton: "success", libelle: "Récupérée", picto: "check" },
+};
+
+export const statutCommande = (s: CommandeStatut): StatutVisuel =>
+  COMMANDE[s] ?? COMMANDE.a_commander;
