@@ -60,6 +60,12 @@
         {
           "color": "#1E3A8A"
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Face ID protège l'accès aux bons et aux adresses gardés sur ce téléphone."
+        }
       ]
     ],
     "experiments": {

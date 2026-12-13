@@ -27,7 +27,7 @@ import { parseReceipt } from '@/lib/receiptParser';
 import { canScan, scanFacture } from '@/lib/scan-facture';
 import { showToast } from '@/lib/toast';
 import { createExpenseWithId, newExpenseId } from '@/services/expenses';
-import { uploadLocalFile } from '@/services/uploads';
+import { envoyerFichierPlusTard } from "@/services/uploads";
 import type { ExpenseCategory, PaymentMethod } from '@/types/models';
 
 type Fichier = { uri: string; mimeType: string; name: string; lecture: string };
@@ -115,7 +115,7 @@ export default function NouvelleFacture() {
       const id = newExpenseId();
       const ext = fichier.mimeType.includes('pdf') ? 'pdf' : fichier.mimeType.includes('png') ? 'png' : 'jpg';
       const path = `expenses/${user.uid}/${id}/1.${ext}`;
-      await uploadLocalFile(fichier.uri, path, fichier.mimeType);
+      await envoyerFichierPlusTard(fichier.uri, path, fichier.mimeType);
       await createExpenseWithId(id, {
         authorId: user.uid,
         authorName: user.displayName,

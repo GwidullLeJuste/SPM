@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 
 import { updateReport } from '@/services/reports';
-import { uploadLocalFile } from '@/services/uploads';
+import { envoyerFichierPlusTard } from "@/services/uploads";
 import type { Report } from '@/types/models';
 
 import { attestationFileName, attestationHtml } from './attestation-pdf';
@@ -26,7 +26,7 @@ export async function exportAttestation(r: Report, opts: { etabliPar?: string } 
   new File(uri).move(file);
   const path = `reports/${r.id}/${name}.pdf`;
   try {
-    await uploadLocalFile(file.uri, path, 'application/pdf');
+    await envoyerFichierPlusTard(file.uri, path, 'application/pdf');
     await updateReport(r.id, { pdfPath: path });
   } catch {
     // hors ligne : le partage reste possible

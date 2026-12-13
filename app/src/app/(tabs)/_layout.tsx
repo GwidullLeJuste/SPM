@@ -5,6 +5,7 @@ import {
   type BottomTabHeaderProps,
 } from "expo-router/js-tabs";
 import { router } from "expo-router";
+import { opsEnAttente } from "@/services/file-envoi";
 import { use, useEffect, useState } from "react";
 import {
   Alert,
@@ -55,11 +56,15 @@ function confirmSignOut(signOut: () => Promise<void>) {
       else Alert.alert("Erreur", message);
     });
   };
+  const n = opsEnAttente().length;
+  const question = n
+    ? `${n > 1 ? `${n} modifications ne sont` : "1 modification n'est"} pas encore envoyée${n > 1 ? "s" : ""} (pas de réseau) : elle${n > 1 ? "s" : ""} sera${n > 1 ? "ont" : ""} perdue${n > 1 ? "s" : ""}. Attendez d'avoir du réseau avant de vous déconnecter. Vous déconnecter quand même ?`
+    : "Voulez-vous vous déconnecter ?";
   if (Platform.OS === "web") {
-    if (window.confirm("Voulez-vous vous déconnecter ?")) run();
+    if (window.confirm(question)) run();
     return;
   }
-  Alert.alert("Déconnexion", "Voulez-vous vous déconnecter ?", [
+  Alert.alert("Déconnexion", question, [
     { text: "Annuler", style: "cancel" },
     { text: "Se déconnecter", style: "destructive", onPress: run },
   ]);

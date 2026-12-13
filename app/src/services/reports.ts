@@ -2,7 +2,6 @@
  * Accès Firestore aux attestations / devis (collection reports).
  */
 import {
-  addDoc,
   collection,
   doc,
   type DocumentData,
@@ -14,34 +13,56 @@ import {
   query,
   type QueryConstraint,
   type QueryDocumentSnapshot,
-  setDoc,
   type Unsubscribe,
-  updateDoc,
   where,
-} from 'firebase/firestore';
+} from "firebase/firestore";
 
-import { toIsoDate, todayIso } from '@/lib/dates';
-import { computeTotals } from '@/lib/format';
-import type { ExtractedFields, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
+import { toIsoDate, todayIso } from "@/lib/dates";
+import { computeTotals } from "@/lib/format";
+import type {
+  ExtractedFields,
+  Report,
+  ReportType,
+  ReportVersion,
+  WorkOrder,
+} from "@/types/models";
 
-import { db } from './firebase';
-import { type ErrorCallback, requireUid, stripUndefined } from './workOrders';
+import { db } from "./firebase";
+import { ecrireDoc } from "./file-envoi";
+import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
-export const REPORTS = 'reports';
+export const REPORTS = "reports";
 
 export const DEFAULT_TAUX_TVA = 10;
 
 /** Brouillon / données de création (sans id). */
-export type ReportDraft = Omit<Report, 'id'>;
+export type ReportDraft = Omit<Report, "id">;
 
 /** Champs modifiables (les champs Drive sont réservés aux Cloud Functions). */
 export type ReportPatch = Partial<
-  Omit<Report, 'id' | 'createdAt' | 'updatedAt' | 'authorId' | 'driveFileId' | 'driveFileUrl'>
+  Omit<
+    Report,
+    | "id"
+    | "createdAt"
+    | "updatedAt"
+    | "authorId"
+    | "driveFileId"
+    | "driveFileUrl"
+  >
 >;
 
-export function reportFromSnapshot(snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>): Report {
+export function reportFromSnapshot(
+  snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
+): Report {
   const data: DocumentData = snap.data() ?? {};
-  return { lignes: [], photoPaths: [], locataire: null, workOrderId: null, ...data, id: snap.id } as unknown as Report;
+  return {
+    lignes: [],
+    photoPaths: [],
+    locataire: null,
+    workOrderId: null,
+    ...data,
+    id: snap.id,
+  } as unknown as Report;
 }
 
 /**
@@ -55,14 +76,16 @@ export function subscribeReports(
 ): Unsubscribe {
   const constraints: QueryConstraint[] = [];
   // Index composites disponibles : (workOrderId, createdAt desc) et (type, createdAt desc).
-  if (filter.workOrderId) constraints.push(where('workOrderId', '==', filter.workOrderId));
-  else if (filter.type) constraints.push(where('type', '==', filter.type));
-  constraints.push(orderBy('createdAt', 'desc'));
+  if (filter.workOrderId)
+    constraints.push(where("workOrderId", "==", filter.workOrderId));
+  else if (filter.type) constraints.push(where("type", "==", filter.type));
+  constraints.push(orderBy("createdAt", "desc"));
   return onSnapshot(
     query(collection(db, REPORTS), ...constraints),
     (snap) => {
       let list = snap.docs.map(reportFromSnapshot);
-      if (filter.workOrderId && filter.type) list = list.filter((r) => r.type === filter.type);
+      if (filter.workOrderId && filter.type)
+        list = list.filter((r) => r.type === filter.type);
       cb(list);
     },
     (e: FirestoreError) => onError?.(e),
@@ -70,7 +93,11 @@ export function subscribeReports(
 }
 
 /** Un document en temps réel ; `null` s'il n'existe pas. */
-export function subscribeReport(id: string, cb: (report: Report | null) => void, onError?: ErrorCallback): Unsubscribe {
+export function subscribeReport(
+  id: string,
+  cb: (report: Report | null) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
   return onSnapshot(
     doc(db, REPORTS, id),
     (snap) => cb(snap.exists() ? reportFromSnapshot(snap) : null),
@@ -84,7 +111,9 @@ export async function getReport(id: string): Promise<Report | null> {
 }
 
 /** Crée un document ; totaux recalculés depuis les lignes. Retourne l'id. */
-export async function createReport(draft: ReportDraft | Omit<ReportDraft, 'createdAt' | 'updatedAt'>): Promise<string> {
+export async function createReport(
+  draft: ReportDraft | Omit<ReportDraft, "createdAt" | "updatedAt">,
+): Promise<string> {
   const now = Date.now();
   const ref = doc(collection(db, REPORTS));
   const { totalHT, totalTTC } = computeTotals(draft.lignes, draft.tauxTVA);
@@ -96,7 +125,11 @@ export async function createReport(draft: ReportDraft | Omit<ReportDraft, 'creat
     createdAt: now,
     updatedAt: now,
   };
-  await setDoc(ref, stripUndefined(data));
+  await ecrireDoc({
+    type: "set",
+    chemin: `${REPORTS}/${ref.id}`,
+    data: stripUndefined(data),
+  });
   return ref.id;
 }
 
@@ -104,13 +137,17 @@ export async function createReport(draft: ReportDraft | Omit<ReportDraft, 'creat
  * Met à jour un document (+ updatedAt). Si `lignes` ou `tauxTVA` changent,
  * les totaux sont recalculés (lecture du document si l'un des deux manque).
  */
-export async function updateReport(id: string, patch: ReportPatch): Promise<void> {
+export async function updateReport(
+  id: string,
+  patch: ReportPatch,
+): Promise<void> {
   const data: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
   if (patch.lignes !== undefined || patch.tauxTVA !== undefined) {
     let lignes = patch.lignes;
     let taux = patch.tauxTVA;
     if (lignes === undefined || taux === undefined) {
-      const current = await getReport(id);
+      // sans réseau : taux et lignes par défaut si le document n'est pas lisible
+      const current = await getReport(id).catch(() => null);
       lignes ??= current?.lignes ?? [];
       taux ??= current?.tauxTVA ?? DEFAULT_TAUX_TVA;
     }
@@ -118,14 +155,22 @@ export async function updateReport(id: string, patch: ReportPatch): Promise<void
     data.totalHT = totalHT;
     data.totalTTC = totalTTC;
   }
-  await updateDoc(doc(db, REPORTS, id), stripUndefined(data));
+  await ecrireDoc({
+    type: "update",
+    chemin: `${REPORTS}/${id}`,
+    data: stripUndefined(data),
+  });
 }
 
 /**
  * Brouillon pré-rempli à partir d'un bon (non enregistré : passer à createReport).
  * dateIntervention = date du RDV s'il existe, sinon aujourd'hui.
  */
-export function reportFromWorkOrder(wo: WorkOrder, type: ReportType, authorId: string): ReportDraft {
+export function reportFromWorkOrder(
+  wo: WorkOrder,
+  type: ReportType,
+  authorId: string,
+): ReportDraft {
   const now = Date.now();
   return {
     type,
@@ -138,14 +183,14 @@ export function reportFromWorkOrder(wo: WorkOrder, type: ReportType, authorId: s
     locataire: wo.locataire ? { ...wo.locataire } : null,
     objet: wo.objet,
     dateIntervention: wo.rdv ? toIsoDate(wo.rdv.start) : todayIso(),
-    constat: '',
-    travauxRealises: '',
+    constat: "",
+    travauxRealises: "",
     lignes: [],
     tauxTVA: DEFAULT_TAUX_TVA,
     totalHT: 0,
     totalTTC: 0,
     photoPaths: [],
-    status: 'brouillon',
+    status: "brouillon",
     authorId,
     createdAt: now,
     updatedAt: now,
@@ -153,32 +198,40 @@ export function reportFromWorkOrder(wo: WorkOrder, type: ReportType, authorId: s
 }
 
 /** Brouillon pré-rempli à partir de champs extraits d'un PDF / d'une photo (sans bon lié). */
-export function reportFromExtracted(fields: ExtractedFields, type: ReportType, authorId: string): ReportDraft {
+export function reportFromExtracted(
+  fields: ExtractedFields,
+  type: ReportType,
+  authorId: string,
+): ReportDraft {
   const now = Date.now();
   const locataire = fields.locataire ? { ...fields.locataire } : null;
   return {
     type,
     workOrderId: null,
-    numeroBon: fields.numeroBon ?? '',
-    bailleur: fields.bailleur ?? '',
-    residence: fields.residence ?? '',
+    numeroBon: fields.numeroBon ?? "",
+    bailleur: fields.bailleur ?? "",
+    residence: fields.residence ?? "",
     adresse: {
-      rue: fields.adresse?.rue ?? '',
-      ville: fields.adresse?.ville ?? '',
-      ...(fields.adresse?.codePostal ? { codePostal: fields.adresse.codePostal } : {}),
+      rue: fields.adresse?.rue ?? "",
+      ville: fields.adresse?.ville ?? "",
+      ...(fields.adresse?.codePostal
+        ? { codePostal: fields.adresse.codePostal }
+        : {}),
     },
-    lieuType: fields.lieuType ?? (fields.locataire === null ? 'logement_vide' : 'logement_occupe'),
+    lieuType:
+      fields.lieuType ??
+      (fields.locataire === null ? "logement_vide" : "logement_occupe"),
     locataire,
-    objet: fields.objet ?? '',
+    objet: fields.objet ?? "",
     dateIntervention: todayIso(),
-    constat: '',
-    travauxRealises: '',
+    constat: "",
+    travauxRealises: "",
     lignes: [],
     tauxTVA: DEFAULT_TAUX_TVA,
     totalHT: 0,
     totalTTC: 0,
     photoPaths: [],
-    status: 'brouillon',
+    status: "brouillon",
     authorId,
     createdAt: now,
     updatedAt: now,
@@ -188,12 +241,24 @@ export function reportFromExtracted(fields: ExtractedFields, type: ReportType, a
 /** Garde une version du document (sous-collection versions : jamais modifiée ni supprimée). */
 export async function addReportVersion(
   report: Report,
-  motif: ReportVersion['motif'],
+  motif: ReportVersion["motif"],
   by: { uid: string; nom: string },
 ): Promise<void> {
   const { id, ...data } = report;
-  const version: Omit<ReportVersion, 'id'> = { reportId: id, data, motif, savedAt: Date.now(), savedBy: by.uid, savedByNom: by.nom };
-  await addDoc(collection(db, REPORTS, id, 'versions'), stripUndefined(version));
+  const version: Omit<ReportVersion, "id"> = {
+    reportId: id,
+    data,
+    motif,
+    savedAt: Date.now(),
+    savedBy: by.uid,
+    savedByNom: by.nom,
+  };
+  const vid = doc(collection(db, REPORTS, id, "versions")).id;
+  await ecrireDoc({
+    type: "set",
+    chemin: `${REPORTS}/${id}/versions/${vid}`,
+    data: stripUndefined(version),
+  });
 }
 
 /** Versions d'un document, les plus récentes d'abord (patron et secrétaires). */
@@ -203,8 +268,17 @@ export function subscribeReportVersions(
   onError?: ErrorCallback,
 ): Unsubscribe {
   return onSnapshot(
-    query(collection(db, REPORTS, reportId, 'versions'), orderBy('savedAt', 'desc')),
-    (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<ReportVersion, 'id'>), id: d.id }))),
+    query(
+      collection(db, REPORTS, reportId, "versions"),
+      orderBy("savedAt", "desc"),
+    ),
+    (snap) =>
+      cb(
+        snap.docs.map((d) => ({
+          ...(d.data() as Omit<ReportVersion, "id">),
+          id: d.id,
+        })),
+      ),
     (e: FirestoreError) => onError?.(e),
   );
 }

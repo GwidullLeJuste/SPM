@@ -1,0 +1,14 @@
+/**
+ * Ordinateur (navigateur) : rien n'est gardé sur l'appareil (ordinateurs partagés) ;
+ * l'application y fonctionne en ligne.
+ */
+export const stockageDisponible = false;
+export async function lire<T>(_cle: string): Promise<T | undefined> {
+  return undefined;
+}
+export async function ecrire(_cle: string, _valeur: unknown): Promise<void> {}
+export function effacerTout(): void {}
+export async function garderFichier(uri: string, _nom: string): Promise<string> {
+  return uri;
+}
+export function supprimerFichier(_uri: string): void {}

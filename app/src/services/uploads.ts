@@ -3,6 +3,7 @@
  */
 import { getBlob, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
+import { fichierEnAttente } from './file-envoi';
 import { auth, storage } from './firebase';
 
 /** Nom de fichier sûr pour un chemin Storage (sans / ni caractères spéciaux). */
@@ -59,6 +60,9 @@ export async function uploadBlob(blob: Blob, storagePath: string, contentType: s
 
 /** URL de téléchargement (https) d'un fichier Storage. */
 export function getDownloadUrl(path: string): Promise<string> {
+  // photo prise sans réseau, pas encore envoyée : copie gardée sur le téléphone
+  const local = fichierEnAttente(path);
+  if (local) return Promise.resolve(local);
   return getDownloadURL(ref(storage, path));
 }
 
@@ -101,3 +105,6 @@ export function guessContentType(fileName: string): string {
       return 'image/jpeg';
   }
 }
+
+/** Photo, ticket ou PDF : envoyé tout de suite si possible, sinon dès le retour du réseau. */
+export { envoyerFichierPlusTard } from './file-envoi';

@@ -151,3 +151,8 @@ export function guessContentType(fileName: string): string {
       return 'image/jpeg';
   }
 }
+
+/** Démo : comme uploadLocalFile (pas de file d'envoi). */
+export function envoyerFichierPlusTard(localUri: string, storagePath: string, contentType: string): Promise<string> {
+  return uploadLocalFile(localUri, storagePath, contentType);
+}

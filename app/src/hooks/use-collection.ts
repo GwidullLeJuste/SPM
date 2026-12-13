@@ -3,6 +3,11 @@
  */
 import { type DependencyList, useEffect, useState } from 'react';
 
+import { avecEnAttenteDoc, avecEnAttenteListe, choisir } from '@/lib/hors-ligne/logique';
+import { enLigne } from '@/lib/hors-ligne/reseau';
+import { ecrire, lire, stockageDisponible } from '@/lib/hors-ligne/stockage';
+import { opsEnAttente, surChangementFile } from '@/services/file-envoi';
+
 import { subscribeBpus } from '@/services/bpu';
 import { subscribeContacts } from '@/services/contacts';
 import { subscribeEvenementsForRange } from '@/services/evenements';
@@ -24,24 +29,79 @@ export interface SubscriptionState<T> {
   error: Error | null;
 }
 
+/** Clé des données gardées sur le téléphone : « collection|… » ; « collection|doc|id » pour un document. */
+export type CleCache = string;
+
+type Options<T> = {
+  /** Garder les données sur le téléphone sous cette clé (travail sans réseau) */
+  cle?: CleCache | null;
+  /** Sans réseau et sans données gardées sous `cle` : les reconstituer (autres listes gardées) */
+  secours?: () => Promise<T | undefined>;
+};
+
+/** Collection et document d'une clé de cache */
+function lireCle(cle: string): { collection: string; docId: string | null } {
+  const [collection, quoi, id] = cle.split('|');
+  return { collection, docId: quoi === 'doc' ? (id ?? null) : null };
+}
+
+/** Données gardées, avec les modifications faites sans réseau pas encore envoyées */
+function avecAttente<T>(cle: string | null | undefined, v: T): T {
+  if (!cle || v === undefined) return v;
+  const ops = opsEnAttente();
+  if (!ops.length) return v;
+  const { collection, docId } = lireCle(cle);
+  if (docId) return avecEnAttenteDoc(collection, docId, v as never, ops) as T;
+  return Array.isArray(v) ? (avecEnAttenteListe(collection, v as never, ops) as T) : v;
+}
+
 /**
  * Abonnement générique : se réabonne quand `deps` change, se désabonne au démontage.
- * Exemple : useSubscription((ok, ko) => subscribeWorkOrder(id, ok, ko), [id])
+ * Avec `cle` (téléphone) : les dernières données reçues sont gardées sur le téléphone et
+ * affichées tout de suite au démarrage, puis sans réseau.
+ * Exemple : useSubscription((ok, ko) => subscribeWorkOrder(id, ok, ko), [id], { cle: `workOrders|doc|${id}` })
  */
-export function useSubscription<T>(subscribeFn: SubscribeFn<T>, deps: DependencyList): SubscriptionState<T> {
+export function useSubscription<T>(subscribeFn: SubscribeFn<T>, deps: DependencyList, options: Options<T> = {}): SubscriptionState<T> {
   const [state, setState] = useState<SubscriptionState<T>>({ data: undefined, loading: true, error: null });
+  const cle = stockageDisponible ? (options.cle ?? null) : null;
 
   useEffect(() => {
     let active = true;
+    let recu = false; // données du serveur déjà reçues
+    let brut: T | undefined; // dernières données (serveur ou téléphone), sans les modifications en attente
+    let garde: T | undefined; // données gardées sur le téléphone
+    const montrer = (v: T | undefined, error: Error | null = null) => {
+      brut = v;
+      if (active) setState({ data: v === undefined ? v : avecAttente(cle, v), loading: false, error });
+    };
     setState((s) => ({ data: s.data, loading: true, error: null }));
+
+    if (cle) {
+      void lire<T>(cle)
+        .then(async (g) => g ?? (!enLigne() && options.secours ? await options.secours() : undefined))
+        .then((g) => {
+          garde = g;
+          if (g !== undefined && !recu) montrer(g);
+        });
+    }
+    const offFile = cle ? surChangementFile(() => brut !== undefined && montrer(brut)) : undefined;
+
     let unsubscribe: (() => void) | null | undefined;
     try {
       unsubscribe = subscribeFn(
         (data) => {
-          if (active) setState({ data, loading: false, error: null });
+          recu = true;
+          const { valeur, aGarder } = choisir(data, garde, enLigne());
+          if (aGarder && cle) {
+            garde = data;
+            void ecrire(cle, data);
+          }
+          montrer(valeur);
         },
         (error) => {
-          if (active) setState((s) => ({ data: s.data, loading: false, error }));
+          // sans réseau, les données gardées restent affichées
+          if (garde !== undefined) montrer(garde);
+          else if (active) setState((s) => ({ data: s.data, loading: false, error }));
         },
       );
       if (!unsubscribe) setState({ data: undefined, loading: false, error: null });
@@ -50,27 +110,50 @@ export function useSubscription<T>(subscribeFn: SubscribeFn<T>, deps: Dependency
     }
     return () => {
       active = false;
+      offFile?.();
       unsubscribe?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, cle]);
 
   return state;
 }
 
+/** Bons gardés sur le téléphone dont le rendez-vous tombe dans [start, end[ (secours sans réseau). */
+async function bonsGardesPourPeriode(start: number, end: number, assignedTo?: string | null): Promise<WorkOrder[] | undefined> {
+  const tous = (await lire<WorkOrder[]>('workOrders|tous')) ?? (await lire<WorkOrder[]>('workOrders|ouverts'));
+  return tous?.filter(
+    (w) => w.rdv && w.rdv.start >= start && w.rdv.start < end && (!assignedTo || (w.assignedTo ?? []).includes(assignedTo)),
+  );
+}
+
+/** Un bon gardé sur le téléphone (dans une liste), sinon undefined. */
+async function bonGarde(id: string): Promise<WorkOrder | null | undefined> {
+  for (const cle of ['workOrders|tous', 'workOrders|ouverts']) {
+    const w = (await lire<WorkOrder[]>(cle))?.find((x) => x.id === id);
+    if (w) return w;
+  }
+  return undefined;
+}
+
 /** Bons ouverts (temps réel). */
 export function useOpenWorkOrders(): SubscriptionState<WorkOrder[]> {
-  return useSubscription<WorkOrder[]>((ok, ko) => subscribeOpenWorkOrders(ok, ko), []);
+  return useSubscription<WorkOrder[]>((ok, ko) => subscribeOpenWorkOrders(ok, ko), [], { cle: 'workOrders|ouverts' });
 }
 
 /** Tous les bons (temps réel), les plus récents d'abord. */
 export function useAllWorkOrders(enabled = true): SubscriptionState<WorkOrder[]> {
-  return useSubscription<WorkOrder[]>((ok, ko) => (enabled ? subscribeAllWorkOrders(ok, ko) : null), [enabled]);
+  return useSubscription<WorkOrder[]>((ok, ko) => (enabled ? subscribeAllWorkOrders(ok, ko) : null), [enabled], {
+    cle: enabled ? 'workOrders|tous' : null,
+  });
 }
 
 /** Un bon (temps réel) ; `id` vide => pas d'abonnement. */
 export function useWorkOrder(id: string | null | undefined): SubscriptionState<WorkOrder | null> {
-  return useSubscription<WorkOrder | null>((ok, ko) => (id ? subscribeWorkOrder(id, ok, ko) : null), [id]);
+  return useSubscription<WorkOrder | null>((ok, ko) => (id ? subscribeWorkOrder(id, ok, ko) : null), [id], {
+    cle: id ? `workOrders|doc|${id}` : null,
+    secours: id ? () => bonGarde(id) : undefined,
+  });
 }
 
 /** Bons avec RDV dans [startMs, endMs[, éventuellement filtrés par ouvrier. */
@@ -82,6 +165,7 @@ export function useWorkOrdersForRange(
   return useSubscription<WorkOrder[]>(
     (ok, ko) => subscribeWorkOrdersForRange(startMs, endMs, ok, { assignedTo: assignedTo ?? undefined }, ko),
     [startMs, endMs, assignedTo],
+    { cle: `workOrders|rdv|${startMs}|${endMs}|${assignedTo ?? ''}`, secours: () => bonsGardesPourPeriode(startMs, endMs, assignedTo) },
   );
 }
 
@@ -90,17 +174,23 @@ export function useEvenementsForRange(startMs: number, endMs: number, assignedTo
   return useSubscription<Evenement[]>(
     (ok, ko) => subscribeEvenementsForRange(startMs, endMs, ok, { assignedTo: assignedTo ?? undefined }, ko),
     [startMs, endMs, assignedTo],
+    { cle: `evenements|rdv|${startMs}|${endMs}|${assignedTo ?? ''}` },
   );
 }
 
 /** Attestations / devis (temps réel). */
 export function useReports(filter: { type?: ReportType; workOrderId?: string } = {}): SubscriptionState<Report[]> {
-  return useSubscription<Report[]>((ok, ko) => subscribeReports(filter, ok, ko), [filter.type, filter.workOrderId]);
+  return useSubscription<Report[]>((ok, ko) => subscribeReports(filter, ok, ko), [filter.type, filter.workOrderId], {
+    cle: `reports|${filter.type ?? ''}|${filter.workOrderId ?? ''}`,
+  });
 }
 
 /** Un document (temps réel) ; `id` vide => pas d'abonnement. */
 export function useReport(id: string | null | undefined): SubscriptionState<Report | null> {
-  return useSubscription<Report | null>((ok, ko) => (id ? subscribeReport(id, ok, ko) : null), [id]);
+  return useSubscription<Report | null>((ok, ko) => (id ? subscribeReport(id, ok, ko) : null), [id], {
+    cle: id ? `reports|doc|${id}` : null,
+    secours: id ? async () => (await lire<Report[]>('reports||'))?.find((r) => r.id === id) : undefined,
+  });
 }
 
 /** Versions d'une attestation (patron et secrétaires) ; `enabled` faux => pas d'abonnement. */
@@ -110,24 +200,28 @@ export function useReportVersions(id: string | null | undefined, enabled = true)
 
 /** Utilisateurs (admin / secrétaire uniquement, voir règles Firestore). */
 export function useUsers(enabled = true): SubscriptionState<AppUser[]> {
-  return useSubscription<AppUser[]>((ok, ko) => (enabled ? subscribeUsers(ok, ko) : null), [enabled]);
+  return useSubscription<AppUser[]>((ok, ko) => (enabled ? subscribeUsers(ok, ko) : null), [enabled], { cle: enabled ? 'users|tous' : null });
 }
 
 /** Annuaire complet, trié par nom (temps réel). */
 export function useContacts(): SubscriptionState<Contact[]> {
-  return useSubscription<Contact[]>((ok, ko) => subscribeContacts(ok, ko), []);
+  return useSubscription<Contact[]>((ok, ko) => subscribeContacts(ok, ko), [], { cle: 'contacts|tous' });
 }
 
 /** BPU des bailleurs (codes et prix). */
 export function useBpus(): SubscriptionState<Bpu[]> {
-  return useSubscription<Bpu[]>((ok, ko) => subscribeBpus(ok, ko), []);
+  return useSubscription<Bpu[]>((ok, ko) => subscribeBpus(ok, ko), [], { cle: 'bpu|tous' });
 }
 
 /** Factures et tickets ; `authorId` : seulement les siennes (ouvrier). `enabled` faux => pas d'abonnement. */
 export function useExpenses(authorId: string | null | undefined, enabled = true): SubscriptionState<Expense[]> {
-  return useSubscription<Expense[]>((ok, ko) => (enabled ? subscribeExpenses({ authorId }, ok, ko) : null), [authorId, enabled]);
+  return useSubscription<Expense[]>((ok, ko) => (enabled ? subscribeExpenses({ authorId }, ok, ko) : null), [authorId, enabled], {
+    cle: enabled ? `expenses|${authorId ?? ''}` : null,
+  });
 }
 
 export function useExpense(id: string | null | undefined): SubscriptionState<Expense | null> {
-  return useSubscription<Expense | null>((ok, ko) => (id ? subscribeExpense(id, ok, ko) : null), [id]);
+  return useSubscription<Expense | null>((ok, ko) => (id ? subscribeExpense(id, ok, ko) : null), [id], {
+    cle: id ? `expenses|doc|${id}` : null,
+  });
 }

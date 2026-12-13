@@ -11,7 +11,9 @@ import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { BandeauHorsLigne } from "@/components/bandeau-hors-ligne";
 import { FileViewerHost } from "@/components/file-viewer";
+import { Verrou } from "@/components/verrou";
 import { ChoiceHost } from "@/components/choice-sheet";
 import { ToastHost } from "@/components/toast";
 import { PrintPreviewHost } from "@/components/print-preview";
@@ -28,6 +30,7 @@ import {
   ecouterOuvertures,
   enregistrerAppareil,
 } from "@/services/notifications";
+import { vider } from "@/services/file-envoi";
 
 function navigationTheme(dark: boolean, fond: FondId) {
   const base = dark ? DarkTheme : DefaultTheme;
@@ -93,6 +96,8 @@ function RootNavigator() {
   useEffect(() => {
     if (!uid) return;
     void enregistrerAppareil(uid);
+    // Hors connexion : renvoie ce qui attendait (après un redémarrage de l'appli)
+    void vider();
     return ecouterOuvertures((url) => router.push(url as Href));
   }, [uid]);
 
@@ -101,40 +106,44 @@ function RootNavigator() {
   const signedIn = user !== null;
 
   return (
-    <Stack
-      screenOptions={{
-        headerBackButtonDisplayMode: "minimal",
-        // En-tête flottant : le contenu défile dessous (<Screen> réserve la place)
-        headerTransparent: true,
-        header: (props) => <StackHeader {...props} />,
-        animation: reduceMotion ? "none" : "default",
-      }}
-    >
-      {/* Écrans réservés aux utilisateurs connectés ; sinon redirection vers /login */}
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="bon/nouveau"
-          options={{ title: "Saisir un bon", presentation: "modal" }}
-        />
-        <Stack.Screen name="bon/[id]" options={{ title: "Bon de travaux" }} />
-        <Stack.Screen
-          name="document/nouveau"
-          options={{ title: "Nouveau document", presentation: "modal" }}
-        />
-        <Stack.Screen name="document/[id]" options={{ title: "Document" }} />
-        <Stack.Screen name="contact/[id]" options={{ title: "Fiche" }} />
-        <Stack.Screen
-          name="parametres"
-          options={{ title: "Paramètres de l'entreprise" }}
-        />
-      </Stack.Protected>
+    <>
+      <Stack
+        screenOptions={{
+          headerBackButtonDisplayMode: "minimal",
+          // En-tête flottant : le contenu défile dessous (<Screen> réserve la place)
+          headerTransparent: true,
+          header: (props) => <StackHeader {...props} />,
+          animation: reduceMotion ? "none" : "default",
+        }}
+      >
+        {/* Écrans réservés aux utilisateurs connectés ; sinon redirection vers /login */}
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="bon/nouveau"
+            options={{ title: "Saisir un bon", presentation: "modal" }}
+          />
+          <Stack.Screen name="bon/[id]" options={{ title: "Bon de travaux" }} />
+          <Stack.Screen
+            name="document/nouveau"
+            options={{ title: "Nouveau document", presentation: "modal" }}
+          />
+          <Stack.Screen name="document/[id]" options={{ title: "Document" }} />
+          <Stack.Screen name="contact/[id]" options={{ title: "Fiche" }} />
+          <Stack.Screen
+            name="parametres"
+            options={{ title: "Paramètres de l'entreprise" }}
+          />
+        </Stack.Protected>
 
-      {/* Connecté sur /login → l'écran disparaît et on revient sur (tabs) */}
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-      </Stack.Protected>
-    </Stack>
+        {/* Connecté sur /login → l'écran disparaît et on revient sur (tabs) */}
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
+      {signedIn && <BandeauHorsLigne />}
+      {signedIn && <Verrou />}
+    </>
   );
 }
 

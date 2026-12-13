@@ -4,23 +4,21 @@
  */
 import {
   collection,
-  deleteDoc,
   doc,
   type FirestoreError,
   onSnapshot,
   orderBy,
   query,
   type QueryConstraint,
-  setDoc,
   type Unsubscribe,
-  updateDoc,
   where,
 } from "firebase/firestore";
 
 import type { Evenement, EvenementPhoto } from "@/types/models";
 
 import { db } from "./firebase";
-import { safeFileName, uploadLocalFile } from "./uploads";
+import { ecrireDoc } from "./file-envoi";
+import { envoyerFichierPlusTard, safeFileName } from "./uploads";
 import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
 export const EVENEMENTS = "evenements";
@@ -81,7 +79,7 @@ export async function uploadEvenementPhoto(
         : "jpg";
   const takenAt = Date.now();
   const path = `evenements/${safeFileName(id)}/photos/${takenAt}.${ext}`;
-  await uploadLocalFile(
+  await envoyerFichierPlusTard(
     photo.uri,
     path,
     ext === "jpg" ? "image/jpeg" : photo.mimeType,
@@ -96,16 +94,17 @@ export async function createEvenement(
   const uid = requireUid();
   const now = Date.now();
   const ref = id ? doc(db, EVENEMENTS, id) : doc(collection(db, EVENEMENTS));
-  await setDoc(
-    ref,
-    stripUndefined({
+  await ecrireDoc({
+    type: "set",
+    chemin: `${EVENEMENTS}/${ref.id}`,
+    data: stripUndefined({
       ...input,
       titre: input.titre.trim(),
       createdBy: uid,
       createdAt: now,
       updatedAt: now,
     }),
-  );
+  });
   return ref.id;
 }
 
@@ -114,13 +113,14 @@ export async function updateEvenement(
   patch: Partial<EvenementInput>,
 ): Promise<void> {
   requireUid();
-  await updateDoc(
-    doc(db, EVENEMENTS, id),
-    stripUndefined({ ...patch, updatedAt: Date.now() }),
-  );
+  await ecrireDoc({
+    type: "update",
+    chemin: `${EVENEMENTS}/${id}`,
+    data: stripUndefined({ ...patch, updatedAt: Date.now() }),
+  });
 }
 
 export async function deleteEvenement(id: string): Promise<void> {
   requireUid();
-  await deleteDoc(doc(db, EVENEMENTS, id));
+  await ecrireDoc({ type: "delete", chemin: `${EVENEMENTS}/${id}` });
 }

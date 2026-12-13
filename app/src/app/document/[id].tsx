@@ -46,7 +46,7 @@ import { canEditReport, canSeeVersions } from '@/lib/permissions';
 import { showToast } from '@/lib/toast';
 import { majAnnuaire } from '@/lib/annuaire-update';
 import { addReportVersion, updateReport, type ReportPatch } from '@/services/reports';
-import { uploadLocalFile } from '@/services/uploads';
+import { envoyerFichierPlusTard } from "@/services/uploads";
 import { updateWorkOrder } from '@/services/workOrders';
 import type { DevisPoste, IntervenantSignature, Mesure, Report, ReportLine, ReportPhoto, ReportSignature, ReportVersion, Signataire } from '@/types/models';
 
@@ -251,7 +251,7 @@ function Editor({ report }: { report: Report }) {
   const addPhoto = async (kind: ReportPhoto['kind'], p: NewPhoto) => {
     const ext = p.mimeType.includes('png') ? 'png' : 'jpg';
     const path = `reports/${report.id}/photos/${kind}-${Date.now()}.${ext}`;
-    await uploadLocalFile(p.uri, path, p.mimeType);
+    await envoyerFichierPlusTard(p.uri, path, p.mimeType);
     setF((cur) => {
       dirty.current = true;
       return { ...cur, photos: [...cur.photos, { path, kind, takenAt: Date.now() }] };

@@ -25,6 +25,7 @@ import {
   subscribeToSession,
   type AuthSession,
 } from "@/services/auth";
+import { oublierTout } from "@/services/file-envoi";
 import { oublierAppareil } from "@/services/notifications";
 import { auth } from "@/services/firebase";
 import type { AppUser, Role } from "@/types/models";
@@ -88,6 +89,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setError(null);
     await oublierAppareil();
     await signOutService();
+    // rien ne reste sur le téléphone : données gardées, envois en attente, session
+    oublierTout();
   }, []);
 
   const refresh = useCallback(async () => {

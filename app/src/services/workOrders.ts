@@ -15,9 +15,7 @@ import {
   query,
   type QueryConstraint,
   type QueryDocumentSnapshot,
-  setDoc,
   type Unsubscribe,
-  updateDoc,
   where,
 } from "firebase/firestore";
 
@@ -25,6 +23,7 @@ import { computeDateEcheance, OPEN_STATUSES } from "@/lib/dates";
 import type { CalendarSlot, ContactSurPlace, WorkOrder } from "@/types/models";
 
 import { auth, db } from "./firebase";
+import { ecrireDoc } from "./file-envoi";
 
 export const WORK_ORDERS = "workOrders";
 
@@ -195,7 +194,11 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
     updatedAt: now,
     updatedBy: uid,
   };
-  await setDoc(ref, stripUndefined(data));
+  await ecrireDoc({
+    type: "set",
+    chemin: `${WORK_ORDERS}/${ref.id}`,
+    data: stripUndefined(data),
+  });
   return ref.id;
 }
 
@@ -222,7 +225,11 @@ export async function updateWorkOrder(
       patch.delaiJours,
     );
   }
-  await updateDoc(doc(db, WORK_ORDERS, id), stripUndefined(data));
+  await ecrireDoc({
+    type: "update",
+    chemin: `${WORK_ORDERS}/${id}`,
+    data: stripUndefined(data),
+  });
 }
 
 /**
@@ -235,19 +242,23 @@ export async function setRdv(
   assignedTo: string[],
   contactSurPlace?: ContactSurPlace | null,
 ): Promise<void> {
-  await updateDoc(doc(db, WORK_ORDERS, id), {
-    rdv: slot ? { start: slot.start, end: slot.end } : null,
-    assignedTo,
-    ...(contactSurPlace !== undefined
-      ? {
-          contactSurPlace: contactSurPlace
-            ? stripUndefined(contactSurPlace)
-            : null,
-        }
-      : {}),
-    status: slot ? "planifie" : "a_planifier",
-    updatedAt: Date.now(),
-    ...(auth.currentUser ? { updatedBy: auth.currentUser.uid } : {}),
+  await ecrireDoc({
+    type: "update",
+    chemin: `${WORK_ORDERS}/${id}`,
+    data: {
+      rdv: slot ? { start: slot.start, end: slot.end } : null,
+      assignedTo,
+      ...(contactSurPlace !== undefined
+        ? {
+            contactSurPlace: contactSurPlace
+              ? stripUndefined(contactSurPlace)
+              : null,
+          }
+        : {}),
+      status: slot ? "planifie" : "a_planifier",
+      updatedAt: Date.now(),
+      ...(auth.currentUser ? { updatedBy: auth.currentUser.uid } : {}),
+    },
   });
 }
 
