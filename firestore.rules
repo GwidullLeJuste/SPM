@@ -244,7 +244,18 @@ service cloud.firestore {
       //  - ouvrier : tout sur les bons qu'il a créés (sauf Drive et auteur) ;
       //    sur les autres, seulement le rendez-vous (planifier, déplacer, retirer),
       //    l'assignation, le gestionnaire sur place, le statut et la note
-      allow update: if acteurOk() && (isAdmin()
+      // Suite administrative du bon (à régulariser, facturé, payé) et régularisation :
+      // posées ou retirées par le patron / les secrétaires seulement
+      function suiteBonOk() {
+        let reserves = ['a_regulariser', 'facture', 'paye'];
+        return isEditor()
+            || (doesNotChange(['regularisation'])
+                && (resource.data.status == request.resource.data.status
+                    || (!(resource.data.status in reserves)
+                        && !(request.resource.data.status in reserves))));
+      }
+
+      allow update: if acteurOk() && suiteBonOk() && (isAdmin()
                     || (isSecretaire() && doesNotChange(serverFields().concat(['createdBy'])))
                     || (isOuvrier() && resource.data.createdBy == request.auth.uid
                         && doesNotChange(serverFields().concat(['createdBy'])))
@@ -300,6 +311,7 @@ service cloud.firestore {
       allow create: if hasRole()
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
+                    && avisOk(request.resource.data)
                     && !request.resource.data.keys().hasAny(serverFields())
                     && request.resource.data.get('numeroDevis', '') == ''
                     && !('numeroDevisN' in request.resource.data);
@@ -307,7 +319,25 @@ service cloud.firestore {
       // Mise à jour (chaque modification garde une version, voir versions/) :
       //  - patron / secrétaire : tout sauf champs Drive et auteur
       //  - ouvrier : ses attestations / devis, ou celles où il est l'intervenant
-      allow update: if numeroDevisOk() && (
+      // Suite d'un devis : « facturé » et « payé » posés ou retirés par le patron / les secrétaires
+      function suiteDevisOk() {
+        let avant = resource.data.get('suiteDevis', null);
+        let apres = request.resource.data.get('suiteDevis', null);
+        return (apres == null || apres in ['accepte', 'refuse', 'travaux_faits', 'facture', 'paye'])
+            && (avant == apres || isEditor()
+                || (!(avant in ['facture', 'paye']) && !(apres in ['facture', 'paye'])));
+      }
+
+      // Avis du locataire : note de 0 à 5, texte court
+      function avisOk(d) {
+        let a = d.get('avisLocataire', null);
+        return a == null
+            || (a is map && a.keys().hasOnly(['note', 'texte'])
+                && a.get('note', 0) is int && a.get('note', 0) >= 0 && a.get('note', 0) <= 5
+                && (!('texte' in a) || (a.texte is string && a.texte.size() <= 500)));
+      }
+
+      allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data) && (
                        (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())

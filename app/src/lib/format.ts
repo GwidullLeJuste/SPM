@@ -134,7 +134,9 @@ export const STATUS_LABELS: Record<WorkOrderStatus, string> = {
   en_cours: "En cours",
   termine: "Terminé",
   devis_a_faire: "Devis à faire",
+  a_regulariser: "À régulariser",
   facture: "Facturé",
+  paye: "Payé",
   annule: "Annulé",
 };
 
@@ -144,7 +146,9 @@ export const STATUS_COLORS: Record<WorkOrderStatus, string> = {
   en_cours: "#F76B15", // orange
   termine: "#30A46C", // vert
   devis_a_faire: "#8E4EC6", // violet
+  a_regulariser: "#D6409F", // rose
   facture: "#60646C", // gris
+  paye: "#30A46C", // vert
   annule: "#B0B4BA", // gris clair
 };
 

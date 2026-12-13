@@ -2,6 +2,7 @@
  * MODE DÉMO — données d'exemple 100 % inventées (noms, téléphones, adresses fictifs).
  * Les dates sont calculées par rapport au jour où les données sont créées.
  */
+import { patchSuite } from "@/lib/suite-devis";
 import { addDays, format } from "date-fns";
 
 import { libelleBon, lienBon } from "@/lib/commandes";
@@ -25,6 +26,7 @@ import type {
   ReportLine,
   WorkOrder,
   WorkOrderStatus,
+  SuiteDevis,
 } from "@/types/models";
 
 import type { DemoState } from "./store";
@@ -38,6 +40,22 @@ export const DEMO_UIDS = {
   /** Romain : technicien */
   ouvrier2: "demo-ouvrier-2",
 } as const;
+
+const AVIS_DEMO: { note: number; texte?: string }[] = [
+  { note: 5, texte: "Très rapide et soigné, merci." },
+  { note: 4 },
+  { note: 5, texte: "Technicien ponctuel et aimable." },
+  { note: 3, texte: "Travail correct, mais rendez-vous décalé." },
+];
+const SUITES_DEMO: (SuiteDevis | null)[] = [
+  "accepte",
+  null,
+  "travaux_faits",
+  "refuse",
+  null,
+  "facture",
+  "paye",
+];
 
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
 
@@ -747,7 +765,7 @@ export function buildSeed(): DemoState {
     if (emisIlYa > 45)
       status = r.pick([
         "facture",
-        "facture",
+        "paye",
         "termine",
         "termine",
         "annule",
@@ -755,7 +773,7 @@ export function buildSeed(): DemoState {
     else if (emisIlYa > 20)
       status = r.pick([
         "termine",
-        "termine",
+        "a_regulariser",
         "facture",
         "en_cours",
         "devis_a_faire",
@@ -1132,14 +1150,19 @@ export function buildSeed(): DemoState {
               image: fakeSignature(r),
               signedAt: at,
             };
+        // Un locataire sur deux laisse un avis (inventé)
+        if (loc && reports.length % 2 === 0)
+          rep.avisLocataire = AVIS_DEMO[reports.length % AVIS_DEMO.length];
       }
     } else {
       rep.numeroDevisN = 1000 + reports.length;
       rep.numeroDevis = `D${rep.numeroDevisN}`;
       rep.postes = [{ titre: rep.objet, description: t.travaux }];
-      // Un devis validé sur trois : accepté par le bailleur
-      if (rep.status !== "brouillon" && reports.length % 3 === 0)
-        rep.accepteLe = rep.updatedAt;
+      // Devis validés : réponses du bailleur variées (attente, accepté, refusé, payé…)
+      if (rep.status !== "brouillon") {
+        const suite = SUITES_DEMO[reports.length % SUITES_DEMO.length];
+        if (suite) Object.assign(rep, patchSuite({}, suite, rep.updatedAt));
+      }
       rep.lignes = rep.lignes.map((l) => ({ ...l, poste: 0 }));
       if (rep.locataire == null && wo == null) rep.objet = t.objet;
     }
@@ -1163,7 +1186,11 @@ export function buildSeed(): DemoState {
         daysSince(w),
         auteur,
       );
-    else if (w.status === "facture")
+    else if (
+      w.status === "facture" ||
+      w.status === "paye" ||
+      w.status === "a_regulariser"
+    )
       addReport(w, "attestation", "envoye", daysSince(w), auteur);
     else if (w.status === "en_cours")
       addReport(w, "attestation", "brouillon", daysSince(w), auteur);
@@ -1177,7 +1204,9 @@ export function buildSeed(): DemoState {
       );
     else if (
       travailDe(w).devis &&
-      (w.status === "facture" || w.status === "termine") &&
+      (w.status === "facture" ||
+        w.status === "paye" ||
+        w.status === "termine") &&
       r.chance(0.5)
     )
       addReport(

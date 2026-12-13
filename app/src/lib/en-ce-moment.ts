@@ -5,7 +5,13 @@
  */
 import type { WorkOrder } from "@/types/models";
 
-const FINI: WorkOrder["status"][] = ["termine", "facture", "annule"];
+const FINI: WorkOrder["status"][] = [
+  "termine",
+  "a_regulariser",
+  "facture",
+  "paye",
+  "annule",
+];
 
 function memeJour(a: number, b: number): boolean {
   const x = new Date(a);

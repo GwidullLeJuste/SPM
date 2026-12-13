@@ -106,6 +106,20 @@ export function attestationHtml(
     (m) => m.element?.trim() || m.largeur || m.hauteur || m.note?.trim(),
   );
   const terminee = r.etatIntervention !== "a_reprendre";
+  const avis =
+    sig?.signataire === "locataire" &&
+    r.avisLocataire &&
+    (r.avisLocataire.note || r.avisLocataire.texte?.trim())
+      ? r.avisLocataire
+      : null;
+  const note = avis ? Math.max(0, Math.min(5, Math.round(avis.note || 0))) : 0;
+  const avisHtml = avis
+    ? `<div class="avis"><div class="t">Avis du locataire</div>${
+        note
+          ? `<div class="etoiles" aria-label="${note} sur 5"><span class="pleine">${"★".repeat(note)}</span><span class="vide">${"★".repeat(5 - note)}</span> <b>${note}/5</b></div>`
+          : ""
+      }${avis.texte?.trim() ? `<div class="mot">« ${para(avis.texte)} »</div>` : ""}</div>`
+    : "";
   const date = dateFr(r.dateIntervention);
 
   const colonne = [
@@ -171,6 +185,13 @@ body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #
 .sig .t { font-weight: 700; font-size: 10pt; }
 .sig .c { font-size: 8.5pt; color: #4b5563; }
 .sig img.trace { display: block; max-width: 100%; height: 70px; object-fit: contain; margin-top: 4px; }
+.avis { margin-top: 6px; border-top: 1px solid #e5e7eb; padding-top: 6px; }
+.avis .t { font-weight: 700; font-size: 9.5pt; }
+.etoiles { font-size: 13pt; letter-spacing: 1px; }
+.etoiles .pleine { color: #e3a008; }
+.etoiles .vide { color: #d1d5db; }
+.etoiles b { font-size: 9.5pt; color: #111827; letter-spacing: 0; }
+.avis .mot { font-size: 9pt; font-style: italic; color: #374151; }
 .sig img.cachet { display: block; max-width: 100%; max-height: 90px; object-fit: contain; margin-top: 4px; }
 ${STYLE_SPM}
 ${ENTREPRISE_CSS}
@@ -195,6 +216,7 @@ ${PHOTO_ORDRE.map((k) => photosBlock(photos, k)).join("")}
   <div class="sig"><div class="t">${esc(sigQui || "Signataire")}</div>${sigCoord ? `<div class="c">${esc(sigCoord)}</div>` : ""}
     ${sig?.image ? `<img class="trace" src="${esc(sig.image)}" alt="">` : '<div class="c">Non signé</div>'}
     ${sig?.signedAt ? `<div class="c">Signé le ${esc(dateFr(sig.signedAt))}</div>` : ""}
+    ${avisHtml}
   </div>
 </div>
 ${mentionsBloc(ent)}

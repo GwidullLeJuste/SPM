@@ -5,6 +5,7 @@
  */
 import { normalizeSearch } from "@/lib/annuaire";
 import { modeleParId } from "@/lib/commande-modeles";
+import { devisAccepte } from "@/lib/suite-devis";
 import type { Commande, Mesure, Report } from "@/types/models";
 
 export type MaterielPropose = {
@@ -124,10 +125,10 @@ function passages(r: Report): Passage[] {
 
 /** Le document demande-t-il du matériel en ce moment ? */
 export function documentACommander(
-  r: Pick<Report, "type" | "etatIntervention" | "accepteLe">,
+  r: Pick<Report, "type" | "etatIntervention" | "accepteLe" | "suiteDevis">,
 ): boolean {
   return r.type === "devis"
-    ? !!r.accepteLe
+    ? devisAccepte(r)
     : r.etatIntervention === "a_reprendre";
 }
 

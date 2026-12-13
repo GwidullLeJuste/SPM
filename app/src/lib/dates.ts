@@ -15,7 +15,9 @@ import type { WorkOrder, WorkOrderStatus } from "@/types/models";
 /** Statuts pour lesquels un bon n'est plus « ouvert » (ni en retard). */
 export const CLOSED_STATUSES: readonly WorkOrderStatus[] = [
   "termine",
+  "a_regulariser",
   "facture",
+  "paye",
   "annule",
 ];
 

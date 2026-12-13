@@ -84,3 +84,28 @@ it("range les photos : avant, défauts existants, après", () => {
 it("nomme un devis « Devis - … »", () => {
   expect(attestationFileName({ ...base, type: "devis" })).toMatch(/^Devis - /);
 });
+
+it("reprend l'avis du locataire quand c'est lui qui signe", () => {
+  const signature = {
+    signataire: "locataire" as const,
+    nom: "Martin Paul",
+    image: "data:image/svg+xml,b",
+    signedAt: 2,
+  };
+  const html = attestationHtml({
+    ...base,
+    signature,
+    avisLocataire: { note: 4, texte: "Rapide <et> propre" },
+  });
+  expect(html).toContain("Avis du locataire");
+  expect(html).toContain("<b>4/5</b>");
+  expect(html).toContain("Rapide &lt;et&gt; propre");
+  expect(
+    attestationHtml({
+      ...base,
+      signature: { ...signature, signataire: "gestionnaire" },
+      avisLocataire: { note: 4 },
+    }),
+  ).not.toContain("Avis du locataire");
+  expect(attestationHtml(base)).not.toContain("Avis du locataire");
+});

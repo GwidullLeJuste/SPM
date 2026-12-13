@@ -51,7 +51,8 @@ export function planPropagation<R extends DocFiche & { status: string }>(
   const lies = interventionsDeFiche(avant, bons, docs);
   const out: MajLocataire = { bons: [], docs: [] };
   for (const w of lies.bons) {
-    if (w.status === "facture" || w.status === "annule") continue;
+    if (w.status === "facture" || w.status === "paye" || w.status === "annule")
+      continue;
     const l = locataireMisAJour(w.locataire, avant, apres);
     if (l) out.bons.push({ id: w.id, locataire: l });
   }

@@ -51,6 +51,15 @@ await t("ouvrier reporte le locataire sur un document non envoyé", updateDoc(do
 await t("ouvrier ne touche pas un document envoyé", updateDoc(doc(ouv, 'reports/r-envoye'), { locataire: { nom: 'Mme Test' }, updatedAt: 3 }), false);
 await t("ouvrier ne change pas le constat d'un autre document", updateDoc(doc(ouv, 'reports/r-fin'), { constat: 'z', locataire: { nom: 'Mme Test' } }), false);
 await t('ouvrier NE met PAS « facturé »', updateDoc(doc(ouv, 'workOrders/w-admin'), { status: 'facture' }), false);
+await t('ouvrier NE met PAS « facturé » sur son propre bon', updateDoc(doc(ouv, 'workOrders/w-ouv'), { status: 'facture' }), false);
+await t('ouvrier NE met PAS « à régulariser » sur son bon', updateDoc(doc(ouv, 'workOrders/w-ouv'), { status: 'a_regulariser' }), false);
+await t('ouvrier NE note PAS une régularisation', updateDoc(doc(ouv, 'workOrders/w-ouv'), { regularisation: { recuLe: 1 } }), false);
+await t('secrétaire met « à régulariser »', updateDoc(doc(sec, 'workOrders/w-ouv'), { status: 'a_regulariser' }), true);
+await t('ouvrier NE sort PAS un bon de « à régulariser »', updateDoc(doc(ouv, 'workOrders/w-ouv'), { status: 'termine' }), false);
+await t('ouvrier modifie la note d’un bon à régulariser', updateDoc(doc(ouv, 'workOrders/w-ouv'), { notes: 'n' }), true);
+await t('secrétaire note la régularisation', updateDoc(doc(sec, 'workOrders/w-ouv'), { status: 'termine', regularisation: { recuLe: 1, par: 'S' } }), true);
+await t('patron met « payé »', updateDoc(doc(admin, 'workOrders/w-ouv'), { status: 'paye' }), true);
+await t('patron remet le bon à « à planifier »', updateDoc(doc(admin, 'workOrders/w-ouv'), { status: 'a_planifier' }), true);
 await t('ouvrier NE supprime PAS un bon', deleteDoc(doc(ouv, 'workOrders/w-ouv')), false);
 await t('technicien avec droits secrétaire modifie l’objet du bon d’un autre', updateDoc(doc(techBureau, 'workOrders/w-ouv'), { objet: 'changé par le technicien' }), true);
 await t('technicien avec droits secrétaire supprime un bon', deleteDoc(doc(techBureau, 'workOrders/w-ouv')), true);
@@ -59,6 +68,20 @@ await t('secrétaire supprime un bon', deleteDoc(doc(sec, 'workOrders/n1')), tru
 // Attestations
 await t('secrétaire modifie une attestation', updateDoc(doc(sec, 'reports/r-old'), { constat: 'a' }), true);
 await t('ouvrier modifie son attestation', updateDoc(doc(ouv, 'reports/r-ouv'), { constat: 'a' }), true);
+await t('avis du locataire 4/5', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 4, texte: 'Très bien' } }), true);
+await t('avis : note 7 refusée', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 7 } }), false);
+await t('avis : texte trop long refusé', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 3, texte: 'x'.repeat(501) } }), false);
+await t('avis : champ inconnu refusé', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 3, nom: 'x' } }), false);
+await t('avis retiré', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: null }), true);
+// Suite d'un devis
+await t('ouvrier : devis accepté', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'accepte' }), true);
+await t('ouvrier : travaux faits', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'travaux_faits' }), true);
+await t('ouvrier NE met PAS facturé', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'facture' }), false);
+await t('ouvrier NE met PAS une suite inconnue', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'n_importe' }), false);
+await t('secrétaire met payé', updateDoc(doc(sec, 'reports/r-ouv'), { suiteDevis: 'paye' }), true);
+await t('ouvrier NE retire PAS payé', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'accepte' }), false);
+await t('ouvrier modifie un devis payé sans toucher la suite', updateDoc(doc(ouv, 'reports/r-ouv'), { constat: 'b' }), true);
+await t('patron remet en attente', updateDoc(doc(admin, 'reports/r-ouv'), { suiteDevis: null }), true);
 await t('ouvrier intervenant modifie l\'attestation', updateDoc(doc(ouv2, 'reports/r-inter'), { constat: 'a' }), true);
 await t('ouvrier NE modifie PAS celle d\'un autre', updateDoc(doc(ouv, 'reports/r-old'), { constat: 'a' }), false);
 await t('ouvrier NE lit PAS l\'historique', getDoc(doc(ouv, 'reports/r-old/versions/v1')), false);

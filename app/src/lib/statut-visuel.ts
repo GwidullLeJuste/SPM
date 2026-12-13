@@ -2,9 +2,11 @@
  * Icône d'état affichée à droite des lignes (attestations, devis, BT, factures) :
  * une couleur, un pictogramme et un mot court, pour voir l'état d'un coup d'œil.
  */
+import { suiteDe } from "@/lib/suite-devis";
 import type { Icons } from "@/components/ui/icon";
 import type {
   CommandeStatut,
+  SuiteDevis,
   ExpenseStatus,
   Report,
   WorkOrderStatus,
@@ -46,22 +48,37 @@ const BON: Record<WorkOrderStatus, StatutVisuel> = {
     libelle: "Devis à faire",
     picto: "brouillon",
   },
-  facture: { ton: "success", libelle: "Facturé", picto: "euro" },
+  a_regulariser: {
+    ton: "danger",
+    libelle: "À régulariser",
+    picto: "brouillon",
+  },
+  facture: { ton: "warning", libelle: "Facturé", picto: "euro" },
+  paye: { ton: "success", libelle: "Payé", picto: "euro" },
   annule: { ton: "neutral", libelle: "Annulé", picto: "refuse" },
 };
 
 export const statutDocument = (s: Report["status"]): StatutVisuel =>
   DOCUMENT[s] ?? DOCUMENT.brouillon;
-const ACCEPTE: StatutVisuel = {
-  ton: "success",
-  libelle: "Accepté",
-  picto: "check",
+const SUITE: Record<SuiteDevis, StatutVisuel> = {
+  accepte: { ton: "success", libelle: "Accepté", picto: "check" },
+  refuse: { ton: "danger", libelle: "Refusé", picto: "refuse" },
+  travaux_faits: {
+    ton: "primary",
+    libelle: "Travaux faits",
+    picto: "enCours",
+  },
+  facture: { ton: "warning", libelle: "Facturé", picto: "euro" },
+  paye: { ton: "success", libelle: "Payé", picto: "euro" },
 };
-/** État d'un document, « Accepté » pour un devis que le bailleur a accepté */
+export const statutSuiteDevis = (s: SuiteDevis): StatutVisuel => SUITE[s];
+/** État d'un document ; pour un devis validé, la suite donnée (accepté, payé…) */
 export const statutDocumentDe = (
-  r: Pick<Report, "status" | "type" | "accepteLe">,
-): StatutVisuel =>
-  r.type === "devis" && r.accepteLe ? ACCEPTE : statutDocument(r.status);
+  r: Pick<Report, "status" | "type" | "accepteLe" | "suiteDevis">,
+): StatutVisuel => {
+  const suite = r.status === "brouillon" ? null : suiteDe(r);
+  return suite ? SUITE[suite] : statutDocument(r.status);
+};
 export const statutFactureVisuel = (s: ExpenseStatus): StatutVisuel =>
   FACTURE[s] ?? FACTURE.a_traiter;
 export const statutBon = (s: WorkOrderStatus): StatutVisuel =>

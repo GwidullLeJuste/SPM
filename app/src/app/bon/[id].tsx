@@ -14,6 +14,9 @@ import { DocumentsLies } from "@/components/documents-lies";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
+import { RegularisationBon } from "@/components/regularisation-bon";
+import { openStoredFile } from "@/lib/open-file";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
@@ -55,13 +58,23 @@ import { couleurBon, techsDuBon } from "@/lib/technicien";
 import { showToast } from "@/lib/toast";
 import type { WorkOrder } from "@/types/models";
 
+/** Suite administrative d'un bon terminé (patron et secrétaires) */
+const SUITE_BON: WorkOrder["status"][] = [
+  "termine",
+  "a_regulariser",
+  "facture",
+  "paye",
+];
+
 const TON: Record<WorkOrder["status"], BadgeTone> = {
   a_planifier: "danger",
   planifie: "primary",
   en_cours: "warning",
   termine: "success",
   devis_a_faire: "primary",
-  facture: "success",
+  a_regulariser: "danger",
+  facture: "warning",
+  paye: "success",
   annule: "neutral",
 };
 
@@ -77,6 +90,8 @@ export default function BonScreen() {
   const [commandeOuverte, setCommandeOuverte] = useState(false);
   const [endroit, setEndroit] = useState("");
   const [enregistre, setEnregistre] = useState(false);
+  const [regulOuverte, setRegulOuverte] = useState(false);
+  const editeur = role === "admin" || role === "secretaire";
 
   const docs = useMemo(
     () => (wo && reports ? documentsDuBon(wo, reports) : []),
@@ -114,6 +129,15 @@ export default function BonScreen() {
   if (user && !equipe.has(user.uid)) equipe.set(user.uid, user);
   const techs = techsDuBon(wo.assignedTo, equipe);
   const noms = techs.map((u) => u.displayName);
+  const changerStatut = async (status: WorkOrder["status"]) => {
+    if (status === wo.status) return;
+    try {
+      await updateWorkOrder(wo.id, { status });
+      showToast(`Bon : ${statusLabel(status).toLowerCase()}`);
+    } catch {
+      showToast("Impossible d'enregistrer.");
+    }
+  };
   const nouveau = (type: "attestation" | "devis") =>
     router.push({
       pathname: "/document/nouveau",
@@ -203,6 +227,61 @@ export default function BonScreen() {
           testID="voir-fichier"
         />
       </Card>
+
+      {editeur && SUITE_BON.includes(wo.status) ? (
+        <Card testID="suite-bon">
+          <Select
+            label="Suite du bon"
+            value={wo.status}
+            options={SUITE_BON.map((v) => ({
+              value: v,
+              label: statusLabel(v),
+            }))}
+            onChange={(v) => void changerStatut(v)}
+            hint="À régulariser : le bailleur doit renvoyer le bon avec d'autres codes BPU."
+            testID="choix-suite-bon"
+          />
+          {wo.status === "a_regulariser" ? (
+            <Button
+              title="Bon régularisé reçu"
+              icon={Icons.check}
+              onPress={() => setRegulOuverte(true)}
+              testID="bon-regularise"
+            />
+          ) : null}
+        </Card>
+      ) : null}
+      {wo.regularisation ? (
+        <Card testID="regularisation-info">
+          <Text style={[styles.meta, { color: colors.text }]}>
+            Régularisé le{" "}
+            {new Date(wo.regularisation.recuLe).toLocaleDateString("fr-FR")}
+            {wo.regularisation.parNom ? ` par ${wo.regularisation.parNom}` : ""}
+            {wo.regularisation.documents?.length
+              ? " · codes de l'attestation mis à jour"
+              : ""}
+          </Text>
+          {wo.regularisation.fichierPath ? (
+            <Button
+              title="Voir le bon renvoyé"
+              icon={Icons.documents}
+              variant="secondary"
+              onPress={() =>
+                openStoredFile(wo.regularisation!.fichierPath!).catch(() =>
+                  showToast("Le fichier n'a pas pu être ouvert."),
+                )
+              }
+              testID="voir-bon-renvoye"
+            />
+          ) : null}
+        </Card>
+      ) : null}
+      <RegularisationBon
+        visible={regulOuverte}
+        onClose={() => setRegulOuverte(false)}
+        wo={wo}
+        attestations={docs.filter((d) => d.type === "attestation")}
+      />
 
       <AccesBon wo={wo} contacts={contacts} />
       <ActionsRdv wo={wo} />

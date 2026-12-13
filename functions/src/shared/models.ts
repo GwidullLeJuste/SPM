@@ -22,7 +22,7 @@
  */
 
 /** Rôles applicatifs, stockés en custom claim Firebase Auth `role` ET dans users/{uid}.role */
-export type Role = 'admin' | 'ouvrier' | 'secretaire';
+export type Role = "admin" | "ouvrier" | "secretaire";
 
 export interface AppUser {
   uid: string;
@@ -40,16 +40,18 @@ export interface AppUser {
 }
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
-export type LieuType = 'logement_occupe' | 'logement_vide' | 'parties_communes';
+export type LieuType = "logement_occupe" | "logement_vide" | "parties_communes";
 
 export type WorkOrderStatus =
-  | 'a_planifier' // reçu, pas encore de RDV
-  | 'planifie' // RDV fixé
-  | 'en_cours'
-  | 'termine' // intervention faite, attestation à rédiger / rédigée
-  | 'devis_a_faire' // nécessite un devis
-  | 'facture' // traité par le secrétariat
-  | 'annule';
+  | "a_planifier" // reçu, pas encore de RDV
+  | "planifie" // RDV fixé
+  | "en_cours"
+  | "termine" // intervention faite, attestation à rédiger / rédigée
+  | "devis_a_faire" // nécessite un devis
+  | "a_regulariser" // le bailleur doit renvoyer le bon avec d'autres codes BPU
+  | "facture" // traité par le secrétariat
+  | "paye" // réglé par le bailleur
+  | "annule";
 
 export interface Locataire {
   nom: string;
@@ -89,7 +91,7 @@ export interface CalendarSlot {
 /** Gestionnaire (ou émetteur) de la résidence, trouvé dans l'annuaire. */
 export interface ContactSurPlace {
   nom: string;
-  role: 'Gestionnaire' | 'Émetteur';
+  role: "Gestionnaire" | "Émetteur";
   telephone?: string;
   mail?: string;
   residence?: string;
@@ -131,7 +133,7 @@ export interface WorkOrder {
   updatedAt: number;
 }
 
-export type ReportType = 'attestation' | 'devis';
+export type ReportType = "attestation" | "devis";
 
 export interface ReportLine {
   code?: string; // code BPU éventuel
@@ -180,7 +182,7 @@ export interface Mesure {
 }
 
 /** Photo d'une attestation : défaut déjà présent, avant ou après l'intervention. */
-export type PhotoKind = 'defaut' | 'avant' | 'apres';
+export type PhotoKind = "defaut" | "avant" | "apres";
 
 export interface ReportPhoto {
   /** Légende (devis : « état actuel du volet de la cuisine ») */
@@ -191,7 +193,7 @@ export interface ReportPhoto {
 }
 
 /** Qui signe l'attestation */
-export type Signataire = 'locataire' | 'gestionnaire' | 'autre';
+export type Signataire = "locataire" | "gestionnaire" | "autre";
 
 export interface ReportSignature {
   signataire: Signataire;
@@ -242,7 +244,7 @@ export interface Report {
   /** Gestionnaire de la résidence au moment de l'attestation */
   gestionnaire?: ContactSurPlace | null;
   /** Intervention terminée, ou ce qu'il reste à faire */
-  etatIntervention?: 'terminee' | 'a_reprendre';
+  etatIntervention?: "terminee" | "a_reprendre";
   resteAFaire?: string;
   /** Mesures relevées (menuiserie, volet… remplacé) */
   mesures?: Mesure[];
@@ -266,7 +268,7 @@ export interface Report {
   driveFileUrl?: string;
   /** Champ serveur : MD5 du dernier PDF copié dans le Drive */
   drivePdfMd5?: string;
-  status: 'brouillon' | 'finalise' | 'envoye';
+  status: "brouillon" | "finalise" | "envoye";
   authorId: string;
   createdAt: number;
   updatedAt: number;
@@ -280,8 +282,8 @@ export interface ReportVersion {
   id: string;
   reportId: string;
   /** État du document à ce moment-là */
-  data: Omit<Report, 'id'>;
-  motif: 'avant_modification' | 'validation';
+  data: Omit<Report, "id">;
+  motif: "avant_modification" | "validation";
   savedAt: number;
   savedBy: string;
   savedByNom: string;
@@ -309,20 +311,20 @@ export interface Bailleur {
  *     Suivi SPM (Google Sheet)  une ligne par bon : statut, échéance, liens
  */
 export const DRIVE_LAYOUT = {
-  rootName: 'SPM Interventions',
-  devisSansBon: 'Devis sans bon',
-  photosFolder: 'Photos',
-  suiviSheetName: 'Suivi SPM',
+  rootName: "SPM Interventions",
+  devisSansBon: "Devis sans bon",
+  photosFolder: "Photos",
+  suiviSheetName: "Suivi SPM",
 } as const;
 
 /** Noms des Cloud Functions callable (région europe-west1) */
 export const FUNCTIONS = {
-  inviteUser: 'inviteUser', // (InviteRequest) => { uid }
-  updateUser: 'updateUser', // (UpdateUserRequest) => { ok: true }
-  resendInvite: 'resendInvite', // ({ uid }) => { ok: true }
+  inviteUser: "inviteUser", // (InviteRequest) => { uid }
+  updateUser: "updateUser", // (UpdateUserRequest) => { ok: true }
+  resendInvite: "resendInvite", // ({ uid }) => { ok: true }
 } as const;
 
-export const FUNCTIONS_REGION = 'europe-west1';
+export const FUNCTIONS_REGION = "europe-west1";
 
 export interface InviteRequest {
   email: string;
@@ -347,7 +349,12 @@ export interface UpdateUserRequest {
 /* Storage : annuaire/{contactId}/{fileName}.pdf                        */
 /* ------------------------------------------------------------------ */
 
-export type ContactCategory = 'Locataires' | 'Résidences' | 'Gestionnaires' | 'Fournisseurs' | 'BPU';
+export type ContactCategory =
+  | "Locataires"
+  | "Résidences"
+  | "Gestionnaires"
+  | "Fournisseurs"
+  | "BPU";
 
 export interface ContactPhone {
   label: string; // "Appeler", "Gardien", "Fixe"…
@@ -361,7 +368,7 @@ export interface AccessCode {
 
 /** Document rangé dans une fiche. Jamais d'attestation dans l'annuaire. */
 export interface ContactDoc {
-  type: 'BT' | 'Devis' | 'BPU' | 'Autre';
+  type: "BT" | "Devis" | "BPU" | "Autre";
   numero: string; // "BT 2026 124537"
   date?: string; // ISO yyyy-mm-dd
   objet?: string;
@@ -404,21 +411,21 @@ export interface Contact {
 /* ------------------------------------------------------------------ */
 
 /** Qui a payé : carte de la société, ou l'ouvrier a avancé les frais (à lui rembourser) */
-export type PaymentMethod = 'carte_societe' | 'avance_ouvrier';
+export type PaymentMethod = "carte_societe" | "avance_ouvrier";
 
 export type ExpenseCategory =
-  | 'materiel' // quincaillerie, fournitures chantier
-  | 'carburant'
-  | 'peage_parking'
-  | 'repas'
-  | 'outillage'
-  | 'autre';
+  | "materiel" // quincaillerie, fournitures chantier
+  | "carburant"
+  | "peage_parking"
+  | "repas"
+  | "outillage"
+  | "autre";
 
 export type ExpenseStatus =
-  | 'a_traiter' // envoyé, pas encore vu par la compta
-  | 'valide' // vu par la compta (carte société : terminé)
-  | 'rembourse' // avance ouvrier remboursée
-  | 'refuse';
+  | "a_traiter" // envoyé, pas encore vu par la compta
+  | "valide" // vu par la compta (carte société : terminé)
+  | "rembourse" // avance ouvrier remboursée
+  | "refuse";
 
 export interface Expense {
   id: string;

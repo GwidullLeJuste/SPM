@@ -11,7 +11,13 @@ import type { ContexteCommande } from "@/components/commande-sheet";
 import { StatutIcone } from "@/components/statut-icone";
 import { useCommandes } from "@/hooks/use-collection";
 import { detailsCommande } from "@/lib/commandes";
-import { statutCommande } from "@/lib/statut-visuel";
+import { statutCommande, statutSuiteDevis } from "@/lib/statut-visuel";
+import {
+  patchSuite,
+  peutPoserSuite,
+  suiteDe,
+  SUITES_DEVIS,
+} from "@/lib/suite-devis";
 import {
   dejaCommande,
   documentACommander,
@@ -34,6 +40,7 @@ import {
 import { BpuPicker } from "@/components/bpu-picker";
 import { PhotoSection, type NewPhoto } from "@/components/photo-section";
 import { SignatureField } from "@/components/signature-field";
+import { Etoiles } from "@/components/etoiles";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -105,6 +112,7 @@ import type {
   ReportSignature,
   ReportVersion,
   Signataire,
+  SuiteDevis,
 } from "@/types/models";
 
 type Form = Pick<
@@ -129,11 +137,16 @@ type Form = Pick<
     sigQualite: string;
     sigTel: string;
     sigMail: string;
+    avisNote: number;
+    avisTexte: string;
     postes: DevisPoste[];
     batiment: string;
     logement: string;
     objet: string;
   };
+
+/** Valeur du menu pour « en attente de réponse » (pas de suite) */
+const ATTENTE = "attente";
 
 const isoToFr = (iso: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : iso;
@@ -163,6 +176,8 @@ function formFrom(r: Report): Form {
     sigQualite: pre.qualite ?? "",
     sigTel: pre.telephone ?? "",
     sigMail: pre.mail ?? "",
+    avisNote: r.avisLocataire?.note ?? 0,
+    avisTexte: r.avisLocataire?.texte ?? "",
     postes: r.postes ?? [],
     batiment: r.batiment ?? "",
     logement: r.logement ?? "",
@@ -195,6 +210,13 @@ function patchFrom(f: Form): ReportPatch {
     mesures: f.mesures,
     ...(f.bpuId ? { bpuId: f.bpuId } : {}),
     signature,
+    avisLocataire:
+      f.signataire === "locataire" && (f.avisNote || f.avisTexte.trim())
+        ? {
+            note: f.avisNote,
+            ...(f.avisTexte.trim() ? { texte: f.avisTexte.trim() } : {}),
+          }
+        : null,
     intervenant: f.intervenant,
     postes: f.postes,
     batiment: f.batiment,
@@ -277,13 +299,7 @@ function Editor({ report }: { report: Report }) {
   const [propose, setPropose] = useState<MaterielPropose | null>(null);
   const [choixBon, setChoixBon] = useState(false);
   const [busy, setBusy] = useState<
-    | "pdf"
-    | "valider"
-    | "brouillon"
-    | "deverrouiller"
-    | "envoye"
-    | "accepte"
-    | null
+    "pdf" | "valider" | "brouillon" | "deverrouiller" | "envoye" | null
   >(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const firstChange = useRef(true);
@@ -598,19 +614,34 @@ function Editor({ report }: { report: Report }) {
     }
   };
 
-  const marquerAccepte = async (accepte: boolean) => {
-    setBusy("accepte");
+  const suite = suiteDe(report);
+  const optionsSuite = [
+    { value: ATTENTE, label: "En attente de réponse" },
+    ...SUITES_DEVIS.map((x) => ({ value: x.id as string, label: x.libelle })),
+  ].filter((o) =>
+    peutPoserSuite(
+      peutMarquer,
+      suite,
+      o.value === ATTENTE ? null : (o.value as SuiteDevis),
+    ),
+  );
+  const changerSuite = async (nouvelle: SuiteDevis | null) => {
+    if (nouvelle === suite) return;
+    if (!peutPoserSuite(peutMarquer, suite, nouvelle)) {
+      showToast("Facturé et payé : Phillipe ou le secrétariat.");
+      return;
+    }
     try {
-      await updateReport(report.id, { accepteLe: accepte ? Date.now() : null });
+      await updateReport(report.id, patchSuite(report, nouvelle));
       showToast(
-        accepte
+        nouvelle === "accepte"
           ? "Devis accepté : vérifiez le matériel à commander"
-          : "Devis remis en attente de réponse",
+          : nouvelle
+            ? `Devis : ${statutSuiteDevis(nouvelle).libelle.toLowerCase()}`
+            : "Devis remis en attente de réponse",
       );
     } catch {
       showToast("Impossible d'enregistrer.");
-    } finally {
-      setBusy(null);
     }
   };
 
@@ -763,8 +794,12 @@ function Editor({ report }: { report: Report }) {
             </Text>
           </View>
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Validé le {new Date(report.updatedAt).toLocaleDateString("fr-FR")}.
-            Les champs sont bloqués ; déverrouillez pour modifier.
+            Validé le{" "}
+            {new Date(
+              versions?.find((v) => v.motif === "validation")?.savedAt ??
+                report.updatedAt,
+            ).toLocaleDateString("fr-FR")}
+            . Les champs sont bloqués ; déverrouillez pour modifier.
           </Text>
           {report.status === "envoye" ? (
             <Text
@@ -806,35 +841,41 @@ function Editor({ report }: { report: Report }) {
               />
             )
           ) : null}
-          {devis && (editable || peutMarquer) ? (
-            report.accepteLe ? (
-              <>
-                <Text
-                  style={[styles.meta, { color: colors.success }]}
-                  testID="accepte-le"
-                >
-                  Accepté par le bailleur le{" "}
-                  {new Date(report.accepteLe).toLocaleDateString("fr-FR")}.
-                </Text>
-                <Button
-                  title="Annuler l'acceptation"
-                  icon={Icons.close}
-                  variant="ghost"
-                  loading={busy === "accepte"}
-                  onPress={() => marquerAccepte(false)}
-                  testID="annuler-accepte"
+          {devis ? (
+            <View style={{ gap: Spacing.one }} testID="suite-devis">
+              {editable || peutMarquer ? (
+                <Select
+                  label="Suite du devis"
+                  value={suite ?? ATTENTE}
+                  options={optionsSuite}
+                  onChange={(v) =>
+                    void changerSuite(v === ATTENTE ? null : (v as SuiteDevis))
+                  }
+                  hint={
+                    peutMarquer
+                      ? undefined
+                      : "Facturé et payé : Phillipe ou le secrétariat."
+                  }
+                  testID="choix-suite-devis"
                 />
-              </>
-            ) : (
-              <Button
-                title="Le bailleur a accepté le devis"
-                icon={Icons.check}
-                variant="secondary"
-                loading={busy === "accepte"}
-                onPress={() => marquerAccepte(true)}
-                testID="marquer-accepte"
-              />
-            )
+              ) : (
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                  Suite :{" "}
+                  {suite
+                    ? statutSuiteDevis(suite).libelle
+                    : "en attente de réponse"}
+                </Text>
+              )}
+              {report.suiteDevisLe && suite ? (
+                <Text
+                  style={[styles.meta, { color: colors.textSecondary }]}
+                  testID="suite-le"
+                >
+                  {statutSuiteDevis(suite).libelle} le{" "}
+                  {new Date(report.suiteDevisLe).toLocaleDateString("fr-FR")}.
+                </Text>
+              ) : null}
+            </View>
           ) : null}
           {editable ? (
             <Button
@@ -1421,6 +1462,32 @@ function Editor({ report }: { report: Report }) {
                 />
               </>
             ) : null}
+            {f.signataire === "locataire" ? (
+              <View style={styles.avis} testID="avis-locataire">
+                <Text style={[styles.avisTitre, { color: colors.text }]}>
+                  Avis du locataire (facultatif)
+                </Text>
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                  Le locataire note l&apos;intervention et peut laisser un mot.
+                  Repris sur le PDF.
+                </Text>
+                <Etoiles
+                  note={f.avisNote}
+                  onChange={ro ? undefined : (n) => set({ avisNote: n })}
+                  testID="avis-note"
+                />
+                <TextField
+                  label="Son avis"
+                  placeholder="Ce qu'il pense de l'intervention…"
+                  value={f.avisTexte}
+                  editable={!ro}
+                  multiline
+                  maxLength={500}
+                  onChangeText={(t) => set({ avisTexte: t })}
+                  testID="avis-texte"
+                />
+              </View>
+            ) : null}
             <SignatureField
               title={`Signature ${SIGNATAIRE_LABELS[f.signataire].replace(/^(Le|Une) /, (m) => (m === "Le " ? "du " : "d'une "))}`}
               who={f.sigNom}
@@ -1709,6 +1776,8 @@ function History({
 }
 
 const styles = StyleSheet.create({
+  avis: { gap: Spacing.two },
+  avisTitre: { fontSize: Type.body, fontWeight: "600" },
   propose: {
     gap: Spacing.two,
     paddingTop: Spacing.three,

@@ -95,7 +95,13 @@ export const WIDGETS_VIDES: WidgetsDonnees = {
   majA: 0,
 };
 
-const FINI: WorkOrder["status"][] = ["termine", "facture", "annule"];
+const FINI: WorkOrder["status"][] = [
+  "termine",
+  "a_regulariser",
+  "facture",
+  "paye",
+  "annule",
+];
 const JOURS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
 const deux = (n: number) => String(n).padStart(2, "0");
 

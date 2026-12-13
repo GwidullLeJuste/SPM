@@ -43,14 +43,35 @@ export interface AppUser {
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
 export type LieuType = "logement_occupe" | "logement_vide" | "parties_communes";
 
+/** Suite d'un devis validé ; « facture » et « paye » réservés au patron et aux secrétaires */
+export type SuiteDevis =
+  | "accepte"
+  | "refuse"
+  | "travaux_faits"
+  | "facture"
+  | "paye";
+
 export type WorkOrderStatus =
   | "a_planifier" // reçu, pas encore de RDV
   | "planifie" // RDV fixé
   | "en_cours"
   | "termine" // intervention faite, attestation à rédiger / rédigée
   | "devis_a_faire" // nécessite un devis
+  | "a_regulariser" // le bailleur doit renvoyer le bon avec d'autres codes BPU
   | "facture" // traité par le secrétariat
+  | "paye" // réglé par le bailleur
   | "annule";
+
+export interface Regularisation {
+  recuLe: number;
+  /** uid de la personne qui l'a enregistrée */
+  par: string;
+  parNom?: string;
+  /** Chemin Storage du bon renvoyé (sources/{bon}/…) */
+  fichierPath?: string | null;
+  /** Attestations dont les lignes ont été mises aux nouveaux codes */
+  documents?: string[];
+}
 
 export interface Locataire {
   nom: string;
@@ -121,6 +142,8 @@ export interface WorkOrder {
   notes?: string;
   /** Chemin Storage du fichier d'origine */
   sourceFilePath?: string;
+  /** Bon renvoyé par le bailleur avec d'autres codes BPU (patron / secrétaires) */
+  regularisation?: Regularisation | null;
   /** ID du dossier Google Drive du bon (renseigné par la Cloud Function) */
   driveFolderId?: string;
   driveFolderUrl?: string;
@@ -315,6 +338,13 @@ export interface ReportPhoto {
 /** Qui signe l'attestation */
 export type Signataire = "locataire" | "gestionnaire" | "autre";
 
+/** Avis du locataire laissé au moment de signer (facultatif, repris sur le PDF) */
+export interface AvisLocataire {
+  /** 1 à 5 étoiles ; 0 = pas de note */
+  note: number;
+  texte?: string;
+}
+
 export interface ReportSignature {
   signataire: Signataire;
   nom: string;
@@ -374,6 +404,10 @@ export interface Report {
   numeroDevisN?: number;
   /** Devis accepté par le bailleur (date) : le matériel peut alors être commandé */
   accepteLe?: number | null;
+  avisLocataire?: AvisLocataire | null;
+  /** Devis : suite donnée après validation (réponse du bailleur, travaux, facture, paiement) */
+  suiteDevis?: SuiteDevis | null;
+  suiteDevisLe?: number | null;
   /** Devis : postes de travaux */
   postes?: DevisPoste[];
   /** Bâtiment / escalier / étage, et logement (n°, porte, type) */
