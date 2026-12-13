@@ -25,6 +25,8 @@ import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import {
   champsManquants,
+  champsVisibles,
+  detailsAGarder,
   MODELES_COMMANDE,
   modeleParId,
 } from "@/lib/commande-modeles";
@@ -32,6 +34,7 @@ import {
   actionSuivante,
   detailsCommande,
   etapeSuivante,
+  cleLien,
   LIBELLE_STATUT,
   lienMail,
   lireQuantite,
@@ -55,6 +58,7 @@ import type {
   Commande,
   Contact,
   EvenementPhoto,
+  PlanningLien,
   ReportPhoto,
 } from "@/types/models";
 
@@ -70,6 +74,8 @@ export type ContexteCommande = {
   workOrderId?: string | null;
   reportId?: string | null;
   pour?: string;
+  /** Rendez-vous du planning déjà connu (bon) */
+  planning?: PlanningLien | null;
 };
 
 type Props = {
@@ -86,6 +92,8 @@ type Props = {
   users: AppUser[];
   /** Ouvre l'événement « récupérer la commande » (patron, secrétaires) */
   onPlanifier?: (c: Commande) => void;
+  /** Rendez-vous du planning proposés pour rattacher la commande */
+  rdvs: PlanningLien[];
 };
 
 /** Mail du fournisseur : fiche de l'annuaire, sinon saisi */
@@ -142,6 +150,7 @@ export function CommandeSheet({
   fournisseurs,
   users,
   onPlanifier,
+  rdvs,
 }: Props) {
   const { colors } = useDesign();
   const [modele, setModele] = useState<string>("tablier-vr");
@@ -155,6 +164,7 @@ export function CommandeSheet({
   const [fTel, setFTel] = useState("");
   const [fMail, setFMail] = useState("");
   const [notes, setNotes] = useState("");
+  const [lien, setLien] = useState<PlanningLien | null>(null);
   const [photos, setPhotos] = useState<EvenementPhoto[]>([]);
   const photosRef = useRef<EvenementPhoto[]>([]);
   const cid = useRef("");
@@ -182,6 +192,7 @@ export function CommandeSheet({
     setFTel(f && !f.contactId ? (f.telephone ?? "") : "");
     setFMail(f && !f.contactId ? (f.mail ?? "") : "");
     setNotes(commande?.notes ?? "");
+    setLien(commande?.planning ?? contexte?.planning ?? null);
     majPhotos(commande?.photos ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, commande?.id]);
@@ -227,11 +238,23 @@ export function CommandeSheet({
 
   const q = lireQuantite(quantite);
   const manquants = m.id === "autre" ? [] : champsManquants(m, details);
+  const visibles = champsVisibles(m, details);
+  // Commande rattachée à un rendez-vous du planning (obligatoire pour une nouvelle demande)
+  const sansRdv = !commande && !lien;
+  const sansPhotoObligatoire = !!m.photoRequise && !photos.length;
   const titreMateriel =
     m.id === "autre" ? materiel.trim() : materiel.trim() || m.titre;
 
   const enregistrer = async (sansPhotoOk = false) => {
     setEssai(true);
+    if (sansRdv) {
+      showToast("Choisissez le rendez-vous du planning.");
+      return;
+    }
+    if (sansPhotoObligatoire) {
+      showToast(`Photo obligatoire pour : ${m.titre.toLowerCase()}.`);
+      return;
+    }
     if (!titreMateriel || !q || manquants.length) {
       showToast(
         manquants.length
@@ -256,11 +279,7 @@ export function CommandeSheet({
     }
     setSaving(true);
     try {
-      const garder = Object.fromEntries(
-        Object.entries(details).filter(
-          ([k, v]) => v.trim() && m.champs.some((c) => c.cle === k),
-        ),
-      );
+      const garder = detailsAGarder(m, details);
       const data = {
         modele: m.id,
         details: Object.keys(garder).length ? garder : undefined,
@@ -271,15 +290,18 @@ export function CommandeSheet({
         fournisseur: fournisseurChoisi(),
         notes: notes.trim() || undefined,
         photos: photosRef.current.length ? photosRef.current : undefined,
+        ...(lien ? { planning: lien } : {}),
       };
       if (commande) await updateCommande(commande.id, data);
       else
         await createCommande(
           {
             ...data,
-            workOrderId: contexte?.workOrderId ?? undefined,
+            workOrderId:
+              contexte?.workOrderId ??
+              (lien?.type === "bon" ? lien.id : undefined),
             reportId: contexte?.reportId ?? undefined,
-            pour: contexte?.pour || undefined,
+            pour: contexte?.pour || lien?.libelle || undefined,
           },
           cid.current,
         );
@@ -499,6 +521,37 @@ export function CommandeSheet({
                 Pour : {contexte.pour}
               </Text>
             ) : null}
+            {contexte?.planning ? (
+              <Text
+                style={[styles.info, { color: colors.text }]}
+                testID="commande-rdv-fixe"
+              >
+                Rendez-vous : {contexte.planning.libelle}
+              </Text>
+            ) : (
+              <Select
+                label="Rendez-vous du planning"
+                value={lien ? cleLien(lien) : null}
+                options={(lien &&
+                !rdvs.some((r) => cleLien(r) === cleLien(lien))
+                  ? [lien, ...rdvs]
+                  : rdvs
+                ).map((r) => ({ value: cleLien(r), label: r.libelle }))}
+                onChange={(v) =>
+                  setLien(
+                    rdvs.find((r) => cleLien(r) === v) ??
+                      (lien && cleLien(lien) === v ? lien : null),
+                  )
+                }
+                placeholder="Choisir le rendez-vous"
+                hint={
+                  essai && sansRdv
+                    ? "Obligatoire : la commande est pour quel rendez-vous ?"
+                    : "Le bon ou l'événement du planning pour lequel on commande."
+                }
+                testID="commande-rdv"
+              />
+            )}
             <Text style={[styles.label, { color: colors.text }]}>
               Type de matériel
             </Text>
@@ -535,7 +588,9 @@ export function CommandeSheet({
               title={
                 photos.length
                   ? `Photos de l'existant (${photos.length})`
-                  : "Photos de l'existant"
+                  : m.photoRequise
+                    ? "Photos de l'existant (obligatoire)"
+                    : "Photos de l'existant"
               }
               hint={`À prendre : ${m.photos ?? "l'élément à remplacer de près et son étiquette."} Elles montrent au bureau ce qu'il faut commander.`}
               photos={photos.map(enMiniature)}
@@ -555,7 +610,7 @@ export function CommandeSheet({
                 testID="commande-materiel"
               />
             ) : null}
-            {m.champs.map((c) =>
+            {visibles.map((c) =>
               c.type === "choix" ? (
                 <View key={c.cle} style={styles.groupe}>
                   <Text

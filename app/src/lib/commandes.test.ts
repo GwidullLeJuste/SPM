@@ -47,15 +47,34 @@ it('lit la quantité', () => {
   expect(lireQuantite('abc')).toBeNull();
 });
 
-import { champsManquants, modeleParId, resumeDetails } from './commande-modeles';
+import { champsManquants, detailsAGarder, modeleParId, MODELES_COMMANDE, resumeDetails } from './commande-modeles';
 
-it('modèle tablier : champs obligatoires et résumé', () => {
+it('modèles : liste et tablier', () => {
+  expect(MODELES_COMMANDE.map((m) => m.id)).toEqual(['tablier-vr', 'axe-vr', 'moteur-vr', 'porte-garage', 'fenetre', 'vitrage', 'cylindre', 'serrure', 'autre']);
   const m = modeleParId('tablier-vr')!;
-  expect(champsManquants(m, { largeur: '770' })).toEqual(['Hauteur finie (mm)', 'Coloris', 'Matériau', 'Lame']);
+  expect(champsManquants(m, { largeur: '770' })).toEqual(['Hauteur finie (mm)', 'Couleur', 'Matériau', 'Lame']);
   const d = { largeur: '770', hauteur: '2300', coloris: 'Blanc', materiau: 'PVC', lame: 'Petite lame' };
   expect(champsManquants(m, d)).toEqual([]);
   expect(resumeDetails(m, d)).toBe('L 770 × H 2300 mm · Blanc · PVC · Petite lame');
-  expect(resumeDetails(modeleParId('cylindre'), { type: 'Cylindre européen', cotes: '30 × 40' })).toBe('Cylindre européen · Cotes du cylindre : 30 × 40');
+});
+
+it('moteur : télécommande seulement en radio', () => {
+  const m = modeleParId('moteur-vr')!;
+  expect(champsManquants(m, { commande: 'Filaire', support: 'Avec support', bague: 'Octo 60' })).toEqual([]);
+  expect(champsManquants(m, { commande: 'Radio', support: 'Avec support', bague: 'ZF64' })).toEqual(['Télécommande']);
+  const d = { commande: 'Radio', telecommande: 'Portative', support: 'Sans support', bague: 'ZF54' };
+  expect(resumeDetails(m, d)).toBe('Radio · Télécommande portative · Sans support · ZF54');
+  // Repassé en filaire : la télécommande n'est pas gardée
+  expect(detailsAGarder(m, { ...d, commande: 'Filaire' })).toEqual({ commande: 'Filaire', support: 'Sans support', bague: 'ZF54' });
+});
+
+it('cylindre ou verrou ; cylindre à bouton', () => {
+  const m = modeleParId('cylindre')!;
+  expect(champsManquants(m, { type: 'Verrou', profil: 'MV2', cles: '3' })).toEqual([]);
+  expect(champsManquants(m, { type: 'Cylindre', bouton: 'À bouton', profil: 'Bâtard', cles: '5' })).toEqual(['Cotes extérieur × côté bouton (mm)']);
+  expect(resumeDetails(m, { type: 'Cylindre', bouton: 'À bouton', cotes: '30 × 40', profil: '160600', cles: '5' })).toBe(
+    'Cylindre · À bouton · Cotes extérieur × côté bouton : 30 × 40 · Profil 160600 · 5 clés au total',
+  );
 });
 
 import { lienMail, mailCommande, parFournisseur } from './commandes';
@@ -75,16 +94,20 @@ it('prépare le mail de commande sans infos du locataire', () => {
   expect(mailCommande(g[0].commandes, { entreprise: { sigle: 'S.P.M.', nom: 'E' } }).objet).toBe('Commande S.P.M. – 2 articles');
 });
 
-it('porte de garage : cotes hors tout ou de la porte existante ; fenêtre : hors tout et pose en rénovation', () => {
+it('porte de garage basculante et fenêtre : cotes hors tout ou de l’existant', () => {
   const pg = modeleParId('porte-garage')!;
-  expect(champsManquants(pg, { type: 'Basculante', largeur: '2400', hauteur: '2000', coloris: 'Blanc', motorisation: 'Manuelle' })).toEqual(['Cotes']);
-  expect(resumeDetails(pg, { type: 'Basculante', cotes: 'Cotes de la porte existante', largeur: '2400', hauteur: '2000', coloris: 'Blanc', motorisation: 'Manuelle' })).toBe(
-    'L 2400 × H 2000 mm (cotes de la porte existante) · Basculante · Blanc · Manuelle',
+  expect(champsManquants(pg, { largeur: '2400', hauteur: '2000', coloris: 'Blanc' })).toEqual(['Cotes']);
+  expect(resumeDetails(pg, { cotes: "Cotes de l'existant", largeur: '2400', hauteur: '2000', coloris: 'Blanc' })).toBe(
+    "L 2400 × H 2000 mm (cotes de l'existant) · Blanc",
   );
   const fe = modeleParId('fenetre')!;
-  expect(resumeDetails(fe, { type: 'Fenêtre', largeur: '1200', hauteur: '1350', ouverture: '2 vantaux', materiau: 'PVC', coloris: 'Blanc' })).toBe(
-    'L 1200 × H 1350 mm (cotes hors tout) · Fenêtre · 2 vantaux · PVC · Blanc · Pose en rénovation',
+  const d = { type: 'Fenêtre', materiau: 'PVC', cotes: 'Cotes hors tout', largeur: '1200', hauteur: '1350', vantaux: '2 vantaux', principal: 'Droite', fixes: 'Aucune', coloris: 'Blanc' };
+  expect(champsManquants(fe, d)).toEqual([]);
+  expect(champsManquants(fe, { ...d, fixes: '1' })).toEqual(['Côté des parties fixes']);
+  expect(resumeDetails(fe, d)).toBe(
+    'L 1200 × H 1350 mm (cotes hors tout) · Fenêtre · PVC · 2 vantaux · Vantail principal droite · Sans partie fixe · Blanc · Pose en rénovation',
   );
+  expect(resumeDetails(fe, { ...d, fixes: '1', fixesCote: 'En haut (imposte)' })).toContain('1 partie fixe · Fixe en haut (imposte)');
 });
 
 import { libelleBon } from './commandes';
@@ -94,4 +117,17 @@ it('ne double pas le « BT »', () => {
   expect(libelleBon('OS-26-000123')).toBe('OS-26-000123');
   expect(libelleBon('123')).toBe('BT 123');
   expect(libelleBon('')).toBe('');
+});
+
+import { cleLien, lienBon, lienEvenement, trierLiens } from './commandes';
+
+it('rendez-vous du planning à rattacher', () => {
+  const now = Date.UTC(2026, 11, 14, 9);
+  const b = lienBon({ id: 'w1', numeroBon: 'BT 1', residence: 'Les Pins', rdv: { start: now + 3_600_000, end: now + 7_200_000 } });
+  expect(b.type).toBe('bon');
+  expect(b.libelle).toContain('BT 1 · Les Pins');
+  expect(lienBon({ id: 'w2', numeroBon: '2', residence: 'R', rdv: null }).libelle).toBe('Pas encore planifié · BT 2 · R');
+  const e = lienEvenement({ id: 'e1', titre: 'Visite', rdv: { start: now - 86_400_000, end: now }, lieu: 'Atelier' });
+  expect(cleLien(e)).toBe('evenement:e1');
+  expect(trierLiens([e, b, b], now).map(cleLien)).toEqual(['bon:w1', 'evenement:e1']);
 });

@@ -126,10 +126,13 @@ await t('champ inconnu refusé (téléphone)', setDoc(doc(ouv, 'users/O/appareil
 await t('ouvrier planifie en signant de son nom', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 5, end: 6 }, assignedTo: ['O'], status: 'planifie', updatedAt: 9, updatedBy: 'O' }), true);
 await t('ouvrier NE signe PAS du nom d’un autre', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 7, end: 8 }, updatedAt: 10, updatedBy: 'A' }), false);
 // Commandes de matériel
-const nc = (p) => ({ materiel: 'Tablier de volet roulant', modele: 'tablier-vr', details: { largeur: '770', hauteur: '2300' }, quantite: 1, urgent: true, statut: 'a_commander', demandePar: 'O', createdAt: 1, updatedAt: 1, ...p });
+const nc = (p) => ({ materiel: 'Tablier de volet roulant', modele: 'tablier-vr', details: { largeur: '770', hauteur: '2300' }, quantite: 1, urgent: true, statut: 'a_commander', demandePar: 'O', createdAt: 1, updatedAt: 1, planning: { type: 'bon', id: 'w-ouv', libelle: 'x' }, ...p });
 await t('technicien demande du matériel', setDoc(doc(ouv, 'commandes/k-new'), nc()), true);
 await t('demande NON créée déjà « commandée »', setDoc(doc(ouv, 'commandes/k-new2'), nc({ statut: 'commandee' })), false);
 await t('demande NON créée au nom d’un autre', setDoc(doc(ouv, 'commandes/k-new3'), nc({ demandePar: 'O2' })), false);
+await t('demande NON créée sans rendez-vous du planning', setDoc(doc(ouv, 'commandes/k-new5'), nc({ planning: null })), false);
+await t('demande NON créée avec un lien de planning invalide', setDoc(doc(ouv, 'commandes/k-new6'), nc({ planning: { type: 'x', id: 'w-ouv' } })), false);
+await t('demande rattachée à un événement', setDoc(doc(ouv, 'commandes/k-new7'), nc({ planning: { type: 'evenement', id: 'e1', libelle: 'x' } })), true);
 await t('quantité nulle refusée', setDoc(doc(ouv, 'commandes/k-new4'), nc({ quantite: 0 })), false);
 await t('technicien lit sa demande', getDoc(doc(ouv, 'commandes/k-ac')), true);
 await t('technicien NE lit PAS la demande d’un autre', getDoc(doc(ouv, 'commandes/k-autre')), false);

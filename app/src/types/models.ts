@@ -168,6 +168,16 @@ export interface Evenement {
 /** À commander → Commandée → À récupérer (prête chez le fournisseur) → Récupérée */
 export type CommandeStatut = "a_commander" | "commandee" | "a_recuperer" | "recuperee";
 
+/** Un rendez-vous du planning : bon de travaux ou événement sans bon */
+export interface PlanningLien {
+  type: "bon" | "evenement";
+  id: string;
+  /** Début du rendez-vous (absent pour un bon pas encore planifié) */
+  start?: number | null;
+  /** « lun. 14/12 08:30 · BT 2026 128027 · Le Clos des Oliviers » */
+  libelle: string;
+}
+
 export interface Commande {
   id: string;
   /** Modèle de commande (lib/commande-modeles : tablier-vr, porte-garage…) */
@@ -187,6 +197,8 @@ export interface Commande {
   notes?: string;
   /** Photos (étiquette, ancienne pièce…) */
   photos?: EvenementPhoto[];
+  /** Rendez-vous du planning auquel la commande est rattachée (obligatoire à la création) */
+  planning?: PlanningLien | null;
   /** Pour quel bon ou quel document (devis, attestation) */
   workOrderId?: string | null;
   reportId?: string | null;

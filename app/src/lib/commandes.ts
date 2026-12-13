@@ -1,7 +1,13 @@
 /**
  * Commandes de matériel : étapes, libellés, tri et compteurs (logique pure, testée).
  */
-import type { Commande, CommandeStatut } from "@/types/models";
+import type {
+  Commande,
+  CommandeStatut,
+  Evenement,
+  PlanningLien,
+  WorkOrder,
+} from "@/types/models";
 
 import { modeleParId, resumeDetails } from "./commande-modeles";
 
@@ -247,4 +253,63 @@ export function libelleBon(n: string | null | undefined): string {
   const t = (n ?? "").trim();
   if (!t) return "";
   return /^(BT|RT|OS)\b/i.test(t) ? t : `BT ${t}`;
+}
+
+const DATE_RDV = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Rendez-vous d'un bon, pour rattacher une commande */
+export function lienBon(
+  wo: Pick<WorkOrder, "id" | "numeroBon" | "residence" | "rdv">,
+): PlanningLien {
+  const start = wo.rdv?.start ?? null;
+  const quand = start ? DATE_RDV.format(start) : "Pas encore planifié";
+  return {
+    type: "bon",
+    id: wo.id,
+    start,
+    libelle: [quand, libelleBon(wo.numeroBon), wo.residence]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
+
+/** Événement sans bon, pour rattacher une commande */
+export function lienEvenement(
+  e: Pick<Evenement, "id" | "titre" | "rdv" | "lieu">,
+): PlanningLien {
+  return {
+    type: "evenement",
+    id: e.id,
+    start: e.rdv.start,
+    libelle: [DATE_RDV.format(e.rdv.start), e.titre, e.lieu]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
+
+export const cleLien = (l: Pick<PlanningLien, "type" | "id">) =>
+  `${l.type}:${l.id}`;
+
+/** Rendez-vous proposés : les prochains d'abord (du plus proche au plus lointain), puis les passés (du plus récent) */
+export function trierLiens(
+  l: readonly PlanningLien[],
+  now: number,
+): PlanningLien[] {
+  const vus = new Set<string>();
+  const uniques = l.filter((x) =>
+    vus.has(cleLien(x)) ? false : (vus.add(cleLien(x)), true),
+  );
+  const futurs = uniques
+    .filter((x) => (x.start ?? 0) >= now - 3_600_000)
+    .sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+  const passes = uniques
+    .filter((x) => (x.start ?? 0) < now - 3_600_000)
+    .sort((a, b) => (b.start ?? 0) - (a.start ?? 0));
+  return [...futurs, ...passes];
 }

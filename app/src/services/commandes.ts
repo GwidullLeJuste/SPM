@@ -40,6 +40,7 @@ export type CommandeInput = Pick<
   | "workOrderId"
   | "reportId"
   | "pour"
+  | "planning"
 >;
 
 const lire = (snap: { docs: { id: string; data: () => unknown }[] }) =>

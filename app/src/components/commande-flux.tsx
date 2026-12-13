@@ -10,8 +10,18 @@ import {
 } from "@/components/commande-sheet";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { useAuth } from "@/hooks/use-auth";
-import { useContacts, useUsers } from "@/hooks/use-collection";
-import { evenementRecuperation } from "@/lib/commandes";
+import {
+  useContacts,
+  useEvenementsForRange,
+  useUsers,
+  useWorkOrdersForRange,
+} from "@/hooks/use-collection";
+import {
+  evenementRecuperation,
+  lienBon,
+  lienEvenement,
+  trierLiens,
+} from "@/lib/commandes";
 import { toIsoDate } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateCommande } from "@/services/commandes";
@@ -30,6 +40,34 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
   const { data: users } = useUsers();
   const { data: contacts } = useContacts();
   const [aPlanifier, setAPlanifier] = useState<Commande | null>(null);
+  // Rendez-vous proposés : 30 jours avant, 60 jours après (arrondis à l'heure
+  // pour garder un abonnement stable).
+  const [fenetre] = useState(() => {
+    const h = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+    return { debut: h - 30 * 86_400_000, fin: h + 60 * 86_400_000, now: h };
+  });
+  const filtre = editeur ? null : (user?.uid ?? null);
+  const { data: bons } = useWorkOrdersForRange(
+    fenetre.debut,
+    fenetre.fin,
+    filtre,
+  );
+  const { data: evts } = useEvenementsForRange(
+    fenetre.debut,
+    fenetre.fin,
+    filtre,
+  );
+  const rdvs = useMemo(
+    () =>
+      trierLiens(
+        [
+          ...(bons ?? []).map(lienBon),
+          ...(evts ?? []).filter((e) => !e.commandeId).map(lienEvenement),
+        ],
+        fenetre.now,
+      ),
+    [bons, evts, fenetre.now],
+  );
 
   const fournisseurs = useMemo(
     () =>
@@ -61,6 +99,7 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
         onClose={onClose}
         commande={commande}
         contexte={contexte}
+        rdvs={rdvs}
         editeur={editeur}
         uid={user.uid}
         fournisseurs={fournisseurs}

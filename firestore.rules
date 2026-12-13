@@ -154,10 +154,16 @@ service cloud.firestore {
         return resource.data.get('recuperateur', null) == request.auth.uid;
       }
       allow read: if isEditor() || (hasRole() && (demandeur() || recuperateur()));
-      // Une demande est créée « à commander », au nom de celui qui la fait
+      // Une demande est créée « à commander », au nom de celui qui la fait,
+      // et rattachée à un rendez-vous du planning (bon ou événement)
       allow create: if hasRole()
                     && request.resource.data.demandePar == request.auth.uid
                     && request.resource.data.statut == 'a_commander'
+                    && request.resource.data.get('planning', null) is map
+                    && request.resource.data.planning.get('type', '') in ['bon', 'evenement']
+                    && request.resource.data.planning.get('id', '') is string
+                    && request.resource.data.planning.id.size() > 0
+                    && request.resource.data.planning.id.size() <= 200
                     && valide(request.resource.data);
       allow update: if hasRole() && valide(request.resource.data)
                     && doesNotChange(['demandePar', 'createdAt'])

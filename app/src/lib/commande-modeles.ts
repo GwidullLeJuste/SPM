@@ -1,6 +1,8 @@
 /**
- * Modèles de commande de matériel : chaque type (tablier, volet, porte de garage…) a ses
+ * Modèles de commande de matériel : chaque type (tablier, porte de garage, fenêtre…) a ses
  * propres champs à remplir, pour que le patron ait tout ce qu'il faut pour commander.
+ * Un champ peut ne s'afficher que selon un autre (`si`), ex. la télécommande d'un moteur
+ * radio.
  */
 export type ChampModele = {
   cle: string;
@@ -10,6 +12,8 @@ export type ChampModele = {
   options?: string[];
   requis?: boolean;
   placeholder?: string;
+  /** Affiché (et demandé) seulement si le champ `cle` vaut l'une des valeurs `parmi` */
+  si?: { cle: string; parmi: string[] };
 };
 
 export type ModeleCommande = {
@@ -20,6 +24,8 @@ export type ModeleCommande = {
   fixe?: string[];
   /** Photos de l'existant à prendre */
   photos?: string;
+  /** Au moins une photo obligatoire (ex. serrure) */
+  photoRequise?: boolean;
 };
 
 const LARGEUR: ChampModele = {
@@ -38,7 +44,7 @@ const HAUTEUR: ChampModele = {
 };
 const COLORIS: ChampModele = {
   cle: "coloris",
-  label: "Coloris",
+  label: "Couleur",
   type: "choix",
   options: ["Blanc", "Beige", "Gris", "Marron", "Noir", "Autre"],
   requis: true,
@@ -57,21 +63,18 @@ const LAME: ChampModele = {
   options: ["Petite lame", "Grosse lame"],
   requis: true,
 };
-const MANOEUVRE: ChampModele = {
-  cle: "manoeuvre",
-  label: "Manœuvre",
-  type: "choix",
-  options: ["Sangle", "Treuil / manivelle", "Moteur filaire", "Moteur radio"],
-  requis: true,
-};
-/** Porte de garage : cotes mesurées hors tout, ou sur la porte existante */
+/** Cotes prises hors tout, ou sur l'existant (porte de garage, fenêtre) */
 const COTES: ChampModele = {
   cle: "cotes",
   label: "Cotes",
   type: "choix",
-  options: ["Cotes hors tout", "Cotes de la porte existante"],
+  options: ["Cotes hors tout", "Cotes de l'existant"],
   requis: true,
 };
+const LARGEUR_COTES: ChampModele = { cle: "largeur", label: "Largeur (mm)", type: "mm", requis: true };
+const HAUTEUR_COTES: ChampModele = { cle: "hauteur", label: "Hauteur (mm)", type: "mm", requis: true };
+
+const PROFILS_CLE = ["Bâtard", "MV1", "MV2", "MV3", "MV4", "160600"];
 
 export const MODELES_COMMANDE: ModeleCommande[] = [
   {
@@ -82,228 +85,111 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
     champs: [LARGEUR, HAUTEUR, COLORIS, MATERIAU, LAME],
   },
   {
-    id: "volet-roulant",
-    titre: "Volet roulant complet",
-    photos:
-      "La fenêtre entière, le coffre (intérieur et extérieur), la manœuvre (sangle, manivelle ou inverseur), les coulisses.",
+    id: "axe-vr",
+    titre: "Axe complet de volet roulant",
+    photos: "Le coffre ouvert avec l'axe, les embouts et supports, la manœuvre (sangle, manivelle ou moteur).",
     champs: [
-      LARGEUR,
-      HAUTEUR,
-      COLORIS,
-      MATERIAU,
-      LAME,
-      MANOEUVRE,
       {
-        cle: "pose",
-        label: "Pose",
+        cle: "manoeuvre",
+        label: "Manœuvre",
         type: "choix",
-        options: [
-          "Rénovation (coffre extérieur)",
-          "Monobloc",
-          "Traditionnel (coffre maçonné)",
-        ],
+        options: ["Motorisé", "Manuel"],
         requis: true,
       },
-      {
-        cle: "sortie",
-        label: "Côté de la manœuvre",
-        type: "choix",
-        options: ["Gauche", "Droite"],
-      },
+      { ...LARGEUR, label: "Largeur finie du volet (mm)" },
+      { ...HAUTEUR, label: "Hauteur finie du volet (mm)" },
     ],
   },
   {
     id: "moteur-vr",
     titre: "Moteur de volet roulant (Somfy)",
     photos:
-      "L'étiquette du moteur, la tête du moteur et le câble, l'axe d'enroulement, l'inverseur ou la télécommande.",
+      "L'étiquette du moteur, la tête du moteur et le câble, la bague et la couronne, le support, l'inverseur ou la télécommande.",
     champs: [
       {
         cle: "commande",
-        label: "Commande",
+        label: "Type",
         type: "choix",
-        options: ["Radio (télécommande fournie)", "Filaire (inverseur)"],
+        options: ["Filaire", "Radio"],
         requis: true,
       },
       {
-        cle: "axe",
-        label: "Axe d'enroulement",
+        cle: "telecommande",
+        label: "Télécommande",
         type: "choix",
-        options: ["Octogonal 40", "Octogonal 60", "Rond / autre"],
+        options: ["Murale", "Portative"],
+        requis: true,
+        si: { cle: "commande", parmi: ["Radio"] },
+      },
+      {
+        cle: "support",
+        label: "Support moteur",
+        type: "choix",
+        options: ["Avec support", "Sans support"],
         requis: true,
       },
       {
-        cle: "couple",
-        label: "Couple",
+        cle: "bague",
+        label: "Bague et couronne",
         type: "choix",
-        options: ["6 Nm", "10 Nm", "15 Nm", "20 Nm", "Je ne sais pas"],
+        options: ["ZF54", "ZF64", "Octo 40", "Octo 60"],
+        requis: true,
       },
-      LARGEUR,
-      HAUTEUR,
     ],
   },
   {
     id: "porte-garage",
-    titre: "Porte de garage",
-    photos:
-      "La porte entière fermée (extérieur), l'intérieur avec le mécanisme, la serrure, les côtés et le linteau.",
-    champs: [
-      {
-        cle: "type",
-        label: "Type",
-        type: "choix",
-        options: ["Basculante", "Sectionnelle", "Enroulable", "Battante"],
-        requis: true,
-      },
-      COTES,
-      { cle: "largeur", label: "Largeur (mm)", type: "mm", requis: true },
-      { cle: "hauteur", label: "Hauteur (mm)", type: "mm", requis: true },
-      COLORIS,
-      {
-        cle: "motorisation",
-        label: "Motorisation",
-        type: "choix",
-        options: ["Manuelle", "Motorisée"],
-        requis: true,
-      },
-      {
-        cle: "serrure",
-        label: "Serrure",
-        type: "choix",
-        options: ["Avec serrure", "Sans serrure"],
-      },
-    ],
-  },
-  {
-    id: "piece-garage",
-    titre: "Pièce de porte de garage",
-    photos:
-      "La pièce à remplacer de près, son étiquette ou ses marquages, la porte entière.",
-    champs: [
-      {
-        cle: "piece",
-        label: "Pièce",
-        type: "choix",
-        options: [
-          "Ressort",
-          "Câble",
-          "Galet",
-          "Serrure",
-          "Poignée",
-          "Moteur",
-          "Autre",
-        ],
-        requis: true,
-      },
-      {
-        cle: "marque",
-        label: "Marque de la porte",
-        type: "texte",
-        placeholder: "Ex. Hörmann",
-      },
-      {
-        cle: "mesures",
-        label: "Mesures / taille",
-        type: "texte",
-        placeholder: "Ex. ressort Ø 50, fil 5,5 mm",
-      },
-    ],
+    titre: "Porte de garage basculante",
+    photos: "La porte entière fermée (extérieur), l'intérieur avec le mécanisme, la serrure, les côtés et le linteau.",
+    champs: [COTES, LARGEUR_COTES, HAUTEUR_COTES, COLORIS],
   },
   {
     id: "fenetre",
-    titre: "Fenêtre / porte-fenêtre",
-    photos:
-      "La fenêtre entière (intérieur et extérieur), le dormant de près, la poignée, l'appui.",
-    fixe: ["Cotes hors tout", "Pose en rénovation"],
+    titre: "Fenêtre",
+    fixe: ["Pose en rénovation"],
+    photos: "La fenêtre entière (intérieur et extérieur), le dormant de près, la poignée, l'appui.",
     champs: [
       {
         cle: "type",
         label: "Type",
         type: "choix",
-        options: ["Fenêtre", "Porte-fenêtre"],
+        options: ["Fenêtre", "Porte-fenêtre", "Coulissant"],
         requis: true,
-      },
-      {
-        cle: "largeur",
-        label: "Largeur hors tout (mm)",
-        type: "mm",
-        requis: true,
-        placeholder: "Ex. 1200",
-      },
-      {
-        cle: "hauteur",
-        label: "Hauteur hors tout (mm)",
-        type: "mm",
-        requis: true,
-        placeholder: "Ex. 1350",
-      },
-      {
-        cle: "ouverture",
-        label: "Ouverture",
-        type: "choix",
-        options: [
-          "1 vantail",
-          "2 vantaux",
-          "Oscillo-battant 1 vantail",
-          "Oscillo-battant 2 vantaux",
-          "Coulissant",
-          "Fixe",
-        ],
-        requis: true,
-      },
-      {
-        cle: "sens",
-        label: "Sens (1 vantail, vu de l’intérieur)",
-        type: "choix",
-        options: ["Tirant gauche", "Tirant droit"],
       },
       MATERIAU,
-      COLORIS,
+      COTES,
+      LARGEUR_COTES,
+      HAUTEUR_COTES,
       {
-        cle: "vitrage",
-        label: "Vitrage",
+        cle: "vantaux",
+        label: "Vantaux",
         type: "choix",
-        options: ["Clair", "Dépoli", "Feuilleté (sécurité)"],
-      },
-    ],
-  },
-  {
-    id: "cylindre",
-    titre: "Cylindre / serrure",
-    photos:
-      "La serrure et le cylindre de près, la tranche de la porte (têtière), la clé.",
-    champs: [
-      {
-        cle: "type",
-        label: "Type",
-        type: "choix",
-        options: [
-          "Cylindre européen",
-          "Serrure 3 points",
-          "Serrure en applique",
-          "Serrure de boîte aux lettres",
-          "Autre",
-        ],
+        options: ["1 vantail", "2 vantaux"],
         requis: true,
       },
       {
-        cle: "cotes",
-        label: "Cotes du cylindre (mm)",
-        type: "texte",
-        placeholder: "Ex. 30 × 40",
+        cle: "principal",
+        label: "Vantail principal (vu de l'intérieur)",
+        type: "choix",
+        options: ["Gauche", "Droite"],
+        requis: true,
       },
       {
-        cle: "marque",
-        label: "Marque / modèle",
-        type: "texte",
-        placeholder: "Ex. Fichet, Vachette",
+        cle: "fixes",
+        label: "Parties fixes",
+        type: "choix",
+        options: ["Aucune", "1", "2"],
+        requis: true,
       },
       {
-        cle: "cles",
-        label: "Nombre de clés",
-        type: "texte",
-        placeholder: "Ex. 3",
+        cle: "fixesCote",
+        label: "Côté des parties fixes",
+        type: "choix",
+        options: ["Gauche", "Droite", "Gauche et droite", "En haut (imposte)", "En bas (allège)"],
+        requis: true,
+        si: { cle: "fixes", parmi: ["1", "2"] },
       },
+      COLORIS,
     ],
   },
   {
@@ -311,8 +197,8 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
     titre: "Vitrage",
     photos: "Le vitrage entier, l'intercalaire et ses marquages, la parclose.",
     champs: [
-      LARGEUR,
-      HAUTEUR,
+      { ...LARGEUR, label: "Largeur finie du vitrage (mm)", placeholder: "Ex. 640" },
+      { ...HAUTEUR, label: "Hauteur finie du vitrage (mm)", placeholder: "Ex. 1180" },
       {
         cle: "composition",
         label: "Composition",
@@ -323,26 +209,109 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
     ],
   },
   {
+    id: "cylindre",
+    titre: "Cylindre / verrou",
+    photos: "Le cylindre ou le verrou de près, la tranche de la porte (têtière), la clé.",
+    champs: [
+      {
+        cle: "type",
+        label: "Type",
+        type: "choix",
+        options: ["Cylindre", "Verrou"],
+        requis: true,
+      },
+      {
+        cle: "bouton",
+        label: "Bouton",
+        type: "choix",
+        options: ["Sans bouton", "À bouton"],
+        requis: true,
+        si: { cle: "type", parmi: ["Cylindre"] },
+      },
+      {
+        cle: "cotes",
+        label: "Cotes extérieur × intérieur (mm)",
+        type: "texte",
+        requis: true,
+        placeholder: "Ex. 30 × 40",
+        si: { cle: "bouton", parmi: ["Sans bouton"] },
+      },
+      {
+        cle: "cotes",
+        label: "Cotes extérieur × côté bouton (mm)",
+        type: "texte",
+        requis: true,
+        placeholder: "Ex. 30 × 40",
+        si: { cle: "bouton", parmi: ["À bouton"] },
+      },
+      {
+        cle: "profil",
+        label: "Profil de clé",
+        type: "choix",
+        options: PROFILS_CLE,
+        requis: true,
+      },
+      {
+        cle: "cles",
+        label: "Nombre de clés au total",
+        type: "texte",
+        requis: true,
+        placeholder: "Ex. 5",
+      },
+    ],
+  },
+  {
+    id: "serrure",
+    titre: "Serrure",
+    photoRequise: true,
+    photos:
+      "La serrure de près (obligatoire), la têtière sur la tranche de la porte, l'étiquette ou le marquage s'il y en a un.",
+    champs: [
+      { cle: "marque", label: "Marque (si connue)", type: "texte", placeholder: "Ex. Fichet" },
+      { cle: "modele", label: "Modèle (si connu)", type: "texte", placeholder: "Ex. 690 S" },
+    ],
+  },
+  {
     id: "autre",
     titre: "Autre matériel",
-    photos:
-      "L'élément à remplacer de près, son étiquette ou sa référence, l'endroit où il est posé.",
+    photos: "L'élément à remplacer de près, son étiquette ou sa référence, l'endroit où il est posé.",
     champs: [],
   },
 ];
 
-export const modeleParId = (
-  id: string | null | undefined,
-): ModeleCommande | undefined => MODELES_COMMANDE.find((m) => m.id === id);
+export const modeleParId = (id: string | null | undefined): ModeleCommande | undefined =>
+  MODELES_COMMANDE.find((m) => m.id === id);
+
+/** Le champ est-il à afficher (sa condition `si` est remplie) ? */
+export function champVisible(c: ChampModele, details: Record<string, string>): boolean {
+  return !c.si || c.si.parmi.includes((details[c.si.cle] ?? "").trim());
+}
+
+/** Champs affichés, dans l'ordre (un seul par clé) */
+export function champsVisibles(m: ModeleCommande, details: Record<string, string>): ChampModele[] {
+  const vus = new Set<string>();
+  return m.champs.filter((c) => {
+    if (!champVisible(c, details) || vus.has(c.cle)) return false;
+    vus.add(c.cle);
+    return true;
+  });
+}
 
 /** Champs obligatoires pas remplis (libellés) */
-export function champsManquants(
-  m: ModeleCommande,
-  details: Record<string, string>,
-): string[] {
-  return m.champs
+export function champsManquants(m: ModeleCommande, details: Record<string, string>): string[] {
+  return champsVisibles(m, details)
     .filter((c) => c.requis && !(details[c.cle] ?? "").trim())
     .map((c) => c.label);
+}
+
+/** Ne garde que les champs affichés et remplis */
+export function detailsAGarder(m: ModeleCommande, details: Record<string, string>): Record<string, string> {
+  const cles = new Set(champsVisibles(m, details).map((c) => c.cle));
+  return Object.fromEntries(
+    Object.entries(details)
+      .filter(([k, v]) => cles.has(k) && v.trim())
+      .map(([k, v]) => [k, v.trim()]),
+  );
 }
 
 /** Valeur lisible d'un champ (« 770 mm ») */
@@ -351,40 +320,51 @@ export function valeurChamp(c: ChampModele, v: string): string {
   return c.type === "mm" && /^\d+([.,]\d+)?$/.test(t) ? `${t} mm` : t;
 }
 
+/** Libellé court d'un choix dans le résumé (ex. « 1 partie fixe ») */
+function choixLisible(c: ChampModele, v: string): string {
+  switch (c.cle) {
+    case "principal":
+      return `Vantail principal ${v.toLowerCase()}`;
+    case "fixes":
+      return v === "Aucune" ? "Sans partie fixe" : `${v} partie${v === "1" ? "" : "s"} fixe${v === "1" ? "" : "s"}`;
+    case "fixesCote":
+      return `Fixe ${v.toLowerCase()}`;
+    case "telecommande":
+      return `Télécommande ${v.toLowerCase()}`;
+    case "profil":
+      return `Profil ${v}`;
+    default:
+      return v;
+  }
+}
+
 /**
- * « L 770 × H 2300 mm · Blanc · PVC · Petite lame » ; avec le choix des cotes ou les
- * rappels du modèle : « L 1200 × H 1350 mm (cotes hors tout) · … · Pose en rénovation ».
+ * « L 770 × H 2300 mm · Blanc · PVC · Petite lame » ; avec le choix des cotes :
+ * « L 1200 × H 1350 mm (cotes hors tout) · … · Pose en rénovation ».
  */
-export function resumeDetails(
-  m: ModeleCommande | undefined,
-  details: Record<string, string> | undefined,
-): string {
+export function resumeDetails(m: ModeleCommande | undefined, details: Record<string, string> | undefined): string {
   if (!m || !details) return "";
   const l = details.largeur?.trim();
   const h = details.hauteur?.trim();
   const dims = !!(l && h);
-  // Choix des cotes (porte de garage) ou cotes imposées par le modèle (fenêtre)
-  const choixCotes = m.champs.some((c) => c === COTES)
-    ? details.cotes?.trim()
-    : undefined;
-  const cotes =
-    choixCotes ||
-    (m.fixe?.includes("Cotes hors tout") ? "Cotes hors tout" : "");
+  const cotesChoix = m.champs.includes(COTES) ? details.cotes?.trim() : undefined;
   const parts: string[] = [];
-  if (dims)
-    parts.push(`L ${l} × H ${h} mm${cotes ? ` (${cotes.toLowerCase()})` : ""}`);
-  for (const c of m.champs) {
+  if (dims) parts.push(`L ${l} × H ${h} mm${cotesChoix ? ` (${cotesChoix.toLowerCase()})` : ""}`);
+  for (const c of champsVisibles(m, details)) {
     const v = details[c.cle]?.trim();
     if (!v) continue;
     if (dims && (c.cle === "largeur" || c.cle === "hauteur")) continue;
     if (c === COTES && dims) continue;
+    if (c.cle === "cles") {
+      parts.push(`${v} clé${v === "1" ? "" : "s"} au total`);
+      continue;
+    }
     parts.push(
       c.type === "choix"
-        ? v
-        : `${c.label.replace(/ \(mm\)$/, "")} : ${valeurChamp(c, v)}`,
+        ? choixLisible(c, v)
+        : `${c.label.replace(/ \(mm\)$/, "").replace(/ \(si connue?\)$/, "")} : ${valeurChamp(c, v)}`,
     );
   }
-  for (const f of m.fixe ?? [])
-    if (!(dims && f === "Cotes hors tout")) parts.push(f);
+  parts.push(...(m.fixe ?? []));
   return parts.join(" · ");
 }

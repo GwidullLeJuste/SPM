@@ -25,6 +25,7 @@ export type CommandeInput = Pick<
   | "workOrderId"
   | "reportId"
   | "pour"
+  | "planning"
 >;
 
 export function subscribeCommandes(
