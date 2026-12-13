@@ -125,6 +125,7 @@ export const Icons = {
   enCours: { ios: "hammer.fill", android: "construction", web: "construction" },
   refuse: { ios: "xmark", android: "close", web: "close" },
   euro: { ios: "eurosign", android: "euro", web: "euro" },
+  commander: { ios: "cart", android: "shopping_cart", web: "shopping_cart" },
   rediger: {
     ios: "wand.and.stars",
     android: "auto_fix_high",

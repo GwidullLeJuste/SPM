@@ -19,14 +19,18 @@ export interface TexteType {
   equipement?: Equipement;
   /** Remise en jeu : ses étapes passent après les fournitures. */
   remiseEnJeu?: boolean;
+  /** Étapes mises avant toutes les autres (ouverture du coffre…). */
+  preparation?: string[];
 }
 
 const ESSAI_VOLET = "Essais de fonctionnement en montée et en descente.";
 const ESSAI_OUVRANT = "Essais d'ouverture, de fermeture et de verrouillage.";
 
 const VR_REMISE_EN_JEU: TexteType = {
-  travaux: [
+  preparation: [
     "Ouverture du coffre, dépose de la sangle et de l'axe avec le tablier.",
+  ],
+  travaux: [
     "Remise en jeu du volet roulant : remplacement du ressort, de la genouillère et de la sangle si nécessaire.",
     "Repose de l'axe et du tablier, réglage et équilibrage du volet roulant.",
     "Refixation du coffre.",
@@ -633,6 +637,9 @@ export function compteRenduAuto(e: CompteRenduEntree): string {
   ];
   const etapes: string[] = [];
   const essais: string[] = [];
+  for (const { t } of ordonnes)
+    for (const s of t.preparation ?? [])
+      if (!etapes.includes(s)) etapes.push(s);
   for (const { l, t } of ordonnes) {
     for (const s of t.travaux) {
       const r = remplir(s, l);

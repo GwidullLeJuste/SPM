@@ -5,8 +5,8 @@
  */
 import { Platform, StyleSheet, View } from "react-native";
 
-import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/ui/icon";
+import { Icons, type IconName } from "@/components/ui/icon";
+import { Tuile } from "@/components/ui/tuile";
 import { Spacing } from "@/constants/theme";
 import { askChoice } from "@/lib/choices";
 import { copyText, openItinerary } from "@/lib/contact-actions";
@@ -74,40 +74,52 @@ export function ActionsRdv({ wo }: Props) {
     }
   };
 
+  const actions: {
+    key: string;
+    title: string;
+    icon: IconName;
+    primary?: boolean;
+    run: () => void;
+  }[] = [
+    ...(adresse
+      ? [
+          {
+            key: "y-aller",
+            title: "Y aller",
+            icon: Icons.navigate,
+            primary: true,
+            run: () => void openItinerary(wo.adresse),
+          },
+        ]
+      : []),
+    ...(aAppeler.length
+      ? [{ key: "appeler", title: "Appeler", icon: Icons.phone, run: appeler }]
+      : []),
+    ...(dest
+      ? [
+          {
+            key: "prevenir",
+            title: "Prévenir",
+            icon: Icons.message,
+            run: () => void prevenir(),
+          },
+        ]
+      : []),
+  ];
+
+  // Tuiles (icône au-dessus du texte) : la rangée tient toujours sur l'écran
   return (
     <View style={styles.row}>
-      {adresse ? (
-        <Button
-          title="Y aller"
-          icon={Icons.navigate}
-          size="medium"
-          onPress={() => void openItinerary(wo.adresse)}
-          style={styles.flex}
-          testID={`y-aller-${wo.id}`}
+      {actions.map((a) => (
+        <Tuile
+          key={a.key}
+          title={a.title}
+          icon={a.icon}
+          primary={a.primary}
+          run={a.run}
+          testID={`${a.key}-${wo.id}`}
         />
-      ) : null}
-      {aAppeler.length ? (
-        <Button
-          title="Appeler"
-          icon={Icons.phone}
-          size="medium"
-          variant="secondary"
-          onPress={appeler}
-          style={styles.flex}
-          testID={`appeler-${wo.id}`}
-        />
-      ) : null}
-      {dest ? (
-        <Button
-          title="Prévenir"
-          icon={Icons.message}
-          size="medium"
-          variant="secondary"
-          onPress={() => void prevenir()}
-          style={styles.flex}
-          testID={`prevenir-${wo.id}`}
-        />
-      ) : null}
+      ))}
     </View>
   );
 }
@@ -134,6 +146,4 @@ function numerosRdv(
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: Spacing.two },
-  // Largeur selon le texte, puis le reste partagé : « Y aller » ne passe pas sur deux lignes
-  flex: { flexGrow: 1, flexBasis: "auto" },
 });

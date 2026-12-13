@@ -6,8 +6,8 @@
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
+import { Tuile } from "@/components/ui/tuile";
 import { Spacing } from "@/constants/theme";
 
 type Props = {
@@ -15,10 +15,17 @@ type Props = {
   woId?: string | null;
   /** À appeler avant d'ouvrir le document (fermer la fiche) */
   avant?: () => void;
+  /** « Commander » à côté (commande de matériel pour ce bon) */
+  onCommander?: () => void;
   testID?: string;
 };
 
-export function BoutonsDocuments({ woId, avant, testID = "docs-rdv" }: Props) {
+export function BoutonsDocuments({
+  woId,
+  avant,
+  onCommander,
+  testID = "docs-rdv",
+}: Props) {
   const ouvrir = (type: "attestation" | "devis") => {
     avant?.();
     router.push({
@@ -26,31 +33,33 @@ export function BoutonsDocuments({ woId, avant, testID = "docs-rdv" }: Props) {
       params: woId ? { wo: woId, type } : { type },
     });
   };
+  // Tuiles (icône au-dessus du texte) : la rangée tient toujours sur l'écran
   return (
-    <View style={styles.row} testID={testID}>
-      <Button
-        title="Attestation"
-        icon={Icons.documents}
-        size="medium"
-        variant="secondary"
-        onPress={() => ouvrir("attestation")}
-        style={styles.flex}
-        testID={`${testID}-attestation`}
-      />
-      <Button
-        title="Devis"
-        icon={Icons.documents}
-        size="medium"
-        variant="secondary"
-        onPress={() => ouvrir("devis")}
-        style={styles.flex}
-        testID={`${testID}-devis`}
-      />
-    </View>
-  );
+      <View style={styles.tuiles} testID={testID}>
+        <Tuile
+          title="Attestation"
+          icon={Icons.documents}
+          run={() => ouvrir("attestation")}
+          testID={`${testID}-attestation`}
+        />
+        <Tuile
+          title="Devis"
+          icon={Icons.documents}
+          run={() => ouvrir("devis")}
+          testID={`${testID}-devis`}
+        />
+        {onCommander ? (
+          <Tuile
+            title="Commander"
+            icon={Icons.commander}
+            run={onCommander}
+            testID={`${testID}-commander`}
+          />
+        ) : null}
+      </View>
+    );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: Spacing.two },
-  flex: { flex: 1 },
+  tuiles: { flexDirection: "row", gap: Spacing.two },
 });

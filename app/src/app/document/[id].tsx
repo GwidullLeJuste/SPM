@@ -419,9 +419,6 @@ function Editor({ report }: { report: Report }) {
     bailleurBpus[0]?.id ??
     null;
   const bpuCourant = (bpus ?? []).find((b) => b.id === bpuId) ?? null;
-  // Variante d'écran du compte-rendu automatique (à choisir par Ludwig)
-  const { cr } = useLocalSearchParams<{ cr?: string }>();
-  const variante = cr === "A" || cr === "C" ? cr : "B";
   const crAuto = useMemo(
     () =>
       compteRenduAuto({
@@ -432,12 +429,12 @@ function Editor({ report }: { report: Report }) {
       }),
     [f.lignes, f.objet, f.etatIntervention, f.resteAFaire],
   );
-  // Variante B : le texte suit les codes tant qu'il n'a pas été modifié à la main
+  // Attestation : le compte-rendu suit les codes BPU tant qu'il n'a pas été modifié à la main
   const crAutoPrec = useRef(crAuto);
   useEffect(() => {
     const prec = crAutoPrec.current;
     crAutoPrec.current = crAuto;
-    if (variante !== "B" || devis || !editable || verrouille) return;
+    if (devis || !editable || verrouille) return;
     if (!f.lignes.length || crAuto === f.travauxRealises) return;
     if (!f.travauxRealises.trim() || f.travauxRealises === prec)
       set({ travauxRealises: crAuto });
@@ -811,66 +808,27 @@ function Editor({ report }: { report: Report }) {
     </View>
   );
 
-  const aideCR =
-    variante === "A" ? (
-      f.lignes.length ? (
+  const aideCR = (
+    <View style={styles.crAide}>
+      <Text style={[styles.meta, { color: colors.textSecondary }]}>
+        {f.lignes.length
+          ? f.travauxRealises === crAuto
+            ? "Écrit tout seul à partir des codes BPU. Complétez les ……… si besoin."
+            : "Modifié à la main."
+          : "S'écrit tout seul dès qu'un code BPU est ajouté."}
+      </Text>
+      {f.lignes.length && f.travauxRealises !== crAuto ? (
         <Button
-          title="Écrire à partir des codes BPU"
+          title="Réécrire à partir des codes"
           icon={Icons.rediger}
-          variant="secondary"
-          onPress={() => set({ travauxRealises: crAuto })}
-          testID="cr-auto"
-        />
-      ) : (
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {"Ajoutez les codes BPU : le compte-rendu pourra s'écrire tout seul."}
-        </Text>
-      )
-    ) : variante === "B" ? (
-      <View style={styles.crAide}>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {f.lignes.length
-            ? f.travauxRealises === crAuto
-              ? "Écrit tout seul à partir des codes BPU. Complétez les ……… si besoin."
-              : "Modifié à la main."
-            : "S'écrit tout seul dès qu'un code BPU est ajouté."}
-        </Text>
-        {f.lignes.length && f.travauxRealises !== crAuto ? (
-          <Button
-            title="Réécrire à partir des codes"
-            icon={Icons.rediger}
-            variant="ghost"
-            size="medium"
-            onPress={() => set({ travauxRealises: crAuto })}
-            testID="cr-auto"
-          />
-        ) : null}
-      </View>
-    ) : f.lignes.length && f.travauxRealises !== crAuto ? (
-      <View
-        style={[styles.crApercu, { backgroundColor: colors.backgroundElement }]}
-        testID="cr-apercu"
-      >
-        <Text style={[styles.lineTitle, { color: colors.text }]}>
-          Proposé à partir des codes BPU
-        </Text>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {crAuto}
-        </Text>
-        <Button
-          title={
-            f.travauxRealises.trim()
-              ? "Remplacer par ce texte"
-              : "Utiliser ce texte"
-          }
-          icon={Icons.rediger}
-          variant="secondary"
+          variant="ghost"
           size="medium"
           onPress={() => set({ travauxRealises: crAuto })}
           testID="cr-auto"
         />
-      </View>
-    ) : null;
+      ) : null}
+    </View>
+  );
 
   const carteCR = (
     <Card>
@@ -1421,7 +1379,8 @@ function Editor({ report }: { report: Report }) {
           : null}
       </Card>
 
-      {variante === "B" ? (
+      {/* Attestation : les codes d'abord, le compte-rendu s'écrit à partir d'eux */}
+      {!devis ? (
         <>
           {cartePieces}
           {carteCR}
@@ -1911,11 +1870,6 @@ const styles = StyleSheet.create({
   proposeTitre: { fontSize: Type.body, fontWeight: "600" },
   flex: { flex: 1 },
   crAide: { gap: Spacing.one },
-  crApercu: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Radius.medium,
-  },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.two },
   h1: { flex: 1, fontSize: Type.section, fontWeight: "700" },
   saved: { fontSize: Type.caption },

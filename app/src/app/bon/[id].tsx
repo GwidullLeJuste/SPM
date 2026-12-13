@@ -28,6 +28,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
+import { Tuile } from "@/components/ui/tuile";
 import { RegularisationBon } from "@/components/regularisation-bon";
 import { openStoredFile } from "@/lib/open-file";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -408,22 +409,24 @@ export default function BonScreen() {
             vide="Aucune attestation ni devis pour ce bon."
           />
         )}
-        <View style={styles.row}>
-          <Button
+        <View style={styles.tuiles}>
+          <Tuile
             title="Attestation"
             icon={Icons.add}
-            variant="secondary"
-            onPress={() => nouveau("attestation")}
-            style={styles.flex}
+            run={() => nouveau("attestation")}
             testID="bon-nouvelle-attestation"
           />
-          <Button
+          <Tuile
             title="Devis"
             icon={Icons.add}
-            variant="secondary"
-            onPress={() => nouveau("devis")}
-            style={styles.flex}
+            run={() => nouveau("devis")}
             testID="bon-nouveau-devis"
+          />
+          <Tuile
+            title="Commander"
+            icon={Icons.commander}
+            run={() => setCommandeOuverte(true)}
+            testID="bon-commander-docs"
           />
         </View>
       </View>
@@ -475,14 +478,6 @@ export default function BonScreen() {
             Aucune commande de matériel pour ce bon.
           </Text>
         )}
-        <Button
-          title="Commander du matériel"
-          icon={Icons.add}
-          variant="secondary"
-          fullWidth
-          onPress={() => setCommandeOuverte(true)}
-          testID="bon-commander"
-        />
       </View>
       <CommandeFlux
         visible={commandeVue !== null}
@@ -562,6 +557,5 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.one,
   },
   section: { gap: Spacing.two },
-  row: { flexDirection: "row", gap: Spacing.two },
-  flex: { flex: 1 },
+  tuiles: { flexDirection: "row", gap: Spacing.two },
 });

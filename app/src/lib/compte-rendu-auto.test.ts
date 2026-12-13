@@ -48,7 +48,10 @@ describe("compteRenduAuto", () => {
     const lignes = t.split("\n");
     expect(lignes[0]).toBe("Intervention sur le volet roulant de la chambre.");
     const i = (s: string) => lignes.findIndex((x) => x.includes(s));
-    expect(i("3 lames PVC endommagées")).toBeGreaterThan(0);
+    expect(i("Ouverture du coffre")).toBeGreaterThan(0);
+    expect(i("3 lames PVC endommagées")).toBeGreaterThan(
+      i("Ouverture du coffre"),
+    );
     expect(i("Remise en jeu du volet roulant")).toBeGreaterThan(
       i("3 lames PVC"),
     );

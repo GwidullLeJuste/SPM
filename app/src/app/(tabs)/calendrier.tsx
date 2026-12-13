@@ -1033,17 +1033,6 @@ export default function AgendaScreen() {
               etat={materielDe("bon", details.id)}
               onOpen={() => setDetails(null)}
             />
-            <Button
-              title="Commander du matériel"
-              icon={Icons.add}
-              variant="secondary"
-              fullWidth
-              testID="rdv-commander"
-              onPress={() => {
-                setCommandeBon(details);
-                setDetails(null);
-              }}
-            />
             <AccesBon wo={details} contacts={contacts} />
             <ActionsRdv wo={details} />
             <Button
@@ -1207,6 +1196,10 @@ export default function AgendaScreen() {
             <BoutonsDocuments
               woId={details.id}
               avant={() => setDetails(null)}
+              onCommander={() => {
+                setCommandeBon(details);
+                setDetails(null);
+              }}
               testID="fiche-docs"
             />
             <Button
