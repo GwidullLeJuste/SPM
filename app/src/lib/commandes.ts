@@ -1,0 +1,243 @@
+/**
+ * Commandes de matériel : étapes, libellés, tri et compteurs (logique pure, testée).
+ */
+import type { Commande, CommandeStatut } from "@/types/models";
+
+import { modeleParId, resumeDetails } from "./commande-modeles";
+
+export const ETAPES: CommandeStatut[] = [
+  "a_commander",
+  "commandee",
+  "a_recuperer",
+  "recuperee",
+];
+
+export const LIBELLE_STATUT: Record<CommandeStatut, string> = {
+  a_commander: "À commander",
+  commandee: "Commandée",
+  a_recuperer: "À récupérer",
+  recuperee: "Récupérée",
+};
+
+/** Ton du badge pour chaque étape */
+export const TON_STATUT: Record<
+  CommandeStatut,
+  "warning" | "primary" | "danger" | "success"
+> = {
+  a_commander: "warning",
+  commandee: "primary",
+  a_recuperer: "danger",
+  recuperee: "success",
+};
+
+/** Étape suivante (null à la fin) */
+export function etapeSuivante(s: CommandeStatut): CommandeStatut | null {
+  const i = ETAPES.indexOf(s);
+  return i >= 0 && i < ETAPES.length - 1 ? ETAPES[i + 1] : null;
+}
+
+/** Texte du bouton qui passe à l'étape suivante */
+export function actionSuivante(s: CommandeStatut): string | null {
+  switch (s) {
+    case "a_commander":
+      return "Marquer commandée";
+    case "commandee":
+      return "Prête chez le fournisseur";
+    case "a_recuperer":
+      return "Marquer récupérée";
+    default:
+      return null;
+  }
+}
+
+/** Champs à écrire pour passer à l'étape `s` */
+export function champsEtape(
+  s: CommandeStatut,
+  uid: string,
+  now: number,
+): Partial<Commande> {
+  switch (s) {
+    case "commandee":
+      return { statut: s, commandeeLe: now, commandeePar: uid };
+    case "a_recuperer":
+      return { statut: s, preteLe: now };
+    case "recuperee":
+      return { statut: s, recupereeLe: now, recupereePar: uid };
+    default:
+      return { statut: s };
+  }
+}
+
+/** Ordre d'affichage : en cours avant récupérées, urgentes d'abord, puis par étape, puis plus anciennes d'abord */
+export function trierCommandes(l: readonly Commande[]): Commande[] {
+  return [...l].sort((a, b) => {
+    const fa = a.statut === "recuperee" ? 1 : 0;
+    const fb = b.statut === "recuperee" ? 1 : 0;
+    if (fa !== fb) return fa - fb;
+    if (fa)
+      return (b.recupereeLe ?? b.updatedAt) - (a.recupereeLe ?? a.updatedAt);
+    if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+    const ea = ETAPES.indexOf(a.statut);
+    const eb = ETAPES.indexOf(b.statut);
+    if (ea !== eb) return ea - eb;
+    return a.createdAt - b.createdAt;
+  });
+}
+
+export type CompteCommandes = Record<CommandeStatut, number> & {
+  urgentes: number;
+};
+
+export function compterCommandes(l: readonly Commande[]): CompteCommandes {
+  const c: CompteCommandes = {
+    a_commander: 0,
+    commandee: 0,
+    a_recuperer: 0,
+    recuperee: 0,
+    urgentes: 0,
+  };
+  for (const x of l) {
+    c[x.statut] += 1;
+    if (x.urgent && x.statut === "a_commander") c.urgentes += 1;
+  }
+  return c;
+}
+
+/** « 2 × Volet roulant PVC blanc (770 × 2300 mm) » */
+export function resumeCommande(
+  c: Pick<
+    Commande,
+    "materiel" | "quantite" | "dimensions" | "modele" | "details"
+  >,
+): string {
+  const q = c.quantite && c.quantite !== 1 ? `${c.quantite} × ` : "";
+  const d = c.dimensions?.trim() ? ` (${c.dimensions.trim()})` : "";
+  return `${q}${c.materiel.trim()}${d}`;
+}
+
+/** Détails du modèle sur une ligne (« L 770 × H 2300 mm · Blanc · PVC · Petite lame ») */
+export function detailsCommande(
+  c: Pick<Commande, "modele" | "details">,
+): string {
+  return resumeDetails(modeleParId(c.modele), c.details);
+}
+
+/** Préremplissage de l'événement « récupérer la commande » */
+export function evenementRecuperation(c: Commande): {
+  titre: string;
+  lieu: string;
+  notes: string;
+} {
+  const f = c.fournisseur;
+  const titre = `Récupérer commande${f?.nom ? ` – ${f.nom}` : ""}`;
+  const notes = [
+    resumeCommande(c),
+    detailsCommande(c),
+    c.reference?.trim() ? `Réf. ${c.reference.trim()}` : "",
+    c.pour ? `Pour : ${c.pour}` : "",
+    f?.telephone ? `Fournisseur : ${f.telephone}` : "",
+    c.notes?.trim() ?? "",
+  ].filter(Boolean);
+  return {
+    titre: titre.slice(0, 200),
+    lieu: [f?.nom, f?.adresse].filter(Boolean).join(", "),
+    notes: notes.join("\n"),
+  };
+}
+
+/** Quantité saisie (« 2 », « 1,5 ») ; null si invalide */
+export function lireQuantite(t: string): number | null {
+  const n = Number(t.replace(",", ".").trim());
+  return Number.isFinite(n) && n > 0 && n <= 10000 ? n : null;
+}
+
+/** Signature du mail : qui écrit et coordonnées de l'entreprise */
+export type SignatureMail = {
+  nom?: string;
+  entreprise: {
+    sigle: string;
+    nom: string;
+    adresse?: string;
+    telIntervention?: string;
+    email?: string;
+  };
+};
+
+/**
+ * Mail de commande au fournisseur (une ou plusieurs commandes). Rien sur le locataire ni le
+ * logement : seulement le matériel.
+ */
+export function mailCommande(
+  l: readonly Commande[],
+  sig: SignatureMail,
+): { a: string; objet: string; corps: string } {
+  const f = l.find((c) => c.fournisseur?.nom)?.fournisseur;
+  const objet =
+    l.length === 1
+      ? `Commande ${sig.entreprise.sigle} – ${l[0].materiel.trim()}`
+      : `Commande ${sig.entreprise.sigle} – ${l.length} articles`;
+  const lignes = l.map((c, i) => {
+    const d = detailsCommande(c);
+    return [
+      `${l.length > 1 ? `${i + 1}. ` : "- "}${c.materiel.trim()} × ${c.quantite}`,
+      d ? `   ${d}` : "",
+      c.dimensions?.trim() ? `   ${c.dimensions.trim()}` : "",
+      c.reference?.trim() ? `   Réf. ${c.reference.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  });
+  const e = sig.entreprise;
+  const corps = [
+    "Bonjour,",
+    "",
+    l.length > 1
+      ? "Nous souhaitons commander les articles suivants :"
+      : "Nous souhaitons commander :",
+    "",
+    lignes.join("\n\n"),
+    "",
+    "Merci de nous confirmer la disponibilité, le délai et le prix.",
+    "",
+    "Cordialement,",
+    [
+      sig.nom,
+      `${e.sigle} – ${e.nom}`,
+      e.adresse,
+      e.telIntervention ? `Tél. ${e.telIntervention}` : "",
+      e.email,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  ].join("\n");
+  return { a: f?.mail?.trim() ?? "", objet, corps };
+}
+
+/** Lien mailto: (ouvre la messagerie avec le mail prêt) */
+export function lienMail(m: {
+  a: string;
+  objet: string;
+  corps: string;
+}): string {
+  return `mailto:${encodeURIComponent(m.a).replace(/%40/g, "@")}?subject=${encodeURIComponent(m.objet)}&body=${encodeURIComponent(m.corps)}`;
+}
+
+/** Commandes « à commander » regroupées par fournisseur (pour un mail groupé) */
+export function parFournisseur(
+  l: readonly Commande[],
+): { nom: string; mail?: string; commandes: Commande[] }[] {
+  const m = new Map<
+    string,
+    { nom: string; mail?: string; commandes: Commande[] }
+  >();
+  for (const c of l) {
+    if (c.statut !== "a_commander") continue;
+    const nom = c.fournisseur?.nom?.trim() || "Fournisseur à choisir";
+    const k = nom.toLowerCase();
+    const g = m.get(k) ?? { nom, mail: c.fournisseur?.mail, commandes: [] };
+    g.mail ??= c.fournisseur?.mail;
+    g.commandes.push(c);
+    m.set(k, g);
+  }
+  return [...m.values()];
+}

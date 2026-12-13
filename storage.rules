@@ -6,6 +6,7 @@ rules_version = '2';
 //   sources/{workOrderId}/...    fichier d'origine du bon
 //   reports/{reportId}/...       PDF généré + photos
 //   evenements/{id}/photos/...   photos des événements de l'agenda
+//   commandes/{id}/photos/...    photos des commandes de matériel
 service firebase.storage {
   match /b/{bucket}/o {
 
@@ -86,6 +87,13 @@ service firebase.storage {
     // ---------- Photos des événements de l'agenda (sans bon) ----------
     // evenements/{evenementId}/photos/{horodatage}.jpg : lues par l'équipe, envoyées signées
     match /evenements/{evenementId}/photos/{fileName} {
+      allow read: if hasRole();
+      allow create, update: if peutEcrire() && request.resource.contentType.matches('image/.*');
+      allow delete: if isEditor();
+    }
+
+    // ---------- Photos des commandes de matériel ----------
+    match /commandes/{commandeId}/photos/{fileName} {
       allow read: if hasRole();
       allow create, update: if peutEcrire() && request.resource.contentType.matches('image/.*');
       allow delete: if isEditor();

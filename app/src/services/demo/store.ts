@@ -10,6 +10,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   AppUser,
   Bailleur,
+  Commande,
   Contact,
   Evenement,
   Expense,
@@ -34,6 +35,8 @@ export interface DemoState {
   expenses: Record<string, Expense>;
   /** Événements de l'agenda sans bon (absent des sauvegardes plus anciennes) */
   evenements?: Record<string, Evenement>;
+  /** Commandes de matériel (absent des sauvegardes plus anciennes) */
+  commandes?: Record<string, Commande>;
   bailleurs: Record<string, Bailleur>;
   /** chemin « Storage » -> URI locale (file://, blob:, data:) */
   files: Record<string, string>;
@@ -82,6 +85,8 @@ export const ready: Promise<void> = (async () => {
   } catch {
     // stockage illisible : on garde les données d'exemple
   }
+  // Sauvegarde d'avant les commandes de matériel : on ajoute celles d'exemple
+  state.commandes ??= buildSeed().commandes;
   await ajouterExemples(state);
   loaded = true;
 })();

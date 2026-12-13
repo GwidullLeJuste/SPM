@@ -1,5 +1,5 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, deleteDoc, getDoc, addDoc, collection, getDocs } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteDoc, getDoc, addDoc, collection, getDocs, query, where } from 'firebase/firestore';
 const env = await initializeTestEnvironment({ projectId: 'demo-spm', firestore: { host: '127.0.0.1', port: 8080, rules: (await import('fs')).readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') } });
 const db = (uid, role) => env.authenticatedContext(uid, { role }).firestore();
 const techBureau = env.authenticatedContext('L', { role: 'ouvrier', droitsSecretaire: true }).firestore();
@@ -22,6 +22,11 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'evenements/e-photo'), { titre: 'Livraison', rdv: { start: 1, end: 2 }, assignedTo: ['O'], createdBy: 'O', createdAt: 1, updatedAt: 1 });
   await setDoc(doc(f, 'contacts/c-res'), { cat: 'Résidences', nom: 'R2', sub: '', tels: [{ label: 'Gardien', numero: '0600000009' }], createdBy: 'S' });
   await setDoc(doc(f, 'contacts/c-loc'), { cat: 'Locataires', nom: 'L', sub: '', tels: [{ label: 'A', numero: '0600000001' }], createdBy: 'S' });
+  const cmd = (p) => ({ materiel: 'Tablier de volet roulant', quantite: 1, urgent: false, demandePar: 'O', createdAt: 1, updatedAt: 1, ...p });
+  await setDoc(doc(f, 'commandes/k-ac'), cmd({ statut: 'a_commander' }));
+  await setDoc(doc(f, 'commandes/k-cmd'), cmd({ statut: 'commandee' }));
+  await setDoc(doc(f, 'commandes/k-pret'), cmd({ statut: 'a_recuperer', recuperateur: 'O2' }));
+  await setDoc(doc(f, 'commandes/k-autre'), cmd({ statut: 'a_commander', demandePar: 'O2' }));
   await setDoc(doc(f, 'users/O2'), { displayName: 'Technicien 2', role: 'ouvrier', color: '#2F9E44' });
 });
 const r = [];
@@ -120,6 +125,27 @@ await t('N’enregistre PAS un téléphone chez un autre', setDoc(doc(ouv2, 'use
 await t('champ inconnu refusé (téléphone)', setDoc(doc(ouv, 'users/O/appareils/a3'), { token: 'x', plateforme: 'ios', updatedAt: 1, nom: 'x' }), false);
 await t('ouvrier planifie en signant de son nom', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 5, end: 6 }, assignedTo: ['O'], status: 'planifie', updatedAt: 9, updatedBy: 'O' }), true);
 await t('ouvrier NE signe PAS du nom d’un autre', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 7, end: 8 }, updatedAt: 10, updatedBy: 'A' }), false);
+// Commandes de matériel
+const nc = (p) => ({ materiel: 'Tablier de volet roulant', modele: 'tablier-vr', details: { largeur: '770', hauteur: '2300' }, quantite: 1, urgent: true, statut: 'a_commander', demandePar: 'O', createdAt: 1, updatedAt: 1, ...p });
+await t('technicien demande du matériel', setDoc(doc(ouv, 'commandes/k-new'), nc()), true);
+await t('demande NON créée déjà « commandée »', setDoc(doc(ouv, 'commandes/k-new2'), nc({ statut: 'commandee' })), false);
+await t('demande NON créée au nom d’un autre', setDoc(doc(ouv, 'commandes/k-new3'), nc({ demandePar: 'O2' })), false);
+await t('quantité nulle refusée', setDoc(doc(ouv, 'commandes/k-new4'), nc({ quantite: 0 })), false);
+await t('technicien lit sa demande', getDoc(doc(ouv, 'commandes/k-ac')), true);
+await t('technicien NE lit PAS la demande d’un autre', getDoc(doc(ouv, 'commandes/k-autre')), false);
+await t('secrétaire lit toutes les commandes', getDocs(collection(sec, 'commandes')), true);
+await t('technicien NE liste PAS toutes les commandes', getDocs(collection(ouv, 'commandes')), false);
+await t('technicien liste ses demandes', getDocs(query(collection(ouv, 'commandes'), where('demandePar', '==', 'O'))), true);
+await t('technicien corrige sa demande à commander', updateDoc(doc(ouv, 'commandes/k-ac'), { quantite: 2, updatedAt: 2 }), true);
+await t('technicien NE la marque PAS commandée', updateDoc(doc(ouv, 'commandes/k-ac'), { statut: 'commandee', updatedAt: 3 }), false);
+await t('technicien NE modifie PAS une commande passée', updateDoc(doc(ouv, 'commandes/k-cmd'), { quantite: 5, updatedAt: 3 }), false);
+await t('patron marque commandée', updateDoc(doc(admin, 'commandes/k-ac'), { statut: 'commandee', commandeeLe: 4, commandeePar: 'A', updatedAt: 4 }), true);
+await t('secrétaire passe à « à récupérer » et choisit qui y va', updateDoc(doc(sec, 'commandes/k-cmd'), { statut: 'a_recuperer', preteLe: 5, recuperateur: 'O2', evenementId: 'e1', updatedAt: 5 }), true);
+await t('celui qui va la chercher la marque récupérée', updateDoc(doc(ouv2, 'commandes/k-pret'), { statut: 'recuperee', recupereeLe: 6, recupereePar: 'O2', updatedAt: 6, updatedBy: 'O2' }), true);
+await t('récupérée NON signée du nom d’un autre', updateDoc(doc(ouv, 'commandes/k-cmd'), { statut: 'recuperee', recupereeLe: 6, recupereePar: 'O2', updatedAt: 6 }), false);
+await t('technicien supprime sa demande pas encore commandée', deleteDoc(doc(ouv, 'commandes/k-new')), true);
+await t('technicien NE supprime PAS la demande d’un autre', deleteDoc(doc(ouv, 'commandes/k-autre')), false);
+
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

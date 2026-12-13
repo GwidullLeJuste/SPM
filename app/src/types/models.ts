@@ -150,11 +150,62 @@ export interface Evenement {
   /** Photos jointes (chemins Storage evenements/{id}/photos/…) */
   photos?: EvenementPhoto[];
   rdv: CalendarSlot;
+  /** Récupération d'une commande de matériel */
+  commandeId?: string;
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
   createdAt: number;
   updatedAt: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* COMMANDES DE MATÉRIEL (chez un fournisseur)                          */
+/* Collection Firestore : commandes/{id} -> Commande                    */
+/* Storage : commandes/{id}/photos/{horodatage}.jpg                     */
+/* ------------------------------------------------------------------ */
+
+/** À commander → Commandée → À récupérer (prête chez le fournisseur) → Récupérée */
+export type CommandeStatut = "a_commander" | "commandee" | "a_recuperer" | "recuperee";
+
+export interface Commande {
+  id: string;
+  /** Modèle de commande (lib/commande-modeles : tablier-vr, porte-garage…) */
+  modele?: string;
+  /** Champs du modèle (largeur, hauteur, coloris…), texte saisi */
+  details?: Record<string, string>;
+  /** Ex. « Tablier de volet roulant » (titre du modèle, ou saisi pour « Autre ») */
+  materiel: string;
+  quantite: number;
+  /** Ex. « 770 × 2300 mm » */
+  dimensions?: string;
+  /** Référence fabricant / fournisseur */
+  reference?: string;
+  urgent: boolean;
+  /** Fournisseur : fiche de l'annuaire (catégorie Fournisseurs) ou saisi à la main */
+  fournisseur?: { contactId?: string; nom: string; adresse?: string; telephone?: string; mail?: string } | null;
+  notes?: string;
+  /** Photos (étiquette, ancienne pièce…) */
+  photos?: EvenementPhoto[];
+  /** Pour quel bon ou quel document (devis, attestation) */
+  workOrderId?: string | null;
+  reportId?: string | null;
+  /** Rappel lisible : « BT 123 · Résidence · Locataire » */
+  pour?: string;
+  statut: CommandeStatut;
+  /** Technicien qui demande */
+  demandePar: string;
+  commandeeLe?: number | null;
+  commandeePar?: string | null;
+  preteLe?: number | null;
+  /** Personne qui va la chercher (choisie par le patron) et événement de l'agenda */
+  recuperateur?: string | null;
+  evenementId?: string | null;
+  recupereeLe?: number | null;
+  recupereePar?: string | null;
+  createdAt: number;
+  updatedAt: number;
+  updatedBy?: string;
 }
 
 export type ReportType = "attestation" | "devis";

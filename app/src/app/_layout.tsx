@@ -131,6 +131,10 @@ function RootNavigator() {
           <Stack.Screen name="document/[id]" options={{ title: "Document" }} />
           <Stack.Screen name="contact/[id]" options={{ title: "Fiche" }} />
           <Stack.Screen
+            name="commandes"
+            options={{ title: "Commandes de matériel" }}
+          />
+          <Stack.Screen
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}
           />

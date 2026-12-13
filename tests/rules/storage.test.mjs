@@ -45,6 +45,8 @@ await t('cachet : jamais supprimé', deleteObject(ref(adminFrais, 'parametres/ca
 await t('photo d’événement signée', up(ouv, 'evenements/ev1/photos/1.jpg', 'image/jpeg', 'O'), true);
 await t('PDF refusé dans les photos d’événement', up(ouv, 'evenements/ev1/photos/2.pdf', 'application/pdf', 'O'), false);
 await t('autre ouvrier NE remplace PAS la photo d’événement', up(ouv2, 'evenements/ev1/photos/1.jpg', 'image/jpeg', 'O2'), false);
+await t('photo de commande signée', up(ouv, 'commandes/k1/photos/1.jpg', 'image/jpeg', 'O'), true);
+await t('PDF refusé dans les photos de commande', up(ouv, 'commandes/k1/photos/2.pdf', 'application/pdf', 'O'), false);
 await t('équipe voit la photo d’événement', getBytes(ref(sec, 'evenements/ev1/photos/1.jpg')), true);
 await t('anonyme ne voit pas la photo d’événement', getBytes(ref(anon, 'evenements/ev1/photos/1.jpg')), false);
 await t('chemin inconnu refusé', up(adminFrais, 'autre/x.jpg', 'image/jpeg', 'A'), false);

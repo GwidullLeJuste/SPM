@@ -7,6 +7,7 @@ import { addDays, format } from 'date-fns';
 import { computeDateEcheance } from '@/lib/dates';
 import { computeTotals } from '@/lib/format';
 import type {
+  Commande,
   Evenement,
   AccessCode,
   AppUser,
@@ -397,7 +398,15 @@ export function buildSeed(): DemoState {
     ['Moteurs & Volets 06', 'Moteurs et télécommandes de volets', '8 avenue de l’Industrie, 06800 Cagnes-sur-Mer', 'Cagnes-sur-Mer', '06 00 00 51 05'],
     ['Outils Express', 'Outillage électroportatif', '2 rue des Artisans, 06110 Le Cannet', 'Le Cannet', '06 00 00 51 06'],
   ] as const;
-  FOURN.forEach(([nom, sub, adresse, ville, t]) => addContact('Fournisseurs', nom, sub, adresse, ville, [tel(t)]));
+  const fournIds: Record<string, string> = {};
+  FOURN.forEach(([nom, sub, adresse, ville, t], k) => {
+    addContact('Fournisseurs', nom, sub, adresse, ville, [tel(t)], { mail: `commandes${k + 1}@fournisseur.example` });
+    fournIds[nom] = contacts[contacts.length - 1].id;
+  });
+  const fourn = (nom: (typeof FOURN)[number][0]) => {
+    const f = FOURN.find((x) => x[0] === nom)!;
+    return { contactId: fournIds[nom], nom, adresse: f[2], telephone: f[4] };
+  };
 
   /* ---------------- Factures (environ 90 sur 4 mois) ---------------- */
   const FACT: [string, ExpenseCategory, number, number][] = [
@@ -475,6 +484,17 @@ export function buildSeed(): DemoState {
   ev(4, 17, 0, 1, 'Rendez-vous comptable', [DEMO_UIDS.admin]);
   ev(8, 8, 0, 3, 'Formation travail en hauteur', [...TECHS], { lieu: 'Centre de formation' });
 
+  // Commandes de matériel (inventées)
+  const jourMs = 86_400_000;
+  const commandes: Commande[] = [
+    { id: 'cmd-1', modele: 'tablier-vr', materiel: 'Tablier de volet roulant', details: { largeur: '770', hauteur: '2300', coloris: 'Blanc', materiau: 'PVC', lame: 'Petite lame' }, quantite: 1, urgent: true, fournisseur: fourn('Menuiseries Pro Azur'), pour: 'BT 2026 128027 · Le Clos des Oliviers', statut: 'a_commander', demandePar: TECHS[0], createdAt: now - 1 * jourMs, updatedAt: now - 1 * jourMs },
+    { id: 'cmd-2', modele: 'moteur-vr', materiel: 'Moteur de volet roulant (Somfy)', details: { commande: 'Radio (télécommande fournie)', axe: 'Octogonal 60', couple: '10 Nm', largeur: '1200', hauteur: '2150' }, quantite: 1, urgent: false, fournisseur: fourn('Menuiseries Pro Azur'), pour: 'Devis · Les Terrasses du Port', statut: 'a_commander', demandePar: TECHS[1], createdAt: now - 2 * jourMs, updatedAt: now - 2 * jourMs },
+    { id: 'cmd-3', modele: 'porte-garage', materiel: 'Porte de garage', details: { type: 'Basculante', largeur: '2400', hauteur: '2000', coloris: 'Blanc', motorisation: 'Manuelle', serrure: 'Avec serrure' }, quantite: 1, urgent: false, pour: 'BT 2026 127810 · Domaine des Lavandes', statut: 'a_commander', demandePar: TECHS[0], createdAt: now - 3 * jourMs, updatedAt: now - 3 * jourMs },
+    { id: 'cmd-4', modele: 'cylindre', materiel: 'Cylindre / serrure', details: { type: 'Cylindre européen', cotes: '30 × 40', marque: 'Vachette', cles: '3' }, quantite: 4, urgent: false, fournisseur: fourn('Quincaillerie du Port'), statut: 'commandee', demandePar: TECHS[1], commandeeLe: now - 2 * jourMs, commandeePar: DEMO_UIDS.admin, createdAt: now - 5 * jourMs, updatedAt: now - 2 * jourMs },
+    { id: 'cmd-5', modele: 'vitrage', materiel: 'Vitrage', details: { largeur: '640', hauteur: '1180', composition: '4/16/4 feuilleté' }, quantite: 2, urgent: true, fournisseur: fourn('Vitrerie de la Siagne'), pour: 'BT 2026 126455 · Le Mas des Cigales', statut: 'a_recuperer', demandePar: TECHS[0], commandeeLe: now - 6 * jourMs, commandeePar: DEMO_UIDS.secretaire, preteLe: now - jourMs, createdAt: now - 8 * jourMs, updatedAt: now - jourMs },
+    { id: 'cmd-6', modele: 'piece-garage', materiel: 'Pièce de porte de garage', details: { piece: 'Ressort', marque: 'Hörmann', mesures: 'Ø 50, fil 5,5 mm' }, quantite: 2, urgent: false, fournisseur: fourn('Quincaillerie du Port'), statut: 'recuperee', demandePar: TECHS[1], commandeeLe: now - 12 * jourMs, commandeePar: DEMO_UIDS.admin, preteLe: now - 9 * jourMs, recuperateur: TECHS[1], recupereeLe: now - 8 * jourMs, recupereePar: TECHS[1], createdAt: now - 14 * jourMs, updatedAt: now - 8 * jourMs },
+  ];
+
   const byId = <T,>(list: T[], key: (x: T) => string) => Object.fromEntries(list.map((x) => [key(x), x]));
   return {
     version: 1,
@@ -485,6 +505,7 @@ export function buildSeed(): DemoState {
     contacts: byId(contacts, (c) => c.id),
     expenses: byId(expenses, (e) => e.id),
     evenements: byId(evenements, (e) => e.id),
+    commandes: byId(commandes, (c) => c.id),
     bailleurs: byId(bailleurs, (b) => b.id),
     files: {},
     sessionUid: null,

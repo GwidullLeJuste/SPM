@@ -61,7 +61,9 @@ type Props = {
   canEdit: boolean;
   /** Nom des personnes concernées */
   namesOf: (uids: string[]) => string;
-  onSaved?: (startMs: number) => void;
+  onSaved?: (startMs: number, info?: { id: string; assignedTo: string[] }) => void;
+  /** Nouveau : texte proposé (ex. récupération d'une commande de matériel) */
+  preRempli?: { titre: string; lieu?: string; notes?: string; commandeId?: string };
 };
 
 const duree = (ms: number): RdvValue["duration"] => {
@@ -84,6 +86,7 @@ export function EvenementSheet({
   canEdit,
   namesOf,
   onSaved,
+  preRempli,
 }: Props) {
   const { colors } = useDesign();
   const [titre, setTitre] = useState("");
@@ -121,9 +124,9 @@ export function EvenementSheet({
         assignedTo: evenement.assignedTo,
       });
     } else {
-      setTitre("");
-      setLieu("");
-      setNotes("");
+      setTitre(preRempli?.titre ?? "");
+      setLieu(preRempli?.lieu ?? "");
+      setNotes(preRempli?.notes ?? "");
       setRdv({
         dateText: formatDateShortFr(day),
         time: time ?? "08:00",
@@ -146,6 +149,7 @@ export function EvenementSheet({
         notes: notes.trim() || undefined,
         rdv: slot,
         assignedTo: rdv.assignedTo,
+        ...(!evenement && preRempli?.commandeId ? { commandeId: preRempli.commandeId } : {}),
       };
       const jointes = photosRef.current;
       if (evenement)
@@ -156,7 +160,7 @@ export function EvenementSheet({
           evId.current,
         );
       showToast(evenement ? "Événement modifié" : "Événement ajouté");
-      onSaved?.(slot.start);
+      onSaved?.(slot.start, { id: evenement?.id ?? evId.current, assignedTo: rdv.assignedTo });
       onClose();
     } catch (e) {
       showToast(

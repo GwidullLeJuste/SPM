@@ -9,13 +9,14 @@ import { ecrire, lire, stockageDisponible } from '@/lib/hors-ligne/stockage';
 import { opsEnAttente, surChangementFile } from '@/services/file-envoi';
 
 import { subscribeBpus } from '@/services/bpu';
+import { subscribeCommandes } from '@/services/commandes';
 import { subscribeContacts } from '@/services/contacts';
 import { subscribeEvenementsForRange } from '@/services/evenements';
 import { subscribeExpense, subscribeExpenses } from '@/services/expenses';
 import { subscribeReport, subscribeReports, subscribeReportVersions } from '@/services/reports';
 import { subscribeUsers } from '@/services/users';
 import { subscribeAllWorkOrders, subscribeOpenWorkOrders, subscribeWorkOrder, subscribeWorkOrdersForRange } from '@/services/workOrders';
-import type { AppUser, Bpu, Contact, Evenement, Expense, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
+import type { AppUser, Bpu, Commande, Contact, Evenement, Expense, Report, ReportType, ReportVersion, WorkOrder } from '@/types/models';
 
 /**
  * Fonction d'abonnement : reçoit les callbacks données / erreur et retourne la
@@ -176,6 +177,13 @@ export function useEvenementsForRange(startMs: number, endMs: number, assignedTo
     [startMs, endMs, assignedTo],
     { cle: `evenements|rdv|${startMs}|${endMs}|${assignedTo ?? ''}` },
   );
+}
+
+/** Commandes de matériel : toutes (patron, secrétaires) ou celles de `uid`. */
+export function useCommandes(uid: string | null | undefined, tout: boolean): SubscriptionState<Commande[]> {
+  return useSubscription<Commande[]>((ok, ko) => (uid ? subscribeCommandes(ok, { tout, uid }, ko) : null), [uid, tout], {
+    cle: uid ? `commandes|${tout ? 'tout' : uid}` : null,
+  });
 }
 
 /** Attestations / devis (temps réel). */

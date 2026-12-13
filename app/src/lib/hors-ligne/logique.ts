@@ -28,7 +28,7 @@ export type OpFichier = {
 export type Op = OpDoc | OpFichier;
 
 /** Collections où un document créé sans réseau apparaît aussi dans les listes */
-const AJOUT_LISTES = new Set(['reports', 'expenses']);
+const AJOUT_LISTES = new Set(['reports', 'expenses', 'commandes']);
 
 export function decouper(chemin: string): { collection: string; id: string } {
   const i = chemin.lastIndexOf('/');

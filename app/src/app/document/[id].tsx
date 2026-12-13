@@ -5,6 +5,7 @@
  * Enregistrement automatique ; chaque modification garde la version précédente
  * (historique visible par le patron et les secrétaires).
  */
+import { CommandeFlux } from '@/components/commande-flux';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
@@ -185,6 +186,7 @@ function Editor({ report }: { report: Report }) {
   const [posteCible, setPosteCible] = useState<number | null>(null);
   const [prixText, setPrixText] = useState<Record<number, string>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [commandeOuverte, setCommandeOuverte] = useState(false);
   const [busy, setBusy] = useState<'pdf' | 'valider' | 'brouillon' | 'deverrouiller' | 'envoye' | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const firstChange = useRef(true);
@@ -818,6 +820,24 @@ function Editor({ report }: { report: Report }) {
       ) : null}
         </>
       )}
+
+      <Button
+        title="Commander du matériel"
+        icon={Icons.add}
+        variant="secondary"
+        onPress={() => setCommandeOuverte(true)}
+        testID="document-commander"
+      />
+      <CommandeFlux
+        visible={commandeOuverte}
+        onClose={() => setCommandeOuverte(false)}
+        commande={null}
+        contexte={{
+          workOrderId: report.workOrderId,
+          reportId: report.id,
+          pour: [devis ? `Devis${report.numeroDevis ? ` ${report.numeroDevis}` : ''}` : 'Attestation', report.numeroBon ? `BT ${report.numeroBon}` : '', report.residence].filter(Boolean).join(' · '),
+        }}
+      />
 
       <BpuPicker
         visible={bpuOpen}

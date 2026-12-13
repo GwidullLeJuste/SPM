@@ -2,6 +2,7 @@
  * Fiche d'un bon de travaux : infos, locataire, gestionnaire, fichier d'origine,
  * et ses attestations / devis associés (création directe depuis le bon).
  */
+import { CommandeFlux } from "@/components/commande-flux";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
@@ -72,6 +73,7 @@ export default function BonScreen() {
   const { data: contacts } = useContacts();
   const { data: users } = useUsers();
   const [endroitOuvert, setEndroitOuvert] = useState(false);
+  const [commandeOuverte, setCommandeOuverte] = useState(false);
   const [endroit, setEndroit] = useState("");
   const [enregistre, setEnregistre] = useState(false);
 
@@ -316,7 +318,24 @@ export default function BonScreen() {
             testID="bon-nouveau-devis"
           />
         </View>
+        <Button
+          title="Commander du matériel"
+          icon={Icons.add}
+          variant="secondary"
+          fullWidth
+          onPress={() => setCommandeOuverte(true)}
+          testID="bon-commander"
+        />
       </View>
+      <CommandeFlux
+        visible={commandeOuverte}
+        onClose={() => setCommandeOuverte(false)}
+        commande={null}
+        contexte={{
+          workOrderId: wo.id,
+          pour: [`BT ${wo.numeroBon}`, wo.residence].filter(Boolean).join(" · "),
+        }}
+      />
       <Sheet
         visible={endroitOuvert}
         onClose={() => setEndroitOuvert(false)}

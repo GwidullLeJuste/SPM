@@ -128,6 +128,52 @@ service cloud.firestore {
       allow delete: if (isEditor() || resource.data.createdBy == request.auth.uid) && (isStaff() || isSecretaire());
     }
 
+    // ---------- Commandes de matériel (fournisseur) ----------
+    // À commander → commandée → à récupérer → récupérée. Le technicien demande ; le patron
+    // et les secrétaires commandent, choisissent qui va la chercher ; celui-ci la marque récupérée.
+    match /commandes/{commandeId} {
+      function chaine(d, k, max) {
+        return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= max);
+      }
+      function valide(d) {
+        return isNonEmptyString(d.materiel) && d.materiel.size() <= 200
+            && d.quantite is number && d.quantite > 0 && d.quantite <= 10000
+            && d.urgent is bool
+            && d.statut in ['a_commander', 'commandee', 'a_recuperer', 'recuperee']
+            && d.demandePar is string
+            && chaine(d, 'modele', 40) && chaine(d, 'reference', 200) && chaine(d, 'notes', 2000)
+            && chaine(d, 'pour', 300) && chaine(d, 'dimensions', 200)
+            && (!('details' in d) || (d.details is map && d.details.size() <= 20))
+            && (!('fournisseur' in d) || d.fournisseur == null || d.fournisseur is map)
+            && (!('photos' in d) || (d.photos is list && d.photos.size() <= 10));
+      }
+      function demandeur() {
+        return resource.data.demandePar == request.auth.uid;
+      }
+      function recuperateur() {
+        return resource.data.get('recuperateur', null) == request.auth.uid;
+      }
+      allow read: if isEditor() || (hasRole() && (demandeur() || recuperateur()));
+      // Une demande est créée « à commander », au nom de celui qui la fait
+      allow create: if hasRole()
+                    && request.resource.data.demandePar == request.auth.uid
+                    && request.resource.data.statut == 'a_commander'
+                    && valide(request.resource.data);
+      allow update: if hasRole() && valide(request.resource.data)
+                    && doesNotChange(['demandePar', 'createdAt'])
+                    && (isEditor()
+                        // Le technicien corrige sa demande tant qu'elle n'est pas commandée
+                        || (demandeur() && resource.data.statut == 'a_commander'
+                            && request.resource.data.statut == 'a_commander'
+                            && doesNotChange(['recuperateur', 'evenementId', 'commandeeLe', 'commandeePar', 'preteLe', 'recupereeLe', 'recupereePar']))
+                        // Celui qui va la chercher (ou le demandeur) la marque récupérée
+                        || ((demandeur() || recuperateur()) && resource.data.statut == 'a_recuperer'
+                            && request.resource.data.statut == 'recuperee'
+                            && request.resource.data.recupereePar == request.auth.uid
+                            && onlyChanges(['statut', 'recupereeLe', 'recupereePar', 'updatedAt', 'updatedBy'])));
+      allow delete: if isEditor() || (hasRole() && demandeur() && resource.data.statut == 'a_commander');
+    }
+
     // ---------- Bons de travaux ----------
     match /workOrders/{workOrderId} {
       // Champs renseignés uniquement par le serveur / l'admin
