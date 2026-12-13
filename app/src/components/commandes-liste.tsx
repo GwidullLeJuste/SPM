@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
-import { Chip } from "@/components/ui/chip";
+import { Select } from "@/components/ui/select";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useCommandes, useContacts, useUsers } from "@/hooks/use-collection";
@@ -23,6 +23,7 @@ import {
   compterCommandes,
   detailsCommande,
   LIBELLE_STATUT,
+  ouEstMateriel,
   parFournisseur,
   trierCommandes,
 } from "@/lib/commandes";
@@ -84,24 +85,21 @@ export function CommandesContenu({
         onPress={() => setOuverte("nouvelle")}
         testID="nouvelle-commande"
       />
-      <View
-        style={styles.filtres}
-        accessibilityRole="tablist"
-        testID="filtre-commandes"
-      >
-        {(
+      <Select
+        label="Afficher"
+        value={filtre}
+        options={(
           ["a_commander", "commandee", "a_recuperer", "recuperee"] as const
-        ).map((st) => (
-          <Chip
-            key={st}
-            label={LIBELLE_STATUT[st]}
-            count={st === "recuperee" ? undefined : n[st]}
-            selected={filtre === st}
-            onPress={() => setFiltre(st)}
-            testID={`filtre-${st}`}
-          />
-        ))}
-      </View>
+        ).map((st) => ({
+          value: st,
+          label:
+            st === "recuperee"
+              ? LIBELLE_STATUT[st]
+              : `${LIBELLE_STATUT[st]} (${n[st]})`,
+        }))}
+        onChange={setFiltre}
+        testID="filtre-commandes"
+      />
 
       {groupes.some(
         (g) => g.commandes.length > 1 && g.nom !== "Fournisseur à choisir",
@@ -144,9 +142,14 @@ export function CommandesContenu({
               title={`${c.quantite !== 1 ? `${c.quantite} × ` : ""}${c.materiel}`}
               subtitle={[
                 detailsCommande(c),
-                c.fournisseur?.nom
-                  ? `Fournisseur : ${c.fournisseur.nom}`
-                  : "Fournisseur à choisir",
+                c.dispo === "bureau" || c.dispo === "personne"
+                  ? "En stock"
+                  : c.fournisseur?.nom
+                    ? `${c.dispo === "fournisseur" ? "Disponible chez" : "Fournisseur :"} ${c.fournisseur.nom}`
+                    : "Fournisseur à choisir",
+                c.statut === "recuperee" && ouEstMateriel(c, nomDe)
+                  ? `Le matériel est ${ouEstMateriel(c, nomDe)}`
+                  : "",
                 c.pour,
                 `${nomDe(c.demandePar) || "—"} · ${formatDateShortFr(c.createdAt)}`,
                 c.recuperateur ? `Récupération : ${nomDe(c.recuperateur)}` : "",
@@ -202,6 +205,5 @@ export function CommandesContenu({
 const styles = StyleSheet.create({
   carte: { gap: Spacing.two },
   titre: { fontSize: Type.body, fontWeight: "700" },
-  filtres: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   vide: { paddingTop: Spacing.five },
 });
