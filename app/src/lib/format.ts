@@ -41,6 +41,16 @@ export function formatDateShortFr(input: DateInput | null | undefined): string {
   return format(d, "dd/MM/yyyy");
 }
 
+/** « 13/12/26 » : date courte pour une ligne de liste serrée */
+export function formatDateCourteFr(
+  input: DateInput | null | undefined,
+): string {
+  if (input == null || input === "") return "";
+  const d = toDate(input);
+  if (Number.isNaN(d.getTime())) return "";
+  return format(d, "dd/MM/yy");
+}
+
 /** « 09:00 » */
 export function formatTime(input: DateInput): string {
   return format(toDate(input), "HH:mm");

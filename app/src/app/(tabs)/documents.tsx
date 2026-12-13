@@ -4,7 +4,7 @@
  */
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -30,7 +30,11 @@ import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
 import { todayIso } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateExpense } from "@/services/expenses";
-import { formatDateShortFr, formatEuro } from "@/lib/format";
+import {
+  formatDateCourteFr,
+  formatDateShortFr,
+  formatEuro,
+} from "@/lib/format";
 import { isEditorRole } from "@/lib/permissions";
 import { Card } from "@/components/ui/card";
 import { BoutonPdf } from "@/components/bouton-pdf";
@@ -49,7 +53,6 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { SectionRepliable } from "@/components/ui/section-repliable";
 import { cleMois, parMois } from "@/lib/par-mois";
 import { Select } from "@/components/ui/select";
-import { Chip } from "@/components/ui/chip";
 import type { Report, ReportType, WorkOrder } from "@/types/models";
 
 type Onglet = ReportType | "facture" | "bt" | "commande";
@@ -510,10 +513,6 @@ function MenuPeriode<T>({
   );
 }
 
-// TEMPORAIRE (captures des variantes) : à retirer une fois la variante choisie
-const FILTRE_ETAT = (): string =>
-  (globalThis as { __FILTRE?: string }).__FILTRE ?? "menu";
-
 /** Nombre de lignes affichées avant « Afficher plus » */
 const PAGE_LIGNES = 50;
 
@@ -610,7 +609,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           testID="periode-bt"
         />
       ) : null}
-      {bons && list.length && FILTRE_ETAT() === "menu" ? (
+      {bons && list.length ? (
         <Select
           label="État"
           value={etat}
@@ -628,31 +627,6 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           testID="etat-bt"
         />
       ) : null}
-      {bons && list.length && FILTRE_ETAT() === "puces" ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
-          testID="etat-bt"
-        >
-          {[
-            { value: TOUTES, label: "Tous", count: duMois.length },
-            ...parEtat,
-          ].map((e) => (
-            <Chip
-              key={e.value}
-              label={e.label}
-              count={e.count}
-              selected={etat === e.value}
-              onPress={() => {
-                setEtat(e.value);
-                setLimite(PAGE_LIGNES);
-              }}
-              testID={`etat-bt-${e.value}`}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
       <ListGroup>
         {visibles.slice(0, limite).map((w) => (
           <LigneBon
@@ -665,7 +639,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 testID={`tech-${w.id}`}
               />
             }
-            infos={[w.bailleur, formatDateShortFr(w.dateEmission)]
+            infos={[formatDateCourteFr(w.dateEmission), w.bailleur]
               .filter(Boolean)
               .join(" · ")}
             right={
