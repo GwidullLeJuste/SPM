@@ -2,6 +2,7 @@
  * Événement de l'agenda sans bon (réunion, livraison, rendez-vous…) : création,
  * modification et suppression. Lecture seule pour qui ne peut pas le modifier.
  */
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -19,7 +20,11 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
 import { MaterielRdv } from "@/components/materiel-rdv";
+import { ActionsRdv } from "@/components/actions-rdv";
 import { BoutonsDocuments } from "@/components/boutons-documents";
+import { useWorkOrder } from "@/hooks/use-collection";
+import { libelleBon } from "@/lib/commandes";
+import { toIsoDate } from "@/lib/dates";
 import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
@@ -40,6 +45,7 @@ import type {
   Evenement,
   EvenementPhoto,
   ReportPhoto,
+  WorkOrder,
 } from "@/types/models";
 
 /** Les miniatures de photos partagent l'affichage des photos d'attestation */
@@ -74,7 +80,12 @@ type Props = {
     lieu?: string;
     notes?: string;
     commandeId?: string;
+    /** Retour chez le client (SAV) sur ce bon */
+    workOrderId?: string;
+    sav?: boolean;
   };
+  /** SAV : « Commander » à côté d'Attestation et Devis (commande pour le bon) */
+  onCommander?: (wo: WorkOrder) => void;
   /** Matériel commandé pour cet événement (non faisable, à récupérer, où il est) */
   materiel?: EtatMateriel | null;
 };
@@ -101,7 +112,10 @@ export function EvenementSheet({
   onSaved,
   preRempli,
   materiel,
+  onCommander,
 }: Props) {
+  // SAV : le bon du retour (adresse, téléphones, documents)
+  const { data: bonSav } = useWorkOrder(evenement?.workOrderId);
   const { colors } = useDesign();
   const [titre, setTitre] = useState("");
   const [lieu, setLieu] = useState("");
@@ -165,6 +179,9 @@ export function EvenementSheet({
         assignedTo: rdv.assignedTo,
         ...(!evenement && preRempli?.commandeId
           ? { commandeId: preRempli.commandeId }
+          : {}),
+        ...(!evenement && preRempli?.workOrderId
+          ? { workOrderId: preRempli.workOrderId, sav: !!preRempli.sav }
           : {}),
       };
       const jointes = photosRef.current;
@@ -258,8 +275,42 @@ export function EvenementSheet({
         testID="evenement-sheet"
       >
         <MaterielRdv etat={materiel} onOpen={onClose} />
+        {evenement?.workOrderId && bonSav ? (
+          <>
+            <Badge
+              label={`SAV · ${bonSav.urgence ? "urgence" : libelleBon(bonSav.numeroBon)}`}
+              tone="warning"
+            />
+            <ActionsRdv wo={bonSav} />
+          </>
+        ) : null}
         {evenement && !evenement.commandeId ? (
-          <BoutonsDocuments avant={onClose} testID="evenement-docs" />
+          <BoutonsDocuments
+            woId={evenement.workOrderId}
+            retourLe={
+              evenement.workOrderId ? toIsoDate(evenement.rdv.start) : undefined
+            }
+            avant={onClose}
+            onCommander={
+              bonSav && onCommander ? () => onCommander(bonSav) : undefined
+            }
+            testID="evenement-docs"
+          />
+        ) : null}
+        {evenement?.workOrderId ? (
+          <Button
+            title="Fiche du bon"
+            icon={Icons.documents}
+            variant="secondary"
+            onPress={() => {
+              onClose();
+              router.push({
+                pathname: "/bon/[id]",
+                params: { id: evenement.workOrderId! },
+              });
+            }}
+            testID="evenement-fiche-bon"
+          />
         ) : null}
         {evenement && !canEdit ? (
           <>
@@ -296,8 +347,9 @@ export function EvenementSheet({
         ) : (
           <>
             <Text style={[styles.info, { color: colors.textSecondary }]}>
-              Événement sans bon de travaux : réunion, livraison, rendez-vous
-              fournisseur…
+              {evenement?.workOrderId || preRempli?.workOrderId
+                ? "Retour chez le client (SAV) : la nouvelle attestation se range sur le même bon."
+                : "Événement sans bon de travaux : réunion, livraison, rendez-vous fournisseur…"}
             </Text>
             <TextField
               label="Titre"

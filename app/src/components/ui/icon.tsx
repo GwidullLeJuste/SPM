@@ -126,6 +126,11 @@ export const Icons = {
   refuse: { ios: "xmark", android: "close", web: "close" },
   euro: { ios: "eurosign", android: "euro", web: "euro" },
   commander: { ios: "cart", android: "shopping_cart", web: "shopping_cart" },
+  retour: {
+    ios: "arrow.uturn.backward",
+    android: "undo",
+    web: "undo",
+  },
   rediger: {
     ios: "wand.and.stars",
     android: "auto_fix_high",

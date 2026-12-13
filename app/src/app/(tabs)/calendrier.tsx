@@ -106,6 +106,8 @@ import { setRdv } from "@/services/workOrders";
 import { updateCommande } from "@/services/commandes";
 import { showToast } from "@/lib/toast";
 import { grouperAPlanifier } from "@/lib/a-planifier";
+import { ChoisirBonSav } from "@/components/choisir-bon-sav";
+import { evenementSav } from "@/lib/sav";
 import type {
   AppUser,
   Commande,
@@ -185,6 +187,11 @@ export default function AgendaScreen() {
   const { data: allReports } = useReports();
   const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Retour chez le client (SAV) : choix du bon, puis l'événement pré-rempli
+  const [savOuvert, setSavOuvert] = useState(false);
+  const [evSav, setEvSav] = useState<ReturnType<typeof evenementSav> | null>(
+    null,
+  );
   /** Heure touchée sur la grille du jour : heure proposée pour le rendez-vous */
   const [heureChoisie, setHeureChoisie] = useState<string | null>(null);
   /** Choix « avec un bon / sans bon » ouvert par « Ajouter un événement » */
@@ -876,6 +883,17 @@ export default function AgendaScreen() {
               testID="choix-urgence"
             />
             <ListRow
+              icon={Icons.retour}
+              title="Retour chez le client (SAV)"
+              subtitle="Reste à faire ou SAV sur un bon déjà passé"
+              chevron
+              onPress={() => {
+                setChoixOpen(false);
+                setSavOuvert(true);
+              }}
+              testID="choix-sav"
+            />
+            <ListRow
               icon={Icons.calendar}
               title="Autre événement"
               subtitle="Réunion, livraison, rendez-vous fournisseur…"
@@ -941,6 +959,10 @@ export default function AgendaScreen() {
         visible={evOuvert !== null}
         onClose={() => setEvOuvert(null)}
         evenement={evOuvert === "nouveau" ? null : evOuvert}
+        onCommander={(wo) => {
+          setEvOuvert(null);
+          setCommandeBon(wo);
+        }}
         materiel={
           evOuvert && evOuvert !== "nouveau"
             ? materielDe("evenement", evOuvert.id)
@@ -961,6 +983,29 @@ export default function AgendaScreen() {
           (evOuvert !== null && peutModifier(evOuvert))
         }
         namesOf={nomsDe}
+        onSaved={(ms) => setDay(toIsoDate(ms))}
+      />
+
+      <ChoisirBonSav
+        visible={savOuvert}
+        onClose={() => setSavOuvert(false)}
+        onPick={(b) => {
+          setSavOuvert(false);
+          setEvSav(evenementSav(b));
+        }}
+      />
+      {/* Retour chez le client : titre, adresse, reste à faire pré-remplis, relié au bon */}
+      <EvenementSheet
+        visible={evSav !== null}
+        onClose={() => setEvSav(null)}
+        evenement={null}
+        day={day}
+        time={heureChoisie ?? "08:00"}
+        ouvriers={isOuvrier ? [] : ouvriers}
+        defaultAssigned={isOuvrier && user ? [user.uid] : []}
+        canEdit
+        namesOf={nomsDe}
+        preRempli={evSav ?? undefined}
         onSaved={(ms) => setDay(toIsoDate(ms))}
       />
 

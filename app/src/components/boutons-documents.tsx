@@ -17,6 +17,8 @@ type Props = {
   avant?: () => void;
   /** « Commander » à côté (commande de matériel pour ce bon) */
   onCommander?: () => void;
+  /** Retour chez le client (SAV) : nouveau document daté de ce passage (aaaa-mm-jj) */
+  retourLe?: string;
   testID?: string;
 };
 
@@ -24,40 +26,47 @@ export function BoutonsDocuments({
   woId,
   avant,
   onCommander,
+  retourLe,
   testID = "docs-rdv",
 }: Props) {
   const ouvrir = (type: "attestation" | "devis") => {
     avant?.();
     router.push({
       pathname: "/document/nouveau",
-      params: woId ? { wo: woId, type } : { type },
+      params: woId
+        ? {
+            wo: woId,
+            type,
+            ...(retourLe ? { nouveau: "1", date: retourLe } : {}),
+          }
+        : { type },
     });
   };
   // Tuiles (icône au-dessus du texte) : la rangée tient toujours sur l'écran
   return (
-      <View style={styles.tuiles} testID={testID}>
+    <View style={styles.tuiles} testID={testID}>
+      <Tuile
+        title="Attestation"
+        icon={Icons.documents}
+        run={() => ouvrir("attestation")}
+        testID={`${testID}-attestation`}
+      />
+      <Tuile
+        title="Devis"
+        icon={Icons.documents}
+        run={() => ouvrir("devis")}
+        testID={`${testID}-devis`}
+      />
+      {onCommander ? (
         <Tuile
-          title="Attestation"
-          icon={Icons.documents}
-          run={() => ouvrir("attestation")}
-          testID={`${testID}-attestation`}
+          title="Commander"
+          icon={Icons.commander}
+          run={onCommander}
+          testID={`${testID}-commander`}
         />
-        <Tuile
-          title="Devis"
-          icon={Icons.documents}
-          run={() => ouvrir("devis")}
-          testID={`${testID}-devis`}
-        />
-        {onCommander ? (
-          <Tuile
-            title="Commander"
-            icon={Icons.commander}
-            run={onCommander}
-            testID={`${testID}-commander`}
-          />
-        ) : null}
-      </View>
-    );
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

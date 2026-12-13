@@ -31,7 +31,7 @@ import { planningCandidates } from "@/lib/attestation";
 import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
 import { agenceOf, bpuPourBon } from "@/lib/bpu";
 import { batLogtPour } from "@/lib/batiment-logement";
-import { todayIso } from "@/lib/dates";
+import { isIsoDate, todayIso } from "@/lib/dates";
 import { reportFromContact } from "@/lib/devis";
 import { formatDateShortFr, formatTime } from "@/lib/format";
 import { findGestionnaire, findResidence } from "@/lib/gestionnaire";
@@ -49,6 +49,8 @@ function useCreate(
   woId: string | undefined,
   contactId: string | undefined,
   force = false,
+  /** Retour chez le client (SAV) : date de ce passage */
+  dateRetour?: string,
 ) {
   const { user } = useAuth();
   const { data: wo } = useWorkOrder(woId);
@@ -101,6 +103,8 @@ function useCreate(
         ...batLogtPour(draft, contacts, tousDocs),
       };
     }
+    if (dateRetour && isIsoDate(dateRetour) && type === "attestation")
+      draft = { ...draft, dateIntervention: dateRetour };
     createReport({
       ...draft,
       ...(type === "attestation"
@@ -129,6 +133,7 @@ export default function NouveauDocument() {
     contact?: string;
     type?: string;
     nouveau?: string;
+    date?: string;
   }>();
   const type: ReportType = params.type === "devis" ? "devis" : "attestation";
   const { colors } = useDesign();
@@ -138,6 +143,7 @@ export default function NouveauDocument() {
     params.wo,
     params.contact,
     params.nouveau === "1",
+    params.date,
   );
   const [q, setQ] = useState("");
   const [source, setSource] = useState<"agenda" | "annuaire">("agenda");

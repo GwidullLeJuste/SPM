@@ -189,6 +189,9 @@ export interface Evenement {
   rdv: CalendarSlot;
   /** Récupération d'une commande de matériel */
   commandeId?: string;
+  /** Retour chez le client (SAV, reste à faire) sur ce bon déjà passé */
+  workOrderId?: string;
+  sav?: boolean;
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
