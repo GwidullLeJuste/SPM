@@ -230,7 +230,7 @@ export function CommandeSheet({
   const titreMateriel =
     m.id === "autre" ? materiel.trim() : materiel.trim() || m.titre;
 
-  const enregistrer = async () => {
+  const enregistrer = async (sansPhotoOk = false) => {
     setEssai(true);
     if (!titreMateriel || !q || manquants.length) {
       showToast(
@@ -238,6 +238,20 @@ export function CommandeSheet({
           ? `${manquants.length} champ${manquants.length > 1 ? "s" : ""} à remplir (en rouge)`
           : "Indiquez le matériel et la quantité.",
       );
+      return;
+    }
+    // Nouvelle demande sans photo de l'existant : on demande confirmation
+    if (!commande && !photosRef.current.length && !sansPhotoOk) {
+      const msg =
+        "Aucune photo de l'existant. Le bureau en a besoin pour commander la bonne pièce.";
+      if (Platform.OS === "web") {
+        if (window.confirm(`${msg}\n\nEnvoyer quand même sans photo ?`))
+          void enregistrer(true);
+      } else
+        Alert.alert("Envoyer sans photo ?", msg, [
+          { text: "Prendre une photo", style: "cancel" },
+          { text: "Envoyer sans photo", onPress: () => void enregistrer(true) },
+        ]);
       return;
     }
     setSaving(true);
@@ -502,6 +516,32 @@ export function CommandeSheet({
                 />
               ))}
             </View>
+            {m.fixe?.length ? (
+              <Text
+                style={[
+                  styles.rappel,
+                  {
+                    color: colors.primary,
+                    backgroundColor: colors.primarySoft,
+                  },
+                ]}
+                testID="commande-rappel"
+              >
+                {m.fixe.join(" · ")}
+              </Text>
+            ) : null}
+            <PhotoSection
+              kind="defaut"
+              title={
+                photos.length
+                  ? `Photos de l'existant (${photos.length})`
+                  : "Photos de l'existant"
+              }
+              hint={`À prendre : ${m.photos ?? "l'élément à remplacer de près et son étiquette."} Elles montrent au bureau ce qu'il faut commander.`}
+              photos={photos.map(enMiniature)}
+              onAdd={ajouterPhoto}
+              onRemove={retirerPhoto}
+            />
             {m.id === "autre" ? (
               <TextField
                 label="Matériel"
@@ -647,18 +687,6 @@ export function CommandeSheet({
               multiline
               testID="commande-notes"
             />
-            <PhotoSection
-              kind="defaut"
-              title={
-                photos.length
-                  ? `Photos (${photos.length})`
-                  : "Photos (facultatif)"
-              }
-              hint="Étiquette, ancienne pièce, mesures… Visibles par le bureau."
-              photos={photos.map(enMiniature)}
-              onAdd={ajouterPhoto}
-              onRemove={retirerPhoto}
-            />
             <Button
               title={commande ? "Enregistrer" : "Envoyer la demande"}
               icon={Icons.check}
@@ -694,5 +722,12 @@ const styles = StyleSheet.create({
   info: { fontSize: Type.body, lineHeight: 24 },
   label: { fontSize: Type.body, fontWeight: "600" },
   groupe: { gap: Spacing.two },
+  rappel: {
+    fontSize: Type.body,
+    fontWeight: "600",
+    padding: Spacing.two,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
 });

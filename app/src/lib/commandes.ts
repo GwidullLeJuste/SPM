@@ -241,3 +241,10 @@ export function parFournisseur(
   }
   return [...m.values()];
 }
+
+/** « BT 2026 128027 » (sans doubler le « BT » déjà présent dans le numéro) */
+export function libelleBon(n: string | null | undefined): string {
+  const t = (n ?? "").trim();
+  if (!t) return "";
+  return /^(BT|RT|OS)\b/i.test(t) ? t : `BT ${t}`;
+}

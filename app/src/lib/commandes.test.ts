@@ -74,3 +74,24 @@ it('prépare le mail de commande sans infos du locataire', () => {
   expect(g.map((x) => [x.nom, x.commandes.length])).toEqual([['Fournisseur Test', 2], ['Fournisseur à choisir', 1]]);
   expect(mailCommande(g[0].commandes, { entreprise: { sigle: 'S.P.M.', nom: 'E' } }).objet).toBe('Commande S.P.M. – 2 articles');
 });
+
+it('porte de garage : cotes hors tout ou de la porte existante ; fenêtre : hors tout et pose en rénovation', () => {
+  const pg = modeleParId('porte-garage')!;
+  expect(champsManquants(pg, { type: 'Basculante', largeur: '2400', hauteur: '2000', coloris: 'Blanc', motorisation: 'Manuelle' })).toEqual(['Cotes']);
+  expect(resumeDetails(pg, { type: 'Basculante', cotes: 'Cotes de la porte existante', largeur: '2400', hauteur: '2000', coloris: 'Blanc', motorisation: 'Manuelle' })).toBe(
+    'L 2400 × H 2000 mm (cotes de la porte existante) · Basculante · Blanc · Manuelle',
+  );
+  const fe = modeleParId('fenetre')!;
+  expect(resumeDetails(fe, { type: 'Fenêtre', largeur: '1200', hauteur: '1350', ouverture: '2 vantaux', materiau: 'PVC', coloris: 'Blanc' })).toBe(
+    'L 1200 × H 1350 mm (cotes hors tout) · Fenêtre · 2 vantaux · PVC · Blanc · Pose en rénovation',
+  );
+});
+
+import { libelleBon } from './commandes';
+
+it('ne double pas le « BT »', () => {
+  expect(libelleBon('BT 2026 128027')).toBe('BT 2026 128027');
+  expect(libelleBon('OS-26-000123')).toBe('OS-26-000123');
+  expect(libelleBon('123')).toBe('BT 123');
+  expect(libelleBon('')).toBe('');
+});

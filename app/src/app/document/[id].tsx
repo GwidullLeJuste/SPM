@@ -5,6 +5,7 @@
  * Enregistrement automatique ; chaque modification garde la version précédente
  * (historique visible par le patron et les secrétaires).
  */
+import { libelleBon } from '@/lib/commandes';
 import { CommandeFlux } from '@/components/commande-flux';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -469,7 +470,7 @@ function Editor({ report }: { report: Report }) {
           </Text>
         </View>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {[report.bailleur, report.numeroBon ? `BT ${report.numeroBon}` : '', report.residence].filter(Boolean).join(' · ')}
+          {[report.bailleur, libelleBon(report.numeroBon), report.residence].filter(Boolean).join(' · ')}
         </Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>{formatAdresse(report.adresse)}</Text>
         {report.locataire?.nom ? (
@@ -835,7 +836,7 @@ function Editor({ report }: { report: Report }) {
         contexte={{
           workOrderId: report.workOrderId,
           reportId: report.id,
-          pour: [devis ? `Devis${report.numeroDevis ? ` ${report.numeroDevis}` : ''}` : 'Attestation', report.numeroBon ? `BT ${report.numeroBon}` : '', report.residence].filter(Boolean).join(' · '),
+          pour: [devis ? `Devis${report.numeroDevis ? ` ${report.numeroDevis}` : ''}` : 'Attestation', libelleBon(report.numeroBon), report.residence].filter(Boolean).join(' · '),
         }}
       />
 
