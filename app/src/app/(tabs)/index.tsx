@@ -48,6 +48,7 @@ import {
 import { compterCommandes, LIBELLE_STATUT, TON_STATUT } from "@/lib/commandes";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
+import { BoutonsDocuments } from "@/components/boutons-documents";
 import {
   avancesNonRemboursees,
   bonsNonIntervenus,
@@ -1046,6 +1047,12 @@ function AccueilAdmin() {
                 ) : null}
                 {actuel ? <AccesBon wo={actuel} contacts={contacts} /> : null}
                 {actuel ? <ActionsRdv wo={actuel} /> : null}
+                {actuel ? (
+                  <BoutonsDocuments
+                    woId={actuel.id}
+                    testID={`moment-docs-${actuel.id}`}
+                  />
+                ) : null}
                 {prochain ? (
                   <>
                     <Text
@@ -1068,6 +1075,10 @@ function AccueilAdmin() {
                       <>
                         <AccesBon wo={prochain} contacts={contacts} />
                         <ActionsRdv wo={prochain} />
+                        <BoutonsDocuments
+                          woId={prochain.id}
+                          testID={`moment-docs-${prochain.id}`}
+                        />
                       </>
                     )}
                   </>

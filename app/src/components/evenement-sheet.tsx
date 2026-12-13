@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
 import { MaterielRdv } from "@/components/materiel-rdv";
+import { BoutonsDocuments } from "@/components/boutons-documents";
 import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
@@ -257,6 +258,9 @@ export function EvenementSheet({
         testID="evenement-sheet"
       >
         <MaterielRdv etat={materiel} onOpen={onClose} />
+        {evenement && !evenement.commandeId ? (
+          <BoutonsDocuments avant={onClose} testID="evenement-docs" />
+        ) : null}
         {evenement && !canEdit ? (
           <>
             <Badge

@@ -84,6 +84,7 @@ import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
+import { BoutonsDocuments } from "@/components/boutons-documents";
 import { contactFromFiche, majAnnuaire } from "@/lib/annuaire-update";
 import {
   gestionnaireSuggestions,
@@ -1004,19 +1005,10 @@ export default function AgendaScreen() {
                 onPress={() => openAssign(details)}
               />
             ) : null}
-            <Button
-              title="Faire l'attestation"
-              icon={Icons.documents}
-              fullWidth
-              onPress={() => {
-                const woId = details.id;
-                setDetails(null);
-                router.push({
-                  pathname: "/document/nouveau",
-                  params: { wo: woId },
-                });
-              }}
-              testID="faire-attestation"
+            <BoutonsDocuments
+              woId={details.id}
+              avant={() => setDetails(null)}
+              testID="fiche-docs"
             />
             <Button
               title="Fiche du bon"
