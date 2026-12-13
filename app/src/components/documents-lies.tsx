@@ -1,12 +1,10 @@
 /** Liste des attestations / devis liés à un bon, avec accès direct. */
 import { router } from "expo-router";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 
-import { PdfDocument } from "@/components/bouton-pdf";
+import { ActionsDocument, LIGNE_DOCUMENT } from "@/components/actions-document";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
-import { StatutIcone } from "@/components/statut-icone";
-import { statutDocumentDe } from "@/lib/statut-visuel";
 import { useAuth } from "@/hooks/use-auth";
 import { useDesign } from "@/hooks/use-design";
 import { canSeePrices } from "@/lib/permissions";
@@ -46,18 +44,8 @@ export function DocumentsLies({
           ]
             .filter(Boolean)
             .join(" · ")}
-          right={
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-            >
-              <PdfDocument report={r} />
-              <StatutIcone
-                statut={statutDocumentDe(r)}
-                testID={`statut-lie-${r.id}`}
-              />
-            </View>
-          }
-          chevron
+          {...LIGNE_DOCUMENT}
+          right={<ActionsDocument report={r} testID={`statut-lie-${r.id}`} />}
           separator={i < reports.length - 1}
           onPress={() => {
             onOpen?.();

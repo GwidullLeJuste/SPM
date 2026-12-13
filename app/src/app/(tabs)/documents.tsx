@@ -42,13 +42,8 @@ import { LigneBon } from "@/components/ligne-bon";
 import { AvecBailleur } from "@/components/bulle-bailleur";
 import { AvatarTech } from "@/components/avatar-tech";
 import { StatutIcone } from "@/components/statut-icone";
-import {
-  ETATS_BON,
-  statutBon,
-  statutDocumentDe,
-  statutFactureVisuel,
-} from "@/lib/statut-visuel";
-import { exportAttestation } from "@/lib/export-attestation";
+import { ActionsDocument, LIGNE_DOCUMENT } from "@/components/actions-document";
+import { ETATS_BON, statutBon, statutFactureVisuel } from "@/lib/statut-visuel";
 import { exportBon } from "@/lib/export-bon";
 import { SectionTitle } from "@/components/ui/section-title";
 import { SectionRepliable } from "@/components/ui/section-repliable";
@@ -270,31 +265,12 @@ export default function Documents() {
                           .filter(Boolean)
                           .join(" · ")}
                         // PDF seulement pour les documents finalisés, jamais les brouillons
+                        {...LIGNE_DOCUMENT}
                         right={
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              gap: 6,
-                            }}
-                          >
-                            {r.status === "brouillon" ? null : (
-                              <BoutonPdf
-                                label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
-                                onExport={() =>
-                                  exportAttestation(r, {
-                                    etabliPar: user?.displayName,
-                                    sansPrix: !canSeePrices(role),
-                                  })
-                                }
-                                testID={`pdf-${r.id}`}
-                              />
-                            )}
-                            <StatutIcone
-                              statut={statutDocumentDe(r)}
-                              testID={`statut-${r.id}`}
-                            />
-                          </View>
+                          <ActionsDocument
+                            report={r}
+                            testID={`statut-${r.id}`}
+                          />
                         }
                         separator={i < items.length - 1}
                         onPress={() => router.push(`/document/${r.id}`)}
@@ -652,7 +628,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
               .join(" · ")}
             right={
               // PDF au-dessus de l'état : la colonne de droite reste étroite, le texte garde la place
-              <View style={{ alignItems: "center", gap: 4 }}>
+              <View style={{ alignItems: "center", gap: 6 }}>
                 <BoutonPdf
                   label="PDF du bon, afficher et partager"
                   onExport={() =>
@@ -662,14 +638,17 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                         .filter((n): n is string => !!n),
                     })
                   }
+                  size={34}
                   testID={`pdf-bt-${w.id}`}
                 />
                 <StatutIcone
                   statut={statutBon(w.status)}
+                  etroit
                   testID={`statut-bt-${w.id}`}
                 />
               </View>
             }
+            chevron={false}
             onPress={() =>
               router.push({ pathname: "/bon/[id]", params: { id: w.id } })
             }

@@ -30,6 +30,8 @@ type Props = {
   avant?: string;
   /** Infos en gris après le n° (bailleur, date, statut, techniciens…) */
   infos?: string;
+  /** Flèche › à droite (défaut : oui) */
+  chevron?: boolean;
   onPress: () => void;
   testID?: string;
 };
@@ -41,6 +43,7 @@ export function LigneBon({
   marque,
   avant,
   infos,
+  chevron = true,
   onPress,
   testID,
 }: Props) {
@@ -113,7 +116,13 @@ export function LigneBon({
         ) : null}
       </View>
       {right}
-      <Icon name={Icons.chevronRight} size={16} color={colors.textSecondary} />
+      {chevron ? (
+        <Icon
+          name={Icons.chevronRight}
+          size={16}
+          color={colors.textSecondary}
+        />
+      ) : null}
     </PressableScale>
   );
 }

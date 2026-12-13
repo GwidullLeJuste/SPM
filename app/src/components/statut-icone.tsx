@@ -11,9 +11,11 @@ import type { StatutVisuel } from "@/lib/statut-visuel";
 
 export function StatutIcone({
   statut,
+  etroit,
   testID,
 }: {
   statut: StatutVisuel;
+  etroit?: boolean;
   testID?: string;
 }) {
   const { colors } = useDesign();
@@ -21,12 +23,12 @@ export function StatutIcone({
     statut.ton === "neutral" ? colors.textSecondary : colors[statut.ton];
   return (
     <View
-      style={styles.boite}
+      style={[styles.boite, etroit && { width: 52 }]}
       accessible
       accessibilityLabel={`État : ${statut.libelle}`}
       testID={testID}
     >
-      <Pastille couleur={fond} size={28}>
+      <Pastille couleur={fond} size={etroit ? 26 : 28}>
         {(fg) => <Icon name={Icons[statut.picto]} size={16} color={fg} />}
       </Pastille>
       <Text style={[styles.mot, { color: fond }]} numberOfLines={2}>

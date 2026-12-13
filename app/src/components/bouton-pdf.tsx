@@ -18,10 +18,13 @@ import type { Report, WorkOrder } from "@/types/models";
 export function BoutonPdf({
   onExport,
   label,
+  size = 40,
   testID,
 }: {
   onExport: () => Promise<void>;
   label: string;
+  /** Diamètre du bouton (40 par défaut) */
+  size?: number;
   testID?: string;
 }) {
   const { colors } = useDesign();
@@ -30,8 +33,8 @@ export function BoutonPdf({
     return (
       <View
         style={{
-          width: 40,
-          height: 40,
+          width: size,
+          height: size,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -44,7 +47,7 @@ export function BoutonPdf({
     <IconButton
       icon={Icons.pdf}
       variant="tinted"
-      size={40}
+      size={size}
       accessibilityLabel={label}
       testID={testID}
       onPress={async () => {

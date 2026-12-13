@@ -4,6 +4,7 @@ import {
   Text,
   View,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 
@@ -19,6 +20,8 @@ export type ListRowProps = {
   subtitle?: string;
   /** Lignes maximum du sous-titre (2 par défaut) */
   subtitleLines?: number;
+  /** Style du sous-titre (ex. plus grand) */
+  subtitleStyle?: StyleProp<TextStyle>;
   /** Icône au trait dans une pastille ronde à gauche */
   icon?: IconName;
   /** Couleur de la pastille d'icône (défaut primary) */
@@ -47,6 +50,7 @@ export function ListRow({
   title,
   subtitle,
   subtitleLines = 2,
+  subtitleStyle,
   icon,
   iconTone = "primary",
   left,
@@ -111,7 +115,11 @@ export function ListRow({
         </Text>
         {subtitle ? (
           <Text
-            style={[styles.subtitle, { color: colors.textSecondary }]}
+            style={[
+              styles.subtitle,
+              { color: colors.textSecondary },
+              subtitleStyle,
+            ]}
             numberOfLines={subtitleLines}
           >
             {subtitle}

@@ -394,6 +394,7 @@ function AccueilAdmin() {
                 sansPrix: !canSeePrices(role),
               })
             }
+            size={34}
             testID={`pdf-${r.id}`}
           />
         )
