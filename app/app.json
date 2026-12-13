@@ -11,10 +11,7 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "fr.spm.bons",
       "infoPlist": {
-        "LSApplicationQueriesSchemes": [
-          "comgooglemaps",
-          "waze"
-        ]
+        "LSApplicationQueriesSchemes": ["comgooglemaps", "waze"]
       }
     },
     "android": {
@@ -97,10 +94,7 @@
               "displayName": "Ma journée",
               "description": "Les interventions qui restent aujourd'hui, avec l'état du matériel.",
               "ios": {
-                "supportedFamilies": [
-                  "systemMedium",
-                  "systemLarge"
-                ]
+                "supportedFamilies": ["systemMedium", "systemLarge"]
               },
               "android": {
                 "minWidth": 250,
@@ -149,6 +143,12 @@
               }
             }
           ]
+        }
+      ],
+      [
+        "./plugins/with-carplay",
+        {
+          "entitlement": false
         }
       ]
     ],
