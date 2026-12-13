@@ -132,9 +132,11 @@ export function parseErilia(doc: Doc, fileName?: string): Draft {
         }
         // Une ligne OCR peut coller programme et rue : on garde la partie qui ressemble à une voie
         const street = rue.match(
-          /\d+\s*(?:BIS|TER)?\s+(?:RUE|AV|AVENUE|BD|BOULEVARD|CHEMIN|IMPASSE|ALLEE|ALLÉE|PLACE|ROUTE|TRAVERSE|QUAI|SQUARE|MONTEE|MONTÉE|COURS|PROMENADE)\b.*$/i,
+          /\d+\s*(?:(?:BIS|TER)\s+)?(?:RUE|AV|AVENUE|BD|BOULEVARD|CHEMIN|IMPASSE|ALLEE|ALLÉE|PLACE|ROUTE|TRAVERSE|QUAI|SQUARE|MONTEE|MONTÉE|COURS|PROMENADE)\b.*$/i,
         );
         if (street) rue = street[0];
+        // « 8IMPASSE » : l'OCR a collé le numéro à la voie
+        rue = rue.replace(/^(\d+)(?=[A-Z]{2,})/i, "$1 ");
         if (rue && CIVILITY_RE.test(rue)) {
           // l'OCR a pris le nom de l'occupant pour la rue
           d.locataire = { nom: formatPersonName(rue) };
@@ -160,14 +162,17 @@ export function parseErilia(doc: Doc, fileName?: string): Draft {
     const name = m ? trimJunk(m[1]) : "";
     let resName = name.split(/\s{2,}/)[0];
     const streetIdx = resName.search(
-      /\s\d+\s*(BIS|TER)?\s+(RUE|AV|AVENUE|BD|BOULEVARD|CHEMIN|IMPASSE|ALLEE|ALLÉE|PLACE|ROUTE|TRAVERSE|QUAI|SQUARE|MONTEE|COURS|PROMENADE)\b/i,
+      /\s\d+\s*(?:(?:BIS|TER)\s+)?(RUE|AV|AVENUE|BD|BOULEVARD|CHEMIN|IMPASSE|ALLEE|ALLÉE|PLACE|ROUTE|TRAVERSE|QUAI|SQUARE|MONTEE|COURS|PROMENADE)\b/i,
     );
     if (streetIdx > 0) {
       if (!d.adresse?.rue)
         d.adresse = {
           ...d.adresse,
           ville: d.adresse?.ville ?? "",
-          rue: titleCase(resName.slice(streetIdx + 1), { street: true }),
+          rue: titleCase(
+            resName.slice(streetIdx + 1).replace(/^(\d+)(?=[A-Z]{2,})/i, "$1 "),
+            { street: true },
+          ),
         };
       resName = resName.slice(0, streetIdx);
     }
@@ -208,7 +213,12 @@ export function parseErilia(doc: Doc, fileName?: string): Draft {
   let occupant: string | undefined;
   for (const r of zone) {
     for (const l of r.lines) {
-      const t = trimJunk(l.text.replace(/^.*?LOCALISATION\s*/i, ""));
+      // « LOCALISATION ADRESSE | M. OU MME … » quand l'OCR colle les deux colonnes
+      const t = trimJunk(
+        l.text
+          .replace(/^.*?LOCALISATION\s*/i, "")
+          .replace(/^\W*ADRESSE\W*/i, ""),
+      );
       if (CIVILITY_RE.test(t) && !/EMETTEUR/.test(l.n)) {
         occupant = t.split(/\s{2,}|\s+ADRESSE\b/i)[0];
         break;

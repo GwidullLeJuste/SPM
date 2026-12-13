@@ -34,7 +34,7 @@ const RIGHT_COL =
 /** « 02ème étage » → « Étage 2 », « 00 » → RDC */
 function etage(s: string): string | undefined {
   const m = norm(s).match(
-    /(\d{1,2})\s*(?:EME|E|ER|ERE)?\s*ETAGE|ETAGE\s*:?\s*(\d{1,2})|\b(RDC|REZ DE CHAUSSEE)\b/,
+    /(\d{1,2})\s*(?:EME|E|ER|ERE)?\s*ETAGE|ETAGE\s*:?\s*(\d{1,2})|\b(RDC|REZ\W*DE\W*CHAUSSEE)\b/,
   );
   if (!m) return undefined;
   if (m[3]) return "RDC";
@@ -67,6 +67,12 @@ export function parseCdc(doc: Doc): Draft {
     if (!d.dateEmission && dates[0]) d.dateEmission = dates[0];
     if (dates[1]) d.dateEcheance = dates[1];
   }
+  // « Travaux à réaliser pour le 13/11/2026 »
+  const pour = full.match(
+    /REALISER\s*POUR LE\s*([0-9O]{2}[./-][0-9O]{2}[./-][0-9O]{4})/,
+  );
+  if (!d.dateEcheance && pour)
+    d.dateEcheance = findDates(pour[1].replace(/O/g, "0"))[0];
 
   // ----- Lieu : bloc « Prestation Parties Privatives / Communes » -----
   let start = doc.rows.findIndex((r) =>
@@ -165,7 +171,32 @@ export function parseCdc(doc: Doc): Draft {
   if (!d.adresse?.ville) d.warnings.push("Adresse d’intervention illisible");
   if (d.locataire && !d.locataire.nom) d.locataire = undefined;
 
-  // ----- Objet : description de la prestation, sinon sa désignation -----
+  // ----- Remarque du gestionnaire (« - révision 2 volets, salon cuisine ») -----
+  // entre la ligne « Marché / Référence » (et les coordonnées SPM à droite) et le bloc du lieu
+  let remarque = "";
+  const marche = doc.rows.findLastIndex(
+    (r, i) => i < start && /REALISER|MARCHE\s*N/.test(r.n),
+  );
+  if (marche >= 0 && start > marche) {
+    const parts: string[] = [];
+    for (const r of doc.rows.slice(marche + 1, start)) {
+      const t = trimJunk(
+        r.text
+          .replace(
+            /\s*\b(MAIL|T[EÉ]L|PORTABLE|MARCH[EÉ]|R[EÉ]F[EÉ]RENCE)(?![A-Za-z]).*$/i,
+            "",
+          )
+          .split(/\s{3,}/)[0],
+      );
+      if (t && /[A-Za-z]{3}/.test(t)) parts.push(t);
+    }
+    remarque = parts
+      .join(" ")
+      .replace(/\s+([,.;])/g, "$1")
+      .replace(/([,;])(?=\S)/g, "$1 ");
+  }
+
+  // ----- Objet : remarque, sinon description de la prestation, sinon sa désignation -----
   const lines = table >= 0 ? doc.rows.slice(table + 1, table + 12) : [];
   let designation = "";
   const desc: string[] = [];
@@ -195,11 +226,13 @@ export function parseCdc(doc: Doc): Draft {
       .replace(/[\s.]+$/, ""),
   );
   d.objet =
-    travaux.length > 5
-      ? travaux
-      : designation
-        ? titleCase(designation)
-        : undefined;
+    remarque.length > 5
+      ? remarque.charAt(0).toUpperCase() + remarque.slice(1)
+      : travaux.length > 5
+        ? travaux
+        : designation
+          ? titleCase(designation)
+          : undefined;
   if (!d.objet) d.warnings.push("Objet de l’intervention non trouvé");
 
   // ----- Délai : « sous 48 heures » / « sous 8 jours » -----
