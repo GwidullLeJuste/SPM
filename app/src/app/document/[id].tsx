@@ -72,6 +72,7 @@ import { canEditReport, canSeeVersions } from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
 import { findLocataire } from "@/lib/annuaire-auto";
 import { updateContact } from "@/services/contacts";
+import { ChoisirBonDocument } from "@/components/choisir-bon-document";
 import { enLigne } from "@/lib/hors-ligne/reseau";
 import { attribuerNumeroDevis, CompteurNonRegle } from "@/services/compteurs";
 import { majAnnuaire } from "@/lib/annuaire-update";
@@ -83,6 +84,7 @@ import {
 import { envoyerFichierPlusTard } from "@/services/uploads";
 import { updateWorkOrder } from "@/services/workOrders";
 import type {
+  WorkOrder,
   DevisPoste,
   IntervenantSignature,
   Mesure,
@@ -260,6 +262,7 @@ function Editor({ report }: { report: Report }) {
   const [prixText, setPrixText] = useState<Record<number, string>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commandeOuverte, setCommandeOuverte] = useState(false);
+  const [choixBon, setChoixBon] = useState(false);
   const [busy, setBusy] = useState<
     "pdf" | "valider" | "brouillon" | "deverrouiller" | "envoye" | null
   >(null);
@@ -476,6 +479,28 @@ function Editor({ report }: { report: Report }) {
     };
     if (Object.keys(patch).length)
       void updateContact(fiche.id, patch).catch(() => undefined);
+  };
+
+  /** Associe un autre bon de travaux (ou aucun) : chaque intervention a son bon */
+  const associerBon = async (wo: WorkOrder | null) => {
+    setChoixBon(false);
+    if (wo?.id === report.workOrderId) return;
+    try {
+      await updateReport(
+        report.id,
+        wo
+          ? {
+              workOrderId: wo.id,
+              numeroBon: wo.numeroBon,
+              ...(f.objet.trim() ? {} : { objet: wo.objet }),
+            }
+          : { workOrderId: null, numeroBon: "" },
+      );
+      if (wo && !f.objet.trim()) setF((cur) => ({ ...cur, objet: wo.objet }));
+      showToast(wo ? `Associé au ${libelleBon(wo.numeroBon)}` : "Bon retiré");
+    } catch {
+      showToast("Le bon n'a pas pu être associé.");
+    }
   };
 
   const valider = async () => {
@@ -868,11 +893,11 @@ function Editor({ report }: { report: Report }) {
           </Text>
         ) : null}
       </Card>
-      {bon || associes.length ? (
+      {bon || associes.length || !ro ? (
         <Card testID="associes">
           <SectionTitle
-            title="Associés"
-            count={(bon ? 1 : 0) + associes.length}
+            title={bon || associes.length ? "Associés" : "Bon de travaux"}
+            count={(bon ? 1 : 0) + associes.length || undefined}
           />
           {bon ? (
             <ListGroup>
@@ -897,6 +922,16 @@ function Editor({ report }: { report: Report }) {
             </ListGroup>
           ) : null}
           <DocumentsLies reports={associes} />
+          {ro ? null : (
+            <Button
+              title={bon ? "Changer de bon" : "Associer un bon de travaux"}
+              icon={bon ? Icons.edit : Icons.add}
+              variant="secondary"
+              size="medium"
+              onPress={() => setChoixBon(true)}
+              testID="associer-bon"
+            />
+          )}
         </Card>
       ) : null}
 
@@ -1360,6 +1395,13 @@ function Editor({ report }: { report: Report }) {
         variant="secondary"
         onPress={() => setCommandeOuverte(true)}
         testID="document-commander"
+      />
+      <ChoisirBonDocument
+        visible={choixBon}
+        onClose={() => setChoixBon(false)}
+        report={report}
+        actuel={bon?.id ?? null}
+        onPick={(wo) => void associerBon(wo)}
       />
       <CommandeFlux
         visible={commandeOuverte}
