@@ -1,4 +1,4 @@
-import { bonsNonIntervenus, documentsNonTraites, fraisATraiter, interventionsNonFaites } from './accueil';
+import { avancesNonRemboursees, bonsNonIntervenus, brouillons, documentsNonTraites, fraisATraiter, interventionsNonFaites, interventionsSansAttestation } from './accueil';
 import type { Expense, Report, WorkOrder } from '@/types/models';
 
 const bon = (id: string, p: Partial<WorkOrder> = {}): WorkOrder =>
@@ -60,5 +60,61 @@ describe('fraisATraiter', () => {
   it('garde les notes à traiter', () => {
     const e = (id: string, status: Expense['status']) => ({ id, status, createdAt: 0 }) as Expense;
     expect(fraisATraiter([e('a', 'a_traiter'), e('b', 'valide'), e('c', 'rembourse')]).map((x) => x.id)).toEqual(['a']);
+  });
+});
+
+describe('technicien', () => {
+  const doc = (id: string, p: Partial<Report> = {}): Report =>
+    ({ id, type: 'attestation', status: 'brouillon', authorId: 'u1', workOrderId: null, numeroBon: '', updatedAt: 0, ...p }) as Report;
+
+  it('liste ses interventions faites sans attestation', () => {
+    const l = interventionsSansAttestation(
+      [
+        bon('avec', { status: 'termine', assignedTo: ['u1'] }),
+        bon('avec-numero', { status: 'termine', assignedTo: ['u1'], numeroBon: 'BT 2026 1' }),
+        bon('sans', { status: 'termine', assignedTo: ['u1'] }),
+        bon('devis-seul', { status: 'termine', assignedTo: ['u1'] }),
+        bon('autre-tech', { status: 'termine', assignedTo: ['u2'] }),
+        bon('pas-fait', { status: 'planifie', assignedTo: ['u1'] }),
+      ],
+      [
+        doc('a', { workOrderId: 'avec' }),
+        doc('b', { numeroBon: 'BT-2026-1' }),
+        doc('c', { workOrderId: 'devis-seul', type: 'devis' }),
+      ],
+      'u1',
+    ).map((w) => w.id);
+    expect(l).toEqual(['sans', 'devis-seul']);
+  });
+
+  it('garde ses brouillons du type demandé', () => {
+    const l = brouillons(
+      [
+        doc('mien', { updatedAt: 2 }),
+        doc('intervenant', { authorId: 'u2', intervenant: { uid: 'u1', nom: 'X' }, updatedAt: 1 } as Partial<Report>),
+        doc('fini', { status: 'finalise' }),
+        doc('devis', { type: 'devis' }),
+        doc('autre', { authorId: 'u2' }),
+      ],
+      'attestation',
+      'u1',
+    ).map((r) => r.id);
+    expect(l).toEqual(['intervenant', 'mien']);
+  });
+
+  it('liste ses avances non remboursées', () => {
+    const f = (id: string, p: Partial<Expense>) =>
+      ({ id, authorId: 'u1', paymentMethod: 'avance_ouvrier', status: 'a_traiter', date: '2026-12-01', ...p }) as Expense;
+    const l = avancesNonRemboursees(
+      [
+        f('b', { date: '2026-12-05', status: 'valide' }),
+        f('a', {}),
+        f('rembourse', { status: 'rembourse' }),
+        f('carte', { paymentMethod: 'carte_societe' }),
+        f('autre', { authorId: 'u2' }),
+      ],
+      'u1',
+    ).map((e) => e.id);
+    expect(l).toEqual(['a', 'b']);
   });
 });

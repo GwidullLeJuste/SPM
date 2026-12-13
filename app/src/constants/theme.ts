@@ -83,7 +83,28 @@ export const Colors = {
  * onglet actif, liens). Rouge / vert / orange d'état et PDF restent inchangés. « bleu » = SPM d'origine.
  * Accent clair assez foncé pour du texte blanc (contraste AA), accent sombre clair sous texte foncé.
  */
-export type FondId = "bleu" | "sable" | "vert" | "lavande" | "rose" | "gris";
+export type FondId =
+  | "bleu"
+  | "sable"
+  | "vert"
+  | "lavande"
+  | "rose"
+  | "gris"
+  | "ocean"
+  | "ciel"
+  | "nuit"
+  | "menthe"
+  | "olive"
+  | "moutarde"
+  | "orange"
+  | "terracotta"
+  | "rouge"
+  | "bordeaux"
+  | "prune"
+  | "violet"
+  | "cafe"
+  | "ardoise"
+  | "noir";
 type Fond = {
   background: string;
   bgTint1: string;
@@ -206,6 +227,291 @@ export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
         primary: "#A9B4C6",
         primaryPressed: "#94A0B4",
         primarySoft: "#262C36",
+      },
+    },
+    ocean: {
+      label: "Océan",
+      light: {
+        background: "#EDF5F6",
+        bgTint1: "rgba(11, 110, 127, 0.20)",
+        bgTint2: "rgba(11, 110, 127, 0.12)",
+        primary: "#0B6E7F",
+        primaryPressed: "#095866",
+        primarySoft: "#DDEBED",
+      },
+      dark: {
+        background: "#0A1214",
+        bgTint1: "rgba(79, 195, 212, 0.26)",
+        bgTint2: "rgba(79, 195, 212, 0.15)",
+        primary: "#4FC3D4",
+        primaryPressed: "#46ACBB",
+        primarySoft: "#16373B",
+      },
+    },
+    ciel: {
+      label: "Ciel",
+      light: {
+        background: "#EEF4FB",
+        bgTint1: "rgba(21, 101, 192, 0.20)",
+        bgTint2: "rgba(21, 101, 192, 0.12)",
+        primary: "#1565C0",
+        primaryPressed: "#11519A",
+        primarySoft: "#DEE9F6",
+      },
+      dark: {
+        background: "#0A0F16",
+        bgTint1: "rgba(100, 181, 246, 0.26)",
+        bgTint2: "rgba(100, 181, 246, 0.15)",
+        primary: "#64B5F6",
+        primaryPressed: "#589FD8",
+        primarySoft: "#1C3345",
+      },
+    },
+    nuit: {
+      label: "Nuit",
+      light: {
+        background: "#EFF0F7",
+        bgTint1: "rgba(40, 53, 147, 0.20)",
+        bgTint2: "rgba(40, 53, 147, 0.12)",
+        primary: "#283593",
+        primaryPressed: "#202A76",
+        primarySoft: "#E1E3F0",
+      },
+      dark: {
+        background: "#0B0C16",
+        bgTint1: "rgba(140, 158, 255, 0.26)",
+        bgTint2: "rgba(140, 158, 255, 0.15)",
+        primary: "#8C9EFF",
+        primaryPressed: "#7B8BE0",
+        primarySoft: "#272C47",
+      },
+    },
+    menthe: {
+      label: "Menthe",
+      light: {
+        background: "#ECF6F3",
+        bgTint1: "rgba(0, 121, 107, 0.20)",
+        bgTint2: "rgba(0, 121, 107, 0.12)",
+        primary: "#00796B",
+        primaryPressed: "#006156",
+        primarySoft: "#DBECEA",
+      },
+      dark: {
+        background: "#09130F",
+        bgTint1: "rgba(77, 208, 181, 0.26)",
+        bgTint2: "rgba(77, 208, 181, 0.15)",
+        primary: "#4DD0B5",
+        primaryPressed: "#44B79F",
+        primarySoft: "#163A33",
+      },
+    },
+    olive: {
+      label: "Olive",
+      light: {
+        background: "#F2F4EA",
+        bgTint1: "rgba(91, 107, 18, 0.20)",
+        bgTint2: "rgba(91, 107, 18, 0.12)",
+        primary: "#5B6B12",
+        primaryPressed: "#49560E",
+        primarySoft: "#E8EADE",
+      },
+      dark: {
+        background: "#10120A",
+        bgTint1: "rgba(181, 201, 90, 0.26)",
+        bgTint2: "rgba(181, 201, 90, 0.15)",
+        primary: "#B5C95A",
+        primaryPressed: "#9FB14F",
+        primarySoft: "#333819",
+      },
+    },
+    moutarde: {
+      label: "Moutarde",
+      light: {
+        background: "#F8F3E4",
+        bgTint1: "rgba(138, 101, 0, 0.20)",
+        bgTint2: "rgba(138, 101, 0, 0.12)",
+        primary: "#8A6500",
+        primaryPressed: "#6E5100",
+        primarySoft: "#EFE9DB",
+      },
+      dark: {
+        background: "#14110A",
+        bgTint1: "rgba(232, 184, 60, 0.26)",
+        bgTint2: "rgba(232, 184, 60, 0.15)",
+        primary: "#E8B83C",
+        primaryPressed: "#CCA235",
+        primarySoft: "#413411",
+      },
+    },
+    orange: {
+      label: "Orange",
+      light: {
+        background: "#FAF1EA",
+        bgTint1: "rgba(179, 74, 0, 0.20)",
+        bgTint2: "rgba(179, 74, 0, 0.12)",
+        primary: "#B34A00",
+        primaryPressed: "#8F3B00",
+        primarySoft: "#F4E6DB",
+      },
+      dark: {
+        background: "#150F0B",
+        bgTint1: "rgba(255, 158, 87, 0.26)",
+        bgTint2: "rgba(255, 158, 87, 0.15)",
+        primary: "#FF9E57",
+        primaryPressed: "#E08B4D",
+        primarySoft: "#472C18",
+      },
+    },
+    terracotta: {
+      label: "Terracotta",
+      light: {
+        background: "#F8EFEC",
+        bgTint1: "rgba(162, 59, 34, 0.20)",
+        bgTint2: "rgba(162, 59, 34, 0.12)",
+        primary: "#A23B22",
+        primaryPressed: "#822F1B",
+        primarySoft: "#F2E4E0",
+      },
+      dark: {
+        background: "#150D0B",
+        bgTint1: "rgba(240, 138, 110, 0.26)",
+        bgTint2: "rgba(240, 138, 110, 0.15)",
+        primary: "#F08A6E",
+        primaryPressed: "#D37961",
+        primarySoft: "#43271F",
+      },
+    },
+    rouge: {
+      label: "Rouge",
+      light: {
+        background: "#FAEEEE",
+        bgTint1: "rgba(179, 38, 30, 0.20)",
+        bgTint2: "rgba(179, 38, 30, 0.12)",
+        primary: "#B3261E",
+        primaryPressed: "#8F1E18",
+        primarySoft: "#F4E1DF",
+      },
+      dark: {
+        background: "#160B0B",
+        bgTint1: "rgba(242, 130, 123, 0.26)",
+        bgTint2: "rgba(242, 130, 123, 0.15)",
+        primary: "#F2827B",
+        primaryPressed: "#D5726C",
+        primarySoft: "#442422",
+      },
+    },
+    bordeaux: {
+      label: "Bordeaux",
+      light: {
+        background: "#F7EDF0",
+        bgTint1: "rgba(123, 30, 58, 0.20)",
+        bgTint2: "rgba(123, 30, 58, 0.12)",
+        primary: "#7B1E3A",
+        primaryPressed: "#62182E",
+        primarySoft: "#EDDFE3",
+      },
+      dark: {
+        background: "#140A0D",
+        bgTint1: "rgba(224, 122, 152, 0.26)",
+        bgTint2: "rgba(224, 122, 152, 0.15)",
+        primary: "#E07A98",
+        primaryPressed: "#C56B86",
+        primarySoft: "#3F222B",
+      },
+    },
+    prune: {
+      label: "Prune",
+      light: {
+        background: "#F5EDF5",
+        bgTint1: "rgba(106, 27, 106, 0.20)",
+        bgTint2: "rgba(106, 27, 106, 0.12)",
+        primary: "#6A1B6A",
+        primaryPressed: "#551655",
+        primarySoft: "#EADFEA",
+      },
+      dark: {
+        background: "#120B12",
+        bgTint1: "rgba(213, 142, 213, 0.26)",
+        bgTint2: "rgba(213, 142, 213, 0.15)",
+        primary: "#D58ED5",
+        primaryPressed: "#BB7DBB",
+        primarySoft: "#3C283C",
+      },
+    },
+    violet: {
+      label: "Violet",
+      light: {
+        background: "#F3EFFA",
+        bgTint1: "rgba(106, 53, 201, 0.20)",
+        bgTint2: "rgba(106, 53, 201, 0.12)",
+        primary: "#6A35C9",
+        primaryPressed: "#552AA1",
+        primarySoft: "#EAE3F7",
+      },
+      dark: {
+        background: "#0F0B17",
+        bgTint1: "rgba(183, 148, 246, 0.26)",
+        bgTint2: "rgba(183, 148, 246, 0.15)",
+        primary: "#B794F6",
+        primaryPressed: "#A182D8",
+        primarySoft: "#332945",
+      },
+    },
+    cafe: {
+      label: "Café",
+      light: {
+        background: "#F5F0EE",
+        bgTint1: "rgba(109, 76, 65, 0.20)",
+        bgTint2: "rgba(109, 76, 65, 0.12)",
+        primary: "#6D4C41",
+        primaryPressed: "#573D34",
+        primarySoft: "#EBE6E4",
+      },
+      dark: {
+        background: "#120F0D",
+        bgTint1: "rgba(201, 163, 147, 0.26)",
+        bgTint2: "rgba(201, 163, 147, 0.15)",
+        primary: "#C9A393",
+        primaryPressed: "#B18F81",
+        primarySoft: "#382E29",
+      },
+    },
+    ardoise: {
+      label: "Ardoise",
+      light: {
+        background: "#EEF2F4",
+        bgTint1: "rgba(55, 81, 95, 0.20)",
+        bgTint2: "rgba(55, 81, 95, 0.12)",
+        primary: "#37515F",
+        primaryPressed: "#2C414C",
+        primarySoft: "#E3E7E9",
+      },
+      dark: {
+        background: "#0C1013",
+        bgTint1: "rgba(147, 175, 190, 0.26)",
+        bgTint2: "rgba(147, 175, 190, 0.15)",
+        primary: "#93AFBE",
+        primaryPressed: "#819AA7",
+        primarySoft: "#293135",
+      },
+    },
+    noir: {
+      label: "Noir",
+      light: {
+        background: "#F2F2F2",
+        bgTint1: "rgba(31, 31, 31, 0.20)",
+        bgTint2: "rgba(31, 31, 31, 0.12)",
+        primary: "#1F1F1F",
+        primaryPressed: "#191919",
+        primarySoft: "#E0E0E0",
+      },
+      dark: {
+        background: "#0A0A0A",
+        bgTint1: "rgba(224, 224, 224, 0.26)",
+        bgTint2: "rgba(224, 224, 224, 0.15)",
+        primary: "#E0E0E0",
+        primaryPressed: "#C5C5C5",
+        primarySoft: "#3F3F3F",
       },
     },
   };

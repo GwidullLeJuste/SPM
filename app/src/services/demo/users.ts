@@ -77,6 +77,10 @@ export async function updateUser(req: UpdateUserRequest): Promise<{ ok: true }> 
 }
 
 /** Démo : aucun e-mail n'est envoyé. */
+export async function setMaCouleur(uid: string, color: string): Promise<void> {
+  await updateUser({ uid, color: color.toUpperCase() });
+}
+
 export async function resendInvite(uid: string): Promise<{ ok: true }> {
   await delay(300);
   await ready;

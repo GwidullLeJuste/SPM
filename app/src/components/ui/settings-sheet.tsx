@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { CouleursEquipe } from '@/components/couleurs-equipe';
+import { CouleursEquipe, MaCouleur } from '@/components/couleurs-equipe';
 import { Button } from '@/components/ui/button';
 import { Icons } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -20,6 +20,8 @@ export type SettingsSheetProps = {
   onSignOut?: () => void;
   /** Patron : réglage de la couleur de chaque technicien */
   couleursEquipe?: boolean;
+  /** Technicien : choix de sa propre couleur */
+  maCouleur?: boolean;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
 };
@@ -30,7 +32,7 @@ const STYLE_OPTIONS = [
 ] as const satisfies readonly { value: AppStyle; label: string }[];
 
 /** Feuille « Compte » ouverte depuis le bouton de compte de l'en-tête : style d'affichage, déconnexion. */
-export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel, onSignOut, onCalendar, couleursEquipe }: SettingsSheetProps) {
+export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel, onSignOut, onCalendar, couleursEquipe, maCouleur }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { style, setStyle, fond, setFond } = useAppStyle();
 
@@ -90,7 +92,7 @@ export function SettingsSheet({ visible, onClose, userName, userEmail, roleLabel
         </View>
       </View>
 
-      {couleursEquipe ? <CouleursEquipe /> : null}
+      {couleursEquipe ? <CouleursEquipe /> : maCouleur ? <MaCouleur /> : null}
 
       {onCalendar ? (
         <Button title="Mon planning sur mon téléphone" icon={Icons.calendar} variant="secondary" onPress={onCalendar} fullWidth />

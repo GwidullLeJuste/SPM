@@ -79,6 +79,7 @@ import { bonRef, locataireLabel, objetCourt, quiOuOu } from "@/lib/bonLabels";
 import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
 import { EvenementSheet } from "@/components/evenement-sheet";
+import { MaCouleur } from "@/components/couleurs-equipe";
 import { contactFromFiche, majAnnuaire } from "@/lib/annuaire-update";
 import {
   gestionnaireSuggestions,
@@ -143,6 +144,7 @@ export default function AgendaScreen() {
 
   const [view, setView] = useState<View3>("jour");
   const [day, setDay] = useState(todayIso());
+  const [couleurOpen, setCouleurOpen] = useState(false);
   // Aujourd'hui : la page descend toute seule jusqu'au trait de l'heure actuelle
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [grilleY, setGrilleY] = useState<number | null>(null);
@@ -652,6 +654,24 @@ export default function AgendaScreen() {
           />
         </View>
       </View>
+
+      {isOuvrier ? (
+        <Button
+          title="Ma couleur"
+          icon={Icons.edit}
+          variant="secondary"
+          size="medium"
+          onPress={() => setCouleurOpen(true)}
+          testID="agenda-ma-couleur"
+        />
+      ) : null}
+      <Sheet
+        visible={couleurOpen}
+        onClose={() => setCouleurOpen(false)}
+        title="Ma couleur"
+      >
+        <MaCouleur />
+      </Sheet>
 
       {!isOuvrier && ouvriers.length > 0 ? (
         <Select

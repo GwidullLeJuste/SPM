@@ -3,6 +3,7 @@
  * attestations et devis non traités (finalisés, pas encore envoyés), notes de frais à traiter.
  */
 import { daysLate, isOverdue } from "@/lib/dates";
+import { documentsDuBon } from "@/lib/liens";
 import type { Expense, Report, ReportType, WorkOrder } from "@/types/models";
 
 /** Statuts d'un bon où l'intervention n'est pas encore faite */
@@ -76,4 +77,50 @@ export function fraisATraiter(expenses: Expense[]): Expense[] {
   return expenses
     .filter((e) => e.status === "a_traiter")
     .sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/**
+ * Technicien : ses bons intervenus pour lesquels aucune attestation n'existe encore
+ * (lien par le bon ou par son n°), les plus anciens d'abord.
+ */
+export function interventionsSansAttestation(
+  bons: WorkOrder[],
+  reports: Report[],
+  uid: string,
+): WorkOrder[] {
+  return bons
+    .filter((w) => w.status === "termine" && w.assignedTo.includes(uid))
+    .filter(
+      (w) => !documentsDuBon(w, reports).some((r) => r.type === "attestation"),
+    )
+    .sort(
+      (a, b) => (a.rdv?.start ?? a.updatedAt) - (b.rdv?.start ?? b.updatedAt),
+    );
+}
+
+/** Brouillons d'un type dont la personne est l'auteur ou l'intervenant, les plus anciens d'abord */
+export function brouillons(
+  reports: Report[],
+  type: ReportType,
+  uid: string,
+): Report[] {
+  return reports
+    .filter((r) => r.type === type && r.status === "brouillon")
+    .filter((r) => r.authorId === uid || r.intervenant?.uid === uid)
+    .sort((a, b) => a.updatedAt - b.updatedAt);
+}
+
+/** Factures payées de sa poche par la personne et pas encore remboursées, les plus anciennes d'abord */
+export function avancesNonRemboursees(
+  expenses: Expense[],
+  uid: string,
+): Expense[] {
+  return expenses
+    .filter(
+      (e) =>
+        e.authorId === uid &&
+        e.paymentMethod === "avance_ouvrier" &&
+        e.status !== "rembourse",
+    )
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

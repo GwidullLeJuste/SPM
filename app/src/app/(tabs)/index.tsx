@@ -17,7 +17,11 @@ import { Screen } from "@/components/ui/screen";
 import { Sheet } from "@/components/ui/sheet";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { useOpenWorkOrders, useUsers } from "@/hooks/use-collection";
+import {
+  useAllWorkOrders,
+  useOpenWorkOrders,
+  useUsers,
+} from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { objetCourt } from "@/lib/bonLabels";
@@ -36,17 +40,29 @@ import { cleMois, libelleMois } from "@/lib/par-mois";
 import { enCeMoment } from "@/lib/en-ce-moment";
 import { useExpenses, useReports } from "@/hooks/use-collection";
 import {
+  avancesNonRemboursees,
   bonsNonIntervenus,
+  brouillons,
   documentsNonTraites,
   fraisATraiter,
   interventionsNonFaites,
+  interventionsSansAttestation,
 } from "@/lib/accueil";
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
 import { formatDateFr } from "@/lib/format";
 import type { Expense, Report } from "@/types/models";
 
-type ListeId = "bons" | "interventions" | "attestations" | "devis" | "frais";
+type ListeId =
+  | "bons"
+  | "interventions"
+  | "attestations"
+  | "devis"
+  | "frais"
+  // technicien
+  | "attTech"
+  | "devisTech"
+  | "avances";
 
 /** Tris proposés pour chaque bouton (le premier est celui par défaut) */
 const TRIS: Record<ListeId, { value: string; label: string }[]> = {
@@ -76,6 +92,15 @@ const TRIS: Record<ListeId, { value: string; label: string }[]> = {
     { value: "date", label: "Date" },
     { value: "fournisseur", label: "Fournisseur" },
   ],
+  attTech: [{ value: "etape", label: "À rédiger, puis brouillons" }],
+  devisTech: [
+    { value: "date", label: "Date de modification" },
+    { value: "bailleur", label: "Bailleur" },
+  ],
+  avances: [
+    { value: "date", label: "Date" },
+    { value: "fournisseur", label: "Fournisseur" },
+  ],
 };
 
 const LISTE_TITRE: Record<ListeId, string> = {
@@ -84,6 +109,9 @@ const LISTE_TITRE: Record<ListeId, string> = {
   attestations: "Attestations non traitées",
   devis: "Devis non traités",
   frais: "Factures à traiter",
+  attTech: "Attestations à faire",
+  devisTech: "Devis à finir",
+  avances: "Factures non remboursées",
 };
 
 function openBon(id: string) {
@@ -159,7 +187,13 @@ function AccueilAdmin() {
   const { data: userList } = useUsers();
   const { data: reports } = useReports();
   const editeur = role === "admin" || role === "secretaire";
-  const { data: expenses } = useExpenses(null, editeur);
+  const technicien = role === "ouvrier";
+  // Technicien : ses factures seulement (avances à rembourser) et tous ses bons (interventions faites)
+  const { data: expenses } = useExpenses(
+    technicien ? (user?.uid ?? null) : null,
+    editeur || (technicien && !!user),
+  );
+  const { data: tousBons } = useAllWorkOrders(technicien);
   // Heure actuelle, mise à jour chaque minute pour « En ce moment »
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -172,7 +206,6 @@ function AccueilAdmin() {
 
   const today = new Date();
   const todayIso = toIsoDate(today);
-  const technicien = role === "ouvrier";
 
   const users = useMemo(
     () => new Map((userList ?? []).map((u) => [u.uid, u])),
@@ -229,6 +262,27 @@ function AccueilAdmin() {
     () => (editeur ? fraisATraiter(expenses ?? []) : []),
     [expenses, editeur],
   );
+  const uid = user?.uid ?? "";
+  const sansAttestation = useMemo(
+    () =>
+      technicien && uid
+        ? interventionsSansAttestation(tousBons ?? [], reports ?? [], uid)
+        : [],
+    [technicien, uid, tousBons, reports],
+  );
+  const brouillonsAtt = useMemo(
+    () =>
+      technicien && uid ? brouillons(reports ?? [], "attestation", uid) : [],
+    [technicien, uid, reports],
+  );
+  const brouillonsDevis = useMemo(
+    () => (technicien && uid ? brouillons(reports ?? [], "devis", uid) : []),
+    [technicien, uid, reports],
+  );
+  const avances = useMemo(
+    () => (technicien && uid ? avancesNonRemboursees(expenses ?? [], uid) : []),
+    [technicien, uid, expenses],
+  );
 
   /** Patron et secrétaires : toute l'équipe qui intervient ; technicien : lui seul */
   const techsSuivis = useMemo(() => {
@@ -284,15 +338,17 @@ function AccueilAdmin() {
       icon={Icons.documents}
       iconTone={r.type === "devis" ? "warning" : "primary"}
       title={`${r.locataire?.nom || r.residence || (r.type === "devis" ? "Devis" : "Attestation")}${r.numeroBon ? ` · ${r.numeroBon}` : ""}`}
-      subtitle={`${objetCourt(r.objet || "")}\nFinalisé le ${new Date(r.updatedAt).toLocaleDateString("fr-FR")}`}
+      subtitle={`${objetCourt(r.objet || "")}\n${r.status === "brouillon" ? "Brouillon, modifié" : "Finalisé"} le ${new Date(r.updatedAt).toLocaleDateString("fr-FR")}`}
       right={
-        <BoutonPdf
-          label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
-          onExport={() =>
-            exportAttestation(r, { etabliPar: user?.displayName })
-          }
-          testID={`pdf-${r.id}`}
-        />
+        r.status === "brouillon" ? undefined : (
+          <BoutonPdf
+            label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
+            onExport={() =>
+              exportAttestation(r, { etabliPar: user?.displayName })
+            }
+            testID={`pdf-${r.id}`}
+          />
+        )
       }
       separator={i < n - 1}
       onPress={() => {
@@ -308,7 +364,11 @@ function AccueilAdmin() {
       key={e.id}
       icon={Icons.documents}
       title={`${e.fournisseur || "Facture"} · ${EUROS.format(e.montantTTC)}`}
-      subtitle={`${e.authorName} · ${formatDateFr(e.date)}`}
+      subtitle={
+        technicien
+          ? `${formatDateFr(e.date)} · ${e.status === "valide" ? "Vue par le bureau, à rembourser" : "Envoyée, pas encore vue"}`
+          : `${e.authorName} · ${formatDateFr(e.date)}`
+      }
       chevron
       separator={i < n - 1}
       onPress={() => {
@@ -373,7 +433,7 @@ function AccueilAdmin() {
         const k = cleMois(r.updatedAt);
         return {
           key: k,
-          label: `Validés en ${libelleMois(k).toLowerCase()}`,
+          label: `${r.status === "brouillon" ? "Modifiés" : "Validés"} en ${libelleMois(k).toLowerCase()}`,
           ordre: k,
         };
       }
@@ -443,8 +503,68 @@ function AccueilAdmin() {
       </Text>
     );
     let corps: React.ReactNode;
-    if (id === "attestations" || id === "devis") {
-      let l = (id === "devis" ? devis : attestations).filter((r) =>
+    if (id === "attTech") {
+      const b = sansAttestation.filter((wo) =>
+        trouve(
+          wo.numeroBon,
+          wo.locataire?.nom,
+          wo.endroit,
+          wo.residence,
+          wo.adresse?.ville,
+          wo.adresse?.rue,
+          wo.bailleur,
+          wo.objet,
+        ),
+      );
+      const d = brouillonsAtt.filter((r) =>
+        trouve(
+          r.numeroBon,
+          r.locataire?.nom,
+          r.residence,
+          r.adresse?.ville,
+          r.bailleur,
+          r.objet,
+        ),
+      );
+      const g = [
+        {
+          key: "a-rediger",
+          label: "Interventions faites sans attestation",
+          n: b.length,
+        },
+        { key: "brouillons", label: "Brouillons à finir", n: d.length },
+      ].filter((x) => x.n);
+      corps = g.length
+        ? g.map((x) => (
+            <SectionRepliable
+              key={`${x.key}-${mots.length ? "r" : ""}`}
+              title={x.label}
+              count={x.n}
+              initialOpen
+              testID={`groupe-liste-${x.key}`}
+            >
+              <ListGroup>
+                {x.key === "a-rediger"
+                  ? b.map((wo, i) =>
+                      ligneBon(wo, i, b.length, {
+                        avant: wo.rdv
+                          ? `Fait le ${formatDateFr(toIsoDate(wo.rdv.start))} · `
+                          : "",
+                      }),
+                    )
+                  : d.map((r, i) => ligneDoc(r, i, d.length))}
+              </ListGroup>
+            </SectionRepliable>
+          ))
+        : vide;
+    } else if (id === "attestations" || id === "devis" || id === "devisTech") {
+      let l = (
+        id === "devisTech"
+          ? brouillonsDevis
+          : id === "devis"
+            ? devis
+            : attestations
+      ).filter((r) =>
         trouve(
           r.numeroBon,
           r.locataire?.nom,
@@ -462,8 +582,8 @@ function AccueilAdmin() {
             items.map((r, i) => ligneDoc(r, i, items.length)),
           )
         : vide;
-    } else if (id === "frais") {
-      const l = frais.filter((e) =>
+    } else if (id === "frais" || id === "avances") {
+      const l = (id === "avances" ? avances : frais).filter((e) =>
         trouve(e.fournisseur, e.authorName, e.numeroBon, e.notes),
       );
       corps = l.length
@@ -512,13 +632,15 @@ function AccueilAdmin() {
           onClear={() => setRech("")}
           placeholder="N°, locataire, résidence, objet…"
         />
-        <Select
-          label="Trier par"
-          value={tri}
-          options={TRIS[id]}
-          onChange={setTri}
-          testID="trier-par"
-        />
+        {TRIS[id].length > 1 ? (
+          <Select
+            label="Trier par"
+            value={tri}
+            options={TRIS[id]}
+            onChange={setTri}
+            testID="trier-par"
+          />
+        ) : null}
         {corps}
       </View>
     );
@@ -559,13 +681,15 @@ function AccueilAdmin() {
       ) : null}
 
       <View style={styles.stats}>
-        <Bouton
-          label="Bons non intervenus"
-          value={nonIntervenus.length}
-          tone="danger"
-          onPress={() => ouvrirListe("bons")}
-          testID="stat-bons"
-        />
+        {technicien ? null : (
+          <Bouton
+            label="Bons non intervenus"
+            value={nonIntervenus.length}
+            tone="danger"
+            onPress={() => ouvrirListe("bons")}
+            testID="stat-bons"
+          />
+        )}
         <Bouton
           label="Interventions non faites"
           value={nonFaites.length}
@@ -573,20 +697,50 @@ function AccueilAdmin() {
           onPress={() => ouvrirListe("interventions")}
           testID="stat-interventions"
         />
-        <Bouton
-          label="Attestations non traitées"
-          value={attestations.length}
-          tone="warning"
-          onPress={() => ouvrirListe("attestations")}
-          testID="stat-attestations"
-        />
-        <Bouton
-          label="Devis non traités"
-          value={devis.length}
-          tone="warning"
-          onPress={() => ouvrirListe("devis")}
-          testID="stat-devis"
-        />
+        {technicien ? (
+          <>
+            <Bouton
+              label="Attestations à faire"
+              value={sansAttestation.length + brouillonsAtt.length}
+              tone="warning"
+              onPress={() => ouvrirListe("attTech")}
+              testID="stat-attestations"
+            />
+            <Bouton
+              label="Devis à finir"
+              value={brouillonsDevis.length}
+              tone="warning"
+              onPress={() => ouvrirListe("devisTech")}
+              testID="stat-devis"
+            />
+            {avances.length ? (
+              <Bouton
+                label="Factures non remboursées"
+                value={avances.length}
+                tone="danger"
+                onPress={() => ouvrirListe("avances")}
+                testID="stat-avances"
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Bouton
+              label="Attestations non traitées"
+              value={attestations.length}
+              tone="warning"
+              onPress={() => ouvrirListe("attestations")}
+              testID="stat-attestations"
+            />
+            <Bouton
+              label="Devis non traités"
+              value={devis.length}
+              tone="warning"
+              onPress={() => ouvrirListe("devis")}
+              testID="stat-devis"
+            />
+          </>
+        )}
         {editeur ? (
           <Bouton
             label="Factures à traiter"

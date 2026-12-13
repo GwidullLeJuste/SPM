@@ -14,6 +14,7 @@ import {
   query,
   type QueryDocumentSnapshot,
   type Unsubscribe,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -101,6 +102,11 @@ export function inviteUser(req: InviteRequest): Promise<{ uid: string }> {
 /** Modifie rôle, activation, nom, téléphone ou couleur d'un utilisateur. */
 export function updateUser(req: UpdateUserRequest): Promise<{ ok: true }> {
   return call<UpdateUserRequest, { ok: true }>(FUNCTIONS.updateUser, req);
+}
+
+/** Chacun choisit sa propre couleur (autorisé par les règles : seul le champ color change). */
+export async function setMaCouleur(uid: string, color: string): Promise<void> {
+  await updateDoc(doc(db, USERS, uid), { color: color.toUpperCase() });
 }
 
 /** Renvoie l'e-mail d'invitation. */
