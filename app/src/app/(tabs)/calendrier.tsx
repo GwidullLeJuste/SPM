@@ -40,6 +40,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  useCommandes,
   useContacts,
   useEvenementsForRange,
   useOpenWorkOrders,
@@ -48,6 +49,7 @@ import {
   useWorkOrdersForRange,
 } from "@/hooks/use-collection";
 import { DocumentsLies } from "@/components/documents-lies";
+import { cleLien, commandesParRdv, etatMateriel } from "@/lib/commandes";
 import { documentsDuBon } from "@/lib/liens";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
@@ -205,6 +207,11 @@ export default function AgendaScreen() {
     return m;
   }, [evenements]);
   const { data: open } = useOpenWorkOrders();
+  // Matériel commandé par rendez-vous : non faisable tant qu'il n'est pas arrivé
+  const { data: commandes } = useCommandes(user?.uid, !isOuvrier);
+  const parRdv = useMemo(() => commandesParRdv(commandes ?? []), [commandes]);
+  const materielDe = (type: "bon" | "evenement", id: string) =>
+    etatMateriel(parRdv.get(cleLien({ type, id })));
   const { data: userList } = useUsers(!isOuvrier);
   const { data: contacts } = useContacts();
 
@@ -453,6 +460,7 @@ export default function AgendaScreen() {
         .filter(Boolean)
         .join(" · "),
       who: namesOf(wo),
+      materiel: materielDe("bon", wo.id) ?? undefined,
       onPress: () => setDetails(wo),
     })),
     ...(evByDay.get(iso) ?? []).map((e) => ({
@@ -464,6 +472,7 @@ export default function AgendaScreen() {
       sub: [e.lieu, e.notes].filter(Boolean).join(" · "),
       who: e.assignedTo.length ? nomsDe(e.assignedTo) : "Toute l'équipe",
       libre: true,
+      materiel: materielDe("evenement", e.id) ?? undefined,
       onPress: () => setEvOuvert(e),
     })),
   ];
@@ -502,6 +511,16 @@ export default function AgendaScreen() {
               const evs = evByDay.get(c.iso) ?? [];
               const selected = c.iso === day;
               const isToday = c.iso === today;
+              // Pire état du matériel du jour : rouge (non faisable) avant orange (à récupérer)
+              const etats = [
+                ...list.map((wo) => materielDe("bon", wo.id)),
+                ...evs.map((e) => materielDe("evenement", e.id)),
+              ];
+              const alerteJour = etats.some((x) => x?.nonFaisable)
+                ? "danger"
+                : etats.some((x) => x?.ton === "warning")
+                  ? "warning"
+                  : null;
               return (
                 <PressableScale
                   key={c.iso}
@@ -546,6 +565,20 @@ export default function AgendaScreen() {
                       {c.day}
                     </Text>
                   </View>
+                  {alerteJour ? (
+                    <View
+                      style={[
+                        styles.alerteJour,
+                        { backgroundColor: colors[alerteJour] },
+                      ]}
+                      testID={`jour-materiel-${c.iso}`}
+                      accessibilityLabel={
+                        alerteJour === "danger"
+                          ? "Intervention non faisable : matériel manquant"
+                          : "Matériel à récupérer"
+                      }
+                    />
+                  ) : null}
                   {desktop ? (
                     <View style={styles.cellEvents}>
                       {list.slice(0, 3).map((wo) => (
@@ -562,7 +595,13 @@ export default function AgendaScreen() {
                             },
                           ]}
                         >
-                          {formatTime(wo.rdv!.start)} {locataireLabel(wo)}
+                          {formatTime(wo.rdv!.start)}{" "}
+                          {materielDe("bon", wo.id)?.nonFaisable
+                            ? "Non faisable · "
+                            : materielDe("bon", wo.id)?.ton === "warning"
+                              ? "Matériel à récupérer · "
+                              : ""}
+                          {locataireLabel(wo)}
                         </Text>
                       ))}
                       {list.length > 3 ? (
@@ -793,6 +832,35 @@ export default function AgendaScreen() {
             {isOverdue(details) ? (
               <Badge label={`${daysLate(details)} j de retard`} tone="danger" />
             ) : null}
+            {(() => {
+              const m = materielDe("bon", details.id);
+              return m ? (
+                <PressableScale
+                  onPress={() => {
+                    setDetails(null);
+                    router.push("/commandes");
+                  }}
+                  accessibilityRole="button"
+                  testID="fiche-materiel"
+                  style={[
+                    styles.materiel,
+                    {
+                      backgroundColor: colors[`${m.ton}Soft`],
+                      borderColor: colors[m.ton],
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[styles.materielTitre, { color: colors[m.ton] }]}
+                  >
+                    {m.nonFaisable ? "Intervention non faisable" : m.court}
+                  </Text>
+                  <Text style={{ color: colors.text, fontSize: Type.small }}>
+                    {m.texte}
+                  </Text>
+                </PressableScale>
+              ) : null;
+            })()}
             <AccesBon wo={details} contacts={contacts} />
             <ActionsRdv wo={details} />
             <Button
@@ -1108,6 +1176,21 @@ export default function AgendaScreen() {
 }
 
 const styles = StyleSheet.create({
+  materiel: {
+    borderWidth: 1.5,
+    borderRadius: Radius.medium,
+    padding: Spacing.two,
+    gap: 2,
+  },
+  materielTitre: { fontSize: Type.small, fontWeight: "800" },
+  alerteJour: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
   evLigne: { borderLeftWidth: 4, borderRadius: Radius.medium },
   dotEv: { backgroundColor: "transparent", borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },

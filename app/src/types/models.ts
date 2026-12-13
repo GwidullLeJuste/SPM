@@ -170,6 +170,8 @@ export type CommandeStatut = "a_commander" | "commandee" | "a_recuperer" | "recu
 
 /** Un rendez-vous du planning : bon de travaux ou événement sans bon */
 export interface PlanningLien {
+  /** Référence de commande proposée : locataire et résidence, ou l'endroit dans la résidence */
+  reference?: string;
   type: "bon" | "evenement";
   id: string;
   /** Début du rendez-vous (absent pour un bon pas encore planifié) */

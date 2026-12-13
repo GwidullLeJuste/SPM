@@ -495,7 +495,7 @@ export function buildSeed(): DemoState {
     const w = bons[k % Math.max(1, bons.length)];
     if (!w) return {};
     const planning = lienBon(w);
-    return { planning, workOrderId: w.id, pour: [libelleBon(w.numeroBon), w.residence].filter(Boolean).join(' · ') };
+    return { planning, reference: planning.reference, workOrderId: w.id, pour: [libelleBon(w.numeroBon), w.residence].filter(Boolean).join(' · ') };
   };
   const commandes: Commande[] = [
     { id: 'cmd-1', modele: 'tablier-vr', materiel: 'Tablier de volet roulant', details: { largeur: '770', hauteur: '2300', coloris: 'Blanc', materiau: 'PVC', lame: 'Petite lame' }, quantite: 1, urgent: true, fournisseur: fourn('Menuiseries Pro Azur'), ...rdvDe(TECHS[0], 0), statut: 'a_commander', demandePar: TECHS[0], createdAt: now - 1 * jourMs, updatedAt: now - 1 * jourMs },

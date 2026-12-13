@@ -2,7 +2,7 @@
  * Fiche d'un bon de travaux : infos, locataire, gestionnaire, fichier d'origine,
  * et ses attestations / devis associés (création directe depuis le bon).
  */
-import { libelleBon, lienBon } from "@/lib/commandes";
+import { libelleBon, lienBon, referenceBon } from "@/lib/commandes";
 import { CommandeFlux } from "@/components/commande-flux";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { AccesBon } from "@/components/acces-bon";
@@ -335,7 +335,10 @@ export default function BonScreen() {
         contexte={{
           workOrderId: wo.id,
           planning: wo.rdv ? lienBon(wo) : null,
-          pour: [libelleBon(wo.numeroBon), wo.residence].filter(Boolean).join(" · "),
+          reference: referenceBon(wo),
+          pour: [libelleBon(wo.numeroBon), wo.residence]
+            .filter(Boolean)
+            .join(" · "),
         }}
       />
       <Sheet

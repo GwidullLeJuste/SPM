@@ -170,8 +170,9 @@ export type SignatureMail = {
 };
 
 /**
- * Mail de commande au fournisseur (une ou plusieurs commandes). Rien sur le locataire ni le
- * logement : seulement le matériel.
+ * Mail de commande au fournisseur (une ou plusieurs commandes) : le matériel et la
+ * référence de commande (locataire et résidence, ou l'endroit), pour reconnaître le colis.
+ * Ni téléphone, ni adresse, ni code d'accès.
  */
 export function mailCommande(
   l: readonly Commande[],
@@ -263,10 +264,33 @@ const DATE_RDV = new Intl.DateTimeFormat("fr-FR", {
   minute: "2-digit",
 });
 
+/**
+ * Référence de commande : nom du locataire et résidence ; sans locataire, l'endroit
+ * dans la résidence (« Local vide-ordures · Les Oliviers »). Modifiable dans la fiche.
+ */
+export function referenceBon(
+  wo: Partial<
+    Pick<WorkOrder, "residence" | "locataire" | "endroit" | "lieuType">
+  >,
+): string {
+  const nom = wo.locataire?.nom?.trim();
+  const ou =
+    nom ||
+    wo.endroit?.trim() ||
+    (wo.lieuType === "logement_vide"
+      ? "Logement vide"
+      : wo.lieuType === "parties_communes"
+        ? "Parties communes"
+        : "");
+  return [ou, wo.residence?.trim()].filter(Boolean).join(" · ");
+}
+
 /** Rendez-vous d'un bon, pour rattacher une commande */
 export function lienBon(
-  wo: Pick<WorkOrder, "id" | "numeroBon" | "residence" | "rdv">,
+  wo: Pick<WorkOrder, "id" | "numeroBon" | "residence" | "rdv"> &
+    Partial<Pick<WorkOrder, "locataire" | "endroit" | "lieuType">>,
 ): PlanningLien {
+  const reference = referenceBon(wo);
   const start = wo.rdv?.start ?? null;
   const quand = start ? DATE_RDV.format(start) : "Pas encore planifié";
   return {
@@ -276,6 +300,7 @@ export function lienBon(
     libelle: [quand, libelleBon(wo.numeroBon), wo.residence]
       .filter(Boolean)
       .join(" · "),
+    ...(reference ? { reference } : {}),
   };
 }
 
@@ -290,6 +315,7 @@ export function lienEvenement(
     libelle: [DATE_RDV.format(e.rdv.start), e.titre, e.lieu]
       .filter(Boolean)
       .join(" · "),
+    ...(e.lieu?.trim() ? { reference: e.lieu.trim() } : {}),
   };
 }
 
@@ -312,4 +338,74 @@ export function trierLiens(
     .filter((x) => (x.start ?? 0) < now - 3_600_000)
     .sort((a, b) => (b.start ?? 0) - (a.start ?? 0));
   return [...futurs, ...passes];
+}
+
+/** Commandes rattachées à chaque rendez-vous (clé « bon:id » ou « evenement:id »). */
+export function commandesParRdv(
+  l: readonly Commande[],
+): Map<string, Commande[]> {
+  const m = new Map<string, Commande[]>();
+  const ajouter = (k: string, c: Commande) => {
+    const x = m.get(k) ?? [];
+    if (!x.includes(c)) m.set(k, [...x, c]);
+  };
+  for (const c of l) {
+    if (c.planning?.id) ajouter(cleLien(c.planning), c);
+    if (c.workOrderId) ajouter(cleLien({ type: "bon", id: c.workOrderId }), c);
+  }
+  return m;
+}
+
+export type EtatMateriel = {
+  ton: "danger" | "warning" | "success";
+  /** Pour la grille du calendrier : « Non faisable · matériel non commandé » */
+  court: string;
+  /** Pour la fiche du rendez-vous */
+  texte: string;
+  /** Matériel pas encore arrivé : l'intervention ne peut pas se faire */
+  nonFaisable: boolean;
+};
+
+const liste = (l: readonly Commande[]) =>
+  l.map((c) => c.materiel.trim()).join(", ");
+
+/**
+ * État du matériel d'un rendez-vous : non faisable tant qu'une commande n'est pas arrivée
+ * (à commander ou commandée), mis en avant quand le matériel est à récupérer.
+ */
+export function etatMateriel(
+  l: readonly Commande[] | undefined,
+): EtatMateriel | null {
+  if (!l?.length) return null;
+  const de = (s: CommandeStatut) => l.filter((c) => c.statut === s);
+  const aCommander = de("a_commander");
+  if (aCommander.length)
+    return {
+      ton: "danger",
+      court: "Non faisable · matériel non commandé",
+      texte: `Non faisable : matériel pas encore commandé (${liste(aCommander)})`,
+      nonFaisable: true,
+    };
+  const commandee = de("commandee");
+  if (commandee.length)
+    return {
+      ton: "danger",
+      court: "Non faisable · matériel en commande",
+      texte: `Non faisable : matériel commandé, pas encore arrivé (${liste(commandee)})`,
+      nonFaisable: true,
+    };
+  const aRecuperer = de("a_recuperer");
+  if (aRecuperer.length)
+    return {
+      ton: "warning",
+      court: "Matériel à récupérer",
+      texte: `Matériel à récupérer chez le fournisseur avant l'intervention (${liste(aRecuperer)})`,
+      nonFaisable: false,
+    };
+  return {
+    ton: "success",
+    court: "Matériel récupéré",
+    texte: `Matériel récupéré (${liste(l)})`,
+    nonFaisable: false,
+  };
 }

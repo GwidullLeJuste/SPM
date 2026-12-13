@@ -28,6 +28,8 @@ export type TimelineItem = {
   who: string;
   /** Événement sans bon : bloc hachuré plus clair */
   libre?: boolean;
+  /** Matériel commandé pour ce rendez-vous : non faisable (rouge), à récupérer (surligné), prêt */
+  materiel?: { ton: "danger" | "warning" | "success"; court: string };
   onPress: () => void;
 };
 
@@ -151,7 +153,7 @@ export function DayTimeline({
               onPress={it.onPress}
               testID={enCours ? `rdv-en-cours-${it.id}` : `rdv-${it.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${enCours ? "En ce moment, " : ""}${formatTime(it.start)} à ${formatTime(it.end)}, ${it.libre ? "événement, " : ""}${it.title}${it.sub ? `, ${it.sub}` : ""}${qui ? `, ${qui}` : ""}`}
+              accessibilityLabel={`${enCours ? "En ce moment, " : ""}${formatTime(it.start)} à ${formatTime(it.end)}, ${it.libre ? "événement, " : ""}${it.title}${it.sub ? `, ${it.sub}` : ""}${qui ? `, ${qui}` : ""}${it.materiel ? `, ${it.materiel.court}` : ""}`}
               style={({ hovered }) => [
                 styles.rdv,
                 hovered ? { opacity: 0.85 } : null,
@@ -172,6 +174,15 @@ export function DayTimeline({
                     }
                   : null,
                 passe ? { opacity: 0.55 } : null,
+                it.materiel && it.materiel.ton !== "success"
+                  ? {
+                      borderWidth: 2,
+                      borderLeftWidth: 4,
+                      borderStyle: "solid",
+                      borderColor: colors[it.materiel.ton],
+                      borderLeftColor: couleur,
+                    }
+                  : null,
                 enCours
                   ? [
                       styles.rdvEnCours,
@@ -184,9 +195,37 @@ export function DayTimeline({
                 pointerEvents="none"
                 style={[
                   StyleSheet.absoluteFill,
-                  { backgroundColor: couleur, opacity: enCours ? 0.3 : 0.16 },
+                  it.materiel && it.materiel.ton !== "success"
+                    ? {
+                        backgroundColor: colors[`${it.materiel.ton}Soft`],
+                        opacity: 1,
+                      }
+                    : {
+                        backgroundColor: couleur,
+                        opacity: enCours ? 0.3 : 0.16,
+                      },
                 ]}
               />
+              {it.materiel ? (
+                <Text
+                  style={[
+                    styles.badgeEnCours,
+                    it.materiel.ton === "success"
+                      ? {
+                          backgroundColor: colors.successSoft,
+                          color: colors.success,
+                        }
+                      : {
+                          backgroundColor: colors[it.materiel.ton],
+                          color: colors.onPrimary,
+                        },
+                  ]}
+                  numberOfLines={1}
+                  testID={`rdv-materiel-${it.id}`}
+                >
+                  {it.materiel.court}
+                </Text>
+              ) : null}
               {enCours ? (
                 <Text
                   style={[

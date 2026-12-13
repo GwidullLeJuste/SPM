@@ -230,19 +230,11 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
       },
       {
         cle: "cotes",
-        label: "Cotes extérieur × intérieur (mm)",
+        label: "Cotes (mm)",
         type: "texte",
         requis: true,
         placeholder: "Ex. 30 × 40",
-        si: { cle: "bouton", parmi: ["Sans bouton"] },
-      },
-      {
-        cle: "cotes",
-        label: "Cotes extérieur × côté bouton (mm)",
-        type: "texte",
-        requis: true,
-        placeholder: "Ex. 30 × 40",
-        si: { cle: "bouton", parmi: ["À bouton"] },
+        si: { cle: "type", parmi: ["Cylindre"] },
       },
       {
         cle: "profil",
@@ -362,7 +354,9 @@ export function resumeDetails(m: ModeleCommande | undefined, details: Record<str
     parts.push(
       c.type === "choix"
         ? choixLisible(c, v)
-        : `${c.label.replace(/ \(mm\)$/, "").replace(/ \(si connue?\)$/, "")} : ${valeurChamp(c, v)}`,
+        : `${c.label.replace(/ \(mm\)$/, "").replace(/ \(si connue?\)$/, "")} : ${valeurChamp(c, v)}${
+            c.type === "texte" && / \(mm\)$/.test(c.label) && !/mm\s*$/i.test(v) ? " mm" : ""
+          }`,
     );
   }
   parts.push(...(m.fixe ?? []));

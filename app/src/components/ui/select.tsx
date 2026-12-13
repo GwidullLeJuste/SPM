@@ -32,6 +32,8 @@ export function Select<T extends string>({
   onChange,
   placeholder = "Choisir…",
   hint,
+  required,
+  error,
   testID,
   style,
 }: {
@@ -41,6 +43,10 @@ export function Select<T extends string>({
   onChange: (v: T) => void;
   placeholder?: string;
   hint?: string;
+  /** Astérisque rouge après le libellé */
+  required?: boolean;
+  /** Message d'erreur : libellé et bordure en rouge, à la place de l'aide */
+  error?: string | null;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -52,7 +58,12 @@ export function Select<T extends string>({
 
   return (
     <View style={[styles.container, style]}>
-      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <Text
+        style={[styles.label, { color: error ? colors.danger : colors.text }]}
+      >
+        {label}
+        {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
+      </Text>
       <Pressable
         testID={testID}
         onPress={() => setOpen((o) => !o)}
@@ -65,6 +76,7 @@ export function Select<T extends string>({
           surface.style,
           styles.border,
           open ? { borderColor: colors.primary } : null,
+          error && !open ? { borderColor: colors.danger } : null,
         ]}
       >
         {surface.layers}
@@ -110,6 +122,7 @@ export function Select<T extends string>({
                   }}
                   accessibilityRole="menuitem"
                   accessibilityState={{ selected: on }}
+                  testID={testID ? `${testID}-${o.value}` : undefined}
                   style={({ pressed }) => [
                     styles.item,
                     i > 0 && {
@@ -146,7 +159,9 @@ export function Select<T extends string>({
           </ScrollView>
         </View>
       ) : null}
-      {hint ? (
+      {error ? (
+        <Text style={[styles.hint, { color: colors.danger }]}>{error}</Text>
+      ) : hint ? (
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
           {hint}
         </Text>

@@ -71,9 +71,9 @@ it('moteur : télécommande seulement en radio', () => {
 it('cylindre ou verrou ; cylindre à bouton', () => {
   const m = modeleParId('cylindre')!;
   expect(champsManquants(m, { type: 'Verrou', profil: 'MV2', cles: '3' })).toEqual([]);
-  expect(champsManquants(m, { type: 'Cylindre', bouton: 'À bouton', profil: 'Bâtard', cles: '5' })).toEqual(['Cotes extérieur × côté bouton (mm)']);
+  expect(champsManquants(m, { type: 'Cylindre', bouton: 'À bouton', profil: 'Bâtard', cles: '5' })).toEqual(['Cotes (mm)']);
   expect(resumeDetails(m, { type: 'Cylindre', bouton: 'À bouton', cotes: '30 × 40', profil: '160600', cles: '5' })).toBe(
-    'Cylindre · À bouton · Cotes extérieur × côté bouton : 30 × 40 · Profil 160600 · 5 clés au total',
+    'Cylindre · À bouton · Cotes : 30 × 40 mm · Profil 160600 · 5 clés au total',
   );
 });
 
@@ -119,7 +119,7 @@ it('ne double pas le « BT »', () => {
   expect(libelleBon('')).toBe('');
 });
 
-import { cleLien, lienBon, lienEvenement, trierLiens } from './commandes';
+import { cleLien, commandesParRdv, etatMateriel, lienBon, lienEvenement, referenceBon, trierLiens } from './commandes';
 
 it('rendez-vous du planning à rattacher', () => {
   const now = Date.UTC(2026, 11, 14, 9);
@@ -130,4 +130,25 @@ it('rendez-vous du planning à rattacher', () => {
   const e = lienEvenement({ id: 'e1', titre: 'Visite', rdv: { start: now - 86_400_000, end: now }, lieu: 'Atelier' });
   expect(cleLien(e)).toBe('evenement:e1');
   expect(trierLiens([e, b, b], now).map(cleLien)).toEqual(['bon:w1', 'evenement:e1']);
+});
+
+test('état du matériel d’un rendez-vous', () => {
+  const k = (statut: Commande['statut'], id: string, extra: Partial<Commande> = {}) =>
+    c({ id, statut, materiel: `M${id}`, planning: { type: 'bon', id: 'w1', libelle: 'x' }, ...extra });
+  expect(etatMateriel([])).toBeNull();
+  expect(etatMateriel([k('recuperee', '1'), k('a_commander', '2')])).toMatchObject({ ton: 'danger', nonFaisable: true, court: 'Non faisable · matériel non commandé' });
+  expect(etatMateriel([k('commandee', '1'), k('a_recuperer', '2')])).toMatchObject({ ton: 'danger', nonFaisable: true, court: 'Non faisable · matériel en commande' });
+  expect(etatMateriel([k('a_recuperer', '1'), k('recuperee', '2')])).toMatchObject({ ton: 'warning', nonFaisable: false });
+  expect(etatMateriel([k('recuperee', '1')])).toMatchObject({ ton: 'success' });
+  const m = commandesParRdv([k('a_commander', '1'), k('commandee', '2', { planning: { type: 'evenement', id: 'e1', libelle: 'x' }, workOrderId: 'w2' })]);
+  expect(m.get('bon:w1')?.map((x) => x.id)).toEqual(['1']);
+  expect(m.get('evenement:e1')?.map((x) => x.id)).toEqual(['2']);
+  expect(m.get('bon:w2')?.map((x) => x.id)).toEqual(['2']);
+});
+
+test('référence de commande : locataire ou endroit, et résidence', () => {
+  expect(referenceBon({ residence: 'Les Pins', locataire: { nom: 'Mme Test' }, lieuType: 'logement_occupe' })).toBe('Mme Test · Les Pins');
+  expect(referenceBon({ residence: 'Les Pins', locataire: null, endroit: 'Local vide-ordures', lieuType: 'parties_communes' })).toBe('Local vide-ordures · Les Pins');
+  expect(referenceBon({ residence: 'Les Pins', locataire: null, lieuType: 'logement_vide' })).toBe('Logement vide · Les Pins');
+  expect(lienBon({ id: 'w', numeroBon: '1', residence: 'Les Pins', rdv: null, locataire: { nom: 'Mme Test' } }).reference).toBe('Mme Test · Les Pins');
 });

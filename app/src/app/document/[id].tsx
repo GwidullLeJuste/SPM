@@ -5,7 +5,7 @@
  * Enregistrement automatique ; chaque modification garde la version précédente
  * (historique visible par le patron et les secrétaires).
  */
-import { libelleBon, lienBon } from '@/lib/commandes';
+import { libelleBon, lienBon, referenceBon } from '@/lib/commandes';
 import { CommandeFlux } from '@/components/commande-flux';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -837,6 +837,7 @@ function Editor({ report }: { report: Report }) {
           workOrderId: report.workOrderId ?? bon?.id,
           reportId: report.id,
           planning: bon?.rdv ? lienBon(bon) : null,
+          reference: referenceBon(bon ?? { residence: report.residence, locataire: report.locataire }),
           pour: [devis ? `Devis${report.numeroDevis ? ` ${report.numeroDevis}` : ''}` : 'Attestation', libelleBon(report.numeroBon), report.residence].filter(Boolean).join(' · '),
         }}
       />

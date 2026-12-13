@@ -76,6 +76,8 @@ export type ContexteCommande = {
   pour?: string;
   /** Rendez-vous du planning déjà connu (bon) */
   planning?: PlanningLien | null;
+  /** Référence proposée quand le bon n'a pas encore de rendez-vous */
+  reference?: string;
 };
 
 type Props = {
@@ -184,7 +186,6 @@ export function CommandeSheet({
     setMateriel(commande?.materiel ?? "");
     setDetails(commande?.details ?? {});
     setQuantite(String(commande?.quantite ?? 1).replace(".", ","));
-    setReference(commande?.reference ?? "");
     setUrgent(commande?.urgent ?? false);
     const f = commande?.fournisseur;
     setFournisseurId(f ? (f.contactId ?? AUTRE) : null);
@@ -192,7 +193,13 @@ export function CommandeSheet({
     setFTel(f && !f.contactId ? (f.telephone ?? "") : "");
     setFMail(f && !f.contactId ? (f.mail ?? "") : "");
     setNotes(commande?.notes ?? "");
-    setLien(commande?.planning ?? contexte?.planning ?? null);
+    const l0 = commande?.planning ?? contexte?.planning ?? null;
+    setLien(l0);
+    setReference(
+      commande
+        ? (commande.reference ?? "")
+        : (l0?.reference ?? contexte?.reference ?? ""),
+    );
     majPhotos(commande?.photos ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, commande?.id]);
@@ -241,6 +248,14 @@ export function CommandeSheet({
   const visibles = champsVisibles(m, details);
   // Commande rattachée à un rendez-vous du planning (obligatoire pour une nouvelle demande)
   const sansRdv = !commande && !lien;
+  // Référence (locataire et résidence, ou l'endroit) : obligatoire pour une nouvelle demande
+  const sansReference = !commande && !reference.trim();
+  const choisirRdv = (l: PlanningLien | null) => {
+    // La référence suit le rendez-vous tant qu'elle n'a pas été modifiée à la main
+    if (!reference.trim() || reference === lien?.reference)
+      setReference(l?.reference ?? "");
+    setLien(l);
+  };
   const sansPhotoObligatoire = !!m.photoRequise && !photos.length;
   const titreMateriel =
     m.id === "autre" ? materiel.trim() : materiel.trim() || m.titre;
@@ -249,6 +264,10 @@ export function CommandeSheet({
     setEssai(true);
     if (sansRdv) {
       showToast("Choisissez le rendez-vous du planning.");
+      return;
+    }
+    if (sansReference) {
+      showToast("Indiquez la référence (locataire ou endroit).");
       return;
     }
     if (sansPhotoObligatoire) {
@@ -538,7 +557,7 @@ export function CommandeSheet({
                   : rdvs
                 ).map((r) => ({ value: cleLien(r), label: r.libelle }))}
                 onChange={(v) =>
-                  setLien(
+                  choisirRdv(
                     rdvs.find((r) => cleLien(r) === v) ??
                       (lien && cleLien(lien) === v ? lien : null),
                   )
@@ -552,23 +571,19 @@ export function CommandeSheet({
                 testID="commande-rdv"
               />
             )}
-            <Text style={[styles.label, { color: colors.text }]}>
-              Type de matériel
-            </Text>
-            <View style={styles.chips}>
-              {MODELES_COMMANDE.map((x) => (
-                <Chip
-                  key={x.id}
-                  label={x.titre}
-                  selected={x.id === m.id}
-                  onPress={() => {
-                    setModele(x.id);
-                    if (materiel === m.titre) setMateriel("");
-                  }}
-                  testID={`modele-${x.id}`}
-                />
-              ))}
-            </View>
+            <Select
+              label="Type de matériel"
+              value={m.id}
+              options={MODELES_COMMANDE.map((x) => ({
+                value: x.id,
+                label: x.titre,
+              }))}
+              onChange={(v) => {
+                setModele(v);
+                if (materiel === m.titre) setMateriel("");
+              }}
+              testID="modele"
+            />
             {m.fixe?.length ? (
               <Text
                 style={[
@@ -611,7 +626,25 @@ export function CommandeSheet({
               />
             ) : null}
             {visibles.map((c) =>
-              c.type === "choix" ? (
+              c.type === "choix" && (c.options?.length ?? 0) > 2 ? (
+                // Plus de 2 choix : menu déroulant
+                <Select
+                  key={c.cle}
+                  label={c.label}
+                  value={details[c.cle] || null}
+                  options={(c.options ?? []).map((o) => ({
+                    value: o,
+                    label: o,
+                  }))}
+                  onChange={(o) => setDetails((d) => ({ ...d, [c.cle]: o }))}
+                  placeholder="Choisir"
+                  required={c.requis}
+                  error={
+                    essai && c.requis && !details[c.cle] ? "À choisir." : null
+                  }
+                  testID={`champ-${c.cle}`}
+                />
+              ) : c.type === "choix" ? (
                 <View key={c.cle} style={styles.groupe}>
                   <Text
                     style={[
@@ -674,10 +707,13 @@ export function CommandeSheet({
               testID="commande-quantite"
             />
             <TextField
-              label="Référence (facultatif)"
+              label="Référence"
               value={reference}
               onChangeText={setReference}
-              placeholder="Référence fabricant ou fournisseur"
+              placeholder="Ex. Dupont · Les Oliviers ou Local vide-ordures · Les Oliviers"
+              hint="Nom du locataire et résidence ; sans locataire, l'endroit dans la résidence. Repris sur le mail au fournisseur."
+              required={!commande}
+              error={essai && sansReference ? "À remplir." : null}
               testID="commande-reference"
             />
             <Select
