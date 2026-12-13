@@ -113,7 +113,7 @@ const LISTE_TITRE: Record<ListeId, string> = {
   frais: "Factures à traiter",
   attTech: "Mes attestations à faire",
   devisTech: "Mes devis à finir",
-  avances: "Mes factures à rembourser",
+  avances: "Mes factures à me faire rembourser",
 };
 
 function openBon(id: string) {
@@ -791,7 +791,7 @@ function AccueilAdmin() {
             />
             {avances.length ? (
               <Bouton
-                label="Mes factures à rembourser"
+                label="Mes factures à me faire rembourser"
                 value={avances.length}
                 tone="danger"
                 onPress={() => ouvrirListe("avances")}

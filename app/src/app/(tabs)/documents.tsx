@@ -113,8 +113,8 @@ export default function Documents() {
         options={[
           { value: "attestation", label: desktop ? "Attestations" : "Attest." },
           { value: "devis", label: "Devis" },
-          { value: "facture", label: desktop ? "Factures" : "Fact." },
           { value: "bt", label: "BT" },
+          { value: "facture", label: desktop ? "Factures" : "Fact." },
         ]}
         value={onglet}
         onChange={(o) => {

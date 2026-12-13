@@ -98,8 +98,8 @@ import type {
 type View3 = "mois" | "jour";
 
 const VIEWS = [
-  { value: "mois", label: "Mois" },
   { value: "jour", label: "Jour" },
+  { value: "mois", label: "Mois" },
 ] as const;
 
 function notify(title: string, message: string) {
