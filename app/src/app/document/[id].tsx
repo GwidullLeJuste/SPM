@@ -9,7 +9,17 @@ import { libelleBon, lienBon, referenceBon } from "@/lib/commandes";
 import { CommandeFlux } from "@/components/commande-flux";
 import type { ContexteCommande } from "@/components/commande-sheet";
 import { StatutIcone } from "@/components/statut-icone";
-import { useCommandes } from "@/hooks/use-collection";
+import {
+  useCommandes,
+  useAllWorkOrders,
+  useBpus,
+  useContacts,
+  useReport,
+  useReportVersions,
+  useReports,
+  useUsers,
+  useWorkOrder,
+} from "@/hooks/use-collection";
 import { detailsCommande } from "@/lib/commandes";
 import { statutCommande, statutSuiteDevis } from "@/lib/statut-visuel";
 import {
@@ -38,6 +48,8 @@ import {
 } from "react-native";
 
 import { BpuPicker } from "@/components/bpu-picker";
+import { ControlesCodes } from "@/components/controles-codes";
+import { compteRenduAuto } from "@/lib/compte-rendu-auto";
 import { PhotoSection, type NewPhoto } from "@/components/photo-section";
 import { SignatureField } from "@/components/signature-field";
 import { Etoiles } from "@/components/etoiles";
@@ -54,16 +66,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  useAllWorkOrders,
-  useBpus,
-  useContacts,
-  useReport,
-  useReportVersions,
-  useReports,
-  useUsers,
-  useWorkOrder,
-} from "@/hooks/use-collection";
 import { DocumentsLies } from "@/components/documents-lies";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { bonDuDocument, documentsAssocies } from "@/lib/liens";
@@ -416,6 +418,31 @@ function Editor({ report }: { report: Report }) {
     bpuPourBon(report.bailleur, null, bpus ?? [])?.id ??
     bailleurBpus[0]?.id ??
     null;
+  const bpuCourant = (bpus ?? []).find((b) => b.id === bpuId) ?? null;
+  // Variante d'écran du compte-rendu automatique (à choisir par Ludwig)
+  const { cr } = useLocalSearchParams<{ cr?: string }>();
+  const variante = cr === "A" || cr === "C" ? cr : "B";
+  const crAuto = useMemo(
+    () =>
+      compteRenduAuto({
+        lignes: f.lignes,
+        objet: f.objet,
+        etatIntervention: f.etatIntervention,
+        resteAFaire: f.resteAFaire,
+      }),
+    [f.lignes, f.objet, f.etatIntervention, f.resteAFaire],
+  );
+  // Variante B : le texte suit les codes tant qu'il n'a pas été modifié à la main
+  const crAutoPrec = useRef(crAuto);
+  useEffect(() => {
+    const prec = crAutoPrec.current;
+    crAutoPrec.current = crAuto;
+    if (variante !== "B" || devis || !editable || verrouille) return;
+    if (!f.lignes.length || crAuto === f.travauxRealises) return;
+    if (!f.travauxRealises.trim() || f.travauxRealises === prec)
+      set({ travauxRealises: crAuto });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crAuto]);
   const intervenants = useMemo(
     () =>
       (users ?? [])
@@ -782,6 +809,219 @@ function Editor({ report }: { report: Report }) {
         </View>
       )}
     </View>
+  );
+
+  const aideCR =
+    variante === "A" ? (
+      f.lignes.length ? (
+        <Button
+          title="Écrire à partir des codes BPU"
+          icon={Icons.rediger}
+          variant="secondary"
+          onPress={() => set({ travauxRealises: crAuto })}
+          testID="cr-auto"
+        />
+      ) : (
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          {"Ajoutez les codes BPU : le compte-rendu pourra s'écrire tout seul."}
+        </Text>
+      )
+    ) : variante === "B" ? (
+      <View style={styles.crAide}>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          {f.lignes.length
+            ? f.travauxRealises === crAuto
+              ? "Écrit tout seul à partir des codes BPU. Complétez les ……… si besoin."
+              : "Modifié à la main."
+            : "S'écrit tout seul dès qu'un code BPU est ajouté."}
+        </Text>
+        {f.lignes.length && f.travauxRealises !== crAuto ? (
+          <Button
+            title="Réécrire à partir des codes"
+            icon={Icons.rediger}
+            variant="ghost"
+            size="medium"
+            onPress={() => set({ travauxRealises: crAuto })}
+            testID="cr-auto"
+          />
+        ) : null}
+      </View>
+    ) : f.lignes.length && f.travauxRealises !== crAuto ? (
+      <View
+        style={[styles.crApercu, { backgroundColor: colors.backgroundElement }]}
+        testID="cr-apercu"
+      >
+        <Text style={[styles.lineTitle, { color: colors.text }]}>
+          Proposé à partir des codes BPU
+        </Text>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          {crAuto}
+        </Text>
+        <Button
+          title={
+            f.travauxRealises.trim()
+              ? "Remplacer par ce texte"
+              : "Utiliser ce texte"
+          }
+          icon={Icons.rediger}
+          variant="secondary"
+          size="medium"
+          onPress={() => set({ travauxRealises: crAuto })}
+          testID="cr-auto"
+        />
+      </View>
+    ) : null;
+
+  const carteCR = (
+    <Card>
+      <SectionTitle title={devis ? "Travaux proposés" : "Compte-rendu"} />
+      <TextField
+        label={devis ? "Description des travaux" : "Ce qui a été fait"}
+        value={f.travauxRealises}
+        editable={!ro}
+        multiline
+        onChangeText={(t) => set({ travauxRealises: t })}
+        testID="compte-rendu"
+      />
+      {devis || ro ? null : aideCR}
+    </Card>
+  );
+
+  const cartePieces = (
+    <Card>
+      <SectionTitle
+        title={
+          devis ? "Détail des prestations" : "Pièces remplacées et prestations"
+        }
+        count={f.lignes.length || undefined}
+      />
+      {devis
+        ? [
+            ...f.postes.map((po, pi) => (
+              <View
+                key={`poste-${pi}`}
+                style={[styles.poste, { borderColor: colors.separator }]}
+                testID={`poste-${pi}`}
+              >
+                <View style={styles.mesureRow}>
+                  <TextField
+                    label={`Poste ${pi + 1}`}
+                    placeholder="Volet roulant de la cuisine – remplacement du tablier"
+                    value={po.titre}
+                    editable={!ro}
+                    onChangeText={(t) =>
+                      set({
+                        postes: f.postes.map((x, j) =>
+                          j === pi ? { ...x, titre: t } : x,
+                        ),
+                      })
+                    }
+                    containerStyle={styles.flex}
+                    testID={`poste-${pi}-titre`}
+                  />
+                  {ro ? null : (
+                    <IconButton
+                      icon={Icons.close}
+                      accessibilityLabel="Retirer le poste"
+                      onPress={() =>
+                        set({
+                          postes: f.postes.filter((_, j) => j !== pi),
+                          lignes: f.lignes
+                            .filter((l) => l.poste !== pi)
+                            .map((l) =>
+                              l.poste !== undefined && l.poste > pi
+                                ? { ...l, poste: l.poste - 1 }
+                                : l,
+                            ),
+                        })
+                      }
+                    />
+                  )}
+                </View>
+                <TextField
+                  label="Description"
+                  placeholder="Dépose et évacuation…, fourniture et pose…, essais."
+                  value={po.description}
+                  editable={!ro}
+                  multiline
+                  onChangeText={(t) =>
+                    set({
+                      postes: f.postes.map((x, j) =>
+                        j === pi ? { ...x, description: t } : x,
+                      ),
+                    })
+                  }
+                />
+                {f.lignes.map((l, i) =>
+                  l.poste === pi ? lineRow(l, i) : null,
+                )}
+                {ro ? null : (
+                  <Button
+                    title="Ajouter un code BPU"
+                    icon={Icons.add}
+                    variant="secondary"
+                    size="medium"
+                    onPress={() => {
+                      setPosteCible(pi);
+                      setBpuOpen(true);
+                    }}
+                    testID={`poste-${pi}-bpu`}
+                  />
+                )}
+              </View>
+            )),
+            ...f.lignes.map((l, i) =>
+              l.poste === undefined || l.poste >= f.postes.length
+                ? lineRow(l, i)
+                : null,
+            ),
+          ]
+        : f.lignes.map((l, i) => lineRow(l, i))}
+      {f.lignes.length && voitPrix ? (
+        <Text
+          style={[
+            devis ? styles.lineTitle : styles.meta,
+            { color: devis ? colors.text : colors.textSecondary },
+          ]}
+          testID="total-devis"
+        >
+          {devis
+            ? `Total HT : ${formatEuro(total)}`
+            : `Total indicatif : ${formatEuro(total)} HT`}
+        </Text>
+      ) : null}
+      {ro ? null : devis ? (
+        <Button
+          title="Ajouter un poste"
+          icon={Icons.add}
+          variant="secondary"
+          onPress={() =>
+            set({ postes: [...f.postes, { titre: "", description: "" }] })
+          }
+          testID="ajouter-poste"
+        />
+      ) : (
+        <Button
+          title="Ajouter depuis le BPU"
+          icon={Icons.add}
+          variant="secondary"
+          onPress={() => {
+            setPosteCible(null);
+            setBpuOpen(true);
+          }}
+          testID="ajouter-bpu"
+        />
+      )}
+      {devis ? null : (
+        <ControlesCodes
+          lignes={f.lignes}
+          bailleur={report.bailleur}
+          bpu={bpuCourant}
+          readOnly={ro}
+          onChange={(lignes) => set({ lignes })}
+        />
+      )}
+    </Card>
   );
 
   return (
@@ -1181,145 +1421,17 @@ function Editor({ report }: { report: Report }) {
           : null}
       </Card>
 
-      <Card>
-        <SectionTitle title={devis ? "Travaux proposés" : "Compte-rendu"} />
-        <TextField
-          label={devis ? "Description des travaux" : "Ce qui a été fait"}
-          value={f.travauxRealises}
-          editable={!ro}
-          multiline
-          onChangeText={(t) => set({ travauxRealises: t })}
-          testID="compte-rendu"
-        />
-      </Card>
-
-      <Card>
-        <SectionTitle
-          title={
-            devis
-              ? "Détail des prestations"
-              : "Pièces remplacées et prestations"
-          }
-          count={f.lignes.length || undefined}
-        />
-        {devis
-          ? [
-              ...f.postes.map((po, pi) => (
-                <View
-                  key={`poste-${pi}`}
-                  style={[styles.poste, { borderColor: colors.separator }]}
-                  testID={`poste-${pi}`}
-                >
-                  <View style={styles.mesureRow}>
-                    <TextField
-                      label={`Poste ${pi + 1}`}
-                      placeholder="Volet roulant de la cuisine – remplacement du tablier"
-                      value={po.titre}
-                      editable={!ro}
-                      onChangeText={(t) =>
-                        set({
-                          postes: f.postes.map((x, j) =>
-                            j === pi ? { ...x, titre: t } : x,
-                          ),
-                        })
-                      }
-                      containerStyle={styles.flex}
-                      testID={`poste-${pi}-titre`}
-                    />
-                    {ro ? null : (
-                      <IconButton
-                        icon={Icons.close}
-                        accessibilityLabel="Retirer le poste"
-                        onPress={() =>
-                          set({
-                            postes: f.postes.filter((_, j) => j !== pi),
-                            lignes: f.lignes
-                              .filter((l) => l.poste !== pi)
-                              .map((l) =>
-                                l.poste !== undefined && l.poste > pi
-                                  ? { ...l, poste: l.poste - 1 }
-                                  : l,
-                              ),
-                          })
-                        }
-                      />
-                    )}
-                  </View>
-                  <TextField
-                    label="Description"
-                    placeholder="Dépose et évacuation…, fourniture et pose…, essais."
-                    value={po.description}
-                    editable={!ro}
-                    multiline
-                    onChangeText={(t) =>
-                      set({
-                        postes: f.postes.map((x, j) =>
-                          j === pi ? { ...x, description: t } : x,
-                        ),
-                      })
-                    }
-                  />
-                  {f.lignes.map((l, i) =>
-                    l.poste === pi ? lineRow(l, i) : null,
-                  )}
-                  {ro ? null : (
-                    <Button
-                      title="Ajouter un code BPU"
-                      icon={Icons.add}
-                      variant="secondary"
-                      size="medium"
-                      onPress={() => {
-                        setPosteCible(pi);
-                        setBpuOpen(true);
-                      }}
-                      testID={`poste-${pi}-bpu`}
-                    />
-                  )}
-                </View>
-              )),
-              ...f.lignes.map((l, i) =>
-                l.poste === undefined || l.poste >= f.postes.length
-                  ? lineRow(l, i)
-                  : null,
-              ),
-            ]
-          : f.lignes.map((l, i) => lineRow(l, i))}
-        {f.lignes.length && voitPrix ? (
-          <Text
-            style={[
-              devis ? styles.lineTitle : styles.meta,
-              { color: devis ? colors.text : colors.textSecondary },
-            ]}
-            testID="total-devis"
-          >
-            {devis
-              ? `Total HT : ${formatEuro(total)}`
-              : `Total indicatif : ${formatEuro(total)} HT`}
-          </Text>
-        ) : null}
-        {ro ? null : devis ? (
-          <Button
-            title="Ajouter un poste"
-            icon={Icons.add}
-            variant="secondary"
-            onPress={() =>
-              set({ postes: [...f.postes, { titre: "", description: "" }] })
-            }
-            testID="ajouter-poste"
-          />
-        ) : (
-          <Button
-            title="Ajouter depuis le BPU"
-            icon={Icons.add}
-            variant="secondary"
-            onPress={() => {
-              setPosteCible(null);
-              setBpuOpen(true);
-            }}
-            testID="ajouter-bpu"
-          />
-        )}
-      </Card>
+      {variante === "B" ? (
+        <>
+          {cartePieces}
+          {carteCR}
+        </>
+      ) : (
+        <>
+          {carteCR}
+          {cartePieces}
+        </>
+      )}
 
       <Card>
         <SectionTitle title="Mesures" />
@@ -1798,6 +1910,12 @@ const styles = StyleSheet.create({
   },
   proposeTitre: { fontSize: Type.body, fontWeight: "600" },
   flex: { flex: 1 },
+  crAide: { gap: Spacing.one },
+  crApercu: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Radius.medium,
+  },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.two },
   h1: { flex: 1, fontSize: Type.section, fontWeight: "700" },
   saved: { fontSize: Type.caption },

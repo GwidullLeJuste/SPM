@@ -125,6 +125,11 @@ export const Icons = {
   enCours: { ios: "hammer.fill", android: "construction", web: "construction" },
   refuse: { ios: "xmark", android: "close", web: "close" },
   euro: { ios: "eurosign", android: "euro", web: "euro" },
+  rediger: {
+    ios: "wand.and.stars",
+    android: "auto_fix_high",
+    web: "auto_fix_high",
+  },
   magic: {
     ios: "text.viewfinder",
     android: "document_scanner",
