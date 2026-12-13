@@ -2,6 +2,9 @@
  * MODE DÉMO — remplace services/uploads.ts. Rien n'est envoyé : le chemin « Storage »
  * est associé à l'URI locale (file://, blob:, data:) que getDownloadUrl renvoie.
  */
+import { BON_MODELE_PREFIX } from "./bon-modele-path";
+import { bonModeleSvg } from "./bon-modeles";
+import { getEntreprise } from "./entreprise";
 import { getState, mutate, ready } from "./store";
 
 export function safeFileName(name: string): string {
@@ -131,6 +134,27 @@ function placeholder(path: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+async function bonModele(workOrderId: string): Promise<string | null> {
+  const st = getState();
+  const wo = st.workOrders[workOrderId];
+  if (!wo) return null;
+  const contacts = Object.values(st.contacts);
+  const res = contacts.find(
+    (c) => c.cat === "Résidences" && c.nom === wo.residence,
+  );
+  const g = res?.gestionnaireContactId
+    ? st.contacts[res.gestionnaireContactId]
+    : contacts.find(
+        (c) => c.cat === "Gestionnaires" && c.bailleur === wo.bailleur,
+      );
+  return bonModeleSvg(wo, {
+    entreprise: await getEntreprise(),
+    gestionnaire: g
+      ? { nom: g.nom, tel: g.tels[0]?.numero, mail: g.mail }
+      : undefined,
+  });
+}
+
 export async function getDownloadUrl(path: string): Promise<string> {
   await ready;
   const uri = getState().files[path];
@@ -141,6 +165,14 @@ export async function getDownloadUrl(path: string): Promise<string> {
   }
   if (uri) return uri;
   if (/^(file|content|blob|data|https?):/.test(path)) return path;
+  // Bon de la démo : copie du modèle du bailleur, dessinée avec les données du bon
+  if (path.startsWith(BON_MODELE_PREFIX)) {
+    const svg = await bonModele(
+      path.slice(BON_MODELE_PREFIX.length).split("/")[0],
+    );
+    if (svg)
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
   // PDF de l'annuaire servis avec la démo
   if (path.startsWith("annuaire/"))
     return `${(globalThis as { __B?: string }).__B ?? "/"}${path}`;
