@@ -51,7 +51,7 @@ export function DayTimeline({
   onPressHour,
   onMaintenant,
 }: DayTimelineProps) {
-  const { colors } = useDesign();
+  const { colors, isGlass } = useDesign();
   const jour0 = useMemo(() => new Date(`${day}T00:00:00`).getTime(), [day]);
   const creneaux = useMemo(
     () => items.map((it) => ({ id: it.id, start: it.start, end: it.end })),
@@ -108,7 +108,13 @@ export function DayTimeline({
                 height: HEURE_PX,
                 borderTopColor: colors.separator,
               },
-              courante ? { backgroundColor: colors.dangerSoft } : null,
+              courante
+                ? {
+                    backgroundColor: isGlass
+                      ? `${colors.danger}2E`
+                      : colors.dangerSoft,
+                  }
+                : null,
               pressed && onPressHour
                 ? { backgroundColor: colors.backgroundSelected }
                 : null,
@@ -162,7 +168,8 @@ export function DayTimeline({
                   height: hauteur,
                   left: `${(p.colonne / p.colonnes) * 100}%`,
                   width: `${100 / p.colonnes}%`,
-                  backgroundColor: colors.card,
+                  // Avec l'effet verre, le rendez-vous laisse voir le fond
+                  backgroundColor: isGlass ? colors.glass : colors.card,
                   borderLeftColor: couleur,
                 },
                 it.libre

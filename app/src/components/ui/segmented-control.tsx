@@ -43,7 +43,7 @@ export function SegmentedControl<T extends string>({
   style,
   testID,
 }: SegmentedControlProps<T>) {
-  const { isGlass, isIos, colors } = useDesign();
+  const { isGlass, isIos, colors, scheme } = useDesign();
   const radius = isGlass ? Radius.pill : Radius.medium;
   const surface = useSurface({ variant: "control", radius });
 
@@ -77,9 +77,16 @@ export function SegmentedControl<T extends string>({
                     borderRadius: radius - 4,
                     backgroundColor: colors.primarySoft,
                   },
-                  // iOS : pastille blanche légèrement ombrée
+                  // iOS : pastille blanche légèrement ombrée (grise en sombre,
+                  // claire et translucide avec l'effet verre)
                   isIos && {
-                    backgroundColor: colors.card,
+                    backgroundColor: isGlass
+                      ? scheme === "dark"
+                        ? "rgba(255, 255, 255, 0.22)"
+                        : "rgba(255, 255, 255, 0.88)"
+                      : scheme === "dark"
+                        ? "#636366"
+                        : colors.card,
                     boxShadow: "0px 2px 6px rgba(0, 0, 0, 0.12)",
                   },
                 ]}

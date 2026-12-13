@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons } from "@/components/ui/icon";
 import { MinTouchSize, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
@@ -29,7 +30,9 @@ export function SectionRepliable({
   testID,
 }: Props) {
   const [open, setOpen] = useState(initialOpen);
-  const { colors, isIos } = useDesign();
+  const { colors } = useDesign();
+  // Même surface que les cartes : pleine, ou en verre avec l'effet verre
+  const surface = useSurface({ variant: "card" });
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -39,12 +42,12 @@ export function SectionRepliable({
         accessibilityLabel={`${title}${count !== undefined ? `, ${count}` : ""}, ${open ? "replier" : "afficher"}`}
         style={({ pressed }) => [
           styles.head,
-          { backgroundColor: colors.card, borderColor: colors.border },
-          isIos && { borderWidth: 0, borderRadius: 12 },
+          surface.style,
           pressed && { opacity: 0.7 },
         ]}
         testID={testID}
       >
+        {surface.layers}
         <View style={styles.flex}>
           <View style={styles.row}>
             <Text
@@ -94,8 +97,6 @@ const styles = StyleSheet.create({
     minHeight: MinTouchSize + 8,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   title: { fontSize: Type.body, fontWeight: "700", flexShrink: 1 },
