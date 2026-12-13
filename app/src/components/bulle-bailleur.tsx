@@ -5,6 +5,8 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { Pastille } from "@/components/ui/pastille";
+
 const normaliser = (s: string) =>
   s
     .toLowerCase()
@@ -66,39 +68,45 @@ export function BulleBailleur({
   testID?: string;
 }) {
   const v = bailleurVisuel(bailleur);
+  if (forme === "rond") {
+    return (
+      <Pastille
+        couleur={v.couleur}
+        size={36}
+        accessible
+        accessibilityLabel={`Bailleur : ${bailleur}`}
+        testID={testID}
+      >
+        {(fg) => (
+          <Text
+            style={[
+              styles.sigle,
+              { color: fg },
+              v.sigle.length > 3 && { fontSize: 9 },
+            ]}
+            numberOfLines={1}
+          >
+            {v.sigle}
+          </Text>
+        )}
+      </Pastille>
+    );
+  }
   return (
     <View
-      style={[
-        forme === "rond" ? styles.rond : styles.pilule,
-        { backgroundColor: v.couleur },
-      ]}
+      style={[styles.pilule, { backgroundColor: v.couleur }]}
       accessible
       accessibilityLabel={`Bailleur : ${bailleur}`}
       testID={testID}
     >
-      <Text
-        style={
-          forme === "rond"
-            ? [styles.sigle, v.sigle.length > 3 && { fontSize: 9 }]
-            : styles.court
-        }
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        {forme === "rond" ? v.sigle : v.court}
+      <Text style={styles.court} numberOfLines={1}>
+        {v.court}
       </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  rond: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   sigle: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
   pilule: {
     maxWidth: 64,

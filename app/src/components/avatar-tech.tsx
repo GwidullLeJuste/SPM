@@ -6,6 +6,7 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { Icon, Icons } from "@/components/ui/icon";
+import { Pastille } from "@/components/ui/pastille";
 import { useDesign } from "@/hooks/use-design";
 import { techsDuBon, troisLettres } from "@/lib/technicien";
 import type { AppUser } from "@/types/models";
@@ -54,17 +55,15 @@ export function AvatarTech({
   const couleur = techs.find((t) => t.color)?.color ?? colors.primary;
   const second = techs.length > 1 ? techs[1].color : undefined;
   return (
-    <View
-      style={[
-        styles.rond,
-        { backgroundColor: couleur },
-        second ? { borderWidth: 3, borderColor: second } : null,
-      ]}
+    <Pastille
+      couleur={couleur}
+      size={36}
+      style={second ? { borderWidth: 3, borderColor: second } : null}
       testID={testID}
       accessibilityLabel={`${prefixe} ${techs.map((t) => t.displayName).join(", ")}`}
     >
-      <Text style={styles.texte}>{texte}</Text>
-    </View>
+      {(fg) => <Text style={[styles.texte, { color: fg }]}>{texte}</Text>}
+    </Pastille>
   );
 }
 

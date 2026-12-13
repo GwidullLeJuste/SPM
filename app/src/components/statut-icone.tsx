@@ -5,6 +5,7 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { Icon, Icons } from "@/components/ui/icon";
+import { Pastille } from "@/components/ui/pastille";
 import { useDesign } from "@/hooks/use-design";
 import type { StatutVisuel } from "@/lib/statut-visuel";
 
@@ -25,9 +26,9 @@ export function StatutIcone({
       accessibilityLabel={`État : ${statut.libelle}`}
       testID={testID}
     >
-      <View style={[styles.rond, { backgroundColor: fond }]}>
-        <Icon name={Icons[statut.picto]} size={16} color="#FFFFFF" />
-      </View>
+      <Pastille couleur={fond} size={28}>
+        {(fg) => <Icon name={Icons[statut.picto]} size={16} color={fg} />}
+      </Pastille>
       <Text style={[styles.mot, { color: fond }]} numberOfLines={2}>
         {statut.libelle}
       </Text>
@@ -37,13 +38,6 @@ export function StatutIcone({
 
 const styles = StyleSheet.create({
   boite: { width: 62, alignItems: "center", gap: 3 },
-  rond: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   mot: {
     fontSize: 11,
     fontWeight: "700",
