@@ -89,6 +89,12 @@ export function couleurBon(
 }
 
 /** « Ludwig » → « L » ; « Jean Martin » → « JM » */
+/** « Romain » → « ROM » : les 3 premières lettres du prénom, pour la pastille du technicien */
+export function troisLettres(nom: string): string {
+  const prenom = nom.trim().split(/[\s-]+/)[0] ?? "";
+  return prenom ? [...prenom].slice(0, 3).join("").toUpperCase() : "?";
+}
+
 export function initiales(nom: string): string {
   const mots = nom
     .trim()

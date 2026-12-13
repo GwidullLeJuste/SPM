@@ -1,13 +1,13 @@
 /**
- * Pastille ronde aux couleurs du technicien assigné (initiale), à gauche d'une ligne de bon.
- * Plusieurs techniciens : couleur du premier, initiales de chacun. Personne : pastille grise claire ;
+ * Pastille ronde aux couleurs du technicien assigné (3 lettres du prénom), à gauche d'une ligne de bon.
+ * 3 premières lettres du prénom. Plusieurs techniciens : le premier, contour à la couleur du 2e. Personne : pastille grise claire ;
  * collègue non lisible (technicien connecté) : pastille grise foncée.
  */
 import { StyleSheet, Text, View } from "react-native";
 
 import { Icon, Icons } from "@/components/ui/icon";
 import { useDesign } from "@/hooks/use-design";
-import { initiales, techsDuBon } from "@/lib/technicien";
+import { techsDuBon, troisLettres } from "@/lib/technicien";
 import type { AppUser } from "@/types/models";
 
 type Personne = Pick<AppUser, "uid" | "displayName" | "color">;
@@ -49,13 +49,8 @@ export function AvatarTech({
       </View>
     );
   }
-  const texte =
-    techs.length === 1
-      ? initiales(techs[0].displayName)
-      : techs
-          .slice(0, 2)
-          .map((t) => t.displayName.trim()[0]?.toUpperCase() ?? "")
-          .join("");
+  // 3 lettres du prénom du premier technicien ; un 2e technicien colore le contour
+  const texte = troisLettres(techs[0].displayName);
   const couleur = techs.find((t) => t.color)?.color ?? colors.primary;
   const second = techs.length > 1 ? techs[1].color : undefined;
   return (
@@ -81,5 +76,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  texte: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  texte: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
 });

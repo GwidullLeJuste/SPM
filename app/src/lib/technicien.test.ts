@@ -5,6 +5,7 @@ import {
   couleurTropProche,
   ecartCouleurs,
   initiales,
+  troisLettres,
   techsDuBon,
 } from "./technicien";
 
@@ -22,6 +23,13 @@ describe("technicien", () => {
   it("ignore les inconnus", () => {
     expect(techsDuBon(["x", "a"], users).map((u) => u.uid)).toEqual(["a"]);
   });
+  it("troisLettres", () => {
+    expect(troisLettres("Romain Test")).toBe("ROM");
+    expect(troisLettres("Léa")).toBe("LÉA");
+    expect(troisLettres("Al")).toBe("AL");
+    expect(troisLettres(" ")).toBe("?");
+  });
+
   it("initiales", () => {
     expect(initiales("Ludwig")).toBe("L");
     expect(initiales("Romain Test")).toBe("RT");

@@ -205,7 +205,11 @@ export function CommandeSheet({
     setDispo(commande?.dispo ?? "commander");
     setDetenteurChoisi(commande?.detenteur ?? uid);
     setLivree(false);
-    setRecupPar(commande?.recuperateur ?? uid);
+    // Par défaut : la personne connectée, sauf si c'est une secrétaire (à choisir alors)
+    setRecupPar(
+      commande?.recuperateur ??
+        (users.find((u) => u.uid === uid)?.role === "secretaire" ? null : uid),
+    );
     setOuApres(
       commande?.rangement === "personne" && commande.detenteur
         ? commande.detenteur
@@ -473,6 +477,12 @@ export function CommandeSheet({
   ];
   const recuperer = async () => {
     if (!commande) return;
+    if (editeur && !recupPar) {
+      showToast(
+        livree ? "Choisissez qui l'a reçue." : "Choisissez qui l'a récupérée.",
+      );
+      return;
+    }
     try {
       await recupererCommande(commande.id, {
         livree,
@@ -598,10 +608,13 @@ export function CommandeSheet({
             <Select
               label={livree ? "Reçue par" : "Récupérée par"}
               value={recupPar}
-              options={users.map((u) => ({
-                value: u.uid,
-                label: u.displayName,
-              }))}
+              // Les secrétaires ne vont pas chercher le matériel : on ne les propose pas
+              options={users
+                .filter((u) => u.role !== "secretaire" || u.uid === recupPar)
+                .map((u) => ({
+                  value: u.uid,
+                  label: u.displayName,
+                }))}
               onChange={setRecupPar}
               testID="recup-par"
             />
