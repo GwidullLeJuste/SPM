@@ -4,7 +4,7 @@
  */
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -38,6 +38,7 @@ import { LigneBon } from "@/components/ligne-bon";
 import { AvatarTech } from "@/components/avatar-tech";
 import { StatutIcone } from "@/components/statut-icone";
 import {
+  ETATS_BON,
   statutBon,
   statutDocumentDe,
   statutFactureVisuel,
@@ -48,6 +49,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { SectionRepliable } from "@/components/ui/section-repliable";
 import { cleMois, parMois } from "@/lib/par-mois";
 import { Select } from "@/components/ui/select";
+import { Chip } from "@/components/ui/chip";
 import type { Report, ReportType, WorkOrder } from "@/types/models";
 
 type Onglet = ReportType | "facture" | "bt" | "commande";
@@ -508,6 +510,10 @@ function MenuPeriode<T>({
   );
 }
 
+// TEMPORAIRE (captures des variantes) : à retirer une fois la variante choisie
+const FILTRE_ETAT = (): string =>
+  (globalThis as { __FILTRE?: string }).__FILTRE ?? "menu";
+
 /** Nombre de lignes affichées avant « Afficher plus » */
 const PAGE_LIGNES = 50;
 
@@ -533,12 +539,27 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const list = useMemo(() => filtrerBons(bons ?? [], q), [bons, q]);
   const [periode, setPeriode] = useState(TOUTES);
   const [limite, setLimite] = useState(PAGE_LIGNES);
-  const visibles = useMemo(
+  const [etat, setEtat] = useState<string>(TOUTES);
+  const duMois = useMemo(
     () =>
       periode === TOUTES
         ? list
         : list.filter((w) => cleMois(w.dateEmission) === periode),
     [list, periode],
+  );
+  // Nombre de bons par état (sur la période choisie) : seuls les états présents sont proposés
+  const parEtat = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const w of duMois) n.set(w.status, (n.get(w.status) ?? 0) + 1);
+    return ETATS_BON.filter((e) => n.has(e) || e === etat).map((e) => ({
+      value: e,
+      label: statutBon(e).libelle,
+      count: n.get(e) ?? 0,
+    }));
+  }, [duMois, etat]);
+  const visibles = useMemo(
+    () => (etat === TOUTES ? duMois : duMois.filter((w) => w.status === etat)),
+    [duMois, etat],
   );
 
   return (
@@ -588,6 +609,49 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           }}
           testID="periode-bt"
         />
+      ) : null}
+      {bons && list.length && FILTRE_ETAT() === "menu" ? (
+        <Select
+          label="État"
+          value={etat}
+          options={[
+            { value: TOUTES, label: `Tous les états (${duMois.length})` },
+            ...parEtat.map((e) => ({
+              value: e.value,
+              label: `${e.label} (${e.count})`,
+            })),
+          ]}
+          onChange={(v) => {
+            setEtat(v);
+            setLimite(PAGE_LIGNES);
+          }}
+          testID="etat-bt"
+        />
+      ) : null}
+      {bons && list.length && FILTRE_ETAT() === "puces" ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+          testID="etat-bt"
+        >
+          {[
+            { value: TOUTES, label: "Tous", count: duMois.length },
+            ...parEtat,
+          ].map((e) => (
+            <Chip
+              key={e.value}
+              label={e.label}
+              count={e.count}
+              selected={etat === e.value}
+              onPress={() => {
+                setEtat(e.value);
+                setLimite(PAGE_LIGNES);
+              }}
+              testID={`etat-bt-${e.value}`}
+            />
+          ))}
+        </ScrollView>
       ) : null}
       <ListGroup>
         {visibles.slice(0, limite).map((w) => (

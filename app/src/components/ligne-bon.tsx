@@ -1,6 +1,6 @@
 /**
  * Ligne d'un bon de travaux, lisible sans l'ouvrir : n° de bon, locataire (ou endroit des
- * parties communes), résidence et ville, objet ; puis une ligne d'infos facultative.
+ * parties communes), résidence et ville, objet ; les infos (bailleur, date…) suivent le n°.
  */
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -27,15 +27,11 @@ type Props = {
   marque?: MarqueBon | null;
   /** Texte avant le n° (heure du rendez-vous…) */
   avant?: string;
-  /** Dernière ligne en gris (bailleur, date, statut, techniciens…) */
+  /** Infos en gris après le n° (bailleur, date, statut, techniciens…) */
   infos?: string;
   onPress: () => void;
   testID?: string;
 };
-
-// TEMPORAIRE (captures des variantes) : à retirer une fois la variante choisie
-const VARIANTE = (): string =>
-  (globalThis as { __LIGNE?: string }).__LIGNE ?? "A";
 
 export function LigneBon({
   wo,
@@ -72,67 +68,42 @@ export function LigneBon({
     >
       {left}
       <View style={styles.texts}>
-        {VARIANTE() === "C" ? (
-          <>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.numero,
+            { color: wo.urgence ? colors.danger : colors.primary },
+          ]}
+        >
+          {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}
+          {numero}
+          {marque ? (
             <Text
-              numberOfLines={1}
-              style={[styles.numero, { color: wo.urgence ? colors.danger : colors.primary }]}
-            >
-              {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}
-              {numero}
-              {marque ? (
-                <Text style={{ color: colors[marque.tone] }}>{`  ${marque.label}`}</Text>
-              ) : null}
+              style={{ color: colors[marque.tone] }}
+            >{`  ${marque.label}`}</Text>
+          ) : null}
+          {infos ? (
+            <Text style={[styles.infos, { color: colors.textSecondary }]}>
+              {`  ·  ${infos}`}
             </Text>
-            <Text style={[styles.ou, { color: colors.text }]} numberOfLines={2}>
-              <Text style={[styles.qui, { color: colors.text }]}>{qui}</Text>
-              {ou ? ` · ${ou}` : ""}
-            </Text>
-            <Text style={[styles.objet, { color: colors.textSecondary }]} numberOfLines={2}>
-              {objet}
-              {infos ? <Text style={styles.infos}>{`  —  ${infos}`}</Text> : null}
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text
-              numberOfLines={1}
-              style={[styles.numero, { color: wo.urgence ? colors.danger : colors.primary }]}
-            >
-              {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}
-              {numero}
-              {marque ? (
-                <Text style={{ color: colors[marque.tone] }}>{`  ${marque.label}`}</Text>
-              ) : null}
-              {VARIANTE() === "B" && infos ? (
-                <Text style={[styles.infos, { color: colors.textSecondary, fontWeight: "400" }]}>
-                  {`  ·  ${infos}`}
-                </Text>
-              ) : null}
-            </Text>
-            <Text style={[styles.qui, { color: colors.text }]} numberOfLines={1}>
-              {qui}
-            </Text>
-            {ou ? (
-              <Text style={[styles.ou, { color: colors.text }]} numberOfLines={1}>
-                {ou}
-              </Text>
-            ) : null}
-            {objet ? (
-              <Text
-                style={[styles.objet, { color: colors.textSecondary }]}
-                numberOfLines={VARIANTE() === "B" ? 1 : 2}
-              >
-                {objet}
-              </Text>
-            ) : null}
-            {infos && VARIANTE() !== "B" ? (
-              <Text style={[styles.infos, { color: colors.textSecondary }]} numberOfLines={1}>
-                {infos}
-              </Text>
-            ) : null}
-          </>
-        )}
+          ) : null}
+        </Text>
+        <Text style={[styles.qui, { color: colors.text }]} numberOfLines={1}>
+          {qui}
+        </Text>
+        {ou ? (
+          <Text style={[styles.ou, { color: colors.text }]} numberOfLines={1}>
+            {ou}
+          </Text>
+        ) : null}
+        {objet ? (
+          <Text
+            style={[styles.objet, { color: colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            {objet}
+          </Text>
+        ) : null}
       </View>
       {right}
       <Icon name={Icons.chevronRight} size={16} color={colors.textSecondary} />
@@ -140,7 +111,7 @@ export function LigneBon({
   );
 }
 
-// Ligne compacte : chaque info sur une seule ligne (l'objet sur deux au plus), marges serrées
+// Ligne compacte : n° + infos, locataire, résidence · ville, objet — chacun sur une seule ligne
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
@@ -159,5 +130,5 @@ const styles = StyleSheet.create({
   qui: { fontSize: Type.small + 1, lineHeight: 21, fontWeight: "700" },
   ou: { fontSize: Type.caption, lineHeight: 18, fontWeight: "600" },
   objet: { fontSize: Type.caption, lineHeight: 18 },
-  infos: { fontSize: Type.caption - 1, lineHeight: 17 },
+  infos: { fontSize: Type.caption - 1, fontWeight: "400" },
 });

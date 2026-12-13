@@ -81,6 +81,9 @@ export const statutDocumentDe = (
 };
 export const statutFactureVisuel = (s: ExpenseStatus): StatutVisuel =>
   FACTURE[s] ?? FACTURE.a_traiter;
+/** États d'un bon, dans l'ordre du filtre « État » */
+export const ETATS_BON = Object.keys(BON) as WorkOrderStatus[];
+
 export const statutBon = (s: WorkOrderStatus): StatutVisuel =>
   BON[s] ?? BON.a_planifier;
 
