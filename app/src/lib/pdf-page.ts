@@ -5,6 +5,8 @@
  */
 export const PAGE_A4_CSS = `
 @page { size: A4 portrait; margin: 12mm; }
+/* iPhone (Safari) : pas d'agrandissement automatique du texte, sinon les lignes se chevauchent */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media screen {
   html { background: #d1d5db; }
   body { width: 210mm; min-height: 297mm; margin: 16px auto !important; padding: 12mm !important; box-sizing: border-box; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25); }

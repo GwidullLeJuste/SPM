@@ -109,7 +109,8 @@ export function PrintPreviewHost() {
             d.documentElement.style as CSSStyleDeclaration & { zoom: string }
           ).zoom = scale < 1 ? String(scale) : "";
           const st = d.createElement("style");
-          st.textContent = "@media print { html { zoom: 1 !important; } }";
+          st.textContent =
+            "html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !important; } @media print { html { zoom: 1 !important; } }";
           d.head.appendChild(st);
         }}
         style={{ flex: 1, border: 0, width: "100%", background: "#d1d5db" }}
