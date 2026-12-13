@@ -109,9 +109,12 @@ export function parseCdc(doc: Doc): Draft {
       const nom = trimJunk(occ[1].split(/\s{2,}/)[0]);
       if (nom.length > 2) d.locataire = { nom: formatPersonName(nom) };
     }
-    const tel = findPhones(
-      r.text.slice(r.text.search(/PORTABLE|MOBILE|T[EÉ]L/i) >>> 0),
-    )[0];
+    // le portable en priorité, sinon le premier n° après « Tél »
+    const after = (re: RegExp) => {
+      const i = r.text.search(re);
+      return i >= 0 ? findPhones(r.text.slice(i))[0] : undefined;
+    };
+    const tel = after(/PORTABLE|MOBILE/i) ?? after(/T[EÉ]L/i);
     if (/PORTABLE|MOBILE|T[EÉ]L/i.test(r.text) && tel) {
       d.locataire = {
         nom: d.locataire?.nom ?? "",

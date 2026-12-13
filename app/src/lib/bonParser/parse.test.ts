@@ -207,6 +207,7 @@ TOTAL HT. 86,00
     expect(f.objet).toBe(
       "Merci d'ouvrir la serrure du box n° A12 et de changer la serrure. Ramener les clés à l'agence.",
     );
+    expect(f.lieuType).toBe("logement_occupe");
     // dates de la période illisibles : date de validation en bas du bon
     expect(f.dateEmission).toBe("2026-11-05");
     expect(f.warnings).toEqual([]);
@@ -266,7 +267,10 @@ Total HT 240,00 €
     expect(f.adresse?.rue).toBe(
       "50 route des Essais, Res les Essais Bât B, Porte 13, RDC",
     );
-    expect(f.locataire?.nom).toBe("Mme Martin Claire");
+    expect(f.locataire).toEqual({
+      nom: "Mme Martin Claire",
+      telephone: "07 00 00 00 07",
+    });
   });
 
   test("bon de commande CDC Habitat", () => {

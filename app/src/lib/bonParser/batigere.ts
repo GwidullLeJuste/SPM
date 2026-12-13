@@ -205,7 +205,10 @@ export function parseBatigere(doc: Doc, fileName?: string): Draft {
     };
   }
 
-  d.lieuType = guessLieuType([d.objet, demande], Boolean(d.locataire));
+  // Un locataire nommé (même pour son box ou son garage) : logement occupé
+  d.lieuType = d.locataire
+    ? "logement_occupe"
+    : guessLieuType([d.objet, demande], false);
   if (d.lieuType && d.lieuType !== "logement_occupe")
     d.locataire = d.locataire ?? null;
   return d;
