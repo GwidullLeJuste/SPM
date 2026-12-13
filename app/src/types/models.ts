@@ -442,6 +442,8 @@ export interface Report {
   status: "brouillon" | "finalise" | "envoye";
   /** Date d'envoi au bailleur (statut « envoye ») */
   envoyeLe?: number | null;
+  /** Date de validation (le document passe « finalise ») */
+  valideLe?: number | null;
   authorId: string;
   createdAt: number;
   updatedAt: number;

@@ -63,7 +63,13 @@ export async function enregistrerBonArrive(
     if (r.numeroBon === patch.numeroBon) continue;
     if (r.status !== "brouillon")
       await addReportVersion(r, "avant_modification", qui);
-    await updateReport(r.id, { numeroBon: patch.numeroBon });
+    await updateReport(r.id, {
+      numeroBon: patch.numeroBon,
+      // la date de validation affichée ne doit pas devenir celle du rattachement
+      ...(r.status !== "brouillon" && !r.valideLe
+        ? { valideLe: r.updatedAt }
+        : {}),
+    });
     documents++;
   }
   return { documents, fichierJoint };

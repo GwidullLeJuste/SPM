@@ -566,11 +566,17 @@ function Editor({ report }: { report: Report }) {
   const valider = async () => {
     setBusy("valider");
     try {
-      await updateReport(report.id, { ...patchFrom(f), status: "finalise" });
+      const valideLe = Date.now();
+      await updateReport(report.id, {
+        ...patchFrom(f),
+        status: "finalise",
+        valideLe,
+      });
       const fresh = {
         ...latest.current,
         ...patchFrom(f),
         status: "finalise" as const,
+        valideLe,
       };
       await addReportVersion(fresh as Report, "validation", by);
       versAnnuaire(fresh as Report);
@@ -1001,7 +1007,8 @@ function Editor({ report }: { report: Report }) {
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
             Validé le{" "}
             {new Date(
-              versions?.find((v) => v.motif === "validation")?.savedAt ??
+              report.valideLe ??
+                versions?.find((v) => v.motif === "validation")?.savedAt ??
                 report.updatedAt,
             ).toLocaleDateString("fr-FR")}
             . Les champs sont bloqués ; déverrouillez pour modifier.

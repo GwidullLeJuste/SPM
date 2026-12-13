@@ -858,8 +858,26 @@ export default function AgendaScreen() {
               testID="choix-avec-bon"
             />
             <ListRow
+              icon={Icons.urgent}
+              title="Urgence, pas encore de bon"
+              subtitle="Appel ou SMS du gestionnaire. Le bon se rattache quand il arrive."
+              chevron
+              onPress={() => {
+                setChoixOpen(false);
+                router.push({
+                  pathname: "/bon/nouveau",
+                  params: {
+                    urgence: "1",
+                    date: day,
+                    ...(heureChoisie ? { time: heureChoisie } : {}),
+                  },
+                });
+              }}
+              testID="choix-urgence"
+            />
+            <ListRow
               icon={Icons.calendar}
-              title="Sans bon"
+              title="Autre événement"
               subtitle="Réunion, livraison, rendez-vous fournisseur…"
               chevron
               onPress={() => {
