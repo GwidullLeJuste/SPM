@@ -109,9 +109,9 @@ const LISTE_TITRE: Record<ListeId, string> = {
   attestations: "Attestations non traitées",
   devis: "Devis non traités",
   frais: "Factures à traiter",
-  attTech: "Attestations à faire",
-  devisTech: "Devis à finir",
-  avances: "Factures non remboursées",
+  attTech: "Mes attestations à faire",
+  devisTech: "Mes devis à finir",
+  avances: "Mes factures à rembourser",
 };
 
 function openBon(id: string) {
@@ -301,7 +301,7 @@ function AccueilAdmin() {
     wo: WorkOrder,
     i: number,
     n: number,
-    opts: { badge?: Marque | null; avant?: string } = {},
+    opts: { badge?: Marque | null; avant?: string; infos?: string } = {},
   ) => (
     <LigneBon
       key={wo.id}
@@ -310,7 +310,10 @@ function AccueilAdmin() {
       right={pdfBon(wo)}
       marque={opts.badge}
       avant={opts.avant}
-      infos={technicien ? undefined : names(wo, users) || "Non assigné"}
+      infos={
+        opts.infos ??
+        (technicien ? undefined : names(wo, users) || "Non assigné")
+      }
       onPress={() => {
         setListe(null);
         openBon(wo.id);
@@ -332,13 +335,21 @@ function AccueilAdmin() {
     return null;
   };
 
-  const ligneDoc = (r: Report, i: number, n: number) => (
-    <ListRow
+  /** Ligne d'une attestation / d'un devis, présentée comme un bon : n°, locataire, résidence, objet */
+  const ligneDoc = (r: Report, _i?: number, _n?: number) => (
+    <LigneBon
       key={r.id}
-      icon={Icons.documents}
-      iconTone={r.type === "devis" ? "warning" : "primary"}
-      title={`${r.locataire?.nom || r.residence || (r.type === "devis" ? "Devis" : "Attestation")}${r.numeroBon ? ` · ${r.numeroBon}` : ""}`}
-      subtitle={`${objetCourt(r.objet || "")}\n${r.status === "brouillon" ? "Brouillon, modifié" : "Finalisé"} le ${new Date(r.updatedAt).toLocaleDateString("fr-FR")}`}
+      wo={{ ...r, urgence: false } as unknown as WorkOrder}
+      marque={
+        r.status === "brouillon"
+          ? { label: "Brouillon", tone: "warning" }
+          : { label: "Finalisé", tone: "success" }
+      }
+      infos={
+        r.status === "brouillon"
+          ? `Intervention du ${formatDateFr(r.dateIntervention)}`
+          : `Finalisé le ${new Date(r.updatedAt).toLocaleDateString("fr-FR")}`
+      }
       right={
         r.status === "brouillon" ? undefined : (
           <BoutonPdf
@@ -350,7 +361,6 @@ function AccueilAdmin() {
           />
         )
       }
-      separator={i < n - 1}
       onPress={() => {
         setListe(null);
         router.push(`/document/${r.id}`);
@@ -496,75 +506,114 @@ function AccueilAdmin() {
       </SectionRepliable>
     ));
 
+  /** Technicien : listes simples, toujours ouvertes, sans recherche ni menu de tri */
+  const blocTech = (titre: string, n: number, lignes: React.ReactNode) =>
+    n ? (
+      <View key={titre} style={styles.blocTech}>
+        <Text style={[styles.blocTitre, { color: colors.text }]}>
+          {titre} ({n})
+        </Text>
+        <ListGroup>{lignes}</ListGroup>
+      </View>
+    ) : null;
+
+  const contenuTech = (id: ListeId) => {
+    const rien = (msg: string) => (
+      <Text style={[styles.rien, { color: colors.textSecondary }]}>{msg}</Text>
+    );
+    const parDate = (a: Report, b: Report) =>
+      a.dateIntervention < b.dateIntervention
+        ? -1
+        : a.dateIntervention > b.dateIntervention
+          ? 1
+          : a.createdAt - b.createdAt;
+    if (id === "attTech") {
+      const d = [...brouillonsAtt].sort(parDate);
+      if (!sansAttestation.length && !d.length)
+        return rien("Bravo, toutes tes attestations sont faites.");
+      return (
+        <View style={styles.liste}>
+          {blocTech(
+            "À rédiger",
+            sansAttestation.length,
+            sansAttestation.map((wo, i) =>
+              ligneBon(wo, i, sansAttestation.length, {
+                badge: { label: "Pas commencée", tone: "danger" },
+                infos: wo.rdv
+                  ? `Intervention du ${formatDateFr(toIsoDate(wo.rdv.start))}`
+                  : undefined,
+              }),
+            ),
+          )}
+          {blocTech(
+            "Commencées, à finir",
+            d.length,
+            d.map((r) => ligneDoc(r)),
+          )}
+        </View>
+      );
+    }
+    if (id === "devisTech") {
+      const d = [...brouillonsDevis].sort(parDate);
+      if (!d.length) return rien("Aucun devis à finir.");
+      return (
+        <View style={styles.liste}>
+          {blocTech(
+            "Commencés, à finir",
+            d.length,
+            d.map((r) => ligneDoc(r)),
+          )}
+        </View>
+      );
+    }
+    if (id === "avances") {
+      if (!avances.length) return rien("Tout t'a été remboursé.");
+      return (
+        <View style={styles.liste}>
+          <Text style={[styles.rien, { color: colors.textSecondary }]}>
+            Total à te rembourser :{" "}
+            {EUROS.format(
+              avances.reduce((t, e) => t + (e.montantDu ?? e.montantTTC), 0),
+            )}
+          </Text>
+          {blocTech(
+            "Pas encore remboursées",
+            avances.length,
+            avances.map((e, i) => ligneFrais(e, i, avances.length)),
+          )}
+        </View>
+      );
+    }
+    // Interventions : ses interventions seulement, une seule liste triée par date et heure
+    if (!nonFaites.length) return rien("Aucune intervention prévue.");
+    return (
+      <View style={styles.liste}>
+        <ListGroup>
+          {nonFaites.map((wo, i) => {
+            const iso = toIsoDate(wo.rdv!.start);
+            return ligneBon(wo, i, nonFaites.length, {
+              badge:
+                iso < todayIso
+                  ? { label: "Date passée", tone: "danger" }
+                  : null,
+              avant: `${iso === todayIso ? "Aujourd'hui" : formatDateFr(iso)} ${formatTime(wo.rdv!.start)} · `,
+            });
+          })}
+        </ListGroup>
+      </View>
+    );
+  };
+
   const contenuListe = (id: ListeId) => {
+    if (technicien) return contenuTech(id);
     const vide = (
       <Text style={{ color: colors.textSecondary }}>
         {mots.length ? "Aucun résultat." : "Rien à traiter."}
       </Text>
     );
     let corps: React.ReactNode;
-    if (id === "attTech") {
-      const b = sansAttestation.filter((wo) =>
-        trouve(
-          wo.numeroBon,
-          wo.locataire?.nom,
-          wo.endroit,
-          wo.residence,
-          wo.adresse?.ville,
-          wo.adresse?.rue,
-          wo.bailleur,
-          wo.objet,
-        ),
-      );
-      const d = brouillonsAtt.filter((r) =>
-        trouve(
-          r.numeroBon,
-          r.locataire?.nom,
-          r.residence,
-          r.adresse?.ville,
-          r.bailleur,
-          r.objet,
-        ),
-      );
-      const g = [
-        {
-          key: "a-rediger",
-          label: "Interventions faites sans attestation",
-          n: b.length,
-        },
-        { key: "brouillons", label: "Brouillons à finir", n: d.length },
-      ].filter((x) => x.n);
-      corps = g.length
-        ? g.map((x) => (
-            <SectionRepliable
-              key={`${x.key}-${mots.length ? "r" : ""}`}
-              title={x.label}
-              count={x.n}
-              initialOpen
-              testID={`groupe-liste-${x.key}`}
-            >
-              <ListGroup>
-                {x.key === "a-rediger"
-                  ? b.map((wo, i) =>
-                      ligneBon(wo, i, b.length, {
-                        avant: wo.rdv
-                          ? `Fait le ${formatDateFr(toIsoDate(wo.rdv.start))} · `
-                          : "",
-                      }),
-                    )
-                  : d.map((r, i) => ligneDoc(r, i, d.length))}
-              </ListGroup>
-            </SectionRepliable>
-          ))
-        : vide;
-    } else if (id === "attestations" || id === "devis" || id === "devisTech") {
-      let l = (
-        id === "devisTech"
-          ? brouillonsDevis
-          : id === "devis"
-            ? devis
-            : attestations
-      ).filter((r) =>
+    if (id === "attestations" || id === "devis") {
+      let l = (id === "devis" ? devis : attestations).filter((r) =>
         trouve(
           r.numeroBon,
           r.locataire?.nom,
@@ -582,8 +631,8 @@ function AccueilAdmin() {
             items.map((r, i) => ligneDoc(r, i, items.length)),
           )
         : vide;
-    } else if (id === "frais" || id === "avances") {
-      const l = (id === "avances" ? avances : frais).filter((e) =>
+    } else if (id === "frais") {
+      const l = frais.filter((e) =>
         trouve(e.fournisseur, e.authorName, e.numeroBon, e.notes),
       );
       corps = l.length
@@ -691,7 +740,11 @@ function AccueilAdmin() {
           />
         )}
         <Bouton
-          label="Interventions non faites"
+          label={
+            technicien
+              ? "Mes interventions à faire"
+              : "Interventions non faites"
+          }
           value={nonFaites.length}
           tone="primary"
           onPress={() => ouvrirListe("interventions")}
@@ -700,14 +753,14 @@ function AccueilAdmin() {
         {technicien ? (
           <>
             <Bouton
-              label="Attestations à faire"
+              label="Mes attestations à faire"
               value={sansAttestation.length + brouillonsAtt.length}
               tone="warning"
               onPress={() => ouvrirListe("attTech")}
               testID="stat-attestations"
             />
             <Bouton
-              label="Devis à finir"
+              label="Mes devis à finir"
               value={brouillonsDevis.length}
               tone="warning"
               onPress={() => ouvrirListe("devisTech")}
@@ -715,7 +768,7 @@ function AccueilAdmin() {
             />
             {avances.length ? (
               <Bouton
-                label="Factures non remboursées"
+                label="Mes factures à rembourser"
                 value={avances.length}
                 tone="danger"
                 onPress={() => ouvrirListe("avances")}
@@ -755,7 +808,13 @@ function AccueilAdmin() {
       <Sheet
         visible={liste !== null}
         onClose={() => setListe(null)}
-        title={liste ? LISTE_TITRE[liste] : ""}
+        title={
+          liste === "interventions" && technicien
+            ? "Mes interventions à faire"
+            : liste
+              ? LISTE_TITRE[liste]
+              : ""
+        }
         plein
       >
         {liste ? contenuListe(liste) : null}
@@ -844,6 +903,9 @@ function AccueilAdmin() {
 }
 
 const styles = StyleSheet.create({
+  blocTech: { gap: Spacing.two },
+  blocTitre: { fontSize: Type.section, fontWeight: "800" },
+  rien: { fontSize: Type.body, lineHeight: 24 },
   liste: { gap: Spacing.two },
   moment: { gap: Spacing.two, marginTop: Spacing.two },
   momentTitre: { fontSize: Type.section, fontWeight: "700" },
