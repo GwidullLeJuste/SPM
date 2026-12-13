@@ -284,7 +284,7 @@ service cloud.firestore {
                         && doesNotChange(serverFields().concat(['authorId'])))
                     // Fiche locataire corrigée dans l'annuaire : reportée sur les documents pas encore envoyés
                     || (isOuvrier() && resource.data.status != 'envoye'
-                        && onlyChanges(['locataire', 'updatedAt'])
+                        && onlyChanges(['locataire', 'updatedAt', 'updatedBy'])
                         && request.resource.data.locataire is map
                         && isNonEmptyString(request.resource.data.locataire.nom));
 

@@ -71,7 +71,7 @@ export async function updateReport(id: string, patch: ReportPatch): Promise<void
   await mutate((s) => {
     const cur = s.reports[id];
     if (!cur) throw new Error('Élément introuvable.');
-    const next = { ...cur, ...stripUndefined(clone(patch)), updatedAt: Date.now() } as Report;
+    const next = { ...cur, ...stripUndefined(clone(patch)), updatedAt: Date.now(), updatedBy: s.sessionUid ?? undefined } as Report;
     const { totalHT, totalTTC } = computeTotals(next.lignes ?? [], next.tauxTVA ?? DEFAULT_TAUX_TVA);
     next.totalHT = totalHT;
     next.totalTTC = totalTTC;

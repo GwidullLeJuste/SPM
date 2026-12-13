@@ -376,6 +376,8 @@ export interface Report {
   authorId: string;
   createdAt: number;
   updatedAt: number;
+  /** uid de la dernière personne qui a modifié le document (mise à jour en direct des autres appareils) */
+  updatedBy?: string;
 }
 
 /**

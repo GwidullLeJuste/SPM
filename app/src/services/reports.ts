@@ -141,7 +141,12 @@ export async function updateReport(
   id: string,
   patch: ReportPatch,
 ): Promise<void> {
-  const data: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
+  // Qui a modifié : les autres appareils qui ont le document ouvert se mettent à jour
+  const data: Record<string, unknown> = {
+    ...patch,
+    updatedAt: Date.now(),
+    updatedBy: requireUid(),
+  };
   if (patch.lignes !== undefined || patch.tauxTVA !== undefined) {
     let lignes = patch.lignes;
     let taux = patch.tauxTVA;
