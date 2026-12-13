@@ -605,9 +605,8 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
               .filter(Boolean)
               .join(" · ")}
             right={
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-              >
+              // PDF au-dessus de l'état : la colonne de droite reste étroite, le texte garde la place
+              <View style={{ alignItems: "center", gap: 4 }}>
                 <BoutonPdf
                   label="PDF du bon, afficher et partager"
                   onExport={() =>

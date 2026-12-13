@@ -33,6 +33,10 @@ type Props = {
   testID?: string;
 };
 
+// TEMPORAIRE (captures des variantes) : à retirer une fois la variante choisie
+const VARIANTE = (): string =>
+  (globalThis as { __LIGNE?: string }).__LIGNE ?? "A";
+
 export function LigneBon({
   wo,
   left,
@@ -68,40 +72,67 @@ export function LigneBon({
     >
       {left}
       <View style={styles.texts}>
-        <Text
-          style={[
-            styles.numero,
-            { color: wo.urgence ? colors.danger : colors.primary },
-          ]}
-        >
-          {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}
-          {numero}
-          {marque ? (
+        {VARIANTE() === "C" ? (
+          <>
             <Text
-              style={{ color: colors[marque.tone] }}
-            >{`  ${marque.label}`}</Text>
-          ) : null}
-        </Text>
-        <Text style={[styles.qui, { color: colors.text }]}>{qui}</Text>
-        {ou ? (
-          <Text style={[styles.ou, { color: colors.text }]}>{ou}</Text>
-        ) : null}
-        {objet ? (
-          <Text
-            style={[styles.objet, { color: colors.textSecondary }]}
-            numberOfLines={3}
-          >
-            {objet}
-          </Text>
-        ) : null}
-        {infos ? (
-          <Text
-            style={[styles.infos, { color: colors.textSecondary }]}
-            numberOfLines={2}
-          >
-            {infos}
-          </Text>
-        ) : null}
+              numberOfLines={1}
+              style={[styles.numero, { color: wo.urgence ? colors.danger : colors.primary }]}
+            >
+              {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}
+              {numero}
+              {marque ? (
+                <Text style={{ color: colors[marque.tone] }}>{`  ${marque.label}`}</Text>
+              ) : null}
+            </Text>
+            <Text style={[styles.ou, { color: colors.text }]} numberOfLines={2}>
+              <Text style={[styles.qui, { color: colors.text }]}>{qui}</Text>
+              {ou ? ` · ${ou}` : ""}
+            </Text>
+            <Text style={[styles.objet, { color: colors.textSecondary }]} numberOfLines={2}>
+              {objet}
+              {infos ? <Text style={styles.infos}>{`  —  ${infos}`}</Text> : null}
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text
+              numberOfLines={1}
+              style={[styles.numero, { color: wo.urgence ? colors.danger : colors.primary }]}
+            >
+              {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}
+              {numero}
+              {marque ? (
+                <Text style={{ color: colors[marque.tone] }}>{`  ${marque.label}`}</Text>
+              ) : null}
+              {VARIANTE() === "B" && infos ? (
+                <Text style={[styles.infos, { color: colors.textSecondary, fontWeight: "400" }]}>
+                  {`  ·  ${infos}`}
+                </Text>
+              ) : null}
+            </Text>
+            <Text style={[styles.qui, { color: colors.text }]} numberOfLines={1}>
+              {qui}
+            </Text>
+            {ou ? (
+              <Text style={[styles.ou, { color: colors.text }]} numberOfLines={1}>
+                {ou}
+              </Text>
+            ) : null}
+            {objet ? (
+              <Text
+                style={[styles.objet, { color: colors.textSecondary }]}
+                numberOfLines={VARIANTE() === "B" ? 1 : 2}
+              >
+                {objet}
+              </Text>
+            ) : null}
+            {infos && VARIANTE() !== "B" ? (
+              <Text style={[styles.infos, { color: colors.textSecondary }]} numberOfLines={1}>
+                {infos}
+              </Text>
+            ) : null}
+          </>
+        )}
       </View>
       {right}
       <Icon name={Icons.chevronRight} size={16} color={colors.textSecondary} />
@@ -109,18 +140,24 @@ export function LigneBon({
   );
 }
 
+// Ligne compacte : chaque info sur une seule ligne (l'objet sur deux au plus), marges serrées
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
+    gap: Spacing.two + 2,
+    paddingHorizontal: Spacing.three - 4,
+    paddingVertical: Spacing.two,
   },
-  texts: { flex: 1, gap: 2 },
-  numero: { fontSize: Type.small, fontWeight: "700", letterSpacing: 0.2 },
-  qui: { fontSize: Type.body, fontWeight: "700" },
-  ou: { fontSize: Type.small, fontWeight: "600" },
-  objet: { fontSize: Type.small, lineHeight: 20 },
-  infos: { fontSize: Type.caption, marginTop: 2 },
+  texts: { flex: 1, gap: 0 },
+  numero: {
+    fontSize: Type.caption,
+    lineHeight: 18,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  qui: { fontSize: Type.small + 1, lineHeight: 21, fontWeight: "700" },
+  ou: { fontSize: Type.caption, lineHeight: 18, fontWeight: "600" },
+  objet: { fontSize: Type.caption, lineHeight: 18 },
+  infos: { fontSize: Type.caption - 1, lineHeight: 17 },
 });
