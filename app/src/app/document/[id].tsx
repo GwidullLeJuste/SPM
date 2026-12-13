@@ -7,6 +7,17 @@
  */
 import { libelleBon, lienBon, referenceBon } from "@/lib/commandes";
 import { CommandeFlux } from "@/components/commande-flux";
+import type { ContexteCommande } from "@/components/commande-sheet";
+import { StatutIcone } from "@/components/statut-icone";
+import { useCommandes } from "@/hooks/use-collection";
+import { detailsCommande } from "@/lib/commandes";
+import { statutCommande } from "@/lib/statut-visuel";
+import {
+  dejaCommande,
+  documentACommander,
+  materielDuDocument,
+  type MaterielPropose,
+} from "@/lib/materiel-document";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -225,6 +236,7 @@ function Editor({ report }: { report: Report }) {
   const devis = report.type === "devis";
   const { data: bpus } = useBpus();
   const { data: users } = useUsers(role !== "ouvrier");
+  const { data: commandes } = useCommandes(user?.uid, role !== "ouvrier");
   const { data: contacts } = useContacts();
   const { data: versions } = useReportVersions(report.id, showVersions);
   // Bon et autres documents associés (par le bon, sinon par le n° de bon)
@@ -262,9 +274,16 @@ function Editor({ report }: { report: Report }) {
   const [prixText, setPrixText] = useState<Record<number, string>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commandeOuverte, setCommandeOuverte] = useState(false);
+  const [propose, setPropose] = useState<MaterielPropose | null>(null);
   const [choixBon, setChoixBon] = useState(false);
   const [busy, setBusy] = useState<
-    "pdf" | "valider" | "brouillon" | "deverrouiller" | "envoye" | null
+    | "pdf"
+    | "valider"
+    | "brouillon"
+    | "deverrouiller"
+    | "envoye"
+    | "accepte"
+    | null
   >(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const firstChange = useRef(true);
@@ -579,6 +598,22 @@ function Editor({ report }: { report: Report }) {
     }
   };
 
+  const marquerAccepte = async (accepte: boolean) => {
+    setBusy("accepte");
+    try {
+      await updateReport(report.id, { accepteLe: accepte ? Date.now() : null });
+      showToast(
+        accepte
+          ? "Devis accepté : vérifiez le matériel à commander"
+          : "Devis remis en attente de réponse",
+      );
+    } catch {
+      showToast("Impossible d'enregistrer.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const exporter = async () => {
     setBusy("pdf");
     try {
@@ -591,6 +626,43 @@ function Editor({ report }: { report: Report }) {
     } finally {
       setBusy(null);
     }
+  };
+
+  const aCommander = documentACommander(report);
+  const materiel = useMemo(
+    () => (aCommander ? materielDuDocument(report) : []),
+    [aCommander, report],
+  );
+  const commandesDuDoc = (commandes ?? []).filter(
+    (c) => c.reportId === report.id,
+  );
+  const contexteCommande: ContexteCommande = {
+    workOrderId: report.workOrderId ?? bon?.id,
+    reportId: report.id,
+    planning: bon?.rdv ? lienBon(bon) : null,
+    reference: referenceBon(
+      bon ?? { residence: report.residence, locataire: report.locataire },
+    ),
+    pour: [
+      devis
+        ? `Devis${report.numeroDevis ? ` ${report.numeroDevis}` : ""}`
+        : "Attestation",
+      libelleBon(report.numeroBon),
+      report.residence,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    ...(propose
+      ? {
+          propose: {
+            modele: propose.modele,
+            ...(propose.materiel ? { materiel: propose.materiel } : {}),
+            details: propose.details,
+            quantite: propose.quantite,
+            notes: `D'après le document : ${propose.source}`,
+          },
+        }
+      : {}),
   };
 
   const total = f.lignes.reduce((s, l) => s + lineTotalHT(l), 0);
@@ -731,6 +803,36 @@ function Editor({ report }: { report: Report }) {
                 loading={busy === "envoye"}
                 onPress={() => marquerEnvoye(true)}
                 testID="marquer-envoye"
+              />
+            )
+          ) : null}
+          {devis && (editable || peutMarquer) ? (
+            report.accepteLe ? (
+              <>
+                <Text
+                  style={[styles.meta, { color: colors.success }]}
+                  testID="accepte-le"
+                >
+                  Accepté par le bailleur le{" "}
+                  {new Date(report.accepteLe).toLocaleDateString("fr-FR")}.
+                </Text>
+                <Button
+                  title="Annuler l'acceptation"
+                  icon={Icons.close}
+                  variant="ghost"
+                  loading={busy === "accepte"}
+                  onPress={() => marquerAccepte(false)}
+                  testID="annuler-accepte"
+                />
+              </>
+            ) : (
+              <Button
+                title="Le bailleur a accepté le devis"
+                icon={Icons.check}
+                variant="secondary"
+                loading={busy === "accepte"}
+                onPress={() => marquerAccepte(true)}
+                testID="marquer-accepte"
               />
             )
           ) : null}
@@ -1389,11 +1491,75 @@ function Editor({ report }: { report: Report }) {
         </>
       )}
 
+      {aCommander ? (
+        <Card testID="materiel-a-commander">
+          <SectionTitle title="Matériel à commander" />
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            {materiel.length
+              ? `Lu dans ${devis ? "le devis accepté" : "ce qui reste à faire"}. Vérifiez puis confirmez chaque commande.`
+              : `Rien de reconnu dans ${devis ? "le devis" : "ce qui reste à faire"} : commandez à la main si besoin.`}
+          </Text>
+          {materiel.map((p) => {
+            const deja = commandesDuDoc.find((c) =>
+              dejaCommande(p, report.id, [c]),
+            );
+            const resume = detailsCommande(p);
+            return (
+              <View
+                key={p.cle}
+                style={[styles.propose, { borderTopColor: colors.separator }]}
+                testID={`propose-${p.cle}`}
+              >
+                <View style={styles.proposeHaut}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.proposeTitre, { color: colors.text }]}>
+                      {p.quantite !== 1 ? `${p.quantite} × ` : ""}
+                      {p.titre}
+                    </Text>
+                    {resume ? (
+                      <Text
+                        style={[styles.meta, { color: colors.textSecondary }]}
+                      >
+                        {resume}
+                      </Text>
+                    ) : null}
+                    <Text
+                      style={[styles.meta, { color: colors.textSecondary }]}
+                      numberOfLines={2}
+                    >
+                      D'après : {p.source}
+                    </Text>
+                  </View>
+                  {deja ? (
+                    <StatutIcone statut={statutCommande(deja.statut)} />
+                  ) : null}
+                </View>
+                {deja ? null : (
+                  <Button
+                    title="Vérifier et commander"
+                    icon={Icons.add}
+                    fullWidth
+                    onPress={() => {
+                      setPropose(p);
+                      setCommandeOuverte(true);
+                    }}
+                    testID={`commander-${p.cle}`}
+                  />
+                )}
+              </View>
+            );
+          })}
+        </Card>
+      ) : null}
+
       <Button
         title="Commander du matériel"
         icon={Icons.add}
         variant="secondary"
-        onPress={() => setCommandeOuverte(true)}
+        onPress={() => {
+          setPropose(null);
+          setCommandeOuverte(true);
+        }}
         testID="document-commander"
       />
       <ChoisirBonDocument
@@ -1405,25 +1571,12 @@ function Editor({ report }: { report: Report }) {
       />
       <CommandeFlux
         visible={commandeOuverte}
-        onClose={() => setCommandeOuverte(false)}
-        commande={null}
-        contexte={{
-          workOrderId: report.workOrderId ?? bon?.id,
-          reportId: report.id,
-          planning: bon?.rdv ? lienBon(bon) : null,
-          reference: referenceBon(
-            bon ?? { residence: report.residence, locataire: report.locataire },
-          ),
-          pour: [
-            devis
-              ? `Devis${report.numeroDevis ? ` ${report.numeroDevis}` : ""}`
-              : "Attestation",
-            libelleBon(report.numeroBon),
-            report.residence,
-          ]
-            .filter(Boolean)
-            .join(" · "),
+        onClose={() => {
+          setCommandeOuverte(false);
+          setPropose(null);
         }}
+        commande={null}
+        contexte={contexteCommande}
       />
 
       <BpuPicker
@@ -1556,6 +1709,17 @@ function History({
 }
 
 const styles = StyleSheet.create({
+  propose: {
+    gap: Spacing.two,
+    paddingTop: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  proposeHaut: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.three,
+  },
+  proposeTitre: { fontSize: Type.body, fontWeight: "600" },
   flex: { flex: 1 },
   headRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.two },
   h1: { flex: 1, fontSize: Type.section, fontWeight: "700" },

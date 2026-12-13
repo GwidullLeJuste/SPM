@@ -89,8 +89,9 @@ service cloud.firestore {
       // Écriture réservée à l'admin (en pratique via Cloud Functions / Admin SDK)
       allow create, delete: if isAdmin();
 
-      // L'admin modifie tout ; un utilisateur ne modifie que sa couleur et son téléphone
-      allow update: if isAdmin()
+      // L'admin modifie tout sauf la couleur des autres (chacun choisit seule la sienne) ;
+      // un utilisateur ne modifie que sa couleur et son téléphone
+      allow update: if (isAdmin() && (request.auth.uid == uid || doesNotChange(['color'])))
                     || (hasRole() && request.auth.uid == uid
                         && onlyChanges(['color', 'phone']));
     }

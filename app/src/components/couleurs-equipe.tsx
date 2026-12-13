@@ -1,7 +1,6 @@
 /**
  * Couleur des techniciens (pastilles des bons, agenda, fiche du bon).
- * - Patron : la couleur de chaque technicien (CouleursEquipe).
- * - Technicien : sa propre couleur (MaCouleur), depuis Compte ou l'agenda.
+ * Chacun choisit seul sa propre couleur (MaCouleur) ; le patron ne change pas celle des autres.
  * Une couleur trop proche de celle d'un collègue est grisée : deux personnes restent faciles à distinguer.
  */
 import { useState } from "react";
@@ -13,7 +12,8 @@ import { useUsers } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { COULEURS_TECH, couleurTropProche } from "@/lib/technicien";
 import { showToast } from "@/lib/toast";
-import { setMaCouleur, updateUser } from "@/services/users";
+import { Deroulant } from "@/components/ui/deroulant";
+import { setMaCouleur } from "@/services/users";
 import type { AppUser } from "@/types/models";
 
 type Equipier = Pick<AppUser, "uid" | "displayName" | "color">;
@@ -106,44 +106,7 @@ function useCouleursLocales(
   return { local, choisir };
 }
 
-export function CouleursEquipe() {
-  const { colors } = useDesign();
-  const equipe = useEquipe();
-  const { local, choisir } = useCouleursLocales((uid, color) =>
-    updateUser({ uid, color }),
-  );
-  if (!equipe.length) return null;
-  // Couleurs affichées (choix en cours compris), pour griser les couleurs trop proches
-  const vue = equipe.map((u) => ({ ...u, color: local[u.uid] ?? u.color }));
-
-  return (
-    <View style={styles.group} testID="couleurs-equipe">
-      <Text style={[styles.label, { color: colors.text }]}>
-        Couleur des techniciens
-      </Text>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        Elle colore les bons assignés : pastille dans les listes, liseré de la
-        fiche, rendez-vous de l&apos;agenda. Une couleur barrée est trop proche
-        de celle d&apos;un collègue.
-      </Text>
-      {vue.map((u) => (
-        <View key={u.uid} style={styles.ligne}>
-          <Text style={[styles.nom, { color: colors.text }]} numberOfLines={1}>
-            {u.displayName}
-          </Text>
-          <ChoixCouleur
-            personne={u}
-            equipe={vue}
-            actuelle={u.color ?? ""}
-            onChoisir={(hex) => choisir(u.uid, u.displayName, hex)}
-          />
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Technicien : choisir sa propre couleur. */
+/** Choisir sa propre couleur, dans un choix déroulant. */
 export function MaCouleur() {
   const { colors } = useDesign();
   const { user } = useAuth();
@@ -157,20 +120,33 @@ export function MaCouleur() {
   const vue = equipe.map((u) =>
     u.uid === user.uid ? { ...u, color: actuelle } : u,
   );
+  const nomActuel =
+    COULEURS_TECH.find((c) => c.hex.toUpperCase() === actuelle.toUpperCase())
+      ?.nom ?? "Pas encore choisie";
 
   return (
     <View style={styles.group} testID="ma-couleur">
-      <Text style={[styles.label, { color: colors.text }]}>Ma couleur</Text>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        Elle colore tes rendez-vous dans l&apos;agenda et tes bons. Une couleur
-        barrée est trop proche de celle d&apos;un collègue.
-      </Text>
-      <ChoixCouleur
-        personne={moi}
-        equipe={vue}
-        actuelle={actuelle}
-        onChoisir={(hex) => choisir(user.uid, "ta couleur", hex)}
-      />
+      <Deroulant
+        label="Ma couleur"
+        valeur={nomActuel}
+        apercu={
+          actuelle ? (
+            <View style={[styles.mini, { backgroundColor: actuelle }]} />
+          ) : null
+        }
+        testID="deroulant-ma-couleur"
+      >
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          Elle colore tes rendez-vous dans l&apos;agenda et tes bons. Une
+          couleur barrée est trop proche de celle d&apos;un collègue.
+        </Text>
+        <ChoixCouleur
+          personne={moi}
+          equipe={vue}
+          actuelle={actuelle}
+          onChoisir={(hex) => choisir(user.uid, "ta couleur", hex)}
+        />
+      </Deroulant>
     </View>
   );
 }
@@ -179,8 +155,6 @@ const styles = StyleSheet.create({
   group: { gap: Spacing.two },
   label: { fontSize: Type.body, fontWeight: "600" },
   meta: { fontSize: Type.small, lineHeight: 20 },
-  ligne: { gap: Spacing.one },
-  nom: { fontSize: Type.body, fontWeight: "600" },
   palette: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   pastille: {
     width: 34,
@@ -191,6 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   prise: { opacity: 0.3 },
+  mini: { width: 22, height: 22, borderRadius: 11 },
   barre: {
     width: 30,
     height: 2.5,

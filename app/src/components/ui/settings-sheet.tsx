@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
-import { CouleursEquipe, MaCouleur } from "@/components/couleurs-equipe";
+import { MaCouleur } from "@/components/couleurs-equipe";
+import { Deroulant } from "@/components/ui/deroulant";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
@@ -21,9 +22,7 @@ export type SettingsSheetProps = {
   roleLabel?: string;
   /** Affiche « Se déconnecter » si fourni */
   onSignOut?: () => void;
-  /** Patron : réglage de la couleur de chaque technicien */
-  couleursEquipe?: boolean;
-  /** Technicien : choix de sa propre couleur */
+  /** Choix de sa propre couleur (chacun choisit seul la sienne) */
   maCouleur?: boolean;
   /** Patron : bouton « Paramètres de l'entreprise » */
   onParametres?: () => void;
@@ -40,7 +39,6 @@ export function SettingsSheet({
   roleLabel,
   onSignOut,
   onCalendar,
-  couleursEquipe,
   maCouleur,
   onParametres,
 }: SettingsSheetProps) {
@@ -118,8 +116,29 @@ export function SettingsSheet({
         </Text>
       </View>
 
-      <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>Couleurs</Text>
+      <Deroulant
+        label="Couleurs de l'application"
+        valeur={FONDS[fond].label}
+        apercu={
+          <View
+            style={[
+              styles.mini,
+              {
+                backgroundColor: FONDS[fond][scheme].background,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.miniCoeur,
+                { backgroundColor: FONDS[fond][scheme].primary },
+              ]}
+            />
+          </View>
+        }
+        testID="deroulant-couleurs"
+      >
         <View
           style={styles.fonds}
           accessibilityRole="radiogroup"
@@ -170,9 +189,9 @@ export function SettingsSheet({
             );
           })}
         </View>
-      </View>
+      </Deroulant>
 
-      {couleursEquipe ? <CouleursEquipe /> : maCouleur ? <MaCouleur /> : null}
+      {maCouleur ? <MaCouleur /> : null}
 
       {onParametres ? (
         <Button
@@ -230,6 +249,15 @@ export function SettingsSheet({
 }
 
 const styles = StyleSheet.create({
+  mini: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  miniCoeur: { width: 10, height: 10, borderRadius: 5 },
   user: { gap: 2 },
   name: { fontSize: Type.body + 1, fontWeight: "700" },
   meta: { fontSize: Type.small, lineHeight: 20 },

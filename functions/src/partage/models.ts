@@ -372,6 +372,8 @@ export interface Report {
   numeroDevis?: string;
   /** Devis : le nombre du numéro (vérifié par le serveur avec le compteur) */
   numeroDevisN?: number;
+  /** Devis accepté par le bailleur (date) : le matériel peut alors être commandé */
+  accepteLe?: number | null;
   /** Devis : postes de travaux */
   postes?: DevisPoste[];
   /** Bâtiment / escalier / étage, et logement (n°, porte, type) */

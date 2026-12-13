@@ -1096,6 +1096,7 @@ export function buildSeed(): DemoState {
       if (rep.etatIntervention === "a_reprendre")
         rep.resteAFaire = r.pick([
           "Pièce en commande, retour prévu la semaine prochaine.",
+          "Moteur de volet roulant à remplacer (radio), retour pour la pose.",
           "Peinture à reprendre après séchage.",
           "Accès au toit nécessaire, à planifier avec le gardien.",
         ]);
@@ -1136,6 +1137,9 @@ export function buildSeed(): DemoState {
       rep.numeroDevisN = 1000 + reports.length;
       rep.numeroDevis = `D${rep.numeroDevisN}`;
       rep.postes = [{ titre: rep.objet, description: t.travaux }];
+      // Un devis validé sur trois : accepté par le bailleur
+      if (rep.status !== "brouillon" && reports.length % 3 === 0)
+        rep.accepteLe = rep.updatedAt;
       rep.lignes = rep.lignes.map((l) => ({ ...l, poste: 0 }));
       if (rep.locataire == null && wo == null) rep.objet = t.objet;
     }

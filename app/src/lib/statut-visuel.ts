@@ -52,6 +52,16 @@ const BON: Record<WorkOrderStatus, StatutVisuel> = {
 
 export const statutDocument = (s: Report["status"]): StatutVisuel =>
   DOCUMENT[s] ?? DOCUMENT.brouillon;
+const ACCEPTE: StatutVisuel = {
+  ton: "success",
+  libelle: "Accepté",
+  picto: "check",
+};
+/** État d'un document, « Accepté » pour un devis que le bailleur a accepté */
+export const statutDocumentDe = (
+  r: Pick<Report, "status" | "type" | "accepteLe">,
+): StatutVisuel =>
+  r.type === "devis" && r.accepteLe ? ACCEPTE : statutDocument(r.status);
 export const statutFactureVisuel = (s: ExpenseStatus): StatutVisuel =>
   FACTURE[s] ?? FACTURE.a_traiter;
 export const statutBon = (s: WorkOrderStatus): StatutVisuel =>

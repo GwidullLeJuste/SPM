@@ -30,7 +30,11 @@ import {
 import { AvatarTech } from "@/components/avatar-tech";
 import { StatutIcone } from "@/components/statut-icone";
 import { detailsCommande } from "@/lib/commandes";
-import { statutBon, statutCommande, statutDocument } from "@/lib/statut-visuel";
+import {
+  statutBon,
+  statutCommande,
+  statutDocumentDe,
+} from "@/lib/statut-visuel";
 import { PdfBon, PdfDocument } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
 import { useAuth } from "@/hooks/use-auth";
@@ -449,7 +453,7 @@ export default function AnnuaireScreen() {
                       right={
                         <View style={styles.droite}>
                           <PdfDocument report={r} />
-                          <StatutIcone statut={statutDocument(r.status)} />
+                          <StatutIcone statut={statutDocumentDe(r)} />
                         </View>
                       }
                       chevron

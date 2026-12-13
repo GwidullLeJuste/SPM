@@ -39,7 +39,7 @@ import { AvatarTech } from "@/components/avatar-tech";
 import { StatutIcone } from "@/components/statut-icone";
 import {
   statutBon,
-  statutDocument,
+  statutDocumentDe,
   statutFactureVisuel,
 } from "@/lib/statut-visuel";
 import { exportAttestation } from "@/lib/export-attestation";
@@ -278,7 +278,7 @@ export default function Documents() {
                               />
                             )}
                             <StatutIcone
-                              statut={statutDocument(r.status)}
+                              statut={statutDocumentDe(r)}
                               testID={`statut-${r.id}`}
                             />
                           </View>

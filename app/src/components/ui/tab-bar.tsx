@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+
+import { MARGE_BAS_CADRE } from "@/lib/cadre";
 import Animated, {
   Easing,
   FadeIn,
@@ -54,9 +56,10 @@ export function TabBar({ items, onHeight }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const paysage = useIsPaysage();
   // En paysage : barre plus basse (icône à côté du libellé) pour laisser la hauteur au contenu
-  const bottom = paysage
-    ? Math.max(insets.bottom, Spacing.one)
-    : Math.max(insets.bottom, Layout.chromeMargin);
+  const bottom =
+    (paysage
+      ? Math.max(insets.bottom, Spacing.one)
+      : Math.max(insets.bottom, Layout.chromeMargin)) + MARGE_BAS_CADRE;
 
   return (
     <View

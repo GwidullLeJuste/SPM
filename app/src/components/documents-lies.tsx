@@ -6,7 +6,7 @@ import { PdfDocument } from "@/components/bouton-pdf";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { StatutIcone } from "@/components/statut-icone";
-import { statutDocument } from "@/lib/statut-visuel";
+import { statutDocumentDe } from "@/lib/statut-visuel";
 import { useDesign } from "@/hooks/use-design";
 import { formatDateShortFr, formatEuro } from "@/lib/format";
 import type { Report } from "@/types/models";
@@ -48,7 +48,7 @@ export function DocumentsLies({
             >
               <PdfDocument report={r} />
               <StatutIcone
-                statut={statutDocument(r.status)}
+                statut={statutDocumentDe(r)}
                 testID={`statut-lie-${r.id}`}
               />
             </View>

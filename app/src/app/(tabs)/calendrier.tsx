@@ -50,7 +50,15 @@ import {
 } from "@/hooks/use-collection";
 import { DocumentsLies } from "@/components/documents-lies";
 import { MaterielRdv } from "@/components/materiel-rdv";
-import { cleLien, commandesParRdv, etatMateriel } from "@/lib/commandes";
+import {
+  cleLien,
+  commandesParRdv,
+  etatMateriel,
+  libelleBon,
+  lienBon,
+  referenceBon,
+} from "@/lib/commandes";
+import { CommandeFlux } from "@/components/commande-flux";
 import { documentsDuBon } from "@/lib/liens";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
@@ -166,6 +174,8 @@ export default function AgendaScreen() {
   }, [grilleY, nowY, view, day]);
   const [filtre, setFiltre] = useState<string | null>(null);
   const [details, setDetails] = useState<WorkOrder | null>(null);
+  /** Bon du rendez-vous pour lequel on commande du matériel */
+  const [commandeBon, setCommandeBon] = useState<WorkOrder | null>(null);
   const { data: allReports } = useReports();
   const [aPlanifierOpen, setAPlanifierOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -816,6 +826,24 @@ export default function AgendaScreen() {
         onNew={newBon}
       />
 
+      <CommandeFlux
+        visible={commandeBon !== null}
+        onClose={() => setCommandeBon(null)}
+        commande={null}
+        contexte={
+          commandeBon
+            ? {
+                workOrderId: commandeBon.id,
+                planning: commandeBon.rdv ? lienBon(commandeBon) : null,
+                reference: referenceBon(commandeBon),
+                pour: [libelleBon(commandeBon.numeroBon), commandeBon.residence]
+                  .filter(Boolean)
+                  .join(" · "),
+              }
+            : undefined
+        }
+      />
+
       {/* ---------- fiche d'un rendez-vous ---------- */}
       <Sheet
         visible={details !== null}
@@ -844,6 +872,17 @@ export default function AgendaScreen() {
             <MaterielRdv
               etat={materielDe("bon", details.id)}
               onOpen={() => setDetails(null)}
+            />
+            <Button
+              title="Commander du matériel"
+              icon={Icons.add}
+              variant="secondary"
+              fullWidth
+              testID="rdv-commander"
+              onPress={() => {
+                setCommandeBon(details);
+                setDetails(null);
+              }}
             />
             <AccesBon wo={details} contacts={contacts} />
             <ActionsRdv wo={details} />

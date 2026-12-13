@@ -256,8 +256,7 @@ export default function TabsLayout() {
           onClose={() => setAccountOpen(false)}
           userName={user?.displayName}
           userEmail={user?.email}
-          couleursEquipe={user?.role === "admin"}
-          maCouleur={user?.role === "ouvrier"}
+          maCouleur={user?.role !== "secretaire"}
           roleLabel={
             user
               ? user.droitsSecretaire

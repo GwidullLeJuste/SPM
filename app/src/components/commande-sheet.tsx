@@ -83,6 +83,14 @@ export type ContexteCommande = {
   planning?: PlanningLien | null;
   /** Référence proposée quand le bon n'a pas encore de rendez-vous */
   reference?: string;
+  /** Matériel lu dans le document (à vérifier avant d'envoyer) */
+  propose?: {
+    modele: string;
+    materiel?: string;
+    details: Record<string, string>;
+    quantite: number;
+    notes?: string;
+  };
 };
 
 type Props = {
@@ -206,17 +214,23 @@ export function CommandeSheet({
           : (commande?.recuperateur ?? uid),
     );
     cid.current = commande ? commande.id : newCommandeId();
-    setModele(commande?.modele ?? (commande ? "autre" : "tablier-vr"));
-    setMateriel(commande?.materiel ?? "");
-    setDetails(commande?.details ?? {});
-    setQuantite(String(commande?.quantite ?? 1).replace(".", ","));
+    const propose = commande ? undefined : contexte?.propose;
+    setModele(
+      commande?.modele ??
+        (commande ? "autre" : (propose?.modele ?? "tablier-vr")),
+    );
+    setMateriel(commande?.materiel ?? propose?.materiel ?? "");
+    setDetails(commande?.details ?? propose?.details ?? {});
+    setQuantite(
+      String(commande?.quantite ?? propose?.quantite ?? 1).replace(".", ","),
+    );
     setUrgent(commande?.urgent ?? false);
     const f = commande?.fournisseur;
     setFournisseurId(f ? (f.contactId ?? AUTRE) : null);
     setFNom(f && !f.contactId ? f.nom : "");
     setFTel(f && !f.contactId ? (f.telephone ?? "") : "");
     setFMail(f && !f.contactId ? (f.mail ?? "") : "");
-    setNotes(commande?.notes ?? "");
+    setNotes(commande?.notes ?? propose?.notes ?? "");
     const l0 = commande?.planning ?? contexte?.planning ?? null;
     setLien(l0);
     setReference(
