@@ -1469,30 +1469,19 @@ function Editor({ report }: { report: Report }) {
                 />
               </>
             ) : null}
-            {f.signataire === "locataire" ? (
+            {f.signataire === "locataire" && (f.avisNote || f.avisTexte) ? (
               <View style={styles.avis} testID="avis-locataire">
                 <Text style={[styles.avisTitre, { color: colors.text }]}>
-                  Avis du locataire (facultatif)
+                  Avis du locataire
                 </Text>
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  Le locataire note l&apos;intervention et peut laisser un mot.
-                  Repris sur le PDF.
-                </Text>
-                <Etoiles
-                  note={f.avisNote}
-                  onChange={ro ? undefined : (n) => set({ avisNote: n })}
-                  testID="avis-note"
-                />
-                <TextField
-                  label="Son avis"
-                  placeholder="Ce qu'il pense de l'intervention…"
-                  value={f.avisTexte}
-                  editable={!ro}
-                  multiline
-                  maxLength={500}
-                  onChangeText={(t) => set({ avisTexte: t })}
-                  testID="avis-texte"
-                />
+                {f.avisNote ? (
+                  <Etoiles note={f.avisNote} testID="avis-note-lecture" />
+                ) : null}
+                {f.avisTexte ? (
+                  <Text style={[styles.meta, { color: colors.text }]}>
+                    {f.avisTexte}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
             <SignatureField
@@ -1500,6 +1489,17 @@ function Editor({ report }: { report: Report }) {
               who={f.sigNom}
               image={f.signature?.image}
               readOnly={ro}
+              // Locataire : d'abord la note et l'avis en plein écran, puis la signature
+              avis={
+                f.signataire === "locataire"
+                  ? {
+                      note: f.avisNote,
+                      texte: f.avisTexte,
+                      onChange: (avisNote, avisTexte) =>
+                        set({ avisNote, avisTexte }),
+                    }
+                  : undefined
+              }
               onChange={(image) =>
                 set({
                   signature: image

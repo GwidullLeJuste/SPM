@@ -177,7 +177,9 @@ service cloud.firestore {
       function recuperateur() {
         return resource.data.get('recuperateur', null) == request.auth.uid;
       }
-      allow read: if isEditor() || (hasRole() && (demandeur() || recuperateur() || detenteur() || equipe()));
+      // Le matériel récupéré est visible par toute l'équipe (qui l'a récupéré, où il est)
+      allow read: if isEditor() || (hasRole() && (demandeur() || recuperateur() || detenteur() || equipe()
+                                                  || resource.data.statut == 'recuperee'));
       // Une demande est créée « à commander », au nom de celui qui la fait,
       // et rattachée à un rendez-vous du planning (bon ou événement)
       allow create: if hasRole()

@@ -184,7 +184,14 @@ it("cylindre ou verrou ; cylindre à bouton", () => {
   );
 });
 
-import { lienMail, mailCommande, parFournisseur } from "./commandes";
+import {
+  bonsAvecAttestation,
+  commandePosee,
+  dansFiltre,
+  lienMail,
+  mailCommande,
+  parFournisseur,
+} from "./commandes";
 
 it("prépare le mail de commande sans infos du locataire", () => {
   const f = { nom: "Fournisseur Test", mail: "contact@fournisseur.test" };
@@ -211,7 +218,9 @@ it("prépare le mail de commande sans infos du locataire", () => {
     },
   });
   expect(m.a).toBe("contact@fournisseur.test");
-  expect(m.objet).toBe("Commande S.P.M. – Tablier de volet roulant");
+  expect(m.objet).toBe(
+    "Commande S.P.M. – Tablier de volet roulant – Réf. AB12",
+  );
   expect(m.corps).toContain(
     "- Tablier de volet roulant × 1\n   L 770 × H 2300 mm · Blanc · PVC · Petite lame\n   Réf. AB12",
   );
@@ -233,7 +242,50 @@ it("prépare le mail de commande sans infos du locataire", () => {
   expect(
     mailCommande(g[0].commandes, { entreprise: { sigle: "S.P.M.", nom: "E" } })
       .objet,
-  ).toBe("Commande S.P.M. – 2 articles");
+  ).toBe("Commande S.P.M. – 2 articles – Réf. AB12");
+});
+
+it("commande posée : récupérée et attestation du bon faite", () => {
+  const att = bonsAvecAttestation([
+    { id: "r1", type: "attestation", status: "finalise", workOrderId: "wo1" },
+    { id: "r2", type: "attestation", status: "brouillon", workOrderId: "wo2" },
+  ]);
+  const rec = c({ id: "a", statut: "recuperee", workOrderId: "wo1" });
+  const rec2 = c({ id: "b", statut: "recuperee", workOrderId: "wo2" });
+  expect(commandePosee(rec, att)).toBe(true);
+  expect(commandePosee(rec2, att)).toBe(false);
+  expect(dansFiltre(rec, "recuperee", att)).toBe(false);
+  expect(dansFiltre(rec, "posee", att)).toBe(true);
+  expect(dansFiltre(rec2, "recuperee", att)).toBe(true);
+  expect(
+    mailCommande([c({ id: "x", reference: "REF9" })], {
+      entreprise: { sigle: "S.P.M.", nom: "E" },
+    }).objet,
+  ).toContain("Réf. REF9");
+});
+
+it("porte de garage : les deux cotes, hors tout et de l’existant", () => {
+  const pg = modeleParId("porte-garage")!;
+  expect(
+    champsManquants(pg, {
+      cotes: "Les deux",
+      largeur: "2400",
+      hauteur: "2000",
+      coloris: "Blanc",
+    }),
+  ).toEqual(["Largeur de l'existant (mm)", "Hauteur de l'existant (mm)"]);
+  expect(
+    resumeDetails(pg, {
+      cotes: "Les deux",
+      largeur: "2400",
+      hauteur: "2000",
+      largeurExistant: "2350",
+      hauteurExistant: "1950",
+      coloris: "Gris anthracite",
+    }),
+  ).toBe(
+    "L 2400 × H 2000 mm (cotes hors tout) · L 2350 × H 1950 mm (cotes de l'existant) · Gris anthracite",
+  );
 });
 
 it("porte de garage basculante et fenêtre : cotes hors tout ou de l’existant", () => {
@@ -505,7 +557,7 @@ test("disponibilité, récupération et où est le matériel", () => {
       }),
       nom,
     ),
-  ).toBe("Vitrage : récupéré par Romain, avec Romain");
+  ).toBe("Vitrage : récupéré par Romain · Matériel : Romain");
   expect(
     ligneMateriel(
       c({
@@ -517,7 +569,7 @@ test("disponibilité, récupération et où est le matériel", () => {
       }),
       nom,
     ),
-  ).toBe("Cylindre : en stock, avec Ludwig");
+  ).toBe("Cylindre : en stock · Matériel : Ludwig");
   const e = etatMateriel(
     [
       c({
@@ -542,7 +594,7 @@ test("disponibilité, récupération et où est le matériel", () => {
       ],
       nom,
     )?.court,
-  ).toBe("Matériel avec Romain");
+  ).toBe("Matériel : Romain");
 });
 
 import { equipeRdv } from "./commandes";

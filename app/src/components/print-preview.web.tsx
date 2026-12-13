@@ -20,6 +20,19 @@ export function PrintPreviewHost() {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [blocked, setBlocked] = useState(false);
   const frame = useRef<HTMLIFrameElement | null>(null);
+  const zone = useRef<HTMLDivElement | null>(null);
+  const [hauteur, setHauteur] = useState(1200);
+  const [largeur, setLargeur] = useState(A4_PX);
+  // Sur petit écran, la feuille A4 est réduite pour tenir en largeur (l'impression n'est pas touchée)
+  const echelle = Math.min(1, largeur / A4_PX);
+  useEffect(() => {
+    const el = zone.current;
+    if (!el) return;
+    const maj = () => setLargeur(el.clientWidth || window.innerWidth);
+    maj();
+    window.addEventListener("resize", maj);
+    return () => window.removeEventListener("resize", maj);
+  }, [layer]);
   useEffect(() => onShowPrint(setDoc), []);
   useEffect(() => {
     if (!doc) return;
@@ -95,26 +108,63 @@ export function PrintPreviewHost() {
           navigateur pour enregistrer le PDF.
         </Text>
       ) : null}
-      <iframe
-        ref={frame}
-        title={doc.title}
-        srcDoc={doc.html}
-        // Sur petit écran, la feuille A4 est réduite pour tenir en largeur (l'impression n'est pas touchée)
-        onLoad={() => {
-          const f = frame.current;
-          const d = f?.contentDocument;
-          if (!f || !d) return;
-          const scale = Math.min(1, f.clientWidth / A4_PX);
-          (
-            d.documentElement.style as CSSStyleDeclaration & { zoom: string }
-          ).zoom = scale < 1 ? String(scale) : "";
-          const st = d.createElement("style");
-          st.textContent =
-            "html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !important; } @media print { html { zoom: 1 !important; } }";
-          d.head.appendChild(st);
+      {/* iPhone (Safari) : un cadre s'agrandit toujours à la taille de son contenu et ne
+          défile pas. La feuille garde donc sa vraie taille (A4), est réduite pour tenir en
+          largeur, et c'est le conteneur autour qui défile. */}
+      <div
+        ref={zone}
+        style={{
+          flex: 1,
+          overflow: "auto",
+          WebkitOverflowScrolling: "touch",
+          background: "#d1d5db",
         }}
-        style={{ flex: 1, border: 0, width: "100%", background: "#d1d5db" }}
-      />
+      >
+        <div
+          style={{
+            width: A4_PX * echelle,
+            height: hauteur * echelle,
+            overflow: "hidden",
+            margin: "0 auto",
+          }}
+        >
+          <iframe
+            ref={frame}
+            title={doc.title}
+            srcDoc={doc.html}
+            scrolling="no"
+            onLoad={() => {
+              const d = frame.current?.contentDocument;
+              if (!d) return;
+              const st = d.createElement("style");
+              st.textContent =
+                "html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !important; overflow: hidden; }";
+              d.head.appendChild(st);
+              const mesure = () =>
+                setHauteur(
+                  Math.max(
+                    d.documentElement.scrollHeight,
+                    d.body?.scrollHeight ?? 0,
+                    600,
+                  ),
+                );
+              mesure();
+              // Les images (photos, cachet) peuvent arriver après : on remesure
+              setTimeout(mesure, 400);
+              setTimeout(mesure, 1500);
+            }}
+            style={{
+              border: 0,
+              display: "block",
+              width: A4_PX,
+              height: hauteur,
+              background: "#d1d5db",
+              transform: `scale(${echelle})`,
+              transformOrigin: "0 0",
+            }}
+          />
+        </div>
+      </div>
     </View>,
     layer,
   );

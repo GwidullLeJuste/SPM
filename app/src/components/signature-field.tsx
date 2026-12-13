@@ -1,14 +1,18 @@
 /**
  * Signature : aperçu de la signature, et « Faire signer » qui ouvre une page
  * plein écran pour signer confortablement avec le doigt.
+ * Avec `avis` (locataire) : la page plein écran demande d'abord la note et l'avis,
+ * puis, une fois validés, la signature.
  */
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Modal, StyleSheet, Text, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Etoiles } from "@/components/etoiles";
 import { SignaturePad } from "@/components/signature-pad";
 import { Button } from "@/components/ui/button";
+import { TextField } from "@/components/ui/text-field";
 import { Icons } from "@/components/ui/icon";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
@@ -19,8 +23,15 @@ export function SignatureField({
   image,
   onChange,
   readOnly,
+  avis,
   testID,
 }: {
+  /** Note (0 à 5) et avis du locataire, demandés en plein écran avant de signer */
+  avis?: {
+    note: number;
+    texte: string;
+    onChange: (note: number, texte: string) => void;
+  };
   title: string;
   /** Nom affiché en haut de la page de signature */
   who: string;
@@ -33,6 +44,9 @@ export function SignatureField({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [padHeight, setPadHeight] = useState(0);
+  const [etape, setEtape] = useState<"avis" | "signer">("signer");
+  const [note, setNote] = useState(0);
+  const [texte, setTexte] = useState("");
 
   return (
     <View style={styles.wrap}>
@@ -59,6 +73,12 @@ export function SignatureField({
           variant={image ? "secondary" : "primary"}
           onPress={() => {
             setDraft(null);
+            setPadHeight(0);
+            if (avis) {
+              setNote(avis.note);
+              setTexte(avis.texte);
+              setEtape("avis");
+            } else setEtape("signer");
             setOpen(true);
           }}
           testID={testID}
@@ -85,40 +105,88 @@ export function SignatureField({
               {who}
             </Text>
           ) : null}
-          <View
-            style={styles.padArea}
-            onLayout={(e) =>
-              setPadHeight(Math.max(160, e.nativeEvent.layout.height - 60))
-            }
-          >
-            {padHeight ? (
-              <SignaturePad
-                key={String(open)}
-                height={padHeight}
-                onChange={setDraft}
-                testID={testID ? `${testID}-pad` : undefined}
-              />
-            ) : null}
-          </View>
-          <View style={styles.actions}>
-            <Button
-              title="Annuler"
-              variant="secondary"
-              onPress={() => setOpen(false)}
-              style={styles.flex}
-            />
-            <Button
-              title="Valider la signature"
-              icon={Icons.check}
-              disabled={!draft}
-              onPress={() => {
-                onChange(draft);
-                setOpen(false);
-              }}
-              style={styles.flex}
-              testID={testID ? `${testID}-valider` : undefined}
-            />
-          </View>
+          {etape === "avis" ? (
+            <>
+              <ScrollView
+                style={styles.padArea}
+                contentContainerStyle={styles.avis}
+                keyboardShouldPersistTaps="handled"
+                testID={testID ? `${testID}-avis` : undefined}
+              >
+                <Text style={[styles.avisTitre, { color: colors.text }]}>
+                  Votre note sur l&apos;intervention
+                </Text>
+                <Etoiles note={note} onChange={setNote} testID="avis-note" />
+                <TextField
+                  label="Votre avis (facultatif)"
+                  placeholder="Ce que vous pensez de l'intervention…"
+                  value={texte}
+                  multiline
+                  maxLength={500}
+                  onChangeText={setTexte}
+                  testID="avis-texte"
+                />
+                <Text style={[styles.who, { color: colors.textSecondary }]}>
+                  Note et avis facultatifs, repris sur l&apos;attestation.
+                </Text>
+              </ScrollView>
+              <View style={styles.actions}>
+                <Button
+                  title="Annuler"
+                  variant="secondary"
+                  onPress={() => setOpen(false)}
+                  style={styles.flex}
+                />
+                <Button
+                  title="Valider, puis signer"
+                  icon={Icons.check}
+                  onPress={() => {
+                    avis?.onChange(note, texte);
+                    setEtape("signer");
+                  }}
+                  style={styles.flex}
+                  testID={testID ? `${testID}-avis-valider` : undefined}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <View
+                style={styles.padArea}
+                onLayout={(e) =>
+                  setPadHeight(Math.max(160, e.nativeEvent.layout.height - 60))
+                }
+              >
+                {padHeight ? (
+                  <SignaturePad
+                    key={String(open)}
+                    height={padHeight}
+                    onChange={setDraft}
+                    testID={testID ? `${testID}-pad` : undefined}
+                  />
+                ) : null}
+              </View>
+              <View style={styles.actions}>
+                <Button
+                  title="Annuler"
+                  variant="secondary"
+                  onPress={() => setOpen(false)}
+                  style={styles.flex}
+                />
+                <Button
+                  title="Valider la signature"
+                  icon={Icons.check}
+                  disabled={!draft}
+                  onPress={() => {
+                    onChange(draft);
+                    setOpen(false);
+                  }}
+                  style={styles.flex}
+                  testID={testID ? `${testID}-valider` : undefined}
+                />
+              </View>
+            </>
+          )}
         </SafeAreaView>
       </Modal>
     </View>
@@ -144,6 +212,12 @@ const styles = StyleSheet.create({
   },
   who: { fontSize: Type.body, textAlign: "center" },
   padArea: { flex: 1 },
+  avis: { gap: Spacing.three, paddingTop: Spacing.three },
+  avisTitre: {
+    fontSize: Type.section,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   actions: {
     flexDirection: "row",
     gap: Spacing.two,

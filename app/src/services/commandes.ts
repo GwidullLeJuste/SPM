@@ -80,6 +80,8 @@ export function subscribeCommandes(
     where("detenteur", "==", options.uid),
     where("equipe", "array-contains", options.uid),
     where("equipe", "array-contains", "tous"),
+    // Matériel récupéré : visible par toute l'équipe (qui l'a récupéré, où il est)
+    where("statut", "==", "recuperee"),
   ];
   const parts: (Commande[] | null)[] = requetes.map(() => null);
   const envoyer = () => {

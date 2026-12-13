@@ -30,6 +30,11 @@ export type ListRowProps = {
   left?: ReactNode;
   /** Accessoire à droite (badge, texte, interrupteur…) */
   right?: ReactNode;
+  /**
+   * L'accessoire à droite contient des boutons (PDF…) : il est posé à côté du bouton de la
+   * ligne et non dedans (un bouton dans un bouton ne répond pas bien sur iPhone).
+   */
+  actionsADroite?: boolean;
   /** Chevron à droite (défaut : true si `onPress`) */
   chevron?: boolean;
   onPress?: () => void;
@@ -55,6 +60,7 @@ export function ListRow({
   iconTone = "primary",
   left,
   right,
+  actionsADroite = false,
   chevron,
   onPress,
   onLongPress,
@@ -76,6 +82,7 @@ export function ListRow({
   const showChevron = chevron ?? Boolean(onPress);
   const hasLeft = Boolean(left || icon);
 
+  const separe = actionsADroite && Boolean(right) && Boolean(onPress);
   const body = (
     <>
       {left ??
@@ -126,7 +133,7 @@ export function ListRow({
           </Text>
         ) : null}
       </View>
-      {right}
+      {separe ? null : right}
       {showChevron ? (
         <Icon
           name={Icons.chevronRight}
@@ -134,7 +141,7 @@ export function ListRow({
           color={isIos ? colors.border : colors.textSecondary}
         />
       ) : null}
-      {separator ? (
+      {separator && !separe ? (
         <View
           style={[
             styles.separator,
@@ -162,7 +169,7 @@ export function ListRow({
       </View>
     );
   }
-  return (
+  const bouton = (
     <PressableScale
       testID={testID}
       onPress={onPress}
@@ -182,10 +189,31 @@ export function ListRow({
             : colors.backgroundSelected,
         },
         style,
+        separe && styles.sansDroite,
       ]}
     >
       {body}
     </PressableScale>
+  );
+  if (!separe) return bouton;
+  return (
+    <View style={styles.ligneActions}>
+      {bouton}
+      <View style={styles.actions}>{right}</View>
+      {separator ? (
+        <View
+          style={[
+            styles.separator,
+            {
+              left: hasLeft
+                ? Spacing.three + 36 + Spacing.three
+                : Spacing.three,
+              backgroundColor: colors.separator,
+            },
+          ]}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -256,4 +284,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
   },
   group: { overflow: "hidden" },
+  ligneActions: { flexDirection: "row", alignItems: "center" },
+  sansDroite: { flex: 1, paddingRight: 4 },
+  actions: { paddingRight: 10 },
 });

@@ -1,14 +1,16 @@
 /**
- * Deux gros boutons sur un rendez-vous : « Y aller » (Plans, Waze, Google Maps…) et
- * « Prévenir » (SMS au locataire ou au gardien, texte prérempli à relire avant l'envoi).
+ * Gros boutons sur un rendez-vous : « Y aller » (Plans, Waze, Google Maps…), « Appeler »
+ * (numéro copié et appli Téléphone ouverte, prête à appeler) et « Prévenir » (SMS au
+ * locataire ou au gardien, texte prérempli à relire avant l'envoi).
  */
 import { Platform, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Spacing } from "@/constants/theme";
-import { openItinerary } from "@/lib/contact-actions";
-import { formatAdresse } from "@/lib/format";
+import { askChoice } from "@/lib/choices";
+import { copyText, openItinerary } from "@/lib/contact-actions";
+import { formatAdresse, formatPhoneFr, telLink } from "@/lib/format";
 import {
   destinataireMessage,
   messageRendezVous,
@@ -35,7 +37,27 @@ type Props = {
 export function ActionsRdv({ wo }: Props) {
   const adresse = formatAdresse(wo.adresse);
   const dest = destinataireMessage(wo);
-  if (!adresse && !dest) return null;
+  const aAppeler = numerosRdv(wo);
+  if (!adresse && !dest && !aAppeler.length) return null;
+
+  /** Copie le numéro puis ouvre l'appli Téléphone avec ce numéro : il reste à toucher le bouton vert */
+  const composer = (numero: string) => {
+    const tel = telLink(numero);
+    void copyText(formatPhoneFr(numero) || numero, "Numéro copié");
+    if (tel) openUrl(tel);
+  };
+  const appeler = () => {
+    if (aAppeler.length === 1) return composer(aAppeler[0].numero);
+    askChoice({
+      title: "Appeler",
+      choices: aAppeler.map((a, i) => ({
+        label: `${a.qui} · ${formatPhoneFr(a.numero) || a.numero}`,
+        icon: Icons.phone,
+        run: () => composer(a.numero),
+        testID: `appeler-choix-${i}`,
+      })),
+    });
+  };
 
   const prevenir = async () => {
     if (!dest) return;
@@ -64,6 +86,17 @@ export function ActionsRdv({ wo }: Props) {
           testID={`y-aller-${wo.id}`}
         />
       ) : null}
+      {aAppeler.length ? (
+        <Button
+          title="Appeler"
+          icon={Icons.phone}
+          size="medium"
+          variant="secondary"
+          onPress={appeler}
+          style={styles.flex}
+          testID={`appeler-${wo.id}`}
+        />
+      ) : null}
       {dest ? (
         <Button
           title="Prévenir"
@@ -79,7 +112,28 @@ export function ActionsRdv({ wo }: Props) {
   );
 }
 
+/** Numéros à appeler pour le rendez-vous : locataire, puis gestionnaire (ou gardien) */
+function numerosRdv(
+  wo: Pick<WorkOrder, "locataire" | "contactSurPlace">,
+): { qui: string; numero: string }[] {
+  const l: { qui: string; numero: string }[] = [];
+  const loc = wo.locataire;
+  if (loc?.telephone?.trim())
+    l.push({
+      qui: loc.nom?.trim() || "Locataire",
+      numero: loc.telephone.trim(),
+    });
+  const c = wo.contactSurPlace;
+  if (c?.telephone?.trim() && !l.some((x) => x.numero === c.telephone!.trim()))
+    l.push({
+      qui: c.nom?.trim() ? `${c.nom.trim()} (${c.role})` : c.role,
+      numero: c.telephone.trim(),
+    });
+  return l;
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: Spacing.two },
-  flex: { flex: 1 },
+  // Largeur selon le texte, puis le reste partagé : « Y aller » ne passe pas sur deux lignes
+  flex: { flexGrow: 1, flexBasis: "auto" },
 });

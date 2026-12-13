@@ -26,6 +26,7 @@ import {
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { normalizeSearch } from "@/lib/annuaire";
+import { askChoice } from "@/lib/choices";
 import { planningCandidates } from "@/lib/attestation";
 import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
 import { agenceOf, bpuPourBon } from "@/lib/bpu";
@@ -155,6 +156,7 @@ export default function NouveauDocument() {
     role === "ouvrier" ? user?.uid : null,
   );
   const { data: contacts } = useContacts();
+  const { data: docsDuType } = useReports({ type });
   const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
   const list = useMemo(() => {
     const all = planningCandidates(events ?? []);
@@ -228,8 +230,41 @@ export default function NouveauDocument() {
       items: list.filter((w) => w.rdv!.start >= dayStart + DAY),
     },
   ];
-  const go = (p: { wo?: string; contact?: string }) =>
-    router.replace({ pathname: "/document/nouveau", params: { ...p, type } });
+  const go = (p: { wo?: string; contact?: string }) => {
+    const ouvrir = (nouveau: boolean) =>
+      router.replace({
+        pathname: "/document/nouveau",
+        params: { ...p, type, ...(nouveau ? { nouveau: "1" } : {}) },
+      });
+    // Ce rendez-vous a déjà un document : le rouvrir, ou bien en créer un autre
+    const deja = p.wo
+      ? (docsDuType ?? []).filter((r) => r.workOrderId === p.wo)
+      : [];
+    if (!deja.length) return ouvrir(true);
+    askChoice({
+      title:
+        type === "devis"
+          ? "Ce bon a déjà un devis"
+          : "Ce bon a déjà une attestation",
+      choices: [
+        {
+          label: type === "devis" ? "Nouveau devis" : "Nouvelle attestation",
+          icon: Icons.add,
+          run: () => ouvrir(true),
+          testID: "choix-nouveau-document",
+        },
+        {
+          label:
+            type === "devis"
+              ? "Ouvrir le devis existant"
+              : "Ouvrir l'attestation existante",
+          icon: Icons.documents,
+          run: () => router.replace(`/document/${deja[0].id}`),
+          testID: "choix-document-existant",
+        },
+      ],
+    });
+  };
 
   return (
     <Screen testID="nouveau-document">

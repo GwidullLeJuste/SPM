@@ -37,6 +37,65 @@ export const TON_STATUT: Record<
   recuperee: "success",
 };
 
+/**
+ * Filtre des listes de commandes : les étapes, plus « Posée » (matériel récupéré dont
+ * l'attestation du bon est faite). « Récupérée » ne montre alors que le matériel pas encore posé.
+ */
+export type FiltreCommande = CommandeStatut | "posee";
+export const FILTRES_COMMANDE: FiltreCommande[] = [...ETAPES, "posee"];
+export const LIBELLE_FILTRE: Record<FiltreCommande, string> = {
+  ...LIBELLE_STATUT,
+  posee: "Posée",
+};
+
+/** Bon de travaux auquel la commande est liée (directement, ou par son rendez-vous) */
+export function bonDeCommande(
+  c: Pick<Commande, "workOrderId" | "planning">,
+): string | null {
+  return (
+    c.workOrderId ||
+    (c.planning?.type === "bon" && c.planning.id ? c.planning.id : null)
+  );
+}
+
+/** Bons (et attestations, « r:<id> ») dont l'attestation est faite (pas un brouillon) */
+export function bonsAvecAttestation(
+  reports: readonly {
+    id: string;
+    type: string;
+    status: string;
+    workOrderId: string | null;
+  }[],
+): Set<string> {
+  const s = new Set<string>();
+  for (const r of reports) {
+    if (r.type !== "attestation" || r.status === "brouillon") continue;
+    s.add(`r:${r.id}`);
+    if (r.workOrderId) s.add(r.workOrderId);
+  }
+  return s;
+}
+
+/** Matériel récupéré et posé : l'attestation liée (ou celle du bon lié) est faite */
+export function commandePosee(c: Commande, attestees: Set<string>): boolean {
+  if (c.statut !== "recuperee") return false;
+  if (c.reportId && attestees.has(`r:${c.reportId}`)) return true;
+  const bon = bonDeCommande(c);
+  return !!bon && attestees.has(bon);
+}
+
+/** La commande est-elle dans ce filtre ? */
+export function dansFiltre(
+  c: Commande,
+  f: FiltreCommande,
+  attestees: Set<string>,
+): boolean {
+  if (f === "posee") return commandePosee(c, attestees);
+  if (f === "recuperee")
+    return c.statut === "recuperee" && !commandePosee(c, attestees);
+  return c.statut === f;
+}
+
 /** Étape suivante (null à la fin) */
 export function etapeSuivante(s: CommandeStatut): CommandeStatut | null {
   const i = ETAPES.indexOf(s);
@@ -180,10 +239,19 @@ export function mailCommande(
   sig: SignatureMail,
 ): { a: string; objet: string; corps: string } {
   const f = l.find((c) => c.fournisseur?.nom)?.fournisseur;
+  // Référence dans l'objet : celle du fournisseur, sinon celle de la commande (locataire, endroit)
+  const refs = [
+    ...new Set(
+      l
+        .map((c) => c.reference?.trim() || c.planning?.reference?.trim() || "")
+        .filter(Boolean),
+    ),
+  ];
+  const ref = refs.length ? ` – Réf. ${refs.join(", ")}` : "";
   const objet =
     l.length === 1
-      ? `Commande ${sig.entreprise.sigle} – ${l[0].materiel.trim()}`
-      : `Commande ${sig.entreprise.sigle} – ${l.length} articles`;
+      ? `Commande ${sig.entreprise.sigle} – ${l[0].materiel.trim()}${ref}`
+      : `Commande ${sig.entreprise.sigle} – ${l.length} articles${ref}`;
   const lignes = l.map((c, i) => {
     const d = detailsCommande(c);
     return [
@@ -384,12 +452,22 @@ export type EtatMateriel = {
 
 type NomDe = (uid: string | null | undefined) => string;
 
-/** Où est le matériel récupéré : « au bureau », « avec Romain » */
+/** Où est le matériel récupéré : « au bureau », ou le nom de la personne qui l'a (« Romain ») */
 export function ouEstMateriel(c: Commande, nomDe: NomDe): string {
   if (c.rangement === "bureau") return "au bureau";
   if (c.rangement === "personne" && c.detenteur)
-    return `avec ${nomDe(c.detenteur) || "un technicien"}`;
+    return nomDe(c.detenteur) || "un technicien";
   return "";
+}
+
+/** Fin de ligne : « , au bureau » ou « · Matériel : Romain » */
+const suiteOu = (ou: string) =>
+  !ou ? "" : ou === "au bureau" ? ", au bureau" : ` · ${phraseOu(ou)}`;
+
+/** « Matériel au bureau » ou « Matériel : Romain » */
+export function phraseOu(ou: string): string {
+  if (!ou) return "";
+  return ou === "au bureau" ? "Matériel au bureau" : `Matériel : ${ou}`;
 }
 
 /** Une ligne par matériel : statut, fournisseur, qui l'a récupéré ou reçu, où il est */
@@ -411,11 +489,11 @@ export function ligneMateriel(c: Commande, nomDe: NomDe): string {
     default: {
       const ou = ouEstMateriel(c, nomDe);
       if (c.dispo === "bureau" || c.dispo === "personne")
-        return `${quoi} : en stock${ou ? `, ${ou}` : ""}`;
+        return `${quoi} : en stock${suiteOu(ou)}`;
       const comment = c.livree
         ? `livré${c.recupereePar ? `, reçu par ${qui(c.recupereePar)}` : ""}`
         : `récupéré${c.recupereePar ? ` par ${qui(c.recupereePar)}` : ""}`;
-      return `${quoi} : ${comment}${ou ? `, ${ou}` : ""}`;
+      return `${quoi} : ${comment}${suiteOu(ou)}`;
     }
   }
 }
@@ -466,7 +544,7 @@ export function etatMateriel(
   const ous = [...new Set(l.map((c) => ouEstMateriel(c, nomDe)))];
   return {
     ton: "success",
-    court: ous.length === 1 && ous[0] ? `Matériel ${ous[0]}` : "Matériel prêt",
+    court: ous.length === 1 && ous[0] ? phraseOu(ous[0]) : "Matériel prêt",
     texte,
     lignes,
     nonFaisable: false,

@@ -4,14 +4,15 @@
  * puis « En ce moment » : l'intervention de chaque technicien d'après le planning.
  * Un technicien ne voit que ses bons et ses documents.
  */
-import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Screen } from "@/components/ui/screen";
@@ -46,7 +47,13 @@ import {
   useExpenses,
   useReports,
 } from "@/hooks/use-collection";
-import { compterCommandes, LIBELLE_STATUT, TON_STATUT } from "@/lib/commandes";
+import {
+  bonsAvecAttestation,
+  commandePosee,
+  compterCommandes,
+  LIBELLE_STATUT,
+  TON_STATUT,
+} from "@/lib/commandes";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
 import { BoutonsDocuments } from "@/components/boutons-documents";
@@ -208,6 +215,20 @@ function AccueilAdmin() {
   const { data: contacts } = useContacts();
   const { data: commandes } = useCommandes(user?.uid, editeur);
   const nCmd = compterCommandes(commandes ?? []);
+  /** Matériel récupéré pas encore posé (l'attestation du bon lié n'est pas faite) */
+  const recupereesNonPosees = useMemo(() => {
+    const attestees = bonsAvecAttestation(reports ?? []);
+    return (commandes ?? []).filter(
+      (c) => c.statut === "recuperee" && !commandePosee(c, attestees),
+    );
+  }, [commandes, reports]);
+  const recupereurs = [
+    ...new Set(
+      recupereesNonPosees
+        .map((c) => c.recupereePar)
+        .filter((u): u is string => !!u),
+    ),
+  ];
   // Heure actuelle, mise à jour chaque minute pour « En ce moment »
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -217,6 +238,43 @@ function AccueilAdmin() {
   const [liste, setListe] = useState<ListeId | null>(null);
   const [tri, setTri] = useState("priorite");
   const [rech, setRech] = useState("");
+  const [suiviUid, setSuiviUid] = useState<string | null>(null);
+  /**
+   * Liste ouverte quand on a ouvert un bon, un document ou une facture : au retour sur
+   * l'Accueil, elle est rouverte telle quelle (même rubrique, même tri, même recherche).
+   */
+  const retour = useRef<{
+    liste: ListeId | null;
+    tri: string;
+    rech: string;
+    suiviUid: string | null;
+  } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const r = retour.current;
+      if (!r) return;
+      retour.current = null;
+      setTri(r.tri);
+      setRech(r.rech);
+      setListe(r.liste);
+      setSuiviUid(r.suiviUid);
+    }, []),
+  );
+  /** Ferme la liste (elle passerait devant l'écran ouvert) en se souvenant de la rouvrir au retour */
+  const quitterListe = () => {
+    if (liste || suiviUid) retour.current = { liste, tri, rech, suiviUid };
+    setListe(null);
+    setSuiviUid(null);
+  };
+  /** Programmer (ou reprogrammer) le bon dans l'agenda */
+  const programmer = (wo: WorkOrder) => {
+    setListe(null);
+    setSuiviUid(null);
+    router.navigate({
+      pathname: "/calendrier",
+      params: { planifier: wo.id },
+    });
+  };
 
   const today = new Date();
   const todayIso = toIsoDate(today);
@@ -299,7 +357,6 @@ function AccueilAdmin() {
   );
 
   /** Patron et secrétaires : par technicien, interventions sans attestation et brouillons restants */
-  const [suiviUid, setSuiviUid] = useState<string | null>(null);
   const suivi = useMemo(() => {
     if (!editeur) return [];
     return (userList ?? [])
@@ -335,13 +392,35 @@ function AccueilAdmin() {
     wo: WorkOrder,
     i: number,
     n: number,
-    opts: { badge?: Marque | null; avant?: string; infos?: string } = {},
+    opts: {
+      badge?: Marque | null;
+      avant?: string;
+      infos?: string;
+      /** Bouton « Programmer dans l'agenda » sous le PDF */
+      programmer?: boolean;
+    } = {},
   ) => (
     <LigneBon
       key={wo.id}
       wo={wo}
       left={pastille(wo)}
-      right={pdfBon(wo)}
+      right={
+        opts.programmer ? (
+          <View style={styles.colonneDroite}>
+            {pdfBon(wo)}
+            <IconButton
+              icon={Icons.calendar}
+              variant="tinted"
+              size={40}
+              accessibilityLabel="Programmer dans l'agenda"
+              onPress={() => programmer(wo)}
+              testID={`programmer-${wo.id}`}
+            />
+          </View>
+        ) : (
+          pdfBon(wo)
+        )
+      }
       marque={opts.badge}
       avant={opts.avant}
       infos={
@@ -349,7 +428,7 @@ function AccueilAdmin() {
         (technicien ? undefined : names(wo, users) || "Non assigné")
       }
       onPress={() => {
-        setListe(null);
+        quitterListe();
         openBon(wo.id);
       }}
       testID={`liste-${wo.id}`}
@@ -400,7 +479,7 @@ function AccueilAdmin() {
         )
       }
       onPress={() => {
-        setListe(null);
+        quitterListe();
         router.push(`/document/${r.id}`);
       }}
       testID={`liste-${r.id}`}
@@ -420,7 +499,7 @@ function AccueilAdmin() {
       chevron
       separator={i < n - 1}
       onPress={() => {
-        setListe(null);
+        quitterListe();
         router.push(`/facture/${e.id}`);
       }}
       testID={`liste-${e.id}`}
@@ -635,6 +714,7 @@ function AccueilAdmin() {
                   ? { label: "Date passée", tone: "danger" }
                   : null,
               avant: `${iso === todayIso ? "Aujourd'hui" : formatDateFr(iso)} ${formatTime(wo.rdv!.start)} · `,
+              programmer: true,
             });
           })}
         </ListGroup>
@@ -706,6 +786,7 @@ function AccueilAdmin() {
                   id === "interventions" && wo.rdv
                     ? `${tri === "date" ? "" : `${formatDateFr(toIsoDate(wo.rdv.start))} `}${formatTime(wo.rdv.start)} · `
                     : "",
+                programmer: true,
               }),
             ),
           )
@@ -862,8 +943,8 @@ function AccueilAdmin() {
       </Sheet>
 
       {/* ---------- Commandes de matériel ---------- */}
-      {/* Techniciens : leurs commandes sont dans Docs > Commandes */}
-      {editeur ? (
+      {/* Techniciens : leurs commandes sont dans Docs > Commandes ; ils voient le matériel récupéré */}
+      {editeur || recupereesNonPosees.length ? (
         <View style={styles.moment} testID="bloc-commandes">
           <Text
             style={[styles.momentTitre, { color: colors.text }]}
@@ -872,42 +953,67 @@ function AccueilAdmin() {
             Matériel à commander
           </Text>
           <ListGroup>
-            {(["a_commander", "commandee", "a_recuperer"] as const).map(
-              (st, i) => (
-                <ListRow
-                  key={st}
-                  icon={
-                    st === "a_commander" && nCmd.urgentes
-                      ? Icons.urgent
-                      : Icons.documents
-                  }
-                  iconTone={
-                    st === "a_commander" && nCmd.urgentes ? "danger" : "primary"
-                  }
-                  title={LIBELLE_STATUT[st]}
-                  subtitle={
-                    st === "a_commander" && nCmd.urgentes
-                      ? `dont ${nCmd.urgentes} urgente${nCmd.urgentes > 1 ? "s" : ""}`
-                      : undefined
-                  }
-                  right={
-                    <Badge
-                      label={String(nCmd[st])}
-                      tone={nCmd[st] ? TON_STATUT[st] : "neutral"}
-                    />
-                  }
-                  chevron
-                  separator={i < 2}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/commandes",
-                      params: { etape: st },
-                    })
-                  }
-                  testID={`accueil-commandes-${st}`}
+            {(editeur
+              ? (["a_commander", "commandee", "a_recuperer"] as const)
+              : []
+            ).map((st, i) => (
+              <ListRow
+                key={st}
+                icon={
+                  st === "a_commander" && nCmd.urgentes
+                    ? Icons.urgent
+                    : Icons.documents
+                }
+                iconTone={
+                  st === "a_commander" && nCmd.urgentes ? "danger" : "primary"
+                }
+                title={LIBELLE_STATUT[st]}
+                subtitle={
+                  st === "a_commander" && nCmd.urgentes
+                    ? `dont ${nCmd.urgentes} urgente${nCmd.urgentes > 1 ? "s" : ""}`
+                    : undefined
+                }
+                right={
+                  <Badge
+                    label={String(nCmd[st])}
+                    tone={nCmd[st] ? TON_STATUT[st] : "neutral"}
+                  />
+                }
+                chevron
+                separator={i < 3}
+                onPress={() =>
+                  router.push({
+                    pathname: "/commandes",
+                    params: { etape: st },
+                  })
+                }
+                testID={`accueil-commandes-${st}`}
+              />
+            ))}
+            <ListRow
+              icon={Icons.check}
+              iconTone="success"
+              title={LIBELLE_STATUT.recuperee}
+              subtitle={
+                recupereurs.length
+                  ? `Par ${recupereurs.map((u) => nomTech(u) ?? "?").join(", ")} · disparaît une fois l'attestation faite`
+                  : "Matériel récupéré, pas encore posé"
+              }
+              right={
+                <Badge
+                  label={String(recupereesNonPosees.length)}
+                  tone={recupereesNonPosees.length ? "success" : "neutral"}
                 />
-              ),
-            )}
+              }
+              chevron
+              onPress={() =>
+                router.push({
+                  pathname: "/commandes",
+                  params: { etape: "recuperee" },
+                })
+              }
+              testID="accueil-commandes-recuperee"
+            />
           </ListGroup>
         </View>
       ) : null}
@@ -1142,6 +1248,7 @@ const styles = StyleSheet.create({
   statPhone: { flexBasis: "47%", flexGrow: 1 },
   statDesktop: { flexBasis: 0, flexGrow: 1 },
   droite: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  colonneDroite: { alignItems: "center", gap: 6 },
   statValue: { fontSize: Type.title, fontWeight: "700" },
   statLabel: {
     fontSize: Type.caption,

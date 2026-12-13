@@ -18,18 +18,28 @@ import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { Select } from "@/components/ui/select";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { useCommandes, useContacts, useUsers } from "@/hooks/use-collection";
+import {
+  useCommandes,
+  useContacts,
+  useReports,
+  useUsers,
+} from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import {
-  compterCommandes,
+  bonsAvecAttestation,
+  commandePosee,
+  dansFiltre,
   detailsCommande,
-  LIBELLE_STATUT,
+  FILTRES_COMMANDE,
+  LIBELLE_FILTRE,
+  type FiltreCommande,
   ouEstMateriel,
+  phraseOu,
   parFournisseur,
   trierCommandes,
 } from "@/lib/commandes";
 import { formatDateShortFr } from "@/lib/format";
-import type { Commande, CommandeStatut } from "@/types/models";
+import type { Commande } from "@/types/models";
 
 /** Liste des commandes (écran Commandes, et onglet Commandes de Docs) */
 export function CommandesContenu({
@@ -37,7 +47,7 @@ export function CommandesContenu({
   etape,
 }: {
   idParam?: string;
-  etape?: CommandeStatut;
+  etape?: FiltreCommande;
 }) {
   const { colors } = useDesign();
   const { user, role } = useAuth();
@@ -45,17 +55,20 @@ export function CommandesContenu({
   const { data } = useCommandes(user?.uid, editeur);
   const { data: users } = useUsers();
   const { data: contacts } = useContacts();
-  const [filtre, setFiltre] = useState<CommandeStatut>(
-    etape &&
-      ["a_commander", "commandee", "a_recuperer", "recuperee"].includes(etape)
-      ? etape
-      : "a_commander",
+  const { data: attestations } = useReports({ type: "attestation" });
+  const attestees = useMemo(
+    () => bonsAvecAttestation(attestations ?? []),
+    [attestations],
+  );
+  const [filtre, setFiltre] = useState<FiltreCommande>(
+    etape && FILTRES_COMMANDE.includes(etape) ? etape : "a_commander",
   );
   const [ouverte, setOuverte] = useState<Commande | "nouvelle" | null>(null);
 
   const toutes = useMemo(() => trierCommandes(data ?? []), [data]);
-  const n = compterCommandes(toutes);
-  const liste = toutes.filter((c) => c.statut === filtre);
+  const compte = (f: FiltreCommande) =>
+    toutes.filter((c) => dansFiltre(c, f, attestees)).length;
+  const liste = toutes.filter((c) => dansFiltre(c, filtre, attestees));
   const fournisseurs = useMemo(
     () => (contacts ?? []).filter((c) => c.cat === "Fournisseurs"),
     [contacts],
@@ -73,7 +86,7 @@ export function CommandesContenu({
     if (!idParam) return;
     const c = toutes.find((x) => x.id === idParam);
     if (c) {
-      setFiltre(c.statut);
+      setFiltre(commandePosee(c, attestees) ? "posee" : c.statut);
       setOuverte(c);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,14 +107,12 @@ export function CommandesContenu({
       <Select
         label="Afficher"
         value={filtre}
-        options={(
-          ["a_commander", "commandee", "a_recuperer", "recuperee"] as const
-        ).map((st) => ({
+        options={FILTRES_COMMANDE.map((st) => ({
           value: st,
           label:
-            st === "recuperee"
-              ? LIBELLE_STATUT[st]
-              : `${LIBELLE_STATUT[st]} (${n[st]})`,
+            st === "posee"
+              ? LIBELLE_FILTRE[st]
+              : `${LIBELLE_FILTRE[st]} (${compte(st)})`,
         }))}
         onChange={setFiltre}
         testID="filtre-commandes"
@@ -153,8 +164,11 @@ export function CommandesContenu({
                   : c.fournisseur?.nom
                     ? `${c.dispo === "fournisseur" ? "Disponible chez" : "Fournisseur :"} ${c.fournisseur.nom}`
                     : "Fournisseur à choisir",
+                c.statut === "recuperee" && c.recupereePar
+                  ? `${c.livree ? "Reçue par" : "Récupérée par"} ${nomDe(c.recupereePar)}`
+                  : "",
                 c.statut === "recuperee" && ouEstMateriel(c, nomDe)
-                  ? `Le matériel est ${ouEstMateriel(c, nomDe)}`
+                  ? phraseOu(ouEstMateriel(c, nomDe))
                   : "",
                 c.pour,
                 `${nomDe(c.demandePar) || "—"} · ${formatDateShortFr(c.createdAt)}`,
@@ -186,7 +200,7 @@ export function CommandesContenu({
       ) : (
         <View style={styles.vide}>
           <EmptyState
-            title={`Aucune commande « ${LIBELLE_STATUT[filtre].toLowerCase()} »`}
+            title={`Aucune commande « ${LIBELLE_FILTRE[filtre].toLowerCase()} »`}
             message={
               editeur
                 ? "Les demandes des techniciens arrivent ici."

@@ -37,6 +37,7 @@ import {
   cleLien,
   fournisseursPour,
   ouEstMateriel,
+  phraseOu,
   LIBELLE_STATUT,
   lienMail,
   lireQuantite,
@@ -473,7 +474,10 @@ export function CommandeSheet({
   const action = commande ? actionSuivante(commande.statut) : null;
   const optionsOu = [
     { value: "bureau", label: "Au bureau" },
-    ...users.map((u) => ({ value: u.uid, label: `Avec ${u.displayName}` })),
+    // Au bureau, ou avec un technicien ou le patron (jamais une secrétaire)
+    ...users
+      .filter((u) => u.role !== "secretaire" || u.uid === commande?.detenteur)
+      .map((u) => ({ value: u.uid, label: u.displayName })),
   ];
   const recuperer = async () => {
     if (!commande) return;
@@ -504,7 +508,7 @@ export function CommandeSheet({
         detenteur: v === "bureau" ? null : v,
       });
       showToast(
-        v === "bureau" ? "Matériel au bureau" : `Matériel avec ${nomDe(v)}`,
+        v === "bureau" ? "Matériel au bureau" : `Matériel : ${nomDe(v)}`,
       );
     } catch {
       showToast("L'endroit n'a pas pu être enregistré.");
@@ -542,7 +546,7 @@ export function CommandeSheet({
             ? `${commande.livree ? "Livrée" : "Récupérée"} le ${formatDateShortFr(commande.recupereeLe)}${commande.recupereePar ? ` ${commande.livree ? "reçue par" : "par"} ${nomDe(commande.recupereePar)}` : ""}`
             : "",
           commande.statut === "recuperee" && ouEstMateriel(commande, nomDe)
-            ? `Le matériel est ${ouEstMateriel(commande, nomDe)}`
+            ? phraseOu(ouEstMateriel(commande, nomDe))
             : "",
           commande.pour ? `Pour : ${commande.pour}` : "",
         ]
@@ -837,7 +841,9 @@ export function CommandeSheet({
                     ]}
                   >
                     {c.label}
-                    {c.requis ? " *" : ""}
+                    {c.requis ? (
+                      <Text style={{ color: colors.danger }}> *</Text>
+                    ) : null}
                   </Text>
                   <View style={styles.chips}>
                     {(c.options ?? []).map((o) => (
@@ -919,10 +925,12 @@ export function CommandeSheet({
               <Select
                 label="Qui l'a avec lui"
                 value={detenteurChoisi}
-                options={users.map((u) => ({
-                  value: u.uid,
-                  label: u.displayName,
-                }))}
+                options={users
+                  .filter((u) => u.role !== "secretaire")
+                  .map((u) => ({
+                    value: u.uid,
+                    label: u.displayName,
+                  }))}
                 onChange={setDetenteurChoisi}
                 testID="commande-detenteur"
               />

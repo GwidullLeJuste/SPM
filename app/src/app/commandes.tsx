@@ -6,12 +6,12 @@ import { useLocalSearchParams } from "expo-router";
 
 import { CommandesContenu } from "@/components/commandes-liste";
 import { Screen } from "@/components/ui/screen";
-import type { CommandeStatut } from "@/types/models";
+import type { FiltreCommande } from "@/lib/commandes";
 
 export default function CommandesScreen() {
   const { id, etape } = useLocalSearchParams<{
     id?: string;
-    etape?: CommandeStatut;
+    etape?: FiltreCommande;
   }>();
   return (
     <Screen testID="ecran-commandes">

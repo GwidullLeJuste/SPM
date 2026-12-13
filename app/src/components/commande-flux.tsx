@@ -1,14 +1,15 @@
 /**
- * Fiche de commande + événement « récupérer la commande » (choix de la personne, date,
- * heure) : utilisé depuis l'écran Commandes, l'Accueil, un bon ou un document.
+ * Fiche de commande : utilisée depuis l'écran Commandes, l'Accueil, un bon ou un document.
+ * « Prête chez le fournisseur » ouvre l'agenda sur « Ajouter un événement », avec
+ * « Récupérer du matériel chez un fournisseur » pré-rempli pour cette commande.
  */
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 
 import {
   CommandeSheet,
   type ContexteCommande,
 } from "@/components/commande-sheet";
-import { EvenementSheet } from "@/components/evenement-sheet";
 import { useAuth } from "@/hooks/use-auth";
 import {
   useContacts,
@@ -16,15 +17,7 @@ import {
   useUsers,
   useWorkOrdersForRange,
 } from "@/hooks/use-collection";
-import {
-  evenementRecuperation,
-  lienBon,
-  lienEvenement,
-  trierLiens,
-} from "@/lib/commandes";
-import { toIsoDate } from "@/lib/dates";
-import { showToast } from "@/lib/toast";
-import { updateCommande } from "@/services/commandes";
+import { lienBon, lienEvenement, trierLiens } from "@/lib/commandes";
 import type { Commande } from "@/types/models";
 
 type Props = {
@@ -39,7 +32,6 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
   const editeur = role === "admin" || role === "secretaire";
   const { data: users } = useUsers();
   const { data: contacts } = useContacts();
-  const [aPlanifier, setAPlanifier] = useState<Commande | null>(null);
   // Rendez-vous proposés : 30 jours avant, 60 jours après (arrondis à l'heure
   // pour garder un abonnement stable).
   const [fenetre] = useState(() => {
@@ -89,19 +81,17 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
         .sort((a, b) => a.displayName.localeCompare(b.displayName)),
     [users],
   );
-  const nomsDe = (uids: string[]) =>
-    uids
-      .map((id) => equipe.find((u) => u.uid === id)?.displayName ?? "")
-      .filter(Boolean)
-      .join(", ");
+  const planifierRecuperation = (c: Commande) => {
+    onClose();
+    router.navigate({ pathname: "/calendrier", params: { recuperer: c.id } });
+  };
 
   if (!user) return null;
-  const pre = aPlanifier ? evenementRecuperation(aPlanifier) : null;
 
   return (
     <>
       <CommandeSheet
-        visible={visible && !aPlanifier}
+        visible={visible}
         onClose={onClose}
         commande={commande}
         contexte={contexte}
@@ -110,34 +100,7 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
         uid={user.uid}
         fournisseurs={fournisseurs}
         users={equipe}
-        onPlanifier={editeur ? setAPlanifier : undefined}
-      />
-      <EvenementSheet
-        visible={aPlanifier !== null}
-        onClose={() => {
-          setAPlanifier(null);
-          onClose();
-        }}
-        evenement={null}
-        day={toIsoDate(Date.now() + 86_400_000)}
-        time="08:00"
-        ouvriers={equipe}
-        defaultAssigned={aPlanifier?.demandePar ? [aPlanifier.demandePar] : []}
-        canEdit
-        namesOf={nomsDe}
-        preRempli={
-          pre && aPlanifier ? { ...pre, commandeId: aPlanifier.id } : undefined
-        }
-        onSaved={(_ms, info) => {
-          const c = aPlanifier;
-          if (!c || !info) return;
-          updateCommande(c.id, {
-            evenementId: info.id,
-            recuperateur: info.assignedTo[0] ?? null,
-          }).catch(() =>
-            showToast("La commande n'a pas pu être reliée à l'événement."),
-          );
-        }}
+        onPlanifier={editeur ? planifierRecuperation : undefined}
       />
     </>
   );

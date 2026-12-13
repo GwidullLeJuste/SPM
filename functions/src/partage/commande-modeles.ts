@@ -43,12 +43,13 @@ const HAUTEUR: ChampModele = {
   requis: true,
   placeholder: "Ex. 2300",
 };
+/** Couleur : texte libre (ex. « Blanc RAL 9016 », « Gris anthracite ») */
 const COLORIS: ChampModele = {
   cle: "coloris",
   label: "Couleur",
-  type: "choix",
-  options: ["Blanc", "Beige", "Gris", "Marron", "Noir", "Autre"],
+  type: "texte",
   requis: true,
+  placeholder: "Ex. Blanc RAL 9016",
 };
 const MATERIAU: ChampModele = {
   cle: "materiau",
@@ -64,12 +65,13 @@ const LAME: ChampModele = {
   options: ["Petite lame", "Grosse lame"],
   requis: true,
 };
-/** Cotes prises hors tout, ou sur l'existant (porte de garage, fenêtre) */
+/** Cotes prises hors tout, sur l'existant, ou les deux (porte de garage, fenêtre) */
+export const COTES_DEUX = "Les deux";
 const COTES: ChampModele = {
   cle: "cotes",
   label: "Cotes",
   type: "choix",
-  options: ["Cotes hors tout", "Cotes de l'existant"],
+  options: ["Cotes hors tout", "Cotes de l'existant", COTES_DEUX],
   requis: true,
 };
 const LARGEUR_COTES: ChampModele = {
@@ -84,8 +86,33 @@ const HAUTEUR_COTES: ChampModele = {
   type: "mm",
   requis: true,
 };
+/** « Les deux » : largeur et hauteur ci-dessus hors tout, puis celles de l'existant */
+const LARGEUR_EXISTANT: ChampModele = {
+  cle: "largeurExistant",
+  label: "Largeur de l'existant (mm)",
+  type: "mm",
+  requis: true,
+  si: { cle: "cotes", parmi: [COTES_DEUX] },
+};
+const HAUTEUR_EXISTANT: ChampModele = {
+  cle: "hauteurExistant",
+  label: "Hauteur de l'existant (mm)",
+  type: "mm",
+  requis: true,
+  si: { cle: "cotes", parmi: [COTES_DEUX] },
+};
 
-const PROFILS_CLE = ["Bâtard", "MV1", "MV2", "MV3", "MV4", "160600"];
+const PROFILS_CLE = [
+  "Bâtard",
+  "MV1",
+  "MV2",
+  "MV3",
+  "MV4",
+  "160600",
+  "Y7",
+  "Y8",
+  "ABUS",
+];
 
 export const MODELES_COMMANDE: ModeleCommande[] = [
   {
@@ -154,7 +181,14 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
     titre: "Porte de garage basculante",
     photos:
       "La porte entière fermée (extérieur), l'intérieur avec le mécanisme, la serrure, les côtés et le linteau.",
-    champs: [COTES, LARGEUR_COTES, HAUTEUR_COTES, COLORIS],
+    champs: [
+      COTES,
+      LARGEUR_COTES,
+      HAUTEUR_COTES,
+      LARGEUR_EXISTANT,
+      HAUTEUR_EXISTANT,
+      COLORIS,
+    ],
   },
   {
     id: "fenetre",
@@ -174,6 +208,8 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
       COTES,
       LARGEUR_COTES,
       HAUTEUR_COTES,
+      LARGEUR_EXISTANT,
+      HAUTEUR_EXISTANT,
       {
         cle: "vantaux",
         label: "Vantaux",
@@ -229,10 +265,10 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
       },
       {
         cle: "composition",
-        label: "Composition",
+        label: "Composition ou épaisseur",
         type: "texte",
         requis: true,
-        placeholder: "Ex. 4/16/4 feuilleté",
+        placeholder: "Ex. 4/16/4 feuilleté, ou 24 mm",
       },
     ],
   },
@@ -274,9 +310,8 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
       },
       {
         cle: "cles",
-        label: "Nombre de clés au total",
+        label: "Nombre de clés au total (facultatif)",
         type: "texte",
-        requis: true,
         placeholder: "Ex. 5",
       },
     ],
@@ -307,7 +342,14 @@ export const MODELES_COMMANDE: ModeleCommande[] = [
     titre: "Autre matériel",
     photos:
       "L'élément à remplacer de près, son étiquette ou sa référence, l'endroit où il est posé.",
-    champs: [],
+    champs: [
+      {
+        cle: "dimensions",
+        label: "Dimensions (facultatif)",
+        type: "texte",
+        placeholder: "Ex. 200 × 300 mm",
+      },
+    ],
   },
 ];
 
@@ -401,23 +443,39 @@ export function resumeDetails(
     ? details.cotes?.trim()
     : undefined;
   const parts: string[] = [];
+  const deux = cotesChoix === COTES_DEUX;
+  const le = details.largeurExistant?.trim();
+  const he = details.hauteurExistant?.trim();
   if (dims)
     parts.push(
-      `L ${l} × H ${h} mm${cotesChoix ? ` (${cotesChoix.toLowerCase()})` : ""}`,
+      `L ${l} × H ${h} mm${deux ? " (cotes hors tout)" : cotesChoix ? ` (${cotesChoix.toLowerCase()})` : ""}`,
     );
+  if (deux && le && he)
+    parts.push(`L ${le} × H ${he} mm (cotes de l'existant)`);
   for (const c of champsVisibles(m, details)) {
     const v = details[c.cle]?.trim();
     if (!v) continue;
     if (dims && (c.cle === "largeur" || c.cle === "hauteur")) continue;
+    if (
+      deux &&
+      le &&
+      he &&
+      (c.cle === "largeurExistant" || c.cle === "hauteurExistant")
+    )
+      continue;
     if (c === COTES && dims) continue;
     if (c.cle === "cles") {
       parts.push(`${v} clé${v === "1" ? "" : "s"} au total`);
       continue;
     }
+    if (c.cle === "dimensions" || c.cle === "coloris") {
+      parts.push(v);
+      continue;
+    }
     parts.push(
       c.type === "choix"
         ? choixLisible(c, v)
-        : `${c.label.replace(/ \(mm\)$/, "").replace(/ \(si connue?\)$/, "")} : ${valeurChamp(c, v)}${
+        : `${c.label.replace(/ \(mm\)$/, "").replace(/ \((si connue?|facultatif)\)$/, "")} : ${valeurChamp(c, v)}${
             c.type === "texte" && / \(mm\)$/.test(c.label) && !/mm\s*$/i.test(v)
               ? " mm"
               : ""

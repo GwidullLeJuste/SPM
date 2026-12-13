@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
-import { IconButton } from "@/components/ui/icon-button";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Screen } from "@/components/ui/screen";
@@ -195,48 +194,38 @@ export default function AnnuaireScreen() {
         />
       ) : (
         <ListGroup>
-          {lignes
-            .slice(0, limit)
-            .map(({ c, d, key }) =>
-              d ? (
-                <ListRow
-                  key={key}
-                  icon={Icons.pdf}
-                  iconTone="danger"
-                  title={d.numero}
-                  subtitle={d.objet || (d.type === "BPU" ? "BPU" : "Document")}
-                  onPress={() =>
-                    openStoredFile(d.storagePath).catch(() =>
-                      notifyWeb("Le document n'a pas pu être ouvert."),
-                    )
-                  }
-                  testID={`doc-bpu-${key}`}
-                />
-              ) : (
-                <ListRow
-                  key={key}
-                  title={c.nom}
-                  subtitle={
-                    [c.sub, c.ville].filter(Boolean).join(" · ") || c.cat
-                  }
-                  onPress={() => setOpen(c)}
-                  chevron={false}
-                  right={
-                    c.tels[0] ? (
-                      <IconButton
-                        icon={Icons.phone}
-                        variant="tinted"
-                        color={colors.success}
-                        accessibilityLabel={`Appeler ou écrire à ${c.nom}`}
-                        onPress={() => call(c.tels[0].numero, c.nom)}
-                      />
-                    ) : c.codes.length ? (
-                      <Badge label={c.codes[0].code} tone="warning" />
-                    ) : undefined
-                  }
-                />
-              ),
-            )}
+          {lignes.slice(0, limit).map(({ c, d, key }) =>
+            d ? (
+              <ListRow
+                key={key}
+                icon={Icons.pdf}
+                iconTone="danger"
+                title={d.numero}
+                subtitle={d.objet || (d.type === "BPU" ? "BPU" : "Document")}
+                onPress={() =>
+                  openStoredFile(d.storagePath).catch(() =>
+                    notifyWeb("Le document n'a pas pu être ouvert."),
+                  )
+                }
+                testID={`doc-bpu-${key}`}
+              />
+            ) : (
+              <ListRow
+                key={key}
+                title={c.nom}
+                subtitle={[c.sub, c.ville].filter(Boolean).join(" · ") || c.cat}
+                onPress={() => setOpen(c)}
+                // Pas de bouton d'appel dans la liste : on appelle (locataire, gestionnaire,
+                // gardien…) depuis la fiche ouverte
+                chevron
+                right={
+                  c.codes.length ? (
+                    <Badge label={c.codes[0].code} tone="warning" />
+                  ) : undefined
+                }
+              />
+            ),
+          )}
         </ListGroup>
       )}
       {lignes.length > limit ? (
@@ -456,6 +445,7 @@ export default function AnnuaireScreen() {
                           <StatutIcone statut={statutDocumentDe(r)} />
                         </View>
                       }
+                      actionsADroite
                       chevron
                       onPress={() => {
                         setOpen(null);

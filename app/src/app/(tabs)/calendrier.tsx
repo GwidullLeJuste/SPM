@@ -5,7 +5,7 @@
  * - « Ajouter un bon » : saisie d'un bon reçu par mail, avec rendez-vous ce jour-là.
  * - « À planifier » : placer un bon déjà saisi dans le calendrier.
  */
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -54,6 +54,8 @@ import {
   cleLien,
   commandesParRdv,
   etatMateriel,
+  evenementRecuperation,
+  resumeCommande,
   libelleBon,
   lienBon,
   referenceBon,
@@ -101,8 +103,12 @@ import {
 import { findGestionnaire, findResidence } from "@/lib/gestionnaire";
 import { exportBon } from "@/lib/export-bon";
 import { setRdv } from "@/services/workOrders";
+import { updateCommande } from "@/services/commandes";
+import { showToast } from "@/lib/toast";
+import { grouperAPlanifier } from "@/lib/a-planifier";
 import type {
   AppUser,
+  Commande,
   ContactSurPlace,
   Evenement,
   WorkOrder,
@@ -185,6 +191,16 @@ export default function AgendaScreen() {
   const [choixOpen, setChoixOpen] = useState(false);
   /** Feuille d'événement sans bon : 'nouveau', un événement, ou fermée */
   const [evOuvert, setEvOuvert] = useState<Evenement | "nouveau" | null>(null);
+  /** « Ajouter un événement » ouvert pour une commande prête chez le fournisseur */
+  const [recupProposee, setRecupProposee] = useState<Commande | null>(null);
+  /** Liste des commandes à récupérer dépliée dans « Ajouter un événement » */
+  const [choixRecup, setChoixRecup] = useState(false);
+  /** Événement « récupérer le matériel » pré-rempli pour cette commande */
+  const [evRecup, setEvRecup] = useState<Commande | null>(null);
+  /** Bons à planifier : triés par priorité, ou par ville puis secteur (même gestionnaire) */
+  const [triAPlanifier, setTriAPlanifier] = useState<"priorite" | "ville">(
+    "ville",
+  );
   const [planning, setPlanning] = useState<WorkOrder | null>(null);
   /** Gestionnaire choisi pour une résidence qui n'en a pas dans l'annuaire */
   const [gestChoisi, setGestChoisi] = useState<string | null>(null);
@@ -292,6 +308,46 @@ export default function AgendaScreen() {
           (a.dateEcheance ?? "9").localeCompare(b.dateEcheance ?? "9"),
         ),
     [open, isOuvrier, user],
+  );
+
+  // Ouvert depuis l'Accueil (« Programmer ») ou une commande (« Prête chez le fournisseur »)
+  const params = useLocalSearchParams<{
+    planifier?: string;
+    recuperer?: string;
+  }>();
+  useEffect(() => {
+    if (!params.planifier || !open) return;
+    const wo = open.find((w) => w.id === params.planifier);
+    router.setParams({ planifier: undefined });
+    if (wo) openPlanning(wo);
+    else showToast("Ce bon n'est plus à faire.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.planifier, open]);
+  useEffect(() => {
+    if (!params.recuperer || !commandes) return;
+    const c = commandes.find((x) => x.id === params.recuperer);
+    router.setParams({ recuperer: undefined });
+    if (!c) return;
+    setRecupProposee(c);
+    setChoixRecup(false);
+    setHeureChoisie(null);
+    setChoixOpen(true);
+  }, [params.recuperer, commandes]);
+  /** Commandes prêtes chez le fournisseur dont la récupération n'est pas encore dans l'agenda */
+  const aRecuperer = useMemo(
+    () =>
+      (commandes ?? []).filter(
+        (c) => c.statut === "a_recuperer" && !c.evenementId,
+      ),
+    [commandes],
+  );
+  const groupesAPlanifier = useMemo(
+    () =>
+      triAPlanifier === "ville"
+        ? grouperAPlanifier(aPlanifier, (wo) => contactOf(wo)?.nom)
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [aPlanifier, triAPlanifier, contacts],
   );
 
   const colorOf = (wo: WorkOrder) =>
@@ -436,6 +492,25 @@ export default function AgendaScreen() {
       setSaving(false);
     }
   }
+
+  const ligneAPlanifier = (wo: WorkOrder) => (
+    <LigneBon
+      key={wo.id}
+      wo={wo}
+      marque={
+        isOverdue(wo)
+          ? { label: `${daysLate(wo)} j de retard`, tone: "danger" }
+          : null
+      }
+      infos={
+        wo.dateEcheance
+          ? `À faire avant le ${formatDateShortFr(wo.dateEcheance)}`
+          : undefined
+      }
+      onPress={() => openPlanning(wo)}
+      testID={`a-planifier-${wo.id}`}
+    />
+  );
 
   const addEvenement = (time: string | null = null) => {
     setHeureChoisie(time);
@@ -757,7 +832,11 @@ export default function AgendaScreen() {
 
       <Sheet
         visible={choixOpen}
-        onClose={() => setChoixOpen(false)}
+        onClose={() => {
+          setChoixOpen(false);
+          setRecupProposee(null);
+          setChoixRecup(false);
+        }}
         title="Ajouter un événement"
       >
         <View style={styles.sheet} testID="choix-evenement">
@@ -789,7 +868,54 @@ export default function AgendaScreen() {
               }}
               testID="choix-sans-bon"
             />
+            {!isOuvrier ? (
+              <ListRow
+                icon={Icons.location}
+                title="Récupérer du matériel chez un fournisseur"
+                subtitle={
+                  recupProposee
+                    ? `${resumeCommande(recupProposee)}${recupProposee.fournisseur?.nom ? ` · ${recupProposee.fournisseur.nom}` : ""}`
+                    : aRecuperer.length
+                      ? `${aRecuperer.length} commande${aRecuperer.length > 1 ? "s" : ""} prête${aRecuperer.length > 1 ? "s" : ""} à récupérer`
+                      : "Aucune commande prête pour l'instant"
+                }
+                chevron
+                onPress={() => {
+                  if (recupProposee) {
+                    setChoixOpen(false);
+                    setEvRecup(recupProposee);
+                    setRecupProposee(null);
+                  } else if (aRecuperer.length === 1) {
+                    setChoixOpen(false);
+                    setEvRecup(aRecuperer[0]);
+                  } else if (aRecuperer.length) setChoixRecup(!choixRecup);
+                  else showToast("Aucune commande prête chez un fournisseur.");
+                }}
+                testID="choix-recuperer"
+              />
+            ) : null}
           </ListGroup>
+          {choixRecup && !recupProposee && aRecuperer.length > 1 ? (
+            <ListGroup>
+              {aRecuperer.map((c) => (
+                <ListRow
+                  key={c.id}
+                  icon={Icons.documents}
+                  title={resumeCommande(c)}
+                  subtitle={[c.fournisseur?.nom, c.pour]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  chevron
+                  onPress={() => {
+                    setChoixOpen(false);
+                    setChoixRecup(false);
+                    setEvRecup(c);
+                  }}
+                  testID={`choix-recup-${c.id}`}
+                />
+              ))}
+            </ListGroup>
+          ) : null}
         </View>
       </Sheet>
 
@@ -818,6 +944,35 @@ export default function AgendaScreen() {
         }
         namesOf={nomsDe}
         onSaved={(ms) => setDay(toIsoDate(ms))}
+      />
+
+      {/* Récupérer une commande chez le fournisseur : titre, lieu et notes pré-remplis */}
+      <EvenementSheet
+        visible={evRecup !== null}
+        onClose={() => setEvRecup(null)}
+        evenement={null}
+        day={heureChoisie ? day : toIsoDate(Date.now() + 86_400_000)}
+        time={heureChoisie ?? "08:00"}
+        ouvriers={ouvriers}
+        defaultAssigned={evRecup?.demandePar ? [evRecup.demandePar] : []}
+        canEdit
+        namesOf={nomsDe}
+        preRempli={
+          evRecup
+            ? { ...evenementRecuperation(evRecup), commandeId: evRecup.id }
+            : undefined
+        }
+        onSaved={(ms, info) => {
+          setDay(toIsoDate(ms));
+          const c = evRecup;
+          if (!c || !info) return;
+          updateCommande(c.id, {
+            evenementId: info.id,
+            recuperateur: info.assignedTo[0] ?? null,
+          }).catch(() =>
+            showToast("La commande n'a pas pu être reliée à l'événement."),
+          );
+        }}
       />
 
       <BonPicker
@@ -1117,26 +1272,46 @@ export default function AgendaScreen() {
         title="Bons à planifier"
         plein
       >
-        <ListGroup>
-          {aPlanifier.map((wo) => (
-            <LigneBon
-              key={wo.id}
-              wo={wo}
-              marque={
-                isOverdue(wo)
-                  ? { label: `${daysLate(wo)} j de retard`, tone: "danger" }
-                  : null
-              }
-              infos={
-                wo.dateEcheance
-                  ? `À faire avant le ${formatDateShortFr(wo.dateEcheance)}`
-                  : undefined
-              }
-              onPress={() => openPlanning(wo)}
-              testID={`a-planifier-${wo.id}`}
-            />
-          ))}
-        </ListGroup>
+        <Select
+          label="Trier par"
+          value={triAPlanifier}
+          options={[
+            { value: "ville", label: "Ville, puis secteur (gestionnaire)" },
+            { value: "priorite", label: "Échéance" },
+          ]}
+          onChange={(v) => setTriAPlanifier(v as "priorite" | "ville")}
+          testID="tri-a-planifier"
+        />
+        {groupesAPlanifier ? (
+          groupesAPlanifier.map((g) => (
+            <View key={g.ville} style={styles.groupeVille}>
+              <Text
+                style={[styles.titreVille, { color: colors.text }]}
+                accessibilityRole="header"
+              >
+                {g.ville} ({g.total})
+              </Text>
+              {g.secteurs.map((sct) => (
+                <View key={sct.gestionnaire} style={styles.groupeSecteur}>
+                  <Text
+                    style={[
+                      styles.titreSecteur,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {sct.gestionnaire
+                      ? `Secteur ${sct.gestionnaire}`
+                      : "Sans gestionnaire"}{" "}
+                    · {sct.bons.length}
+                  </Text>
+                  <ListGroup>{sct.bons.map(ligneAPlanifier)}</ListGroup>
+                </View>
+              ))}
+            </View>
+          ))
+        ) : (
+          <ListGroup>{aPlanifier.map(ligneAPlanifier)}</ListGroup>
+        )}
       </Sheet>
 
       {/* ---------- placer / déplacer un rendez-vous ---------- */}
@@ -1195,6 +1370,15 @@ export default function AgendaScreen() {
 }
 
 const styles = StyleSheet.create({
+  groupeVille: { gap: Spacing.two, marginTop: Spacing.two },
+  groupeSecteur: { gap: Spacing.one },
+  titreVille: { fontSize: Type.section, fontWeight: "800" },
+  titreSecteur: {
+    fontSize: Type.caption,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
   materiel: {
     borderWidth: 1.5,
     borderRadius: Radius.medium,

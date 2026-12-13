@@ -16,6 +16,7 @@ import type { Report } from "@/types/models";
 /** Réglages de la <ListRow> d'un document : texte plus large, rien n'est coupé trop tôt */
 export const LIGNE_DOCUMENT = {
   chevron: false,
+  actionsADroite: true,
   subtitleLines: 3,
   style: { gap: 10, paddingRight: 10 },
 } as const;

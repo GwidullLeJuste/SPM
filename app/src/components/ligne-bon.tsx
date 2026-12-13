@@ -52,7 +52,7 @@ export function LigneBon({
   const qui = quiOuOu(wo);
   const ou = [wo.residence, wo.adresse?.ville].filter(Boolean).join(" · ");
   const objet = objetCourt(wo.objet, 90);
-  return (
+  const bouton = (
     <PressableScale
       testID={testID}
       onPress={onPress}
@@ -63,6 +63,7 @@ export function LigneBon({
         .join(", ")}
       style={({ pressed, hovered }) => [
         styles.row,
+        right ? styles.sansDroite : null,
         (pressed || hovered) && {
           backgroundColor: isGlass
             ? colors.glassStrong
@@ -115,8 +116,7 @@ export function LigneBon({
           </Text>
         ) : null}
       </View>
-      {right}
-      {chevron ? (
+      {chevron && !right ? (
         <Icon
           name={Icons.chevronRight}
           size={16}
@@ -124,6 +124,24 @@ export function LigneBon({
         />
       ) : null}
     </PressableScale>
+  );
+  // Boutons à droite (PDF…) posés à côté du bouton de la ligne, jamais dedans :
+  // un bouton dans un bouton ne répond pas bien sur iPhone
+  if (!right) return bouton;
+  return (
+    <View style={styles.ligneActions}>
+      {bouton}
+      <View style={styles.actions}>{right}</View>
+      {chevron ? (
+        <View style={styles.actions}>
+          <Icon
+            name={Icons.chevronRight}
+            size={16}
+            color={colors.textSecondary}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -137,6 +155,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   texts: { flex: 1, gap: 0 },
+  ligneActions: { flexDirection: "row", alignItems: "center" },
+  sansDroite: { flex: 1, paddingRight: 4 },
+  actions: { paddingRight: Spacing.three - 4 },
   numero: {
     fontSize: Type.caption,
     lineHeight: 18,

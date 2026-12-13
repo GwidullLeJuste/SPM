@@ -443,10 +443,13 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
               right={
                 <StatutIcone
                   statut={statutFactureVisuel(e.status)}
+                  etroit
                   testID={`statut-facture-${e.id}`}
                 />
               }
-              chevron
+              // Pastille d'état collée au bord droit, comme pour les documents
+              chevron={false}
+              style={{ gap: 10, paddingRight: 10 }}
               separator={i < arr.length - 1}
               onPress={() => router.push(`/facture/${e.id}`)}
               testID={`facture-${e.id}`}

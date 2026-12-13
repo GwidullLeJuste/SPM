@@ -2,7 +2,20 @@
  * Fiche d'un bon de travaux : infos, locataire, gestionnaire, fichier d'origine,
  * et ses attestations / devis associés (création directe depuis le bon).
  */
-import { libelleBon, lienBon, referenceBon } from "@/lib/commandes";
+import {
+  bonDeCommande,
+  bonsAvecAttestation,
+  commandePosee,
+  detailsCommande,
+  LIBELLE_FILTRE,
+  libelleBon,
+  lienBon,
+  ouEstMateriel,
+  phraseOu,
+  referenceBon,
+  resumeCommande,
+  TON_STATUT,
+} from "@/lib/commandes";
 import { CommandeFlux } from "@/components/commande-flux";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { AccesBon } from "@/components/acces-bon";
@@ -27,6 +40,7 @@ import { updateWorkOrder } from "@/services/workOrders";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Spacing, Type } from "@/constants/theme";
 import {
+  useCommandes,
   useContacts,
   useReports,
   useUsers,
@@ -56,7 +70,7 @@ import { documentsDuBon } from "@/lib/liens";
 import { exportBon } from "@/lib/export-bon";
 import { couleurBon, techsDuBon } from "@/lib/technicien";
 import { showToast } from "@/lib/toast";
-import type { WorkOrder } from "@/types/models";
+import type { Commande, WorkOrder } from "@/types/models";
 
 /** Suite administrative d'un bon terminé (patron et secrétaires) */
 const SUITE_BON: WorkOrder["status"][] = [
@@ -88,10 +102,24 @@ export default function BonScreen() {
   const { data: users } = useUsers();
   const [endroitOuvert, setEndroitOuvert] = useState(false);
   const [commandeOuverte, setCommandeOuverte] = useState(false);
+  /** Commande liée au bon ouverte (suivi) */
+  const [commandeVue, setCommandeVue] = useState<Commande | null>(null);
   const [endroit, setEndroit] = useState("");
   const [enregistre, setEnregistre] = useState(false);
   const [regulOuverte, setRegulOuverte] = useState(false);
   const editeur = role === "admin" || role === "secretaire";
+  const { data: commandes } = useCommandes(user?.uid, editeur);
+  /** Commandes de matériel liées à ce bon */
+  const commandesDuBon = useMemo(
+    () => (commandes ?? []).filter((c) => bonDeCommande(c) === id),
+    [commandes, id],
+  );
+  const attestees = useMemo(
+    () => bonsAvecAttestation(reports ?? []),
+    [reports],
+  );
+  const nomDe = (uid?: string | null) =>
+    (users ?? []).find((u) => u.uid === uid)?.displayName ?? "";
 
   const docs = useMemo(
     () => (wo && reports ? documentsDuBon(wo, reports) : []),
@@ -398,6 +426,55 @@ export default function BonScreen() {
             testID="bon-nouveau-devis"
           />
         </View>
+      </View>
+
+      <View style={styles.section} testID="commandes-associees">
+        <SectionTitle title="Commande associée" count={commandesDuBon.length} />
+        {commandesDuBon.length ? (
+          <ListGroup>
+            {commandesDuBon.map((c, i) => {
+              const posee = commandePosee(c, attestees);
+              return (
+                <ListRow
+                  key={c.id}
+                  icon={Icons.documents}
+                  title={resumeCommande(c)}
+                  subtitle={[
+                    detailsCommande(c),
+                    c.fournisseur?.nom
+                      ? `Fournisseur : ${c.fournisseur.nom}`
+                      : "",
+                    c.statut === "recuperee" && c.recupereePar
+                      ? `${c.livree ? "Reçue par" : "Récupérée par"} ${nomDe(c.recupereePar)}`
+                      : "",
+                    c.statut === "recuperee"
+                      ? phraseOu(ouEstMateriel(c, nomDe))
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join("\n")}
+                  subtitleLines={4}
+                  right={
+                    <Badge
+                      label={
+                        posee ? LIBELLE_FILTRE.posee : LIBELLE_FILTRE[c.statut]
+                      }
+                      tone={posee ? "success" : TON_STATUT[c.statut]}
+                    />
+                  }
+                  chevron
+                  separator={i < commandesDuBon.length - 1}
+                  onPress={() => setCommandeVue(c)}
+                  testID={`bon-commande-${c.id}`}
+                />
+              );
+            })}
+          </ListGroup>
+        ) : (
+          <Text style={{ color: colors.textSecondary }}>
+            Aucune commande de matériel pour ce bon.
+          </Text>
+        )}
         <Button
           title="Commander du matériel"
           icon={Icons.add}
@@ -407,6 +484,13 @@ export default function BonScreen() {
           testID="bon-commander"
         />
       </View>
+      <CommandeFlux
+        visible={commandeVue !== null}
+        onClose={() => setCommandeVue(null)}
+        commande={
+          commandesDuBon.find((c) => c.id === commandeVue?.id) ?? commandeVue
+        }
+      />
       <CommandeFlux
         visible={commandeOuverte}
         onClose={() => setCommandeOuverte(false)}

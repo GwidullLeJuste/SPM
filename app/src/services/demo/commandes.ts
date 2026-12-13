@@ -50,7 +50,8 @@ export function subscribeCommandes(
           c.recuperateur === options.uid ||
           c.detenteur === options.uid ||
           !!c.equipe?.includes(options.uid) ||
-          !!c.equipe?.includes("tous"),
+          !!c.equipe?.includes("tous") ||
+          c.statut === "recuperee",
       ),
     cb,
   );
