@@ -65,6 +65,7 @@ async function versPage(f: File): Promise<JpegPage> {
 /** Scanne une page ; avec `ajouterA`, elle est ajoutée à la fin du PDF déjà scanné. */
 export async function scanFacture(
   ajouterA?: ScanResult | null,
+  prefixe = "facture",
 ): Promise<ScanResult | null> {
   const photo = await prendrePhoto();
   if (!photo) return null;
@@ -76,7 +77,7 @@ export async function scanFacture(
   return {
     uri,
     mimeType: "application/pdf",
-    name: ajouterA?.name ?? `facture-${Date.now()}.pdf`,
+    name: ajouterA?.name ?? `${prefixe}-${Date.now()}.pdf`,
     firstPage: ajouterA?.firstPage ?? uri,
     pages,
   };

@@ -25,6 +25,7 @@ export const ajoutPage = false;
 
 export async function scanFacture(
   _ajouterA?: ScanResult | null,
+  prefixe = "facture",
 ): Promise<ScanResult | null> {
   const { scannedImages, status } = await DocumentScanner.scanDocument({
     croppedImageQuality: 70,
@@ -49,7 +50,7 @@ export async function scanFacture(
   return {
     uri,
     mimeType: "application/pdf",
-    name: `facture-${Date.now()}.pdf`,
+    name: `${prefixe}-${Date.now()}.pdf`,
     firstPage: first.startsWith("file:") ? first : `file://${first}`,
   };
 }
