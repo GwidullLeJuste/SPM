@@ -19,26 +19,39 @@ import {
   type Unsubscribe,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from "firebase/firestore";
 
-import { computeDateEcheance, OPEN_STATUSES } from '@/lib/dates';
-import type { CalendarSlot, ContactSurPlace, WorkOrder } from '@/types/models';
+import { computeDateEcheance, OPEN_STATUSES } from "@/lib/dates";
+import type { CalendarSlot, ContactSurPlace, WorkOrder } from "@/types/models";
 
-import { auth, db } from './firebase';
+import { auth, db } from "./firebase";
 
-export const WORK_ORDERS = 'workOrders';
+export const WORK_ORDERS = "workOrders";
 
 export type ErrorCallback = (error: Error) => void;
 
 /** Champs fournis à la création (le reste est calculé). */
 export type WorkOrderInput = Omit<
   WorkOrder,
-  'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'driveFolderId' | 'driveFolderUrl'
+  | "id"
+  | "createdAt"
+  | "updatedAt"
+  | "createdBy"
+  | "driveFolderId"
+  | "driveFolderUrl"
 >;
 
 /** Champs modifiables après création. */
 export type WorkOrderPatch = Partial<
-  Omit<WorkOrder, 'id' | 'createdAt' | 'updatedAt' | 'createdBy' | 'driveFolderId' | 'driveFolderUrl'>
+  Omit<
+    WorkOrder,
+    | "id"
+    | "createdAt"
+    | "updatedAt"
+    | "createdBy"
+    | "driveFolderId"
+    | "driveFolderUrl"
+  >
 >;
 
 /**
@@ -47,7 +60,11 @@ export type WorkOrderPatch = Partial<
  */
 export function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v) => stripUndefined(v)) as T;
-  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+  if (
+    value &&
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (v !== undefined) out[k] = stripUndefined(v);
@@ -60,11 +77,14 @@ export function stripUndefined<T>(value: T): T {
 /** uid de l'utilisateur connecté, ou erreur en français. */
 export function requireUid(): string {
   const uid = auth.currentUser?.uid;
-  if (!uid) throw new Error('Vous devez être connecté pour effectuer cette action.');
+  if (!uid)
+    throw new Error("Vous devez être connecté pour effectuer cette action.");
   return uid;
 }
 
-export function workOrderFromSnapshot(snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>): WorkOrder {
+export function workOrderFromSnapshot(
+  snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
+): WorkOrder {
   const data: DocumentData = snap.data() ?? {};
   return {
     assignedTo: [],
@@ -85,8 +105,14 @@ function byEcheance(a: WorkOrder, b: WorkOrder): number {
 }
 
 /** Bons ouverts (ni terminés, ni facturés, ni annulés), triés par échéance (sans échéance à la fin). */
-export function subscribeOpenWorkOrders(cb: (workOrders: WorkOrder[]) => void, onError?: ErrorCallback): Unsubscribe {
-  const q = query(collection(db, WORK_ORDERS), where('status', 'in', [...OPEN_STATUSES]));
+export function subscribeOpenWorkOrders(
+  cb: (workOrders: WorkOrder[]) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
+  const q = query(
+    collection(db, WORK_ORDERS),
+    where("status", "in", [...OPEN_STATUSES]),
+  );
   return onSnapshot(
     q,
     (snap) => cb(snap.docs.map(workOrderFromSnapshot).sort(byEcheance)),
@@ -95,9 +121,12 @@ export function subscribeOpenWorkOrders(cb: (workOrders: WorkOrder[]) => void, o
 }
 
 /** Tous les bons, du plus récent au plus ancien (onglet BT de Documents). */
-export function subscribeAllWorkOrders(cb: (workOrders: WorkOrder[]) => void, onError?: ErrorCallback): Unsubscribe {
+export function subscribeAllWorkOrders(
+  cb: (workOrders: WorkOrder[]) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
   return onSnapshot(
-    query(collection(db, WORK_ORDERS), orderBy('createdAt', 'desc')),
+    query(collection(db, WORK_ORDERS), orderBy("createdAt", "desc")),
     (snap) => cb(snap.docs.map(workOrderFromSnapshot)),
     (e: FirestoreError) => onError?.(e),
   );
@@ -128,8 +157,13 @@ export function subscribeWorkOrdersForRange(
   onError?: ErrorCallback,
 ): Unsubscribe {
   const constraints: QueryConstraint[] = [];
-  if (options.assignedTo) constraints.push(where('assignedTo', 'array-contains', options.assignedTo));
-  constraints.push(where('rdv.start', '>=', startMs), where('rdv.start', '<', endMs), orderBy('rdv.start', 'asc'));
+  if (options.assignedTo)
+    constraints.push(where("assignedTo", "array-contains", options.assignedTo));
+  constraints.push(
+    where("rdv.start", ">=", startMs),
+    where("rdv.start", "<", endMs),
+    orderBy("rdv.start", "asc"),
+  );
   return onSnapshot(
     query(collection(db, WORK_ORDERS), ...constraints),
     (snap) => cb(snap.docs.map(workOrderFromSnapshot)),
@@ -145,7 +179,7 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
   const uid = requireUid();
   const now = Date.now();
   const ref = doc(collection(db, WORK_ORDERS));
-  const data: Omit<WorkOrder, 'id'> = {
+  const data: Omit<WorkOrder, "id"> = {
     ...input,
     numeroBon: input.numeroBon.trim(),
     adresse: { ...input.adresse, ville: input.adresse.ville.trim() },
@@ -153,10 +187,13 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
     rdv: input.rdv ?? null,
     locataire: input.locataire ?? null,
     delaiJours: input.delaiJours ?? null,
-    dateEcheance: input.dateEcheance || computeDateEcheance(input.dateEmission, input.delaiJours),
+    dateEcheance:
+      input.dateEcheance ||
+      computeDateEcheance(input.dateEmission, input.delaiJours),
     createdBy: uid,
     createdAt: now,
     updatedAt: now,
+    updatedBy: uid,
   };
   await setDoc(ref, stripUndefined(data));
   return ref.id;
@@ -166,14 +203,24 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
  * Met à jour un bon (+ updatedAt). Si dateEmission et delaiJours sont fournis
  * sans dateEcheance, l'échéance est recalculée.
  */
-export async function updateWorkOrder(id: string, patch: WorkOrderPatch): Promise<void> {
-  const data: Record<string, unknown> = { ...patch, updatedAt: Date.now() };
+export async function updateWorkOrder(
+  id: string,
+  patch: WorkOrderPatch,
+): Promise<void> {
+  const data: Record<string, unknown> = {
+    ...patch,
+    updatedAt: Date.now(),
+    updatedBy: auth.currentUser?.uid,
+  };
   if (
     patch.dateEcheance === undefined &&
     patch.dateEmission !== undefined &&
     patch.delaiJours !== undefined
   ) {
-    data.dateEcheance = computeDateEcheance(patch.dateEmission, patch.delaiJours);
+    data.dateEcheance = computeDateEcheance(
+      patch.dateEmission,
+      patch.delaiJours,
+    );
   }
   await updateDoc(doc(db, WORK_ORDERS, id), stripUndefined(data));
 }
@@ -191,16 +238,27 @@ export async function setRdv(
   await updateDoc(doc(db, WORK_ORDERS, id), {
     rdv: slot ? { start: slot.start, end: slot.end } : null,
     assignedTo,
-    ...(contactSurPlace !== undefined ? { contactSurPlace: contactSurPlace ? stripUndefined(contactSurPlace) : null } : {}),
-    status: slot ? 'planifie' : 'a_planifier',
+    ...(contactSurPlace !== undefined
+      ? {
+          contactSurPlace: contactSurPlace
+            ? stripUndefined(contactSurPlace)
+            : null,
+        }
+      : {}),
+    status: slot ? "planifie" : "a_planifier",
     updatedAt: Date.now(),
+    ...(auth.currentUser ? { updatedBy: auth.currentUser.uid } : {}),
   });
 }
 
 /** Recherche un bon par numéro (contrôle de doublon) ; `null` si aucun. */
-export async function findByNumeroBon(numeroBon: string): Promise<WorkOrder | null> {
+export async function findByNumeroBon(
+  numeroBon: string,
+): Promise<WorkOrder | null> {
   const n = numeroBon.trim();
   if (!n) return null;
-  const snap = await getDocs(query(collection(db, WORK_ORDERS), where('numeroBon', '==', n), limit(1)));
+  const snap = await getDocs(
+    query(collection(db, WORK_ORDERS), where("numeroBon", "==", n), limit(1)),
+  );
   return snap.empty ? null : workOrderFromSnapshot(snap.docs[0]);
 }

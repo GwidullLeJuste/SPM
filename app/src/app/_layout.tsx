@@ -1,4 +1,11 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider,
+  type Href,
+} from "expo-router";
 import type { NativeStackHeaderProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
@@ -11,12 +18,16 @@ import { PrintPreviewHost } from "@/components/print-preview";
 import { AppHeader } from "@/components/ui/app-header";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Colors, FONDS, type FondId } from "@/constants/theme";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { AppStyleProvider, useAppStyle } from "@/hooks/use-app-style";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useDesign } from "@/hooks/use-design";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
+import {
+  ecouterOuvertures,
+  enregistrerAppareil,
+} from "@/services/notifications";
 
 function navigationTheme(dark: boolean, fond: FondId) {
   const base = dark ? DarkTheme : DefaultTheme;
@@ -75,6 +86,15 @@ function StackHeader({
 function RootNavigator() {
   const { user, loading } = useAuth();
   const reduceMotion = useReduceMotion();
+  const uid = user?.uid;
+
+  // Notifications : ce téléphone est enregistré à la connexion ; toucher une
+  // notification ouvre le bon, le document ou la facture concernés
+  useEffect(() => {
+    if (!uid) return;
+    void enregistrerAppareil(uid);
+    return ecouterOuvertures((url) => router.push(url as Href));
+  }, [uid]);
 
   if (loading) return <LoadingView message="Connexion…" />;
 

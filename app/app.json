@@ -51,7 +51,15 @@
       ],
       [
         "react-native-document-scanner-plugin",
-        { "cameraPermission": "L'appareil photo sert à scanner les factures et les tickets." }
+        {
+          "cameraPermission": "L'appareil photo sert à scanner les factures et les tickets."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1E3A8A"
+        }
       ]
     ],
     "experiments": {

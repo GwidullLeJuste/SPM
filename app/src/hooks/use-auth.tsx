@@ -3,7 +3,7 @@
  *
  *   const { user, role, loading, signIn, signOut } = useAuth();
  */
-import type { User as FirebaseUser } from 'firebase/auth';
+import type { User as FirebaseUser } from "firebase/auth";
 import {
   createContext,
   useCallback,
@@ -12,7 +12,7 @@ import {
   useMemo,
   useState,
   type PropsWithChildren,
-} from 'react';
+} from "react";
 
 import {
   ACCOUNT_DISABLED_MESSAGE,
@@ -24,9 +24,10 @@ import {
   signOut as signOutService,
   subscribeToSession,
   type AuthSession,
-} from '@/services/auth';
-import { auth } from '@/services/firebase';
-import type { AppUser, Role } from '@/types/models';
+} from "@/services/auth";
+import { oublierAppareil } from "@/services/notifications";
+import { auth } from "@/services/firebase";
+import type { AppUser, Role } from "@/types/models";
 
 export interface AuthContextValue {
   /** Profil applicatif (users/{uid}) ; null si déconnecté */
@@ -85,6 +86,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signOut = useCallback(async () => {
     setError(null);
+    await oublierAppareil();
     await signOutService();
   }, []);
 
@@ -105,7 +107,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user: session?.user ?? null,
       firebaseUser: session?.firebaseUser ?? null,
       role: session?.role ?? null,
-      isAdmin: session?.role === 'admin',
+      isAdmin: session?.role === "admin",
       loading,
       error,
       clearError,
@@ -122,6 +124,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth doit être utilisé dans <AuthProvider>.');
+  if (!ctx) throw new Error("useAuth doit être utilisé dans <AuthProvider>.");
   return ctx;
 }

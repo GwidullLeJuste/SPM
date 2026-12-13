@@ -128,6 +128,8 @@ export interface WorkOrder {
   driveSourceFilePath?: string;
   createdBy: string;
   createdAt: number;
+  /** uid de la dernière personne qui a modifié le bon (notifications) */
+  updatedBy?: string;
   updatedAt: number;
 }
 

@@ -95,6 +95,18 @@ service cloud.firestore {
                         && onlyChanges(['color', 'phone']));
     }
 
+    // Téléphones d'une personne pour les notifications : chacun gère les siens ;
+    // lus seulement par les Cloud Functions (envoi des notifications)
+    match /users/{uid}/appareils/{appareilId} {
+      allow read, delete: if hasRole() && request.auth.uid == uid;
+      allow create, update: if hasRole() && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['token', 'plateforme', 'updatedAt'])
+                            && isNonEmptyString(request.resource.data.token)
+                            && request.resource.data.token.size() <= 200
+                            && request.resource.data.plateforme in ['ios', 'android']
+                            && request.resource.data.updatedAt is int;
+    }
+
     // ---------- Événements de l'agenda sans bon ----------
     match /evenements/{evenementId} {
       function valide(d) {
@@ -130,7 +142,13 @@ service cloud.firestore {
             && d.adresse is map
             && isNonEmptyString(d.adresse.ville)
             && d.lieuType in ['logement_occupe', 'logement_vide', 'parties_communes']
-            && d.createdBy == request.auth.uid;
+            && d.createdBy == request.auth.uid
+            && (!('updatedBy' in d) || d.updatedBy == request.auth.uid);
+      }
+
+      // Dernier auteur d'une modification : soi-même s'il est renseigné
+      function acteurOk() {
+        return !changedKeys().hasAny(['updatedBy']) || request.resource.data.updatedBy == request.auth.uid;
       }
 
       allow read: if hasRole();
@@ -145,18 +163,18 @@ service cloud.firestore {
       //  - ouvrier : tout sur les bons qu'il a créés (sauf Drive et auteur) ;
       //    sur les autres, seulement le rendez-vous (planifier, déplacer, retirer),
       //    l'assignation, le gestionnaire sur place, le statut et la note
-      allow update: if isAdmin()
+      allow update: if acteurOk() && (isAdmin()
                     || (isSecretaire() && doesNotChange(serverFields().concat(['createdBy'])))
                     || (isOuvrier() && resource.data.createdBy == request.auth.uid
                         && doesNotChange(serverFields().concat(['createdBy'])))
-                    || (isOuvrier() && onlyChanges(['rdv', 'assignedTo', 'contactSurPlace', 'status', 'notes', 'updatedAt'])
+                    || (isOuvrier() && onlyChanges(['rdv', 'assignedTo', 'contactSurPlace', 'status', 'notes', 'updatedAt', 'updatedBy'])
                         && request.resource.data.status in ['a_planifier', 'planifie', 'en_cours', 'termine'])
                     // Endroit dans les parties communes (hall, local poubelles…), corrigé par tout technicien
-                    || (isOuvrier() && onlyChanges(['endroit', 'updatedAt']))
+                    || (isOuvrier() && onlyChanges(['endroit', 'updatedAt', 'updatedBy']))
                     // Fiche locataire corrigée dans l'annuaire : nom et téléphone reportés sur le bon
-                    || (isOuvrier() && onlyChanges(['locataire', 'updatedAt'])
+                    || (isOuvrier() && onlyChanges(['locataire', 'updatedAt', 'updatedBy'])
                         && request.resource.data.locataire is map
-                        && isNonEmptyString(request.resource.data.locataire.nom));
+                        && isNonEmptyString(request.resource.data.locataire.nom)));
 
       // Suppression du bon (pas du rendez-vous) : patron et secrétaires
       allow delete: if isEditor();

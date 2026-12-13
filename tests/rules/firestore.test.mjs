@@ -114,6 +114,12 @@ await t('journal : ouvrier ne le lit pas', getDoc(doc(ouv, 'parametresJournal/j1
 await t('ouvrier joint des photos à son événement', updateDoc(doc(ouv, 'evenements/e-photo'), { photos: [{ path: 'evenements/e-ouv/photos/1.jpg', takenAt: 1, by: 'O' }], updatedAt: 5 }), true);
 await t('photos : pas plus de 30', updateDoc(doc(ouv, 'evenements/e-photo'), { photos: Array.from({ length: 31 }, (_, k) => ({ path: 'p' + k, takenAt: k })), updatedAt: 6 }), false);
 await t('ouvrier NE joint PAS de photo à l’événement d’un autre', updateDoc(doc(ouv2, 'evenements/e-photo'), { photos: [], updatedAt: 7 }), false);
+await t('technicien enregistre son téléphone', setDoc(doc(ouv, 'users/O/appareils/a1'), { token: 'ExponentPushToken[x]', plateforme: 'ios', updatedAt: 1 }), true);
+await t('NE lit PAS les téléphones d’un autre', getDoc(doc(ouv2, 'users/O/appareils/a1')), false);
+await t('N’enregistre PAS un téléphone chez un autre', setDoc(doc(ouv2, 'users/O/appareils/a2'), { token: 'x', plateforme: 'ios', updatedAt: 1 }), false);
+await t('champ inconnu refusé (téléphone)', setDoc(doc(ouv, 'users/O/appareils/a3'), { token: 'x', plateforme: 'ios', updatedAt: 1, nom: 'x' }), false);
+await t('ouvrier planifie en signant de son nom', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 5, end: 6 }, assignedTo: ['O'], status: 'planifie', updatedAt: 9, updatedBy: 'O' }), true);
+await t('ouvrier NE signe PAS du nom d’un autre', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 7, end: 8 }, updatedAt: 10, updatedBy: 'A' }), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);
