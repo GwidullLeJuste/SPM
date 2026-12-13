@@ -1,4 +1,4 @@
-import { ameliorerScan, pdfFromJpegs } from "./pdf-images";
+import { ameliorerScan, egaliserEclairage, pdfFromJpegs } from "./pdf-images";
 
 const fauxJpeg = (n: number) => ({
   bytes: new Uint8Array(n).fill(0xff),
@@ -41,5 +41,22 @@ describe("ameliorerScan", () => {
     expect(px[0]).toBe(0);
     expect(px[99 * 4]).toBe(255);
     expect(px[99 * 4 + 3]).toBe(255);
+  });
+});
+
+describe("egaliserEclairage", () => {
+  it("rend le papier aussi clair en haut (éclairé) qu'en bas (dans l'ombre)", () => {
+    const w = 64;
+    const h = 128;
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const v = 220 - y / 2; // l'ombre s'assombrit vers le bas
+        px.set([v, v, v, 255], (y * w + x) * 4);
+      }
+    egaliserEclairage(px, w, h);
+    const haut = px[(10 * w + 30) * 4];
+    const bas = px[(120 * w + 30) * 4];
+    expect(Math.abs(haut - bas)).toBeLessThan(15);
   });
 });

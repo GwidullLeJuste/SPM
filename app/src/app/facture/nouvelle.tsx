@@ -72,7 +72,8 @@ export default function NouvelleFacture() {
       const ocr = await readDocument({
         uri: f.lecture,
         mimeType: f.lecture === f.uri ? f.mimeType : "image/jpeg",
-        name: f.name,
+        // image de la 1re page : un nom en .pdf la ferait lire comme un PDF
+        name: f.lecture === f.uri ? f.name : "page-1.jpg",
         onProgress: setLecture,
       });
       const r = parseReceipt({ lines: ocr.lines });

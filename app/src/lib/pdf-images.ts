@@ -109,3 +109,65 @@ export function ameliorerScan(px: Uint8ClampedArray): void {
     px[i + 2] *= f;
   }
 }
+
+/**
+ * Éclairage égalisé : le papier est estimé par carreaux (ses points les plus
+ * clairs), puis chaque pixel est ramené comme si la page était éclairée
+ * partout pareil (ombre du téléphone, lampe sur un côté…).
+ */
+export function egaliserEclairage(
+  px: Uint8ClampedArray,
+  w: number,
+  h: number,
+): void {
+  const T = 32;
+  const gw = Math.ceil(w / T);
+  const gh = Math.ceil(h / T);
+  const fond = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++)
+    for (let gx = 0; gx < gw; gx++) {
+      const vals: number[] = [];
+      for (let y = gy * T; y < Math.min(h, (gy + 1) * T); y += 2)
+        for (let x = gx * T; x < Math.min(w, (gx + 1) * T); x += 2) {
+          const i = (y * w + x) * 4;
+          vals.push((px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000);
+        }
+      vals.sort((a, b) => a - b);
+      fond[gy * gw + gx] = vals[Math.floor(vals.length * 0.9)] ?? 255;
+    }
+  // carreau plein d'encre (logo, gros titre) : bien plus sombre que ses voisins,
+  // on le remonte (un dégradé d'éclairage, lui, reste doux d'un carreau à l'autre)
+  const lisse = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++)
+    for (let gx = 0; gx < gw; gx++) {
+      let m = 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = gx + dx;
+          const y = gy + dy;
+          if (x >= 0 && y >= 0 && x < gw && y < gh)
+            m = Math.max(m, fond[y * gw + x]);
+        }
+      lisse[gy * gw + gx] = Math.max(40, fond[gy * gw + gx], m - 45);
+    }
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(gh - 1, Math.max(0, y / T - 0.5));
+    const y0 = fy | 0;
+    const y1 = Math.min(gh - 1, y0 + 1);
+    const ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(gw - 1, Math.max(0, x / T - 0.5));
+      const x0 = fx | 0;
+      const x1 = Math.min(gw - 1, x0 + 1);
+      const tx = fx - x0;
+      const b =
+        (lisse[y0 * gw + x0] * (1 - tx) + lisse[y0 * gw + x1] * tx) * (1 - ty) +
+        (lisse[y1 * gw + x0] * (1 - tx) + lisse[y1 * gw + x1] * tx) * ty;
+      const f = 235 / b;
+      const i = (y * w + x) * 4;
+      px[i] *= f;
+      px[i + 1] *= f;
+      px[i + 2] *= f;
+    }
+  }
+}
