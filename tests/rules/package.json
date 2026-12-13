@@ -1,0 +1,14 @@
+{
+  "name": "spm-rules-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests des règles Firestore et Storage dans l'émulateur Firebase",
+  "scripts": {
+    "test": "cd ../.. && firebase emulators:exec --only firestore,storage --project demo-spm \"node tests/rules/firestore.test.mjs && node tests/rules/storage.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.39.0"
+  }
+}

@@ -1,0 +1,48 @@
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { ref, uploadBytes, deleteObject, getBytes } from 'firebase/storage';
+import { doc, setDoc } from 'firebase/firestore';
+import fs from 'fs';
+const env = await initializeTestEnvironment({ projectId: 'demo-spm',
+  storage: { host: '127.0.0.1', port: 9199, rules: fs.readFileSync(new URL('../../storage.rules', import.meta.url), 'utf8') },
+  firestore: { host: '127.0.0.1', port: 8080, rules: fs.readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') } });
+const now = Math.floor(Date.now() / 1000);
+const st = (uid, claims) => env.authenticatedContext(uid, claims).storage();
+const ouv = st('O', { role: 'ouvrier' }), ouv2 = st('O2', { role: 'ouvrier' }), sec = st('S', { role: 'secretaire' });
+const adminFrais = st('A', { role: 'admin', auth_time: now }), adminVieux = st('A', { role: 'admin', auth_time: now - 3600 });
+const anon = env.unauthenticatedContext().storage();
+const data = new Uint8Array([1, 2, 3]);
+const up = (s, path, ct, by) => uploadBytes(ref(s, path), data, { contentType: ct, ...(by ? { customMetadata: { uploadedBy: by } } : {}) });
+await env.withSecurityRulesDisabled(async (c) => {
+  await uploadBytes(ref(c.storage(), 'reports/r1/attestation.pdf'), data, { contentType: 'application/pdf', customMetadata: { uploadedBy: 'O' } });
+  await uploadBytes(ref(c.storage(), 'expenses/O/e-ok/1.jpg'), data, { contentType: 'image/jpeg' });
+  await uploadBytes(ref(c.storage(), 'expenses/O/e-new/1.jpg'), data, { contentType: 'image/jpeg' });
+  await setDoc(doc(c.firestore(), 'expenses/e-ok'), { authorId: 'O', status: 'valide' });
+  await setDoc(doc(c.firestore(), 'expenses/e-new'), { authorId: 'O', status: 'a_traiter' });
+});
+const r = [];
+const t = async (name, p, ok) => { try { await (ok ? assertSucceeds(p) : assertFails(p)); r.push(['OK', name]); } catch (e) { r.push(['ÉCHEC', name, e.message.slice(0, 120)]); } };
+await t('anonyme ne lit pas un PDF', getBytes(ref(anon, 'reports/r1/attestation.pdf')), false);
+await t('équipe lit un PDF', getBytes(ref(ouv2, 'reports/r1/attestation.pdf')), true);
+await t('ouvrier envoie une photo signée', up(ouv, 'reports/r2/p1.jpg', 'image/jpeg', 'O'), true);
+await t('envoi non signé refusé', up(ouv, 'reports/r2/p2.jpg', 'image/jpeg'), false);
+await t('signature d’un autre refusée', up(ouv, 'reports/r2/p3.jpg', 'image/jpeg', 'O2'), false);
+await t('SVG refusé', up(ouv, 'reports/r2/x.svg', 'image/svg+xml', 'O'), false);
+await t('HTML refusé', up(ouv, 'reports/r2/x.html', 'text/html', 'O'), false);
+await t('auteur remplace son PDF', up(ouv, 'reports/r1/attestation.pdf', 'application/pdf', 'O'), true);
+await t('autre ouvrier NE remplace PAS le PDF', up(ouv2, 'reports/r1/attestation.pdf', 'application/pdf', 'O2'), false);
+await t('secrétaire remplace le PDF', up(sec, 'reports/r1/attestation.pdf', 'application/pdf', 'S'), true);
+await t('ouvrier NE supprime PAS un PDF', deleteObject(ref(ouv, 'reports/r1/attestation.pdf')), false);
+await t('ouvrier ne lit pas le ticket d’un autre', getBytes(ref(ouv2, 'expenses/O/e-ok/1.jpg')), false);
+await t('secrétaire lit le ticket', getBytes(ref(sec, 'expenses/O/e-ok/1.jpg')), true);
+await t('auteur NE remplace PAS un ticket validé', up(ouv, 'expenses/O/e-ok/1.jpg', 'image/jpeg'), false);
+await t('auteur NE supprime PAS un ticket validé', deleteObject(ref(ouv, 'expenses/O/e-ok/1.jpg')), false);
+await t('auteur supprime un ticket à traiter', deleteObject(ref(ouv, 'expenses/O/e-new/1.jpg')), true);
+await t('cachet : patron après mot de passe', up(adminFrais, 'parametres/cachet.jpg', 'image/jpeg'), true);
+await t('cachet : patron connexion ancienne refusé', up(adminVieux, 'parametres/cachet.jpg', 'image/jpeg'), false);
+await t('cachet : ouvrier refusé', up(st('O', { role: 'ouvrier', auth_time: now }), 'parametres/cachet.jpg', 'image/jpeg'), false);
+await t('cachet : PDF refusé', up(adminFrais, 'parametres/cachet.jpg', 'application/pdf'), false);
+await t('cachet : jamais supprimé', deleteObject(ref(adminFrais, 'parametres/cachet.jpg')), false);
+await t('chemin inconnu refusé', up(adminFrais, 'autre/x.jpg', 'image/jpeg', 'A'), false);
+console.log(r.map((x) => x.join(' · ')).join('\n'));
+await env.cleanup();
+process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

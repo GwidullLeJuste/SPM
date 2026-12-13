@@ -3,7 +3,7 @@
  */
 import { getBlob, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
-import { storage } from './firebase';
+import { auth, storage } from './firebase';
 
 /** Nom de fichier sûr pour un chemin Storage (sans / ni caractères spéciaux). */
 export function safeFileName(name: string): string {
@@ -37,7 +37,10 @@ export async function uploadLocalFile(localUri: string, storagePath: string, con
 /** Envoie un Blob à `storagePath`. Retourne le chemin Storage. */
 export async function uploadBlob(blob: Blob, storagePath: string, contentType: string): Promise<string> {
   try {
-    await uploadBytes(ref(storage, storagePath), blob, { contentType });
+    // L'auteur de l'envoi est noté sur le fichier : les règles ne laissent que lui
+    // (ou le patron / une secrétaire) le remplacer.
+    const uid = auth.currentUser?.uid ?? '';
+    await uploadBytes(ref(storage, storagePath), blob, { contentType, customMetadata: { uploadedBy: uid } });
   } catch (e) {
     const code = (e as { code?: string })?.code ?? '';
     if (code === 'storage/unauthorized') {

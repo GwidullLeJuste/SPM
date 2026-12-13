@@ -198,12 +198,19 @@ service cloud.firestore {
       allow delete: if isEditor();
     }
 
-    // ---------- BPU des bailleurs (codes et prix) ----------
     // Anciennes versions des attestations / devis : gardées à chaque modification,
     // lisibles par le patron et les secrétaires seulement, jamais modifiées ni supprimées.
     match /reports/{reportId}/versions/{versionId} {
       allow read: if isAdmin() || isSecretaire();
-      allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid;
+      // Seul quelqu'un qui peut modifier le document en garde une version
+      function peutModifierParent() {
+        let r = get(/databases/$(database)/documents/reports/$(reportId)).data;
+        return isEditor()
+            || (isOuvrier() && (r.authorId == request.auth.uid
+                                || r.get('intervenant', {}).get('uid', '') == request.auth.uid));
+      }
+      allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
+                    && peutModifierParent();
       allow update, delete: if false;
     }
 
@@ -252,6 +259,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---------- BPU des bailleurs (codes et prix) ----------
     match /bpu/{bpuId} {
       allow read: if hasRole();
       allow write: if isAdmin();

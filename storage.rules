@@ -27,11 +27,32 @@ service firebase.storage {
       return isSignedIn() && role() in ['admin', 'ouvrier'];
     }
 
-    // Fichier envoyé valide : 25 Mo max, PDF ou image
+    // Patron, secrétaire, ou technicien avec les droits de secrétaire
+    function isEditor() {
+      return isSignedIn() && (role() in ['admin', 'secretaire']
+        || (role() == 'ouvrier' && request.auth.token.get('droitsSecretaire', false) == true));
+    }
+
+    // Fichier envoyé valide : 25 Mo max, PDF ou photo (pas de SVG ni de HTML,
+    // qui pourraient contenir du code)
     function isValidFile() {
       return request.resource.size <= 25 * 1024 * 1024
           && (request.resource.contentType == 'application/pdf'
-              || request.resource.contentType.matches('image/.*'));
+              || request.resource.contentType.matches('image/(jpeg|png|heic|heif|webp)'));
+    }
+
+    // L'envoi est signé : le fichier porte l'identifiant de celui qui l'envoie
+    function signe() {
+      return request.resource.metadata != null
+          && request.resource.metadata.get('uploadedBy', '') == request.auth.uid;
+    }
+
+    // Nouveau fichier pour toute l'équipe ; un fichier existant (PDF d'une attestation,
+    // photo, bon d'origine) n'est remplacé que par celui qui l'a envoyé ou par le bureau
+    function peutEcrire() {
+      return hasRole() && isValidFile() && signe()
+          && (resource == null || isEditor()
+              || (resource.metadata != null && resource.metadata.get('uploadedBy', '') == request.auth.uid));
     }
 
     // ---------- Uploads temporaires (extraction) ----------
@@ -43,34 +64,42 @@ service firebase.storage {
     // ---------- Fichiers d'origine des bons ----------
     match /sources/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if hasRole() && isValidFile();
-      allow delete: if isSignedIn() && (role() in ['admin', 'secretaire'] || request.auth.token.get('droitsSecretaire', false) == true);
+      allow create, update: if peutEcrire();
+      allow delete: if isEditor();
     }
 
     // ---------- PDF et photos des attestations / devis ----------
     match /reports/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if hasRole() && isValidFile();
-      allow delete: if isSignedIn() && (role() in ['admin', 'secretaire'] || request.auth.token.get('droitsSecretaire', false) == true);
+      allow create, update: if peutEcrire();
+      allow delete: if isEditor();
     }
 
     // ---------- Documents de l'annuaire (BT, devis, BPU…) ----------
     match /annuaire/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if hasRole() && isValidFile();
-      allow delete: if isSignedIn() && (role() in ['admin', 'secretaire'] || request.auth.token.get('droitsSecretaire', false) == true);
+      allow create, update: if peutEcrire();
+      allow delete: if isEditor();
     }
 
     // ---------- Tickets de caisse / factures des notes de frais ----------
     // expenses/{uid}/{expenseId}/{n}.jpg|pdf
-    match /expenses/{uid}/{allPaths=**} {
-      allow read: if isSignedIn()
-                  && (request.auth.uid == uid || role() in ['admin', 'secretaire']);
-      allow create, update: if hasRole() && request.auth.uid == uid && isValidFile();
-      allow delete: if hasRole() && request.auth.uid == uid;
+    match /expenses/{uid}/{expenseId}/{fileName} {
+      function note() {
+        return /databases/(default)/documents/expenses/$(expenseId);
+      }
+      function aTraiter() {
+        return !firestore.exists(note()) || firestore.get(note()).data.status == 'a_traiter';
+      }
+      allow read: if hasRole() && (request.auth.uid == uid || isEditor());
+      // Envoyé par son auteur ; remplacé ou retiré par lui tant que la note est « à traiter »
+      // (ensuite c'est une pièce comptable : le bureau seul)
+      allow create, update: if isValidFile()
+                            && ((isEditor() && resource != null)
+                                || (hasRole() && request.auth.uid == uid && (resource == null || aTraiter())));
+      allow delete: if isEditor() || (hasRole() && request.auth.uid == uid && aTraiter());
     }
 
-    // Cachet de l'entreprise (PDF des attestations et devis) : déposé par le patron
     // Cachet de l'entreprise : lu par l'équipe (PDF) ; remplacé par le patron seul, image JPEG ou PNG
     // de 2 Mo au plus, après avoir retapé son mot de passe (moins de 5 minutes). Jamais supprimé.
     match /parametres/{fileName} {
