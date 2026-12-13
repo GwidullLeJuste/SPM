@@ -13,6 +13,7 @@ import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { Screen } from "@/components/ui/screen";
 import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { CommandesContenu } from "@/components/commandes-liste";
 import { useAuth } from "@/hooks/use-auth";
 import {
   useAllWorkOrders,
@@ -48,7 +49,7 @@ import { cleMois, parMois } from "@/lib/par-mois";
 import { Select } from "@/components/ui/select";
 import type { Report, ReportType, WorkOrder } from "@/types/models";
 
-type Onglet = ReportType | "facture" | "bt";
+type Onglet = ReportType | "facture" | "bt" | "commande";
 
 const STATUT: Record<Report["status"], string> = {
   brouillon: "Brouillon",
@@ -74,7 +75,7 @@ export default function Documents() {
   const [q, setQ] = useState("");
   const [periode, setPeriode] = useState(TOUTES);
   const { data: reports } = useReports(
-    onglet === "facture" || onglet === "bt"
+    onglet === "facture" || onglet === "bt" || onglet === "commande"
       ? { type: "attestation" }
       : { type: onglet },
   );
@@ -111,10 +112,11 @@ export default function Documents() {
     <Screen testID="documents">
       <SegmentedControl
         options={[
-          { value: "attestation", label: desktop ? "Attestations" : "Attest." },
+          { value: "attestation", label: desktop ? "Attestations" : "Att." },
           { value: "devis", label: "Devis" },
           { value: "bt", label: "BT" },
           { value: "facture", label: desktop ? "Factures" : "Fact." },
+          { value: "commande", label: desktop ? "Commandes" : "Cmd." },
         ]}
         value={onglet}
         onChange={(o) => {
@@ -123,7 +125,9 @@ export default function Documents() {
         }}
         testID="onglet-documents"
       />
-      {onglet === "bt" ? (
+      {onglet === "commande" ? (
+        <CommandesContenu />
+      ) : onglet === "bt" ? (
         <Bons q={q} setQ={setQ} />
       ) : onglet === "facture" ? (
         <Factures q={q} setQ={setQ} />

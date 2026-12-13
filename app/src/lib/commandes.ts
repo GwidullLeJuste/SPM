@@ -3,6 +3,7 @@
  */
 import type {
   Commande,
+  CommandeDispo,
   CommandeStatut,
   Evenement,
   PlanningLien,
@@ -360,52 +361,182 @@ export type EtatMateriel = {
   ton: "danger" | "warning" | "success";
   /** Pour la grille du calendrier : « Non faisable · matériel non commandé » */
   court: string;
-  /** Pour la fiche du rendez-vous */
+  /** Pour la fiche du rendez-vous : une ligne par matériel */
   texte: string;
+  lignes: string[];
   /** Matériel pas encore arrivé : l'intervention ne peut pas se faire */
   nonFaisable: boolean;
 };
 
-const liste = (l: readonly Commande[]) =>
-  l.map((c) => c.materiel.trim()).join(", ");
+type NomDe = (uid: string | null | undefined) => string;
+
+/** Où est le matériel récupéré : « au bureau », « avec Romain » */
+export function ouEstMateriel(c: Commande, nomDe: NomDe): string {
+  if (c.rangement === "bureau") return "au bureau";
+  if (c.rangement === "personne" && c.detenteur)
+    return `avec ${nomDe(c.detenteur) || "un technicien"}`;
+  return "";
+}
+
+/** Une ligne par matériel : statut, fournisseur, qui l'a récupéré ou reçu, où il est */
+export function ligneMateriel(c: Commande, nomDe: NomDe): string {
+  const quoi = `${c.materiel.trim()}${c.quantite !== 1 ? ` × ${c.quantite}` : ""}`;
+  const chez = c.fournisseur?.nom ? ` chez ${c.fournisseur.nom}` : "";
+  const qui = (u?: string | null) => (u ? nomDe(u) : "");
+  switch (c.statut) {
+    case "a_commander":
+      return `${quoi} : pas encore commandé`;
+    case "commandee":
+      return `${quoi} : en commande${chez}`;
+    case "a_recuperer": {
+      const par = c.recuperateur ? ` (par ${qui(c.recuperateur)})` : "";
+      return c.dispo === "fournisseur"
+        ? `${quoi} : disponible${chez}, à récupérer${par}`
+        : `${quoi} : prêt${chez}, à récupérer${par}`;
+    }
+    default: {
+      const ou = ouEstMateriel(c, nomDe);
+      if (c.dispo === "bureau" || c.dispo === "personne")
+        return `${quoi} : en stock${ou ? `, ${ou}` : ""}`;
+      const comment = c.livree
+        ? `livré${c.recupereePar ? `, reçu par ${qui(c.recupereePar)}` : ""}`
+        : `récupéré${c.recupereePar ? ` par ${qui(c.recupereePar)}` : ""}`;
+      return `${quoi} : ${comment}${ou ? `, ${ou}` : ""}`;
+    }
+  }
+}
 
 /**
  * État du matériel d'un rendez-vous : non faisable tant qu'une commande n'est pas arrivée
- * (à commander ou commandée), mis en avant quand le matériel est à récupérer.
+ * (à commander ou commandée), mis en avant quand le matériel est à récupérer (ou disponible
+ * chez un fournisseur), sinon où il est (au bureau, avec une personne).
  */
 export function etatMateriel(
   l: readonly Commande[] | undefined,
+  nomDe: NomDe = () => "",
 ): EtatMateriel | null {
   if (!l?.length) return null;
+  const lignes = l.map((c) => ligneMateriel(c, nomDe));
+  const texte = lignes.join("\n");
   const de = (s: CommandeStatut) => l.filter((c) => c.statut === s);
-  const aCommander = de("a_commander");
-  if (aCommander.length)
+  if (de("a_commander").length)
     return {
       ton: "danger",
       court: "Non faisable · matériel non commandé",
-      texte: `Non faisable : matériel pas encore commandé (${liste(aCommander)})`,
+      texte,
+      lignes,
       nonFaisable: true,
     };
-  const commandee = de("commandee");
-  if (commandee.length)
+  if (de("commandee").length)
     return {
       ton: "danger",
       court: "Non faisable · matériel en commande",
-      texte: `Non faisable : matériel commandé, pas encore arrivé (${liste(commandee)})`,
+      texte,
+      lignes,
       nonFaisable: true,
     };
   const aRecuperer = de("a_recuperer");
-  if (aRecuperer.length)
+  if (aRecuperer.length) {
+    const noms = [
+      ...new Set(aRecuperer.map((c) => c.fournisseur?.nom).filter(Boolean)),
+    ];
+    const tousDispo = aRecuperer.every((c) => c.dispo === "fournisseur");
     return {
       ton: "warning",
-      court: "Matériel à récupérer",
-      texte: `Matériel à récupérer chez le fournisseur avant l'intervention (${liste(aRecuperer)})`,
+      court: `${tousDispo ? "Dispo" : "À récupérer"}${noms.length === 1 ? ` chez ${noms[0]}` : ""}`,
+      texte,
+      lignes,
       nonFaisable: false,
     };
+  }
+  const ous = [...new Set(l.map((c) => ouEstMateriel(c, nomDe)))];
   return {
     ton: "success",
-    court: "Matériel récupéré",
-    texte: `Matériel récupéré (${liste(l)})`,
+    court: ous.length === 1 && ous[0] ? `Matériel ${ous[0]}` : "Matériel prêt",
+    texte,
+    lignes,
     nonFaisable: false,
+  };
+}
+
+/** Champs d'une nouvelle demande selon la disponibilité du matériel */
+export function champsCreation(
+  dispo: CommandeDispo | null | undefined,
+  detenteur: string | null | undefined,
+  uid: string,
+  now: number,
+): Partial<Commande> & { statut: CommandeStatut } {
+  switch (dispo) {
+    case "fournisseur":
+      return { statut: "a_recuperer", dispo, preteLe: now };
+    case "bureau":
+      return {
+        statut: "recuperee",
+        dispo,
+        rangement: "bureau",
+        detenteur: null,
+        recupereeLe: now,
+      };
+    case "personne":
+      return {
+        statut: "recuperee",
+        dispo,
+        rangement: "personne",
+        detenteur: detenteur || uid,
+        recupereeLe: now,
+      };
+    default:
+      return { statut: "a_commander", dispo: null };
+  }
+}
+
+export type Recuperation = {
+  /** Livrée par le fournisseur (sinon récupérée au comptoir) */
+  livree: boolean;
+  /** Qui l'a récupérée ou reçue (par défaut : soi) */
+  par?: string | null;
+  rangement: "bureau" | "personne";
+  detenteur?: string | null;
+};
+
+export function champsRecuperation(
+  r: Recuperation,
+  uid: string,
+  now: number,
+): Partial<Commande> {
+  return {
+    statut: "recuperee",
+    recupereeLe: now,
+    recupereePar: r.par || uid,
+    livree: r.livree,
+    rangement: r.rangement,
+    detenteur: r.rangement === "personne" ? r.detenteur || r.par || uid : null,
+  };
+}
+
+/**
+ * Fournisseurs d'un type de matériel : celui par défaut (pré-choisi), puis ceux proposés,
+ * en tête de liste ; les autres fournisseurs de l'annuaire ensuite.
+ */
+export function fournisseursPour<
+  T extends {
+    id: string;
+    nom: string;
+    commande?: Record<string, "defaut" | "propose">;
+  },
+>(
+  modele: string,
+  fournisseurs: readonly T[],
+): { defaut: T | null; conseilles: T[]; autres: T[] } {
+  const role = (f: T) => f.commande?.[modele];
+  const parNom = (a: T, b: T) => a.nom.localeCompare(b.nom);
+  const defauts = fournisseurs.filter((f) => role(f) === "defaut").sort(parNom);
+  const proposes = fournisseurs
+    .filter((f) => role(f) === "propose")
+    .sort(parNom);
+  return {
+    defaut: defauts[0] ?? null,
+    conseilles: [...defauts, ...proposes],
+    autres: fournisseurs.filter((f) => !role(f)),
   };
 }

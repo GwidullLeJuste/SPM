@@ -400,8 +400,16 @@ export function buildSeed(): DemoState {
     ['Outils Express', 'Outillage électroportatif', '2 rue des Artisans, 06110 Le Cannet', 'Le Cannet', '06 00 00 51 06'],
   ] as const;
   const fournIds: Record<string, string> = {};
+  // Fournisseur par défaut / conseillé selon le type de matériel commandé
+  const POUR: Record<string, Record<string, 'defaut' | 'propose'>> = {
+    'Quincaillerie du Port': { serrure: 'defaut', cylindre: 'defaut' },
+    'Brico Côte': { serrure: 'propose', cylindre: 'propose' },
+    'Menuiseries Pro Azur': { 'tablier-vr': 'defaut', 'axe-vr': 'defaut', fenetre: 'defaut', 'porte-garage': 'defaut' },
+    'Moteurs & Volets 06': { 'moteur-vr': 'defaut', 'tablier-vr': 'propose', 'axe-vr': 'propose' },
+    'Vitrerie de la Siagne': { vitrage: 'defaut' },
+  };
   FOURN.forEach(([nom, sub, adresse, ville, t], k) => {
-    addContact('Fournisseurs', nom, sub, adresse, ville, [tel(t)], { mail: `commandes${k + 1}@fournisseur.example` });
+    addContact('Fournisseurs', nom, sub, adresse, ville, [tel(t)], { mail: `commandes${k + 1}@fournisseur.example`, ...(POUR[nom] ? { commande: POUR[nom] } : {}) });
     fournIds[nom] = contacts[contacts.length - 1].id;
   });
   const fourn = (nom: (typeof FOURN)[number][0]) => {
@@ -503,7 +511,10 @@ export function buildSeed(): DemoState {
     { id: 'cmd-3', modele: 'porte-garage', materiel: 'Porte de garage basculante', details: { cotes: "Cotes de l'existant", largeur: '2400', hauteur: '2000', coloris: 'Blanc' }, quantite: 1, urgent: false, ...rdvDe(TECHS[0], 1), statut: 'a_commander', demandePar: TECHS[0], createdAt: now - 3 * jourMs, updatedAt: now - 3 * jourMs },
     { id: 'cmd-4', modele: 'cylindre', materiel: 'Cylindre / verrou', details: { type: 'Cylindre', bouton: 'Sans bouton', cotes: '30 × 40', profil: 'MV2', cles: '5' }, quantite: 4, urgent: false, fournisseur: fourn('Quincaillerie du Port'), ...rdvDe(TECHS[1], 1), statut: 'commandee', demandePar: TECHS[1], commandeeLe: now - 2 * jourMs, commandeePar: DEMO_UIDS.admin, createdAt: now - 5 * jourMs, updatedAt: now - 2 * jourMs },
     { id: 'cmd-5', modele: 'vitrage', materiel: 'Vitrage', details: { largeur: '640', hauteur: '1180', composition: '4/16/4 feuilleté' }, quantite: 2, urgent: true, fournisseur: fourn('Vitrerie de la Siagne'), ...rdvDe(TECHS[0], 2), statut: 'a_recuperer', demandePar: TECHS[0], commandeeLe: now - 6 * jourMs, commandeePar: DEMO_UIDS.secretaire, preteLe: now - jourMs, createdAt: now - 8 * jourMs, updatedAt: now - jourMs },
-    { id: 'cmd-6', modele: 'fenetre', materiel: 'Fenêtre', details: { type: 'Fenêtre', materiau: 'PVC', cotes: 'Cotes hors tout', largeur: '1200', hauteur: '1350', vantaux: '2 vantaux', principal: 'Droite', fixes: 'Aucune', coloris: 'Blanc' }, quantite: 1, urgent: false, fournisseur: fourn('Menuiseries Pro Azur'), ...rdvDe(TECHS[1], 2), statut: 'recuperee', demandePar: TECHS[1], commandeeLe: now - 12 * jourMs, commandeePar: DEMO_UIDS.admin, preteLe: now - 9 * jourMs, recuperateur: TECHS[1], recupereeLe: now - 8 * jourMs, recupereePar: TECHS[1], createdAt: now - 14 * jourMs, updatedAt: now - 8 * jourMs },
+    { id: 'cmd-6', modele: 'fenetre', materiel: 'Fenêtre', details: { type: 'Fenêtre', materiau: 'PVC', cotes: 'Cotes hors tout', largeur: '1200', hauteur: '1350', vantaux: '2 vantaux', principal: 'Droite', fixes: 'Aucune', coloris: 'Blanc' }, quantite: 1, urgent: false, fournisseur: fourn('Menuiseries Pro Azur'), ...rdvDe(TECHS[1], 2), statut: 'recuperee', demandePar: TECHS[1], commandeeLe: now - 12 * jourMs, commandeePar: DEMO_UIDS.admin, preteLe: now - 9 * jourMs, recuperateur: TECHS[1], recupereeLe: now - 8 * jourMs, recupereePar: TECHS[1], livree: false, rangement: 'personne', detenteur: TECHS[1], createdAt: now - 14 * jourMs, updatedAt: now - 8 * jourMs },
+    { id: 'cmd-7', modele: 'cylindre', materiel: 'Cylindre / verrou', details: { type: 'Cylindre', bouton: 'À bouton', cotes: '35 × 35', profil: 'Bâtard', cles: '3' }, quantite: 1, urgent: false, fournisseur: fourn('Quincaillerie du Port'), dispo: 'fournisseur', ...rdvDe(TECHS[0], 3), statut: 'a_recuperer', demandePar: TECHS[0], preteLe: now - jourMs, createdAt: now - jourMs, updatedAt: now - jourMs },
+    { id: 'cmd-8', modele: 'moteur-vr', materiel: 'Moteur de volet roulant (Somfy)', details: { commande: 'Filaire', support: 'Sans support', bague: 'ZF64' }, quantite: 1, urgent: false, dispo: 'personne', rangement: 'personne', detenteur: TECHS[1], ...rdvDe(TECHS[1], 3), statut: 'recuperee', demandePar: TECHS[1], recupereeLe: now - 2 * jourMs, createdAt: now - 2 * jourMs, updatedAt: now - 2 * jourMs },
+    { id: 'cmd-9', modele: 'vitrage', materiel: 'Vitrage', details: { largeur: '480', hauteur: '960', composition: '4/16/4' }, quantite: 1, urgent: false, fournisseur: fourn('Vitrerie de la Siagne'), ...rdvDe(TECHS[0], 4), statut: 'recuperee', demandePar: TECHS[0], commandeeLe: now - 7 * jourMs, commandeePar: DEMO_UIDS.secretaire, preteLe: now - 3 * jourMs, recupereeLe: now - 2 * jourMs, recupereePar: DEMO_UIDS.secretaire, livree: true, rangement: 'bureau', createdAt: now - 9 * jourMs, updatedAt: now - 2 * jourMs },
   ];
 
   const byId = <T,>(list: T[], key: (x: T) => string) => Object.fromEntries(list.map((x) => [key(x), x]));

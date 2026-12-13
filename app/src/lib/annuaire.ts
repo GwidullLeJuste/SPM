@@ -18,6 +18,8 @@ export interface LegacyEntry {
   codes?: { l: string; c: string }[];
   docs?: { t: string; n: string; d?: string; o?: string; f: string }[];
   bons?: { t: string; n: string; o?: string }[];
+  /** Fournisseur : modèles de commande (id) → « defaut » ou « propose » */
+  cmd?: Record<string, 'defaut' | 'propose'>;
 }
 
 export const CATEGORIES: ContactCategory[] = ['Locataires', 'Résidences', 'Gestionnaires', 'Fournisseurs', 'BPU'];
@@ -112,6 +114,7 @@ export function fromLegacy(entries: LegacyEntry[], docsBase = 'annuaire/', now =
         codes,
         docs,
         bons: bons.length ? bons : undefined,
+        ...(e.cat === 'Fournisseurs' && e.cmd && Object.keys(e.cmd).length ? { commande: { ...e.cmd } } : {}),
         searchText: '',
         createdAt: now,
         updatedAt: now,

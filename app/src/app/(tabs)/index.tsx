@@ -39,7 +39,12 @@ import { normalizeSearch } from "@/lib/annuaire";
 import { grouper } from "@/lib/grouper";
 import { cleMois, libelleMois } from "@/lib/par-mois";
 import { enCeMoment } from "@/lib/en-ce-moment";
-import { useCommandes, useContacts, useExpenses, useReports } from "@/hooks/use-collection";
+import {
+  useCommandes,
+  useContacts,
+  useExpenses,
+  useReports,
+} from "@/hooks/use-collection";
 import { compterCommandes, LIBELLE_STATUT, TON_STATUT } from "@/lib/commandes";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
@@ -848,26 +853,52 @@ function AccueilAdmin() {
       </Sheet>
 
       {/* ---------- Commandes de matériel ---------- */}
-      {editeur || nCmd.a_commander + nCmd.commandee + nCmd.a_recuperer > 0 ? (
+      {/* Techniciens : leurs commandes sont dans Docs > Commandes */}
+      {editeur ? (
         <View style={styles.moment} testID="bloc-commandes">
-          <Text style={[styles.momentTitre, { color: colors.text }]} accessibilityRole="header">
-            {editeur ? "Matériel à commander" : "Mes commandes de matériel"}
+          <Text
+            style={[styles.momentTitre, { color: colors.text }]}
+            accessibilityRole="header"
+          >
+            Matériel à commander
           </Text>
           <ListGroup>
-            {(["a_commander", "commandee", "a_recuperer"] as const).map((st, i) => (
-              <ListRow
-                key={st}
-                icon={st === "a_commander" && nCmd.urgentes ? Icons.urgent : Icons.documents}
-                iconTone={st === "a_commander" && nCmd.urgentes ? "danger" : "primary"}
-                title={LIBELLE_STATUT[st]}
-                subtitle={st === "a_commander" && nCmd.urgentes ? `dont ${nCmd.urgentes} urgente${nCmd.urgentes > 1 ? "s" : ""}` : undefined}
-                right={<Badge label={String(nCmd[st])} tone={nCmd[st] ? TON_STATUT[st] : "neutral"} />}
-                chevron
-                separator={i < 2}
-                onPress={() => router.push({ pathname: "/commandes", params: { etape: st } })}
-                testID={`accueil-commandes-${st}`}
-              />
-            ))}
+            {(["a_commander", "commandee", "a_recuperer"] as const).map(
+              (st, i) => (
+                <ListRow
+                  key={st}
+                  icon={
+                    st === "a_commander" && nCmd.urgentes
+                      ? Icons.urgent
+                      : Icons.documents
+                  }
+                  iconTone={
+                    st === "a_commander" && nCmd.urgentes ? "danger" : "primary"
+                  }
+                  title={LIBELLE_STATUT[st]}
+                  subtitle={
+                    st === "a_commander" && nCmd.urgentes
+                      ? `dont ${nCmd.urgentes} urgente${nCmd.urgentes > 1 ? "s" : ""}`
+                      : undefined
+                  }
+                  right={
+                    <Badge
+                      label={String(nCmd[st])}
+                      tone={nCmd[st] ? TON_STATUT[st] : "neutral"}
+                    />
+                  }
+                  chevron
+                  separator={i < 2}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/commandes",
+                      params: { etape: st },
+                    })
+                  }
+                  testID={`accueil-commandes-${st}`}
+                />
+              ),
+            )}
           </ListGroup>
         </View>
       ) : null}

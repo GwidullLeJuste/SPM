@@ -152,3 +152,40 @@ test('référence de commande : locataire ou endroit, et résidence', () => {
   expect(referenceBon({ residence: 'Les Pins', locataire: null, lieuType: 'logement_vide' })).toBe('Logement vide · Les Pins');
   expect(lienBon({ id: 'w', numeroBon: '1', residence: 'Les Pins', rdv: null, locataire: { nom: 'Mme Test' } }).reference).toBe('Mme Test · Les Pins');
 });
+
+import { fournisseursPour } from './commandes';
+test('fournisseurs conseillés par type de matériel', () => {
+  type F = { id: string; nom: string; commande?: Record<string, 'defaut' | 'propose'> };
+  const f: F[] = [
+    { id: 'a', nom: 'Quincaillerie B', commande: { serrure: 'propose' as const } },
+    { id: 'b', nom: 'Quincaillerie A', commande: { serrure: 'defaut' as const, cylindre: 'defaut' as const } },
+    { id: 'c', nom: 'Vitrerie' , commande: { vitrage: 'defaut' as const } },
+    { id: 'd', nom: 'Autre' },
+  ];
+  const s = fournisseursPour('serrure', f);
+  expect(s.defaut?.id).toBe('b');
+  expect(s.conseilles.map((x) => x.id)).toEqual(['b', 'a']);
+  expect(s.autres.map((x) => x.id)).toEqual(['c', 'd']);
+  expect(fournisseursPour('autre', f).defaut).toBeNull();
+});
+
+import { champsCreation, champsRecuperation, ligneMateriel } from './commandes';
+test('disponibilité, récupération et où est le matériel', () => {
+  const nom = (u?: string | null) => ({ R: 'Romain', L: 'Ludwig' })[u ?? ''] ?? '';
+  const f = { nom: 'Vitrerie Test' };
+  expect(champsCreation(undefined, null, 'R', 1)).toEqual({ statut: 'a_commander', dispo: null });
+  expect(champsCreation('fournisseur', null, 'R', 1)).toMatchObject({ statut: 'a_recuperer', dispo: 'fournisseur' });
+  expect(champsCreation('personne', null, 'R', 1)).toMatchObject({ statut: 'recuperee', rangement: 'personne', detenteur: 'R' });
+  expect(champsCreation('bureau', 'R', 'R', 1)).toMatchObject({ statut: 'recuperee', rangement: 'bureau', detenteur: null });
+  expect(champsRecuperation({ livree: true, par: 'L', rangement: 'bureau' }, 'R', 2)).toMatchObject({ recupereePar: 'L', livree: true, rangement: 'bureau', detenteur: null });
+  expect(champsRecuperation({ livree: false, rangement: 'personne' }, 'R', 2)).toMatchObject({ recupereePar: 'R', detenteur: 'R' });
+
+  expect(ligneMateriel(c({ materiel: 'Vitrage', quantite: 2, statut: 'commandee', fournisseur: f }), nom)).toBe('Vitrage × 2 : en commande chez Vitrerie Test');
+  expect(ligneMateriel(c({ materiel: 'Vitrage', statut: 'a_recuperer', dispo: 'fournisseur', fournisseur: f, recuperateur: 'R' }), nom)).toBe('Vitrage : disponible chez Vitrerie Test, à récupérer (par Romain)');
+  expect(ligneMateriel(c({ materiel: 'Vitrage', statut: 'recuperee', livree: true, recupereePar: 'L', rangement: 'bureau' }), nom)).toBe('Vitrage : livré, reçu par Ludwig, au bureau');
+  expect(ligneMateriel(c({ materiel: 'Vitrage', statut: 'recuperee', recupereePar: 'R', rangement: 'personne', detenteur: 'R' }), nom)).toBe('Vitrage : récupéré par Romain, avec Romain');
+  expect(ligneMateriel(c({ materiel: 'Cylindre', statut: 'recuperee', dispo: 'personne', rangement: 'personne', detenteur: 'L' }), nom)).toBe('Cylindre : en stock, avec Ludwig');
+  const e = etatMateriel([c({ materiel: 'Vitrage', statut: 'a_recuperer', dispo: 'fournisseur', fournisseur: f })], nom);
+  expect(e?.court).toBe('Dispo chez Vitrerie Test');
+  expect(etatMateriel([c({ materiel: 'X', statut: 'recuperee', rangement: 'personne', detenteur: 'R' })], nom)?.court).toBe('Matériel avec Romain');
+});

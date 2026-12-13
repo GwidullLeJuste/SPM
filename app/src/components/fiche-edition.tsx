@@ -9,10 +9,13 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icons } from "@/components/ui/icon";
+import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
 import { useDesign } from "@/hooks/use-design";
+import { MODELES_COMMANDE } from "@/lib/commande-modeles";
 import { contactSearchText, villeOf } from "@/lib/annuaire";
 import { showToast } from "@/lib/toast";
 import { planPropagation } from "@/lib/propagation-locataire";
@@ -52,6 +55,12 @@ export function FicheEdition({
   const [tels, setTels] = useState<ContactPhone[]>([]);
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [noteAcces, setNoteAcces] = useState("");
+  /** Fournisseur : par défaut / conseillé pour chaque type de matériel */
+  const [pourCommandes, setPourCommandes] = useState<
+    Record<string, "defaut" | "propose">
+  >({});
+  const { role } = useAuth();
+  const editeur = role === "admin" || role === "secretaire";
   const [saving, setSaving] = useState(false);
   const [essai, setEssai] = useState(false);
 
@@ -75,6 +84,7 @@ export function FicheEdition({
     );
     setCodes(fiche.codes);
     setNoteAcces(fiche.noteAcces ?? "");
+    setPourCommandes(fiche.commande ?? {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, fiche?.id]);
 
@@ -105,6 +115,9 @@ export function FicheEdition({
         tels: propres,
         codes: lesCodes,
         noteAcces: noteAcces.trim(),
+        ...(fiche.cat === "Fournisseurs" && editeur
+          ? { commande: pourCommandes }
+          : {}),
       };
       await updateContact(fiche.id, {
         ...patch,
@@ -269,6 +282,39 @@ export function FicheEdition({
           multiline
           testID="fiche-note-acces"
         />
+
+        {fiche.cat === "Fournisseurs" && editeur ? (
+          <>
+            <Text style={[styles.titre, { color: colors.text }]}>
+              Commandes de matériel
+            </Text>
+            <Text style={{ color: colors.textSecondary, fontSize: Type.small }}>
+              « Par défaut » : pré-choisi dans la demande. « Conseillé » : en
+              tête de la liste des fournisseurs.
+            </Text>
+            {MODELES_COMMANDE.filter((x) => x.id !== "autre").map((x) => (
+              <Select
+                key={x.id}
+                label={x.titre}
+                value={pourCommandes[x.id] ?? "non"}
+                options={[
+                  { value: "non", label: "Non" },
+                  { value: "defaut", label: "Par défaut" },
+                  { value: "propose", label: "Conseillé" },
+                ]}
+                onChange={(v) =>
+                  setPourCommandes((p) => {
+                    const n = { ...p };
+                    if (v === "non") delete n[x.id];
+                    else n[x.id] = v;
+                    return n;
+                  })
+                }
+                testID={`fiche-commande-${x.id}`}
+              />
+            ))}
+          </>
+        ) : null}
 
         <Button
           title="Enregistrer"

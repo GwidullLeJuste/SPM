@@ -18,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
+import { MaterielRdv } from "@/components/materiel-rdv";
+import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
@@ -61,9 +63,19 @@ type Props = {
   canEdit: boolean;
   /** Nom des personnes concernées */
   namesOf: (uids: string[]) => string;
-  onSaved?: (startMs: number, info?: { id: string; assignedTo: string[] }) => void;
+  onSaved?: (
+    startMs: number,
+    info?: { id: string; assignedTo: string[] },
+  ) => void;
   /** Nouveau : texte proposé (ex. récupération d'une commande de matériel) */
-  preRempli?: { titre: string; lieu?: string; notes?: string; commandeId?: string };
+  preRempli?: {
+    titre: string;
+    lieu?: string;
+    notes?: string;
+    commandeId?: string;
+  };
+  /** Matériel commandé pour cet événement (non faisable, à récupérer, où il est) */
+  materiel?: EtatMateriel | null;
 };
 
 const duree = (ms: number): RdvValue["duration"] => {
@@ -87,6 +99,7 @@ export function EvenementSheet({
   namesOf,
   onSaved,
   preRempli,
+  materiel,
 }: Props) {
   const { colors } = useDesign();
   const [titre, setTitre] = useState("");
@@ -149,7 +162,9 @@ export function EvenementSheet({
         notes: notes.trim() || undefined,
         rdv: slot,
         assignedTo: rdv.assignedTo,
-        ...(!evenement && preRempli?.commandeId ? { commandeId: preRempli.commandeId } : {}),
+        ...(!evenement && preRempli?.commandeId
+          ? { commandeId: preRempli.commandeId }
+          : {}),
       };
       const jointes = photosRef.current;
       if (evenement)
@@ -160,7 +175,10 @@ export function EvenementSheet({
           evId.current,
         );
       showToast(evenement ? "Événement modifié" : "Événement ajouté");
-      onSaved?.(slot.start, { id: evenement?.id ?? evId.current, assignedTo: rdv.assignedTo });
+      onSaved?.(slot.start, {
+        id: evenement?.id ?? evId.current,
+        assignedTo: rdv.assignedTo,
+      });
       onClose();
     } catch (e) {
       showToast(
@@ -238,6 +256,7 @@ export function EvenementSheet({
         contentContainerStyle={styles.body}
         testID="evenement-sheet"
       >
+        <MaterielRdv etat={materiel} onOpen={onClose} />
         {evenement && !canEdit ? (
           <>
             <Badge

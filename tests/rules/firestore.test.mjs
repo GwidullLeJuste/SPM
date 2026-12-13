@@ -146,6 +146,15 @@ await t('patron marque commandée', updateDoc(doc(admin, 'commandes/k-ac'), { st
 await t('secrétaire passe à « à récupérer » et choisit qui y va', updateDoc(doc(sec, 'commandes/k-cmd'), { statut: 'a_recuperer', preteLe: 5, recuperateur: 'O2', evenementId: 'e1', updatedAt: 5 }), true);
 await t('celui qui va la chercher la marque récupérée', updateDoc(doc(ouv2, 'commandes/k-pret'), { statut: 'recuperee', recupereeLe: 6, recupereePar: 'O2', updatedAt: 6, updatedBy: 'O2' }), true);
 await t('récupérée NON signée du nom d’un autre', updateDoc(doc(ouv, 'commandes/k-cmd'), { statut: 'recuperee', recupereeLe: 6, recupereePar: 'O2', updatedAt: 6 }), false);
+await t('pièce disponible chez un fournisseur : directement à récupérer', setDoc(doc(ouv, 'commandes/k-dispo'), nc({ dispo: 'fournisseur', statut: 'a_recuperer', fournisseur: { nom: 'F' } })), true);
+await t('disponible chez un fournisseur NON créée sans fournisseur', setDoc(doc(ouv, 'commandes/k-dispo2'), nc({ dispo: 'fournisseur', statut: 'a_recuperer' })), false);
+await t('en stock chez une personne', setDoc(doc(ouv, 'commandes/k-stock'), nc({ dispo: 'personne', statut: 'recuperee', rangement: 'personne', detenteur: 'O2' })), true);
+await t('en stock au bureau', setDoc(doc(ouv, 'commandes/k-stock2'), nc({ dispo: 'bureau', statut: 'recuperee', rangement: 'bureau' })), true);
+await t('NON créée « récupérée » sans être en stock', setDoc(doc(ouv, 'commandes/k-stock3'), nc({ statut: 'recuperee' })), false);
+await t('celui qui a le matériel le lit', getDoc(doc(ouv2, 'commandes/k-stock')), true);
+await t('celui qui a le matériel le dépose au bureau', updateDoc(doc(ouv2, 'commandes/k-stock'), { rangement: 'bureau', detenteur: null, updatedAt: 9 }), true);
+await t('il NE change PAS le matériel commandé', updateDoc(doc(ouv2, 'commandes/k-stock'), { quantite: 9, updatedAt: 10 }), false);
+await t('récupérée : livrée, gardée par celui qui l’a reçue', updateDoc(doc(ouv2, 'commandes/k-dispo'), { statut: 'recuperee', recupereeLe: 7, recupereePar: 'O2', livree: true, rangement: 'personne', detenteur: 'O2', updatedAt: 7 }), false);
 await t('technicien supprime sa demande pas encore commandée', deleteDoc(doc(ouv, 'commandes/k-new')), true);
 await t('technicien NE supprime PAS la demande d’un autre', deleteDoc(doc(ouv, 'commandes/k-autre')), false);
 

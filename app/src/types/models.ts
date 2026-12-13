@@ -216,11 +216,24 @@ export interface Commande {
   recuperateur?: string | null;
   evenementId?: string | null;
   recupereeLe?: number | null;
+  /** Personne qui l'a récupérée chez le fournisseur, ou qui a reçu la livraison */
   recupereePar?: string | null;
+  /** Récupérée au comptoir (false) ou livrée par le fournisseur (true) */
+  livree?: boolean;
+  /**
+   * Disponibilité au moment de la demande : absente = à commander ; « fournisseur » = déjà
+   * disponible chez le fournisseur choisi (à récupérer) ; « bureau » ou « personne » = en stock.
+   */
+  dispo?: CommandeDispo | null;
+  /** Où est le matériel une fois récupéré : au bureau, ou avec une personne (detenteur) */
+  rangement?: "bureau" | "personne" | null;
+  detenteur?: string | null;
   createdAt: number;
   updatedAt: number;
   updatedBy?: string;
 }
+
+export type CommandeDispo = "fournisseur" | "bureau" | "personne";
 
 export type ReportType = "attestation" | "devis";
 
@@ -491,6 +504,8 @@ export interface Contact {
   codes: AccessCode[];
   /** Note d'accès affichée sur les rendez-vous (« clé chez le gardien », « sonner à l'interphone 12 »…) */
   noteAcces?: string;
+  /** Fournisseur : modèles de commande pour lesquels il est choisi par défaut ou proposé (« serrure » → « defaut ») */
+  commande?: Record<string, "defaut" | "propose">;
   docs: ContactDoc[];
   /** Bons connus sans PDF (n° de BT / RT) */
   bons?: ContactRef[];

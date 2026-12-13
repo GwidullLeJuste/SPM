@@ -49,6 +49,7 @@ import {
   useWorkOrdersForRange,
 } from "@/hooks/use-collection";
 import { DocumentsLies } from "@/components/documents-lies";
+import { MaterielRdv } from "@/components/materiel-rdv";
 import { cleLien, commandesParRdv, etatMateriel } from "@/lib/commandes";
 import { documentsDuBon } from "@/lib/liens";
 import { useDesign } from "@/hooks/use-design";
@@ -211,7 +212,9 @@ export default function AgendaScreen() {
   const { data: commandes } = useCommandes(user?.uid, !isOuvrier);
   const parRdv = useMemo(() => commandesParRdv(commandes ?? []), [commandes]);
   const materielDe = (type: "bon" | "evenement", id: string) =>
-    etatMateriel(parRdv.get(cleLien({ type, id })));
+    etatMateriel(parRdv.get(cleLien({ type, id })), (u) =>
+      u ? nomsDe([u]) : "",
+    );
   const { data: userList } = useUsers(!isOuvrier);
   const { data: contacts } = useContacts();
 
@@ -778,6 +781,11 @@ export default function AgendaScreen() {
         visible={evOuvert !== null}
         onClose={() => setEvOuvert(null)}
         evenement={evOuvert === "nouveau" ? null : evOuvert}
+        materiel={
+          evOuvert && evOuvert !== "nouveau"
+            ? materielDe("evenement", evOuvert.id)
+            : null
+        }
         day={day}
         time={heureChoisie}
         ouvriers={isOuvrier ? [] : ouvriers}
@@ -832,35 +840,10 @@ export default function AgendaScreen() {
             {isOverdue(details) ? (
               <Badge label={`${daysLate(details)} j de retard`} tone="danger" />
             ) : null}
-            {(() => {
-              const m = materielDe("bon", details.id);
-              return m ? (
-                <PressableScale
-                  onPress={() => {
-                    setDetails(null);
-                    router.push("/commandes");
-                  }}
-                  accessibilityRole="button"
-                  testID="fiche-materiel"
-                  style={[
-                    styles.materiel,
-                    {
-                      backgroundColor: colors[`${m.ton}Soft`],
-                      borderColor: colors[m.ton],
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.materielTitre, { color: colors[m.ton] }]}
-                  >
-                    {m.nonFaisable ? "Intervention non faisable" : m.court}
-                  </Text>
-                  <Text style={{ color: colors.text, fontSize: Type.small }}>
-                    {m.texte}
-                  </Text>
-                </PressableScale>
-              ) : null;
-            })()}
+            <MaterielRdv
+              etat={materielDe("bon", details.id)}
+              onOpen={() => setDetails(null)}
+            />
             <AccesBon wo={details} contacts={contacts} />
             <ActionsRdv wo={details} />
             <Button

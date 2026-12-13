@@ -35,6 +35,8 @@ import {
   detailsCommande,
   etapeSuivante,
   cleLien,
+  fournisseursPour,
+  ouEstMateriel,
   LIBELLE_STATUT,
   lienMail,
   lireQuantite,
@@ -45,6 +47,8 @@ import { formatDateShortFr } from "@/lib/format";
 import { showToast } from "@/lib/toast";
 import {
   changerEtape,
+  deplacerMateriel,
+  recupererCommande,
   createCommande,
   deleteCommande,
   MAX_PHOTOS_COMMANDE,
@@ -56,6 +60,7 @@ import { getEntreprise } from "@/services/entreprise";
 import type {
   AppUser,
   Commande,
+  CommandeDispo,
   Contact,
   EvenementPhoto,
   PlanningLien,
@@ -167,6 +172,13 @@ export function CommandeSheet({
   const [fMail, setFMail] = useState("");
   const [notes, setNotes] = useState("");
   const [lien, setLien] = useState<PlanningLien | null>(null);
+  /** Disponibilité : « commander » (par défaut), chez un fournisseur, au bureau, chez une personne */
+  const [dispo, setDispo] = useState<"commander" | CommandeDispo>("commander");
+  const [detenteurChoisi, setDetenteurChoisi] = useState<string | null>(null);
+  /** Récupération : livrée ou au comptoir, par qui, où est le matériel ensuite */
+  const [livree, setLivree] = useState(false);
+  const [recupPar, setRecupPar] = useState<string | null>(null);
+  const [ouApres, setOuApres] = useState<string>("bureau");
   const [photos, setPhotos] = useState<EvenementPhoto[]>([]);
   const photosRef = useRef<EvenementPhoto[]>([]);
   const cid = useRef("");
@@ -181,6 +193,18 @@ export function CommandeSheet({
   useEffect(() => {
     if (!visible) return;
     setEssai(false);
+    fournisseurTouche.current = false;
+    setDispo(commande?.dispo ?? "commander");
+    setDetenteurChoisi(commande?.detenteur ?? uid);
+    setLivree(false);
+    setRecupPar(commande?.recuperateur ?? uid);
+    setOuApres(
+      commande?.rangement === "personne" && commande.detenteur
+        ? commande.detenteur
+        : commande?.rangement === "bureau"
+          ? "bureau"
+          : (commande?.recuperateur ?? uid),
+    );
     cid.current = commande ? commande.id : newCommandeId();
     setModele(commande?.modele ?? (commande ? "autre" : "tablier-vr"));
     setMateriel(commande?.materiel ?? "");
@@ -211,16 +235,32 @@ export function CommandeSheet({
   const nomDe = (id?: string | null) =>
     users.find((u) => u.uid === id)?.displayName ?? "";
 
-  const optionsFournisseurs = useMemo(
-    () => [
-      ...fournisseurs.map((f) => ({
-        value: f.id,
-        label: f.sub ? `${f.nom} · ${f.sub}` : f.nom,
-      })),
-      { value: AUTRE, label: "Autre fournisseur (saisir)" },
-    ],
-    [fournisseurs],
+  // Fournisseurs conseillés pour ce type de matériel en tête (réglés dans l'annuaire)
+  const pourModele = useMemo(
+    () => fournisseursPour(m.id, fournisseurs),
+    [m.id, fournisseurs],
   );
+  const optionsFournisseurs = useMemo(() => {
+    const libelle = (f: Contact) =>
+      [f.nom, f.sub || f.ville].filter(Boolean).join(" · ");
+    return [
+      ...pourModele.conseilles.map((f) => ({
+        value: f.id,
+        label: `${libelle(f)} (${f.id === pourModele.defaut?.id ? "par défaut" : "conseillé"})`,
+      })),
+      ...pourModele.autres.map((f) => ({ value: f.id, label: libelle(f) })),
+      { value: AUTRE, label: "Autre fournisseur (saisir)" },
+    ];
+  }, [pourModele]);
+  // Nouvelle demande : le fournisseur par défaut du type de matériel est pré-choisi,
+  // tant que personne n'a choisi un fournisseur à la main
+  const fournisseurTouche = useRef(false);
+  useEffect(() => {
+    if (!visible) return;
+    if (commande) fournisseurTouche.current = true;
+    else if (!fournisseurTouche.current)
+      setFournisseurId(pourModele.defaut?.id ?? null);
+  }, [visible, commande, pourModele.defaut?.id]);
 
   const fournisseurChoisi = (): Commande["fournisseur"] => {
     if (!fournisseurId) return null;
@@ -266,6 +306,10 @@ export function CommandeSheet({
       showToast("Choisissez le rendez-vous du planning.");
       return;
     }
+    if (!commande && dispo === "fournisseur" && !fournisseurId) {
+      showToast("Choisissez le fournisseur où la pièce est disponible.");
+      return;
+    }
     if (sansReference) {
       showToast("Indiquez la référence (locataire ou endroit).");
       return;
@@ -283,7 +327,12 @@ export function CommandeSheet({
       return;
     }
     // Nouvelle demande sans photo de l'existant : on demande confirmation
-    if (!commande && !photosRef.current.length && !sansPhotoOk) {
+    if (
+      !commande &&
+      dispo === "commander" &&
+      !photosRef.current.length &&
+      !sansPhotoOk
+    ) {
       const msg =
         "Aucune photo de l'existant. Le bureau en a besoin pour commander la bonne pièce.";
       if (Platform.OS === "web") {
@@ -316,6 +365,8 @@ export function CommandeSheet({
         await createCommande(
           {
             ...data,
+            dispo: dispo === "commander" ? null : dispo,
+            detenteur: dispo === "personne" ? detenteurChoisi || uid : null,
             workOrderId:
               contexte?.workOrderId ??
               (lien?.type === "bon" ? lien.id : undefined),
@@ -396,6 +447,39 @@ export function CommandeSheet({
     commande.statut === "a_recuperer" &&
     (editeur || commande.recuperateur === uid || demandeur);
   const action = commande ? actionSuivante(commande.statut) : null;
+  const optionsOu = [
+    { value: "bureau", label: "Au bureau" },
+    ...users.map((u) => ({ value: u.uid, label: `Avec ${u.displayName}` })),
+  ];
+  const recuperer = async () => {
+    if (!commande) return;
+    try {
+      await recupererCommande(commande.id, {
+        livree,
+        par: editeur ? recupPar : uid,
+        rangement: ouApres === "bureau" ? "bureau" : "personne",
+        detenteur: ouApres === "bureau" ? null : ouApres,
+      });
+      showToast(livree ? "Matériel livré" : "Matériel récupéré");
+      onClose();
+    } catch {
+      showToast("La récupération n'a pas pu être enregistrée.");
+    }
+  };
+  const deplacer = async (v: string) => {
+    if (!commande) return;
+    try {
+      await deplacerMateriel(commande.id, {
+        rangement: v === "bureau" ? "bureau" : "personne",
+        detenteur: v === "bureau" ? null : v,
+      });
+      showToast(
+        v === "bureau" ? "Matériel au bureau" : `Matériel avec ${nomDe(v)}`,
+      );
+    } catch {
+      showToast("L'endroit n'a pas pu être enregistré.");
+    }
+  };
 
   const suivi = commande ? (
     <View style={styles.suivi}>
@@ -418,8 +502,17 @@ export function CommandeSheet({
           commande.recuperateur
             ? `Récupération : ${nomDe(commande.recuperateur)}`
             : "",
-          commande.recupereeLe
-            ? `Récupérée le ${formatDateShortFr(commande.recupereeLe)}${commande.recupereePar ? ` par ${nomDe(commande.recupereePar)}` : ""}`
+          commande.dispo === "fournisseur"
+            ? `Disponible chez ${commande.fournisseur?.nom ?? "le fournisseur"} (pas besoin de commander)`
+            : commande.dispo === "bureau" || commande.dispo === "personne"
+              ? "En stock (pas besoin de commander)"
+              : "",
+          commande.recupereeLe &&
+          !(commande.dispo === "bureau" || commande.dispo === "personne")
+            ? `${commande.livree ? "Livrée" : "Récupérée"} le ${formatDateShortFr(commande.recupereeLe)}${commande.recupereePar ? ` ${commande.livree ? "reçue par" : "par"} ${nomDe(commande.recupereePar)}` : ""}`
+            : "",
+          commande.statut === "recuperee" && ouEstMateriel(commande, nomDe)
+            ? `Le matériel est ${ouEstMateriel(commande, nomDe)}`
             : "",
           commande.pour ? `Pour : ${commande.pour}` : "",
         ]
@@ -466,12 +559,65 @@ export function CommandeSheet({
         />
       ) : null}
       {peutRecuperer ? (
-        <Button
-          title="Marquer récupérée"
-          icon={Icons.check}
-          fullWidth
-          onPress={() => void avancer()}
-          testID="commande-recuperee"
+        <View style={styles.groupe}>
+          <View style={styles.chips}>
+            <Chip
+              label="Récupérée au comptoir"
+              selected={!livree}
+              onPress={() => setLivree(false)}
+              testID="recup-comptoir"
+            />
+            <Chip
+              label="Livrée"
+              selected={livree}
+              onPress={() => setLivree(true)}
+              testID="recup-livree"
+            />
+          </View>
+          {editeur ? (
+            <Select
+              label={livree ? "Reçue par" : "Récupérée par"}
+              value={recupPar}
+              options={users.map((u) => ({
+                value: u.uid,
+                label: u.displayName,
+              }))}
+              onChange={setRecupPar}
+              testID="recup-par"
+            />
+          ) : null}
+          <Select
+            label="Où est le matériel maintenant"
+            value={ouApres}
+            options={optionsOu}
+            onChange={setOuApres}
+            testID="recup-ou"
+          />
+          <Button
+            title={livree ? "Marquer livrée" : "Marquer récupérée"}
+            icon={Icons.check}
+            fullWidth
+            onPress={() => void recuperer()}
+            testID="commande-recuperee"
+          />
+        </View>
+      ) : null}
+      {commande.statut === "recuperee" &&
+      (editeur || commande.detenteur === uid) ? (
+        <Select
+          label="Où est le matériel"
+          value={
+            commande.rangement === "personne" && commande.detenteur
+              ? commande.detenteur
+              : commande.rangement === "bureau"
+                ? "bureau"
+                : null
+          }
+          options={optionsOu}
+          onChange={(v) => void deplacer(v)}
+          placeholder="Indiquer où il est"
+          hint="Au bureau, ou avec la personne qui l'a dans son camion."
+          testID="commande-ou"
         />
       ) : null}
     </View>
@@ -716,13 +862,58 @@ export function CommandeSheet({
               error={essai && sansReference ? "À remplir." : null}
               testID="commande-reference"
             />
+            {!commande ? (
+              <Select
+                label="Disponibilité"
+                value={dispo}
+                options={[
+                  {
+                    value: "commander",
+                    label: "À commander chez un fournisseur",
+                  },
+                  {
+                    value: "fournisseur",
+                    label: "Disponible chez un fournisseur (à récupérer)",
+                  },
+                  { value: "bureau", label: "Disponible au bureau" },
+                  { value: "personne", label: "En stock chez une personne" },
+                ]}
+                onChange={setDispo}
+                testID="commande-dispo"
+              />
+            ) : null}
+            {!commande && dispo === "personne" ? (
+              <Select
+                label="Qui l'a avec lui"
+                value={detenteurChoisi}
+                options={users.map((u) => ({
+                  value: u.uid,
+                  label: u.displayName,
+                }))}
+                onChange={setDetenteurChoisi}
+                testID="commande-detenteur"
+              />
+            ) : null}
             <Select
               label="Fournisseur"
               value={fournisseurId}
               options={optionsFournisseurs}
-              onChange={setFournisseurId}
+              onChange={(v) => {
+                fournisseurTouche.current = true;
+                setFournisseurId(v);
+              }}
               placeholder="Choisir dans l'annuaire"
-              hint="Fournisseurs de l'annuaire. Facultatif : le bureau peut le choisir."
+              hint={
+                !commande && dispo === "fournisseur"
+                  ? "Le fournisseur où la pièce est disponible."
+                  : "Fournisseurs de l'annuaire. Facultatif : le bureau peut le choisir."
+              }
+              required={!commande && dispo === "fournisseur"}
+              error={
+                essai && !commande && dispo === "fournisseur" && !fournisseurId
+                  ? "Choisissez le fournisseur."
+                  : null
+              }
               testID="commande-fournisseur"
             />
             {fournisseurId === AUTRE ? (

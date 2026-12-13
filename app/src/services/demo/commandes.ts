@@ -1,7 +1,12 @@
 /** Démo : commandes de matériel en mémoire (voir services/commandes.ts). */
 import type { Unsubscribe } from "firebase/firestore";
 
-import { champsEtape } from "@/lib/commandes";
+import {
+  type Recuperation,
+  champsCreation,
+  champsEtape,
+  champsRecuperation,
+} from "@/lib/commandes";
 import type { Commande, CommandeStatut, EvenementPhoto } from "@/types/models";
 
 import { mutate, newId, watch } from "./store";
@@ -26,6 +31,8 @@ export type CommandeInput = Pick<
   | "reportId"
   | "pour"
   | "planning"
+  | "dispo"
+  | "detenteur"
 >;
 
 export function subscribeCommandes(
@@ -39,7 +46,8 @@ export function subscribeCommandes(
         (c) =>
           options.tout ||
           c.demandePar === options.uid ||
-          c.recuperateur === options.uid,
+          c.recuperateur === options.uid ||
+          c.detenteur === options.uid,
       ),
     cb,
   );
@@ -80,7 +88,7 @@ export async function createCommande(
         ...input,
         materiel: input.materiel.trim(),
         id: cid,
-        statut: "a_commander",
+        ...champsCreation(input.dispo, input.detenteur, uid, now),
         demandePar: uid,
         createdAt: now,
         updatedAt: now,
@@ -115,6 +123,26 @@ export async function changerEtape(
 ): Promise<void> {
   const uid = requireUid();
   await updateCommande(id, champsEtape(statut, uid, Date.now()));
+}
+
+/** Matériel récupéré (ou livré) : par qui, et où il est maintenant */
+export async function recupererCommande(
+  id: string,
+  r: Recuperation,
+): Promise<void> {
+  const uid = requireUid();
+  await updateCommande(id, champsRecuperation(r, uid, Date.now()));
+}
+
+/** Le matériel change de place (rangé au bureau, confié à une personne) */
+export async function deplacerMateriel(
+  id: string,
+  ou: { rangement: "bureau" | "personne"; detenteur?: string | null },
+): Promise<void> {
+  await updateCommande(id, {
+    rangement: ou.rangement,
+    detenteur: ou.rangement === "personne" ? (ou.detenteur ?? null) : null,
+  });
 }
 
 export async function deleteCommande(id: string): Promise<void> {
