@@ -47,9 +47,16 @@ export function IconButton({
   style,
   testID,
 }: IconButtonProps) {
-  const { colors } = useDesign();
+  const { colors, isGlass } = useDesign();
   const surface = useSurface({ variant: "control", radius: size / 2 });
+  // Effet verre : bouton plein en verre teinté de la couleur d'accent
+  const teinte = useSurface({
+    variant: "control",
+    radius: size / 2,
+    teinte: colors.primary,
+  });
   const filled = variant === "filled" || active;
+  const verreTeinte = isGlass && filled;
   const fg =
     color ??
     (filled
@@ -78,17 +85,22 @@ export function IconButton({
           variant === "tinted" && !filled
             ? { backgroundColor: colors.primarySoft }
             : null,
-          filled ? { backgroundColor: colors.primary } : null,
+          verreTeinte ? teinte.style : null,
+          filled && !verreTeinte ? { backgroundColor: colors.primary } : null,
           pressed && !filled
             ? { backgroundColor: colors.backgroundSelected }
             : null,
-          pressed && filled ? { backgroundColor: colors.primaryPressed } : null,
+          pressed && filled && !verreTeinte
+            ? { backgroundColor: colors.primaryPressed }
+            : null,
+          pressed && verreTeinte ? { opacity: 0.82 } : null,
           disabled && styles.disabled,
           style,
         ];
       }}
     >
       {variant === "glass" && !filled ? surface.layers : null}
+      {verreTeinte ? teinte.layers : null}
       <Icon name={icon} size={Math.round(size * 0.5)} color={fg} />
       {dot ? (
         <View

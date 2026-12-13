@@ -54,7 +54,14 @@ export function Button({
   const { isGlass, colors, elevation } = useDesign();
   const inactive = disabled || loading;
   const radius = Radius.pill;
-  const glassControl = useSurface({ variant: "control", radius });
+  // Effet verre : boutons de couleur en verre teinté (comme iOS 26)
+  const teinte =
+    variant === "primary"
+      ? colors.primary
+      : variant === "danger"
+        ? colors.danger
+        : undefined;
+  const glassControl = useSurface({ variant: "control", radius, teinte });
 
   const palette = {
     primary: {
@@ -90,7 +97,8 @@ export function Button({
       border: "transparent",
     },
   }[variant];
-  const useGlass = isGlass && variant === "secondary";
+  const useGlass = isGlass && variant !== "ghost";
+  const teinteVerre = useGlass && !!teinte;
 
   return (
     <PressableScale
@@ -111,19 +119,22 @@ export function Button({
             borderRadius: radius,
             minHeight: size === "large" ? 56 : MinTouchSize,
           },
-          pressed
-            ? { backgroundColor: palette.pressed }
-            : palette.bg
-              ? { backgroundColor: palette.bg }
-              : null,
-          isGlass &&
-            (variant === "primary" || variant === "danger") &&
-            !inactive && { boxShadow: elevation.accent },
+          teinteVerre
+            ? null // la couleur vient du verre teinté
+            : pressed
+              ? { backgroundColor: palette.pressed }
+              : palette.bg
+                ? { backgroundColor: palette.bg }
+                : null,
+          teinteVerre &&
+            !inactive && {
+              boxShadow: `${elevation.accent}, ${glassControl.style.boxShadow}`,
+            },
           {
             opacity:
               inactive && !loading
                 ? 0.5
-                : pressed && variant === "danger"
+                : pressed && (variant === "danger" || teinteVerre)
                   ? 0.85
                   : 1,
           },

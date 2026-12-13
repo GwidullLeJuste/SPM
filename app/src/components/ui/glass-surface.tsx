@@ -18,7 +18,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { Radius } from "@/constants/theme";
+import { avecAlpha, Radius } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export type GlassVariant = "card" | "bubble" | "bar" | "sheet" | "control";
@@ -61,6 +61,8 @@ export type SurfaceOptions = {
   variant?: GlassVariant;
   radius?: number;
   flat?: boolean;
+  /** Verre teinté (bouton de couleur) : couleur hexadécimale */
+  teinte?: string;
 };
 
 /**
@@ -73,6 +75,7 @@ export function useSurface({
   variant = "card",
   radius,
   flat = false,
+  teinte,
 }: SurfaceOptions = {}): {
   style: ViewStyle;
   layers: ReactNode;
@@ -110,7 +113,11 @@ export function useSurface({
   // iOS 26 : Liquid Glass natif partout (cartes, champs, barres, feuilles)
   const native = liquidGlass;
   const inner = Math.max(r - 1, 0);
-  const fill = floating ? colors.glassStrong : colors.glass;
+  const fill = teinte
+    ? avecAlpha(teinte, scheme === "dark" ? 0.62 : 0.86)
+    : floating
+      ? colors.glassStrong
+      : colors.glass;
 
   return {
     radius: r,
@@ -131,9 +138,9 @@ export function useSurface({
         {native ? (
           <GlassView
             style={StyleSheet.absoluteFill}
-            glassEffectStyle={floating ? "regular" : "clear"}
+            glassEffectStyle={floating || teinte ? "regular" : "clear"}
             colorScheme={scheme}
-            tintColor={colors.glassVeil}
+            tintColor={teinte ?? colors.glassVeil}
           />
         ) : Platform.OS === "web" ? (
           // Web : flou et saturation de ce qui est derrière (backdrop-filter)
@@ -160,18 +167,13 @@ export function useSurface({
             <View
               style={[
                 StyleSheet.absoluteFill,
-                { backgroundColor: colors.glassVeil },
+                { backgroundColor: teinte ? fill : colors.glassVeil },
               ]}
             />
           </>
         ) : (
           // Android : translucide sans flou (plus fluide)
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: floating ? colors.glassStrong : colors.glass },
-            ]}
-          />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
         )}
         {native ? null : (
           // Reflet : lumière en haut à gauche qui s'efface vers le centre

@@ -1,6 +1,7 @@
 import { createContext } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { avecAlpha as alpha } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
@@ -42,11 +43,3 @@ export function AppBackground({ style }: AppBackgroundProps) {
  * <Screen> ne le redessine pas, pour un dégradé continu derrière la barre latérale.
  */
 export const BackgroundProvidedContext = createContext(false);
-
-/** « #1F3A93 » + 0.4 → « rgba(31, 58, 147, 0.4) » (couleur d'accent du thème) */
-function alpha(hex: string, a: number): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-}

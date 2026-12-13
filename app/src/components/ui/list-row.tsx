@@ -61,7 +61,7 @@ export function ListRow({
   style,
   testID,
 }: ListRowProps) {
-  const { colors, isIos } = useDesign();
+  const { colors, isIos, isGlass } = useDesign();
   const soft = {
     primary: colors.primarySoft,
     danger: colors.dangerSoft,
@@ -156,7 +156,11 @@ export function ListRow({
       accessibilityHint={accessibilityHint}
       style={({ pressed, hovered }) => [
         styles.row,
-        (pressed || hovered) && { backgroundColor: colors.backgroundSelected },
+        (pressed || hovered) && {
+          backgroundColor: isGlass
+            ? colors.glassStrong
+            : colors.backgroundSelected,
+        },
         style,
       ]}
     >
