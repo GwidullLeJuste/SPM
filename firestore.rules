@@ -501,14 +501,23 @@ service cloud.firestore {
       }
 
       // Validation à la création : envoyée par soi-même, « à traiter », sans
-      // remboursement ni champs Drive, moyen de paiement et montant valides
+      // remboursement ni champs Drive, moyen de paiement et montant valides,
+      // et toujours au moins une pièce jointe (photo, scan ou PDF de la facture)
       function validNewExpense() {
         let d = request.resource.data;
         return d.authorId == request.auth.uid
+            && d.photoPaths is list && d.photoPaths.size() >= 1
             && d.status == 'a_traiter'
             && !d.keys().hasAny(['rembourseLe', 'rembourseParId', 'driveFileId', 'driveFileUrl', 'driveFileIds'])
             && d.paymentMethod in ['carte_societe', 'avance_ouvrier']
             && d.montantTTC is number && d.montantTTC >= 0;
+      }
+
+      // Une facture qui a une pièce jointe ne peut pas la perdre
+      function keepsAttachment() {
+        return resource.data.get('photoPaths', []).size() == 0
+            || (request.resource.data.get('photoPaths', []) is list
+                && request.resource.data.get('photoPaths', []).size() >= 1);
       }
 
       // Lecture : admin et secrétaire tout ; l'ouvrier uniquement ses propres notes
@@ -522,7 +531,8 @@ service cloud.firestore {
       //  - admin : tout sauf champs Drive
       //  - secrétaire : tout sauf champs Drive
       //  - auteur : tant que la note est « à traiter », sans toucher statut / remboursement / Drive
-      allow update: if (isAdmin() && doesNotChange(serverFields()))
+      allow update: if keepsAttachment() && (
+                       (isAdmin() && doesNotChange(serverFields()))
                     || (isSecretaire() && doesNotChange(serverFields()))
                     || (isOuvrier() && isOwner()
                         && resource.data.status == 'a_traiter'
@@ -530,7 +540,7 @@ service cloud.firestore {
                         && (!('montantTTC' in request.resource.data)
                             || (request.resource.data.montantTTC is number
                                 && request.resource.data.montantTTC >= 0))
-                        && request.resource.data.paymentMethod in ['carte_societe', 'avance_ouvrier']);
+                        && request.resource.data.paymentMethod in ['carte_societe', 'avance_ouvrier']));
 
       // Suppression : admin, ou l'auteur tant que la note est « à traiter »
       allow delete: if isAdmin() || isSecretaire()

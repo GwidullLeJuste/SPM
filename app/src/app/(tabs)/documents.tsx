@@ -22,7 +22,7 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { filtrerBons } from "@/lib/bons-recherche";
-import { canScan } from "@/lib/scan-facture";
+import { scanAuto } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { normalizeSearch } from "@/lib/annuaire";
@@ -324,12 +324,12 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   return (
     <>
       <Button
-        title={canScan ? "Scanner une facture" : "Ajouter une facture"}
+        title={scanAuto ? "Scanner une facture" : "Ajouter une facture"}
         icon={Icons.camera}
         onPress={() =>
           router.push({
             pathname: "/facture/nouvelle",
-            params: canScan ? { scan: "1" } : {},
+            params: scanAuto ? { scan: "1" } : {},
           })
         }
         testID="ajouter-facture"
