@@ -4,7 +4,7 @@
  * puis « En ce moment » : l'intervention de chaque technicien d'après le planning.
  * Un technicien ne voit que ses bons et ses documents.
  */
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -246,9 +246,6 @@ function AccueilAdmin() {
     [editeur, tousBons],
   );
   const [urgOuvert, setUrgOuvert] = useState(false);
-  // Variante à choisir par Ludwig : A = case dans les compteurs, B = bloc sur l'accueil
-  const { urg } = useLocalSearchParams<{ urg?: string }>();
-  const varianteUrg = urg === "B" ? "B" : "A";
   const [tri, setTri] = useState("priorite");
   const [rech, setRech] = useState("");
   const [suiviUid, setSuiviUid] = useState<string | null>(null);
@@ -936,7 +933,7 @@ function AccueilAdmin() {
             />
           </>
         )}
-        {editeur && varianteUrg === "A" ? (
+        {editeur ? (
           <Bouton
             label="Urgences sans bon"
             value={urgences.length}
@@ -982,18 +979,6 @@ function AccueilAdmin() {
           avant={() => setUrgOuvert(false)}
         />
       </Sheet>
-
-      {editeur && varianteUrg === "B" && urgences.length ? (
-        <View style={styles.moment} testID="bloc-urgences">
-          <Text
-            style={[styles.momentTitre, { color: colors.text }]}
-            accessibilityRole="header"
-          >
-            Urgences sans bon ({urgences.length})
-          </Text>
-          <UrgencesSansBon urgences={urgences} />
-        </View>
-      ) : null}
 
       {/* ---------- Commandes de matériel ---------- */}
       {/* Techniciens : leurs commandes sont dans Docs > Commandes ; ils voient le matériel récupéré */}

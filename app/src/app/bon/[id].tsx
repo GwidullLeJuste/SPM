@@ -95,9 +95,7 @@ const TON: Record<WorkOrder["status"], BadgeTone> = {
 };
 
 export default function BonScreen() {
-  const { id, ba } = useLocalSearchParams<{ id: string; ba?: string }>();
-  // Variante à choisir par Ludwig : A = bouton dans la carte, B = carte à part au-dessus
-  const varianteBa = ba === "B" ? "B" : "A";
+  const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useDesign();
   const { role, user } = useAuth();
   const { data: wo, loading } = useWorkOrder(id);
@@ -197,15 +195,6 @@ export default function BonScreen() {
   return (
     <Screen testID="fiche-bon">
       <Stack.Screen options={{ title: titre }} />
-      {wo.urgence && varianteBa === "B" ? (
-        <Card testID="carte-bon-attendu">
-          <Text style={[styles.titreUrgence, { color: colors.danger }]}>
-            Bon de travaux pas encore reçu
-          </Text>
-          {texteBonArrive}
-          {boutonBonArrive}
-        </Card>
-      ) : null}
       <Card
         accentColor={couleurBon(wo.assignedTo, equipe) ?? undefined}
         testID="carte-bon"
@@ -227,7 +216,7 @@ export default function BonScreen() {
           ) : null}
         </View>
         <Text style={[styles.objet, { color: colors.text }]}>{wo.objet}</Text>
-        {wo.urgence && varianteBa === "A" ? (
+        {wo.urgence ? (
           <View style={styles.bonArrive}>
             {boutonBonArrive}
             {texteBonArrive}
@@ -617,7 +606,6 @@ const styles = StyleSheet.create({
   },
   section: { gap: Spacing.two },
   tuiles: { flexDirection: "row", gap: Spacing.two },
-  titreUrgence: { fontSize: Type.body, fontWeight: "600" },
   bonArrive: { gap: Spacing.one, marginTop: Spacing.two },
   exUrgence: { alignItems: "flex-start", gap: Spacing.one },
 });
