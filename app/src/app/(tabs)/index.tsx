@@ -4,7 +4,7 @@
  * puis « En ce moment » : l'intervention de chaque technicien d'après le planning.
  * Un technicien ne voit que ses bons et ses documents.
  */
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -20,6 +20,10 @@ import { Sheet } from "@/components/ui/sheet";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { canSeePrices } from "@/lib/permissions";
+import {
+  UrgencesSansBon,
+  urgencesSansBon,
+} from "@/components/urgences-sans-bon";
 import {
   useAllWorkOrders,
   useOpenWorkOrders,
@@ -236,6 +240,15 @@ function AccueilAdmin() {
     return () => clearInterval(t);
   }, []);
   const [liste, setListe] = useState<ListeId | null>(null);
+  // Urgences dont le bon n'est pas arrivé (patron, secrétaires)
+  const urgences = useMemo(
+    () => (editeur ? urgencesSansBon(tousBons ?? []) : []),
+    [editeur, tousBons],
+  );
+  const [urgOuvert, setUrgOuvert] = useState(false);
+  // Variante à choisir par Ludwig : A = case dans les compteurs, B = bloc sur l'accueil
+  const { urg } = useLocalSearchParams<{ urg?: string }>();
+  const varianteUrg = urg === "B" ? "B" : "A";
   const [tri, setTri] = useState("priorite");
   const [rech, setRech] = useState("");
   const [suiviUid, setSuiviUid] = useState<string | null>(null);
@@ -456,12 +469,16 @@ function AccueilAdmin() {
       marque={
         r.status === "brouillon"
           ? { label: "Brouillon", tone: "warning" }
-          : { label: "Finalisé", tone: "success" }
+          : r.aRenvoyer
+            ? { label: "À renvoyer", tone: "danger" }
+            : { label: "Finalisé", tone: "success" }
       }
       infos={
         r.status === "brouillon"
           ? `Intervention du ${formatDateFr(r.dateIntervention)}`
-          : `Finalisé le ${new Date(r.updatedAt).toLocaleDateString("fr-FR")}`
+          : r.aRenvoyer
+            ? r.aRenvoyer.motif
+            : `Finalisé le ${new Date(r.updatedAt).toLocaleDateString("fr-FR")}`
       }
       right={
         r.status === "brouillon" ? undefined : (
@@ -555,6 +572,9 @@ function AccueilAdmin() {
 
   /** Groupe d'une attestation ou d'un devis */
   const cleDoc = (r: Report) => {
+    // Déjà envoyés mais à renvoyer (n° du bon arrivé après l'urgence) : toujours en tête
+    if (r.aRenvoyer)
+      return { key: "a-renvoyer", label: "À renvoyer au bailleur", ordre: "" };
     switch (tri) {
       case "date": {
         const k = cleMois(r.updatedAt);
@@ -916,6 +936,15 @@ function AccueilAdmin() {
             />
           </>
         )}
+        {editeur && varianteUrg === "A" ? (
+          <Bouton
+            label="Urgences sans bon"
+            value={urgences.length}
+            tone="danger"
+            onPress={() => setUrgOuvert(true)}
+            testID="stat-urgences"
+          />
+        ) : null}
         {editeur ? (
           <Bouton
             label="Factures à traiter"
@@ -941,6 +970,30 @@ function AccueilAdmin() {
       >
         {liste ? contenuListe(liste) : null}
       </Sheet>
+
+      <Sheet
+        visible={urgOuvert}
+        onClose={() => setUrgOuvert(false)}
+        title="Urgences sans bon"
+        plein
+      >
+        <UrgencesSansBon
+          urgences={urgences}
+          avant={() => setUrgOuvert(false)}
+        />
+      </Sheet>
+
+      {editeur && varianteUrg === "B" && urgences.length ? (
+        <View style={styles.moment} testID="bloc-urgences">
+          <Text
+            style={[styles.momentTitre, { color: colors.text }]}
+            accessibilityRole="header"
+          >
+            Urgences sans bon ({urgences.length})
+          </Text>
+          <UrgencesSansBon urgences={urgences} />
+        </View>
+      ) : null}
 
       {/* ---------- Commandes de matériel ---------- */}
       {/* Techniciens : leurs commandes sont dans Docs > Commandes ; ils voient le matériel récupéré */}

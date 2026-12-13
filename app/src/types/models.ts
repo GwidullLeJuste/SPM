@@ -444,6 +444,8 @@ export interface Report {
   envoyeLe?: number | null;
   /** Date de validation (le document passe « finalise ») */
   valideLe?: number | null;
+  /** Déjà envoyé, mais à renvoyer au bailleur (ex. : bon d'une urgence arrivé après) */
+  aRenvoyer?: { motif: string; le: number; envoyeLe?: number | null } | null;
   authorId: string;
   createdAt: number;
   updatedAt: number;

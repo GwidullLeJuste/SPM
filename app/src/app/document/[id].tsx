@@ -630,7 +630,7 @@ function Editor({ report }: { report: Report }) {
       await updateReport(
         report.id,
         envoye
-          ? { status: "envoye", envoyeLe: Date.now() }
+          ? { status: "envoye", envoyeLe: Date.now(), aRenvoyer: null }
           : { status: "finalise", envoyeLe: null },
       );
       showToast(
@@ -1013,6 +1013,14 @@ function Editor({ report }: { report: Report }) {
             ).toLocaleDateString("fr-FR")}
             . Les champs sont bloqués ; déverrouillez pour modifier.
           </Text>
+          {report.aRenvoyer && report.status !== "envoye" ? (
+            <Text
+              style={[styles.meta, { color: colors.danger }]}
+              testID="a-renvoyer"
+            >
+              À renvoyer au bailleur. {report.aRenvoyer.motif}
+            </Text>
+          ) : null}
           {report.status === "envoye" ? (
             <Text
               style={[styles.meta, { color: colors.textSecondary }]}

@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 
 import { BonAttachment, type AttachedFile } from "@/components/bon-attachment";
+import { urgencesSansBon } from "@/components/urgences-sans-bon";
 import {
   Label,
   RdvPicker,
@@ -136,6 +137,41 @@ export default function SaisieBonScreen() {
   const [saving, setSaving] = useState(false);
 
   // Bon d'une urgence : le formulaire reprend l'urgence ; le PDF du bon complète le reste
+  // Bon saisi normalement : urgence existante à laquelle le rattacher (facultatif)
+  const urgencesOuvertes = useMemo(
+    () => urgencesSansBon(tousBons ?? []).reverse(),
+    [tousBons],
+  );
+  const [urgenceChoisie, setUrgenceChoisie] = useState<string | null>(null);
+  const urgenceLiee =
+    urgencesOuvertes.find((u) => u.id === urgenceChoisie) ?? null;
+  /** Reprend l'urgence choisie dans les champs encore vides */
+  function choisirUrgence(id: string | null) {
+    setUrgenceChoisie(id);
+    const u = urgencesOuvertes.find((x) => x.id === id);
+    if (!u) return;
+    const vide = (v: string, set: (x: string) => void, val?: string) => {
+      if (!v.trim() && val) set(val);
+    };
+    if (!bailleur.trim() && u.bailleur) {
+      const connu = BAILLEURS.find((b) => b.nom === u.bailleur);
+      setAutreBailleur(!connu);
+      setBailleur(u.bailleur);
+      if (connu && !delai) setDelai(String(connu.delai));
+    }
+    vide(residence, setResidence, u.residence);
+    if (!rue.trim()) {
+      setRue(u.adresse.rue);
+      setCodePostal(u.adresse.codePostal ?? "");
+      setVille(u.adresse.ville);
+      setLieu(u.lieuType);
+      setEndroit(u.endroit ?? "");
+      setLocNom(u.locataire?.nom ?? "");
+      setLocTel(u.locataire?.telephone ?? "");
+    }
+    vide(objet, setObjet, u.objet);
+  }
+
   const [repris, setRepris] = useState(false);
   if (cible && !repris) {
     setRepris(true);
@@ -270,7 +306,9 @@ export default function SaisieBonScreen() {
           r.documents
             ? ` · ${r.documents} document${r.documents > 1 ? "s" : ""} au n° du bon`
             : ""
-        }${file && !r.fichierJoint ? " · PDF non joint" : ""}`,
+        }${r.aRenvoyer ? ` · ${r.aRenvoyer} à renvoyer au bailleur` : ""}${
+          file && !r.fichierJoint ? " · PDF non joint" : ""
+        }`,
       );
       fermer();
       if (!pourUrgence) router.push(`/bon/${u.id}`);
@@ -308,6 +346,10 @@ export default function SaisieBonScreen() {
     }
     if (pourUrgence) {
       if (cible) void rattacher(cible);
+      return;
+    }
+    if (urgenceLiee) {
+      void rattacher(urgenceLiee);
       return;
     }
     const urgences = urgence ? [] : urgencesPourBon(tousBons ?? [], bonRecu());
@@ -443,6 +485,24 @@ export default function SaisieBonScreen() {
         summary={summary}
         mode={urgence ? "piece" : "bon"}
       />
+      {!urgence && !pourUrgence && urgencesOuvertes.length ? (
+        <Select
+          label="Urgence liée (facultatif)"
+          value={urgenceChoisie ?? AUCUNE}
+          options={[
+            { value: AUCUNE, label: "Aucune : bon normal" },
+            ...urgencesOuvertes.map((u) => ({
+              value: u.id,
+              label: [libelleUrgence(u), u.residence]
+                .filter(Boolean)
+                .join(" · "),
+            })),
+          ]}
+          onChange={(v) => choisirUrgence(v === AUCUNE ? null : v)}
+          hint="C'est le bon d'une urgence déjà enregistrée ? Choisissez-la : l'urgence devient ce bon et ses attestations passent au n° du bon."
+          testID="choix-urgence-liee"
+        />
+      ) : null}
       <SectionTitle title="Bailleur" />
       <Select
         label="Bailleur"
@@ -632,7 +692,7 @@ export default function SaisieBonScreen() {
         title={
           urgence
             ? "Enregistrer l'urgence"
-            : pourUrgence
+            : pourUrgence || urgenceLiee
               ? "Rattacher le bon"
               : "Enregistrer le bon"
         }
@@ -648,6 +708,7 @@ export default function SaisieBonScreen() {
 }
 
 const AUTRE = "__autre__";
+const AUCUNE = "__aucune__";
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

@@ -40,7 +40,7 @@ export async function enregistrerBonArrive(
   bon: BonRecu,
   fichier: { uploadPath: string; name: string; uri?: string } | null,
   qui: { uid: string; nom: string },
-): Promise<{ documents: number; fichierJoint: boolean }> {
+): Promise<{ documents: number; aRenvoyer: number; fichierJoint: boolean }> {
   const patch = patchBonArrive(urgence, bon, qui);
   let fichierJoint = false;
   if (fichier) {
@@ -59,18 +59,33 @@ export async function enregistrerBonArrive(
   await updateWorkOrder(urgence.id, patch);
   const docs = await documentsDuBon(urgence.id).catch(() => []);
   let documents = 0;
+  let aRenvoyer = 0;
   for (const r of docs) {
     if (r.numeroBon === patch.numeroBon) continue;
     if (r.status !== "brouillon")
       await addReportVersion(r, "avant_modification", qui);
+    const envoye = r.status === "envoye";
     await updateReport(r.id, {
       numeroBon: patch.numeroBon,
+      // déjà envoyé avec le n° de l'urgence : à renvoyer au bailleur avec le n° du bon
+      ...(envoye
+        ? {
+            status: "finalise" as const,
+            envoyeLe: null,
+            aRenvoyer: {
+              motif: `Envoyé avec le n° ${r.numeroBon} : à renvoyer avec le n° ${patch.numeroBon}.`,
+              le: Date.now(),
+              envoyeLe: r.envoyeLe ?? null,
+            },
+          }
+        : {}),
       // la date de validation affichée ne doit pas devenir celle du rattachement
       ...(r.status !== "brouillon" && !r.valideLe
         ? { valideLe: r.updatedAt }
         : {}),
     });
     documents++;
+    if (envoye) aRenvoyer++;
   }
-  return { documents, fichierJoint };
+  return { documents, aRenvoyer, fichierJoint };
 }
