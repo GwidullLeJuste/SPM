@@ -39,6 +39,7 @@ import { isEditorRole } from "@/lib/permissions";
 import { Card } from "@/components/ui/card";
 import { BoutonPdf } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
+import { AvecBailleur } from "@/components/bulle-bailleur";
 import { AvatarTech } from "@/components/avatar-tech";
 import { StatutIcone } from "@/components/statut-icone";
 import {
@@ -238,12 +239,18 @@ export default function Documents() {
                       <ListRow
                         key={r.id}
                         left={
-                          <AvatarTech
-                            assignedTo={
-                              r.intervenant?.uid ? [r.intervenant.uid] : []
+                          <AvecBailleur
+                            bailleur={r.bailleur}
+                            testID={`bailleur-${r.id}`}
+                            left={
+                              <AvatarTech
+                                assignedTo={
+                                  r.intervenant?.uid ? [r.intervenant.uid] : []
+                                }
+                                users={equipe}
+                                testID={`tech-${r.id}`}
+                              />
                             }
-                            users={equipe}
-                            testID={`tech-${r.id}`}
                           />
                         }
                         title={
