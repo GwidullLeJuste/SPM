@@ -9,6 +9,7 @@ import {
   Elevation,
   FONDS,
   IosColors,
+  VerreColors,
   type ColorScheme,
 } from "@/constants/theme";
 import { useMemo } from "react";
@@ -36,8 +37,9 @@ export function useDesign(): Design {
     const avecFond =
       fond === "bleu" ? base : { ...base, ...FONDS[fond][scheme] };
     // iOS : fonds et libellés système, seul l'accent du thème est gardé
-    return { ...avecFond, ...IosColors[scheme] } as Palette;
-  }, [base, fond, scheme]);
+    const ios = { ...avecFond, ...IosColors[scheme] };
+    return (verre ? { ...ios, ...VerreColors[scheme] } : ios) as Palette;
+  }, [base, fond, scheme, verre]);
   return {
     isGlass: verre,
     isIos: true,

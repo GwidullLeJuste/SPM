@@ -39,6 +39,7 @@ export const Colors = {
     glassVeil: "rgba(255, 255, 255, 0.30)",
     glassHi: "rgba(255, 255, 255, 0.90)",
     glassEdge: "rgba(20, 32, 70, 0.09)",
+    glassSheen: "rgba(255, 255, 255, 0.55)",
     // Fond dégradé du style Verre (teintes de l'accent)
     bgTint1: "rgba(31, 58, 147, 0.20)",
     bgTint2: "rgba(91, 123, 224, 0.16)",
@@ -71,6 +72,7 @@ export const Colors = {
     glassVeil: "rgba(16, 20, 28, 0.25)",
     glassHi: "rgba(255, 255, 255, 0.10)",
     glassEdge: "rgba(255, 255, 255, 0.07)",
+    glassSheen: "rgba(255, 255, 255, 0.10)",
     bgTint1: "rgba(91, 123, 224, 0.30)",
     bgTint2: "rgba(91, 123, 224, 0.18)",
     scrim: "rgba(0, 0, 0, 0.5)",
@@ -122,6 +124,31 @@ export const IosColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
     glassStrong: "rgba(22, 22, 22, 0.82)",
     glassVeil: "rgba(0, 0, 0, 0.25)",
     scrim: "rgba(0, 0, 0, 0.5)",
+  },
+};
+
+/**
+ * Effet verre (interrupteur des Paramètres) : surfaces nettement transparentes,
+ * floutées, avec un liseré clair et un reflet en haut à gauche, comme le verre d'iOS.
+ */
+export const VerreColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
+  light: {
+    background: "#E9EDF5",
+    glass: "rgba(255, 255, 255, 0.40)",
+    glassStrong: "rgba(255, 255, 255, 0.58)",
+    glassVeil: "rgba(255, 255, 255, 0.22)",
+    glassHi: "rgba(255, 255, 255, 0.95)",
+    glassEdge: "rgba(255, 255, 255, 0.70)",
+    glassSheen: "rgba(255, 255, 255, 0.60)",
+  },
+  dark: {
+    background: "#05070C",
+    glass: "rgba(46, 48, 58, 0.40)",
+    glassStrong: "rgba(30, 32, 40, 0.62)",
+    glassVeil: "rgba(0, 0, 0, 0.20)",
+    glassHi: "rgba(255, 255, 255, 0.24)",
+    glassEdge: "rgba(255, 255, 255, 0.13)",
+    glassSheen: "rgba(255, 255, 255, 0.12)",
   },
 };
 

@@ -6,11 +6,14 @@ import { useDesign } from "@/hooks/use-design";
 export type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
 
 /**
- * Fond d'écran : uni sans verre ; avec l'effet verre, dégradés radiaux doux aux couleurs de l'accent
+ * Fond d'écran : uni sans verre ; avec l'effet verre, taches de couleur de l'accent
+ * que le verre floute
  * (pas de texture, pas d'image). Placé en arrière-plan par <Screen>.
  */
 export function AppBackground({ style }: AppBackgroundProps) {
-  const { isGlass, colors } = useDesign();
+  const { isGlass, colors, scheme } = useDesign();
+  const fort = scheme === "dark" ? 0.55 : 0.42;
+  const moyen = scheme === "dark" ? 0.35 : 0.26;
   return (
     <View
       pointerEvents="none"
@@ -18,10 +21,13 @@ export function AppBackground({ style }: AppBackgroundProps) {
         StyleSheet.absoluteFill,
         { backgroundColor: colors.background },
         isGlass && {
+          // Fond d'écran coloré : sans lui, le verre n'aurait rien à flouter
           backgroundImage:
-            `radial-gradient(circle at 8% 4%, ${colors.bgTint1} 0%, transparent 55%), ` +
-            `radial-gradient(circle at 100% 48%, ${colors.bgTint2} 0%, transparent 50%), ` +
-            `radial-gradient(circle at 20% 100%, ${colors.bgTint2} 0%, transparent 45%)`,
+            `radial-gradient(circle at 0% 0%, ${alpha(colors.primary, fort)} 0%, transparent 52%), ` +
+            `radial-gradient(circle at 100% 30%, ${alpha(colors.primary, moyen)} 0%, transparent 46%), ` +
+            `radial-gradient(circle at 15% 70%, ${colors.bgTint2} 0%, transparent 42%), ` +
+            `radial-gradient(circle at 90% 100%, ${alpha(colors.primary, fort)} 0%, transparent 50%), ` +
+            `linear-gradient(180deg, ${colors.bgTint1} 0%, transparent 60%)`,
         },
         style,
       ]}
@@ -34,3 +40,11 @@ export function AppBackground({ style }: AppBackgroundProps) {
  * <Screen> ne le redessine pas, pour un dégradé continu derrière la barre latérale.
  */
 export const BackgroundProvidedContext = createContext(false);
+
+/** « #1F3A93 » + 0.4 → « rgba(31, 58, 147, 0.4) » (couleur d'accent du thème) */
+function alpha(hex: string, a: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}

@@ -56,13 +56,15 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 - Barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26+).
 
 **Avec verre**
-- Fond : dégradés radiaux doux aux teintes de l'accent (`AppBackground`, dessiné par `<Screen>`).
-- Cartes et contrôles : fond translucide `glass`, bord 1 px `glassEdge`, **liseré clair 1 px en haut** `glassHi`, ombre `Elevation.glass`. Sans flou (pour que les listes restent fluides).
-- Éléments flottants (bulle d'en-tête, barre d'onglets, barre latérale, feuilles) : flou.
-  - iOS 26+ : Liquid Glass natif (`expo-glass-effect`, `GlassView`) ;
-  - autres iOS et web : `expo-blur` (`BlurView`, `backdrop-filter` sur le web) + voile `glassVeil` ;
-  - Android : `glassStrong` translucide, sans flou.
-- Le bouton principal a un léger halo.
+- Fond d'écran coloré : taches radiales de la couleur d'accent (`AppBackground`, dessiné par `<Screen>`), pour que le verre ait quelque chose à flouter.
+- Couleurs `VerreColors` : surfaces nettement transparentes (`glass` 40 %), bord clair `glassEdge`, reflet `glassSheen`.
+- Toutes les surfaces (cartes, champs, barres, feuilles) :
+  - iOS 26+ : Liquid Glass natif (`expo-glass-effect`, `GlassView`, « clear » pour les cartes, « regular » pour les barres) ;
+  - autres iOS : `expo-blur` (`BlurView`) + voile `glassVeil` ;
+  - web : `backdrop-filter: blur() saturate(180%)` ;
+  - Android : translucide sans flou (plus fluide).
+- Liseré de lumière (ombres intérieures `glassHi` en haut, `glassVeil` en bas), reflet en dégradé en haut à gauche, ombre douce `Elevation.glass`.
+- Le bouton principal a un léger halo ; survol et appui restent translucides.
 
 ## 4. Mises en page
 

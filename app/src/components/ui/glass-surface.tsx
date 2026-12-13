@@ -1,8 +1,8 @@
 /**
  * Surface de base de l'interface (style iOS) :
  * - sans verre : cartes et champs pleins, sans bordure ni ombre ; barres et feuilles en verre ;
- * - avec verre : tout translucide (+ flou pour les barres et feuilles), liseré clair 1 px
- *   en haut, bord fin et ombre douce.
+ * - avec verre : tout transparent et flouté (Liquid Glass natif sur iOS 26, flou ailleurs,
+ *   translucide sans flou sur Android), liseré de lumière, reflet et ombre douce.
  *
  * Sur iOS 26+, les barres et feuilles utilisent le « Liquid Glass » natif (expo-glass-effect) ;
  * sinon expo-blur (iOS, web). Android : translucide sans flou (plus fluide).
@@ -105,8 +105,12 @@ export function useSurface({
       : floating
         ? elevation.bar
         : elevation.glass;
-  const native = floating && liquidGlass;
+  // Liseré de lumière : clair en haut, plus discret en bas (bord du verre)
+  const rims = `inset 0px 1px 0px ${colors.glassHi}, inset 0px -1px 0px ${colors.glassVeil}`;
+  // iOS 26 : Liquid Glass natif partout (cartes, champs, barres, feuilles)
+  const native = liquidGlass;
   const inner = Math.max(r - 1, 0);
+  const fill = floating ? colors.glassStrong : colors.glass;
 
   return {
     radius: r,
@@ -114,7 +118,7 @@ export function useSurface({
       borderRadius: r,
       borderWidth: 1,
       borderColor: colors.glassEdge,
-      ...(shadow ? { boxShadow: shadow } : null),
+      boxShadow: native ? shadow : shadow ? `${shadow}, ${rims}` : rims,
     },
     layers: (
       <View
@@ -127,15 +131,26 @@ export function useSurface({
         {native ? (
           <GlassView
             style={StyleSheet.absoluteFill}
-            glassEffectStyle="regular"
+            glassEffectStyle={floating ? "regular" : "clear"}
             colorScheme={scheme}
             tintColor={colors.glassVeil}
           />
-        ) : floating && Platform.OS !== "android" ? (
+        ) : Platform.OS === "web" ? (
+          // Web : flou et saturation de ce qui est derrière (backdrop-filter)
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: fill,
+                backdropFilter: `blur(${floating ? 30 : 22}px) saturate(180%)`,
+              } as ViewStyle,
+            ]}
+          />
+        ) : Platform.OS === "ios" ? (
           <>
             <BlurView
               style={StyleSheet.absoluteFill}
-              intensity={80}
+              intensity={floating ? 80 : 45}
               tint={
                 scheme === "dark"
                   ? "systemUltraThinMaterialDark"
@@ -150,6 +165,7 @@ export function useSurface({
             />
           </>
         ) : (
+          // Android : translucide sans flou (plus fluide)
           <View
             style={[
               StyleSheet.absoluteFill,
@@ -158,11 +174,13 @@ export function useSurface({
           />
         )}
         {native ? null : (
+          // Reflet : lumière en haut à gauche qui s'efface vers le centre
           <View
             style={[
               StyleSheet.absoluteFill,
-              styles.highlight,
-              { borderRadius: inner, borderTopColor: colors.glassHi },
+              {
+                backgroundImage: `linear-gradient(155deg, ${colors.glassSheen} 0%, transparent 42%)`,
+              },
             ]}
           />
         )}
@@ -188,7 +206,3 @@ export function GlassSurface({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  highlight: { borderTopWidth: 1 },
-});

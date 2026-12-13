@@ -67,7 +67,11 @@ export function Card({
       accessibilityLabel={accessibilityLabel}
       style={({ pressed, hovered }) => [
         base,
-        (pressed || hovered) && { backgroundColor: colors.backgroundSelected },
+        (pressed || hovered) && {
+          backgroundColor: isGlass
+            ? colors.glassStrong
+            : colors.backgroundSelected,
+        },
         hovered && isGlass && { borderColor: colors.primary },
         style,
       ]}
