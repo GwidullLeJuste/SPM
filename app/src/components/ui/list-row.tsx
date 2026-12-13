@@ -61,7 +61,7 @@ export function ListRow({
   style,
   testID,
 }: ListRowProps) {
-  const { colors } = useDesign();
+  const { colors, isIos } = useDesign();
   const soft = {
     primary: colors.primarySoft,
     danger: colors.dangerSoft,
@@ -76,9 +76,16 @@ export function ListRow({
     <>
       {left ??
         (icon ? (
-          <View style={[styles.iconWrap, { backgroundColor: soft }]}>
-            <Icon name={icon} size={20} color={strong} />
-          </View>
+          isIos ? (
+            // iOS : petit carré coloré, pictogramme blanc (comme dans Réglages)
+            <View style={[styles.iconWrapIos, { backgroundColor: strong }]}>
+              <Icon name={icon} size={18} color="#FFFFFF" />
+            </View>
+          ) : (
+            <View style={[styles.iconWrap, { backgroundColor: soft }]}>
+              <Icon name={icon} size={20} color={strong} />
+            </View>
+          )
         ) : null)}
       <View style={styles.texts}>
         <Text
@@ -104,7 +111,7 @@ export function ListRow({
         <Icon
           name={Icons.chevronRight}
           size={16}
-          color={colors.textSecondary}
+          color={isIos ? colors.border : colors.textSecondary}
         />
       ) : null}
       {separator ? (
@@ -205,6 +212,13 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconWrapIos: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
     alignItems: "center",
     justifyContent: "center",
   },

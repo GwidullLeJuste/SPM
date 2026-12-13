@@ -42,7 +42,7 @@ try {
   liquidGlass = false;
 }
 
-function defaultRadius(variant: GlassVariant, glass: boolean) {
+function defaultRadius(variant: GlassVariant, glass: boolean, ios = false) {
   switch (variant) {
     case "bubble":
       return Radius.bubble;
@@ -51,9 +51,9 @@ function defaultRadius(variant: GlassVariant, glass: boolean) {
     case "sheet":
       return Radius.sheet;
     case "control":
-      return glass ? Radius.control : Radius.medium;
+      return ios ? Radius.controlIos : glass ? Radius.control : Radius.medium;
     default:
-      return glass ? Radius.card : Radius.cardClassic;
+      return ios ? Radius.cardIos : glass ? Radius.card : Radius.cardClassic;
   }
 }
 
@@ -78,12 +78,28 @@ export function useSurface({
   layers: ReactNode;
   radius: number;
 } {
-  const { isGlass, colors, elevation, scheme } = useDesign();
-  const r = radius ?? defaultRadius(variant, isGlass);
+  const { isGlass, isIos, colors, elevation, scheme } = useDesign();
+  const r = radius ?? defaultRadius(variant, isGlass, isIos);
   const floating =
     variant === "bubble" || variant === "bar" || variant === "sheet";
 
-  if (!isGlass) {
+  // iOS : cartes et champs pleins, sans bordure ni ombre (listes groupées) ;
+  // barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26)
+  if (isIos && !floating) {
+    return {
+      radius: r,
+      style: {
+        borderRadius: r,
+        // Pas de cadre visible (un champ actif ou en erreur colore le sien)
+        borderColor: "transparent",
+        backgroundColor:
+          variant === "control" ? colors.backgroundElement : colors.card,
+      },
+      layers: null,
+    };
+  }
+
+  if (!isGlass && !isIos) {
     return {
       radius: r,
       style: {

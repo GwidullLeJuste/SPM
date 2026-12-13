@@ -29,6 +29,7 @@ export type SettingsSheetProps = {
 };
 
 const STYLE_OPTIONS = [
+  { value: "ios", label: "iOS" },
   { value: "verre", label: "Verre" },
   { value: "classique", label: "Classique" },
 ] as const satisfies readonly { value: AppStyle; label: string }[];
@@ -83,8 +84,9 @@ export function SettingsSheet({
           testID="style-switch"
         />
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          Verre : surfaces translucides. Classique : surfaces pleines. Le mode
-          clair ou sombre suit le réglage du téléphone ou de l&apos;ordinateur.
+          iOS : comme les applis Apple. Verre : surfaces translucides. Classique
+          : surfaces pleines. Le mode clair ou sombre suit le réglage du
+          téléphone ou de l&apos;ordinateur.
         </Text>
       </View>
 

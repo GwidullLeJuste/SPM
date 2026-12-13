@@ -51,9 +51,9 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const { isGlass, colors, elevation } = useDesign();
+  const { isGlass, isIos, colors, elevation } = useDesign();
   const inactive = disabled || loading;
-  const radius = isGlass ? Radius.pill : Radius.medium;
+  const radius = isGlass || isIos ? Radius.pill : Radius.medium;
   const glassControl = useSurface({ variant: "control", radius });
 
   const palette = {
@@ -63,19 +63,27 @@ export function Button({
       fg: colors.onPrimary,
       border: colors.primary,
     },
-    secondary: isGlass
+    secondary: isIos
       ? {
-          bg: undefined,
-          pressed: colors.primarySoft,
-          fg: colors.primary,
-          border: undefined,
-        }
-      : {
+          // iOS : bouton teinté (fond léger de l'accent, sans bordure)
           bg: colors.primarySoft,
           pressed: colors.backgroundSelected,
           fg: colors.primary,
-          border: colors.primary,
-        },
+          border: "transparent",
+        }
+      : isGlass
+        ? {
+            bg: undefined,
+            pressed: colors.primarySoft,
+            fg: colors.primary,
+            border: undefined,
+          }
+        : {
+            bg: colors.primarySoft,
+            pressed: colors.backgroundSelected,
+            fg: colors.primary,
+            border: colors.primary,
+          },
     danger: {
       bg: colors.danger,
       pressed: colors.danger,
@@ -107,7 +115,9 @@ export function Button({
           styles.base,
           useGlass
             ? glassControl.style
-            : { borderWidth: 1.5, borderColor: palette.border },
+            : isIos
+              ? null
+              : { borderWidth: 1.5, borderColor: palette.border },
           {
             borderRadius: radius,
             minHeight: size === "large" ? 56 : MinTouchSize,

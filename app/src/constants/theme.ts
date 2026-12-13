@@ -79,6 +79,54 @@ export const Colors = {
 } as const;
 
 /**
+ * Style « iOS » : couleurs système d'Apple (fonds groupés, libellés, séparateurs) et
+ * couleurs d'état en contraste renforcé (lisibles en extérieur). L'accent reste celui du
+ * thème choisi (bleu SPM par défaut).
+ */
+export const IosColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
+  light: {
+    text: "#000000",
+    background: "#F2F2F7",
+    backgroundElement: "#E9E9EE",
+    backgroundSelected: "#D1D1D6",
+    textSecondary: "#6C6C70",
+    card: "#FFFFFF",
+    border: "#C6C6C8",
+    separator: "rgba(60, 60, 67, 0.29)",
+    danger: "#D70015",
+    dangerSoft: "#FFE5E7",
+    success: "#248A3D",
+    successSoft: "#E3F5E8",
+    warning: "#C93400",
+    warningSoft: "#FFEEDC",
+    glass: "rgba(255, 255, 255, 0.72)",
+    glassStrong: "rgba(249, 249, 249, 0.82)",
+    glassVeil: "rgba(255, 255, 255, 0.35)",
+    scrim: "rgba(0, 0, 0, 0.30)",
+  },
+  dark: {
+    text: "#FFFFFF",
+    background: "#000000",
+    backgroundElement: "#2C2C2E",
+    backgroundSelected: "#3A3A3C",
+    textSecondary: "#AEAEB2",
+    card: "#1C1C1E",
+    border: "#38383A",
+    separator: "rgba(84, 84, 88, 0.6)",
+    danger: "#FF6961",
+    dangerSoft: "#3A1414",
+    success: "#30DB5B",
+    successSoft: "#0F2E18",
+    warning: "#FFB340",
+    warningSoft: "#3A2A10",
+    glass: "rgba(30, 30, 30, 0.72)",
+    glassStrong: "rgba(22, 22, 22, 0.82)",
+    glassVeil: "rgba(0, 0, 0, 0.25)",
+    scrim: "rgba(0, 0, 0, 0.5)",
+  },
+};
+
+/**
  * Thèmes de couleur au choix (Compte et affichage) : fond et couleur d'accent (boutons,
  * onglet actif, liens). Rouge / vert / orange d'état et PDF restent inchangés. « bleu » = SPM d'origine.
  * Accent clair assez foncé pour du texte blanc (contraste AA), accent sombre clair sous texte foncé.
@@ -525,6 +573,7 @@ export const Brand = {
 } as const;
 
 export type ColorScheme = "light" | "dark";
+type ThemeColorsBase = { [K in keyof typeof Colors.light]: string };
 export type ThemeColors = { [K in keyof typeof Colors.light]: string };
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
@@ -615,6 +664,10 @@ export const Radius = {
   card: 22,
   /** Carte en style Classique */
   cardClassic: 14,
+  /** Liste groupée iOS */
+  cardIos: 12,
+  /** Champ, recherche (iOS) */
+  controlIos: 10,
   /** Champs, recherche, contrôles segmentés (Verre) */
   control: 16,
   /** Bulle d'en-tête flottante */

@@ -43,7 +43,7 @@ export function SegmentedControl<T extends string>({
   style,
   testID,
 }: SegmentedControlProps<T>) {
-  const { isGlass, colors } = useDesign();
+  const { isGlass, isIos, colors } = useDesign();
   const radius = isGlass ? Radius.pill : Radius.medium;
   const surface = useSurface({ variant: "control", radius });
 
@@ -77,6 +77,11 @@ export function SegmentedControl<T extends string>({
                     borderRadius: radius - 4,
                     backgroundColor: colors.primarySoft,
                   },
+                  // iOS : pastille blanche légèrement ombrée
+                  isIos && {
+                    backgroundColor: colors.card,
+                    boxShadow: "0px 2px 6px rgba(0, 0, 0, 0.12)",
+                  },
                 ]}
               />
             ) : null}
@@ -84,14 +89,16 @@ export function SegmentedControl<T extends string>({
               <Icon
                 name={opt.icon}
                 size={18}
-                color={selected ? colors.primary : colors.textSecondary}
+                color={
+                  selected && !isIos ? colors.primary : colors.textSecondary
+                }
               />
             ) : null}
             <Text
               numberOfLines={1}
               style={[
                 styles.label,
-                { color: selected ? colors.primary : colors.text },
+                { color: selected && !isIos ? colors.primary : colors.text },
                 selected && styles.bold,
               ]}
             >

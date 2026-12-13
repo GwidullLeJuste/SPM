@@ -37,7 +37,7 @@ export function Card({
   testID,
   index,
 }: CardProps) {
-  const { colors, isGlass } = useDesign();
+  const { colors, isGlass, isIos } = useDesign();
   const surface = useSurface({ variant: "card" });
 
   const stripe =
@@ -46,6 +46,7 @@ export function Card({
         pointerEvents="none"
         style={[
           styles.stripe,
+          isIos && styles.stripeIos,
           {
             backgroundColor: accentColor ?? colors[accent!],
           },
@@ -95,6 +96,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   // overflow caché : la bande suit l'arrondi de la carte au lieu de dépasser
-  withStripe: { paddingLeft: Spacing.three + 6, overflow: "hidden" },
+  withStripe: { paddingLeft: Spacing.three + 8, overflow: "hidden" },
   stripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
+  // iOS : barre de couleur arrondie, comme les événements du Calendrier
+  stripeIos: { left: 8, top: 12, bottom: 12, width: 4, borderRadius: 2 },
 });

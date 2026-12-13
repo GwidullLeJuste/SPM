@@ -29,7 +29,7 @@ export function SectionRepliable({
   testID,
 }: Props) {
   const [open, setOpen] = useState(initialOpen);
-  const { colors } = useDesign();
+  const { colors, isIos } = useDesign();
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -40,6 +40,7 @@ export function SectionRepliable({
         style={({ pressed }) => [
           styles.head,
           { backgroundColor: colors.card, borderColor: colors.border },
+          isIos && { borderWidth: 0, borderRadius: 12 },
           pressed && { opacity: 0.7 },
         ]}
         testID={testID}

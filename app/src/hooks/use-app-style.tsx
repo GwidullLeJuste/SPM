@@ -1,5 +1,6 @@
 /**
- * Style d'affichage choisi par l'utilisateur : « verre » (défaut) ou « classique ».
+ * Style d'affichage choisi par l'utilisateur : « ios » (défaut, comme les applis Apple),
+ * « verre » ou « classique ».
  * Mémorisé sur l'appareil (AsyncStorage, clé 'spm-style').
  *
  *   const { style, setStyle } = useAppStyle();
@@ -16,7 +17,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
-export type AppStyle = "verre" | "classique";
+export type AppStyle = "ios" | "verre" | "classique";
 
 export const APP_STYLE_STORAGE_KEY = "spm-style";
 export const FOND_STORAGE_KEY = "spm-fond";
@@ -32,7 +33,7 @@ type AppStyleContextValue = {
 };
 
 const AppStyleContext = createContext<AppStyleContextValue>({
-  style: "verre",
+  style: "ios",
   setStyle: () => {},
   fond: "bleu",
   setFond: () => {},
@@ -40,11 +41,11 @@ const AppStyleContext = createContext<AppStyleContextValue>({
 });
 
 function isAppStyle(value: unknown): value is AppStyle {
-  return value === "verre" || value === "classique";
+  return value === "ios" || value === "verre" || value === "classique";
 }
 
 export function AppStyleProvider({ children }: PropsWithChildren) {
-  const [style, setStyleState] = useState<AppStyle>("verre");
+  const [style, setStyleState] = useState<AppStyle>("ios");
   const [fond, setFondState] = useState<FondId>("bleu");
   const [ready, setReady] = useState(false);
 

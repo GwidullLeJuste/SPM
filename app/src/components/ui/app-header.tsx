@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -10,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GlassSurface } from "@/components/ui/glass-surface";
 import { IconButton } from "@/components/ui/icon-button";
-import { Icons } from "@/components/ui/icon";
+import { Icon, Icons } from "@/components/ui/icon";
 import { Layout, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
@@ -30,6 +31,28 @@ export function Bubble({ children, safeTop = true, style }: BubbleProps) {
   const insets = useSafeAreaInsets();
   const format = useLayoutFormat();
   const desktop = format !== "mobile";
+  const { isIos, colors } = useDesign();
+  if (isIos && !desktop)
+    // iOS : barre de navigation pleine largeur, floutée, filet fin en bas
+    return (
+      <GlassSurface
+        variant="bar"
+        radius={0}
+        flat
+        style={[
+          styles.barIos,
+          {
+            paddingTop: (safeTop ? insets.top : 0) + Spacing.one,
+            paddingLeft: Math.max(insets.left, Spacing.three),
+            paddingRight: Math.max(insets.right, Spacing.three),
+            borderBottomColor: colors.separator,
+          },
+          style,
+        ]}
+      >
+        {children}
+      </GlassSurface>
+    );
   return (
     <View
       pointerEvents="box-none"
@@ -89,8 +112,67 @@ export function AppHeader({
   safeTop = true,
   style,
 }: AppHeaderProps) {
-  const { colors } = useDesign();
+  const { colors, isIos } = useDesign();
   const desktop = useLayoutFormat() !== "mobile";
+  if (isIos && !desktop) {
+    const retour =
+      left ??
+      (onBack ? (
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="Retour"
+          hitSlop={10}
+          style={styles.backIos}
+        >
+          <Icon name={Icons.chevronLeft} size={22} color={colors.primary} />
+          <Text style={[styles.backLabelIos, { color: colors.primary }]}>
+            Retour
+          </Text>
+        </Pressable>
+      ) : null);
+    return (
+      <Bubble safeTop={safeTop} style={style}>
+        {retour ? (
+          // Écran secondaire : Retour à gauche, titre centré (17 pt)
+          <View style={styles.rowIos}>
+            <View style={styles.sideIos}>{retour}</View>
+            <Text
+              style={[styles.titleIos, { color: colors.text }]}
+              numberOfLines={1}
+              accessibilityRole="header"
+            >
+              {title}
+            </Text>
+            <View style={[styles.sideIos, styles.sideRightIos]}>{right}</View>
+          </View>
+        ) : (
+          // Onglet : grand titre à gauche
+          <View style={styles.rowIos}>
+            <View style={styles.titles}>
+              <Text
+                style={[styles.largeTitleIos, { color: colors.text }]}
+                numberOfLines={1}
+                accessibilityRole="header"
+              >
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text
+                  style={[styles.subtitle, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+            {right ? <View style={styles.right}>{right}</View> : null}
+          </View>
+        )}
+        {bottom ? <View style={styles.bottomIos}>{bottom}</View> : null}
+      </Bubble>
+    );
+  }
   return (
     <Bubble safeTop={safeTop} style={style}>
       <View style={styles.row}>
@@ -131,6 +213,31 @@ export function AppHeader({
 }
 
 const styles = StyleSheet.create({
+  barIos: {
+    width: "100%",
+    paddingBottom: Spacing.two,
+    gap: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rowIos: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    minHeight: Layout.headerButton,
+  },
+  sideIos: { flex: 1, flexDirection: "row", alignItems: "center" },
+  sideRightIos: { justifyContent: "flex-end", gap: Spacing.two },
+  backIos: { flexDirection: "row", alignItems: "center", marginLeft: -6 },
+  backLabelIos: { fontSize: 17 },
+  titleIos: {
+    flexShrink: 1,
+    fontSize: 17,
+    fontWeight: "600",
+    textAlign: "center",
+    maxWidth: "55%",
+  },
+  largeTitleIos: { fontSize: 30, fontWeight: "700", letterSpacing: 0.3 },
+  bottomIos: { gap: Spacing.two },
   bubble: {
     width: "100%",
     alignSelf: "center",
