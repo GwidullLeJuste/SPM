@@ -461,11 +461,21 @@ export interface ExtractedReceipt {
 }
 
 /** Événement de l'agenda sans bon (copie de app/src/types/models.ts). */
+/** Photo jointe à un événement de l'agenda */
+export interface EvenementPhoto {
+  path: string;
+  takenAt: number;
+  /** uid de qui l'a ajoutée */
+  by?: string;
+}
+
 export interface Evenement {
   id: string;
   titre: string;
   lieu?: string;
   notes?: string;
+  /** Photos jointes (chemins Storage evenements/{id}/photos/…) */
+  photos?: EvenementPhoto[];
   rdv: CalendarSlot;
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];

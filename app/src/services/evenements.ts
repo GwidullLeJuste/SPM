@@ -15,16 +15,23 @@ import {
   type Unsubscribe,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from "firebase/firestore";
 
-import type { Evenement } from '@/types/models';
+import type { Evenement, EvenementPhoto } from "@/types/models";
 
-import { db } from './firebase';
-import { type ErrorCallback, requireUid, stripUndefined } from './workOrders';
+import { db } from "./firebase";
+import { safeFileName, uploadLocalFile } from "./uploads";
+import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
-export const EVENEMENTS = 'evenements';
+export const EVENEMENTS = "evenements";
 
-export type EvenementInput = Pick<Evenement, 'titre' | 'lieu' | 'notes' | 'rdv' | 'assignedTo'>;
+export type EvenementInput = Pick<
+  Evenement,
+  "titre" | "lieu" | "notes" | "rdv" | "assignedTo" | "photos"
+>;
+
+/** Photos par événement : au plus 30 */
+export const MAX_PHOTOS_EVENEMENT = 30;
 
 /** Événements qui commencent dans [startMs, endMs[ ; `assignedTo` : ceux de cette personne. */
 export function subscribeEvenementsForRange(
@@ -35,26 +42,82 @@ export function subscribeEvenementsForRange(
   onError?: ErrorCallback,
 ): Unsubscribe {
   const constraints: QueryConstraint[] = [];
-  if (options.assignedTo) constraints.push(where('assignedTo', 'array-contains', options.assignedTo));
-  constraints.push(where('rdv.start', '>=', startMs), where('rdv.start', '<', endMs), orderBy('rdv.start', 'asc'));
+  if (options.assignedTo)
+    constraints.push(where("assignedTo", "array-contains", options.assignedTo));
+  constraints.push(
+    where("rdv.start", ">=", startMs),
+    where("rdv.start", "<", endMs),
+    orderBy("rdv.start", "asc"),
+  );
   return onSnapshot(
     query(collection(db, EVENEMENTS), ...constraints),
-    (snap) => cb(snap.docs.map((d) => ({ ...(d.data() as Omit<Evenement, 'id'>), id: d.id }))),
+    (snap) =>
+      cb(
+        snap.docs.map((d) => ({
+          ...(d.data() as Omit<Evenement, "id">),
+          id: d.id,
+        })),
+      ),
     (e: FirestoreError) => onError?.(e),
   );
 }
 
-export async function createEvenement(input: EvenementInput): Promise<string> {
+/** Identifiant d'un nouvel événement, réservé avant l'enregistrement (pour y joindre des photos). */
+export function newEvenementId(): string {
+  return doc(collection(db, EVENEMENTS)).id;
+}
+
+/** Envoie une photo de l'événement `id` (même pas encore enregistré) et la renvoie. */
+export async function uploadEvenementPhoto(
+  id: string,
+  photo: { uri: string; mimeType: string },
+): Promise<EvenementPhoto> {
+  const uid = requireUid();
+  const ext =
+    photo.mimeType === "image/png"
+      ? "png"
+      : photo.mimeType === "image/webp"
+        ? "webp"
+        : "jpg";
+  const takenAt = Date.now();
+  const path = `evenements/${safeFileName(id)}/photos/${takenAt}.${ext}`;
+  await uploadLocalFile(
+    photo.uri,
+    path,
+    ext === "jpg" ? "image/jpeg" : photo.mimeType,
+  );
+  return { path, takenAt, by: uid };
+}
+
+export async function createEvenement(
+  input: EvenementInput,
+  id?: string,
+): Promise<string> {
   const uid = requireUid();
   const now = Date.now();
-  const ref = doc(collection(db, EVENEMENTS));
-  await setDoc(ref, stripUndefined({ ...input, titre: input.titre.trim(), createdBy: uid, createdAt: now, updatedAt: now }));
+  const ref = id ? doc(db, EVENEMENTS, id) : doc(collection(db, EVENEMENTS));
+  await setDoc(
+    ref,
+    stripUndefined({
+      ...input,
+      titre: input.titre.trim(),
+      createdBy: uid,
+      createdAt: now,
+      updatedAt: now,
+    }),
+  );
   return ref.id;
 }
 
-export async function updateEvenement(id: string, patch: Partial<EvenementInput>): Promise<void> {
+export async function updateEvenement(
+  id: string,
+  patch: Partial<EvenementInput>,
+): Promise<void> {
   requireUid();
-  await updateDoc(doc(db, EVENEMENTS, id), stripUndefined({ ...patch, updatedAt: Date.now() }));
+  await updateDoc(
+    doc(db, EVENEMENTS, id),
+    stripUndefined({ ...patch, updatedAt: Date.now() }),
+  );
 }
 
 export async function deleteEvenement(id: string): Promise<void> {

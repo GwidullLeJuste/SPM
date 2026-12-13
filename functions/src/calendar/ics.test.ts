@@ -57,4 +57,12 @@ describe('événements sans bon', () => {
     expect(ics).toContain('DESCRIPTION:Apporter les bons');
     expect(ics).toContain('DTSTART:20261214T073000Z');
   });
+
+  it("signale les photos d'un événement sans les envoyer", () => {
+    const ics = buildIcs([], { calendarName: 'SPM', now: Date.UTC(2026, 11, 12) }, [
+      { id: 'e2', titre: 'Livraison', notes: 'Quai B', photos: [{ path: 'evenements/e2/photos/1.jpg', takenAt: 1 }, { path: 'evenements/e2/photos/2.jpg', takenAt: 2 }], rdv: { start: Date.UTC(2026, 11, 14, 9, 0), end: Date.UTC(2026, 11, 14, 9, 30) }, updatedAt: 1 },
+    ]);
+    expect(ics).toContain("DESCRIPTION:Quai B\\n2 photos dans l'application SPM");
+    expect(ics).not.toContain('evenements/e2/photos');
+  });
 });

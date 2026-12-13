@@ -42,6 +42,11 @@ await t('cachet : patron connexion ancienne refusé', up(adminVieux, 'parametres
 await t('cachet : ouvrier refusé', up(st('O', { role: 'ouvrier', auth_time: now }), 'parametres/cachet.jpg', 'image/jpeg'), false);
 await t('cachet : PDF refusé', up(adminFrais, 'parametres/cachet.jpg', 'application/pdf'), false);
 await t('cachet : jamais supprimé', deleteObject(ref(adminFrais, 'parametres/cachet.jpg')), false);
+await t('photo d’événement signée', up(ouv, 'evenements/ev1/photos/1.jpg', 'image/jpeg', 'O'), true);
+await t('PDF refusé dans les photos d’événement', up(ouv, 'evenements/ev1/photos/2.pdf', 'application/pdf', 'O'), false);
+await t('autre ouvrier NE remplace PAS la photo d’événement', up(ouv2, 'evenements/ev1/photos/1.jpg', 'image/jpeg', 'O2'), false);
+await t('équipe voit la photo d’événement', getBytes(ref(sec, 'evenements/ev1/photos/1.jpg')), true);
+await t('anonyme ne voit pas la photo d’événement', getBytes(ref(anon, 'evenements/ev1/photos/1.jpg')), false);
 await t('chemin inconnu refusé', up(adminFrais, 'autre/x.jpg', 'image/jpeg', 'A'), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();

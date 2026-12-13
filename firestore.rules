@@ -100,7 +100,8 @@ service cloud.firestore {
       function valide(d) {
         return isNonEmptyString(d.titre) && d.titre.size() <= 200
             && d.rdv is map && d.rdv.start is number && d.rdv.end is number && d.rdv.end >= d.rdv.start
-            && d.assignedTo is list;
+            && d.assignedTo is list
+            && (!('photos' in d) || (d.photos is list && d.photos.size() <= 30));
       }
       // Toute l'équipe voit le planning
       allow read: if isStaff() || isSecretaire();

@@ -5,7 +5,7 @@
 import type { Evenement, WorkOrder } from '../shared/models';
 
 /** Événement de l'agenda sans bon (réunion, dépôt, garage…) */
-export type EvenementIcs = Pick<Evenement, 'id' | 'titre' | 'lieu' | 'notes' | 'rdv' | 'updatedAt'>;
+export type EvenementIcs = Pick<Evenement, 'id' | 'titre' | 'lieu' | 'notes' | 'photos' | 'rdv' | 'updatedAt'>;
 
 type Bon = Pick<
   WorkOrder,
@@ -126,7 +126,12 @@ export function buildIcs(
       `DTEND:${icsDate(ev.rdv.end)}`,
       `SUMMARY:${escapeText(ev.titre.trim() || 'Événement')}`,
     );
-    if (ev.notes?.trim()) lines.push(`DESCRIPTION:${escapeText(ev.notes.trim())}`);
+    const nbPhotos = ev.photos?.length ?? 0;
+    const desc = [
+      ev.notes?.trim(),
+      nbPhotos ? `${nbPhotos} photo${nbPhotos > 1 ? 's' : ''} dans l'application SPM` : '',
+    ].filter(Boolean).join('\n');
+    if (desc) lines.push(`DESCRIPTION:${escapeText(desc)}`);
     if (ev.lieu?.trim()) lines.push(`LOCATION:${escapeText(ev.lieu.trim())}`);
     lines.push('END:VEVENT');
   }

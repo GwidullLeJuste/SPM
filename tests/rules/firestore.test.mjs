@@ -19,6 +19,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'reports/r-old/versions/v1'), { savedBy: 'A' });
   await setDoc(doc(f, 'evenements/e-sec'), { titre: 'Réunion', rdv: { start: 1, end: 2 }, assignedTo: [], createdBy: 'S', createdAt: 1, updatedAt: 1 });
   await setDoc(doc(f, 'evenements/e-ouv'), { titre: 'Garage', rdv: { start: 1, end: 2 }, assignedTo: ['O'], createdBy: 'O', createdAt: 1, updatedAt: 1 });
+  await setDoc(doc(f, 'evenements/e-photo'), { titre: 'Livraison', rdv: { start: 1, end: 2 }, assignedTo: ['O'], createdBy: 'O', createdAt: 1, updatedAt: 1 });
   await setDoc(doc(f, 'contacts/c-res'), { cat: 'Résidences', nom: 'R2', sub: '', tels: [{ label: 'Gardien', numero: '0600000009' }], createdBy: 'S' });
   await setDoc(doc(f, 'contacts/c-loc'), { cat: 'Locataires', nom: 'L', sub: '', tels: [{ label: 'A', numero: '0600000001' }], createdBy: 'S' });
   await setDoc(doc(f, 'users/O2'), { displayName: 'Technicien 2', role: 'ouvrier', color: '#2F9E44' });
@@ -110,6 +111,9 @@ await t('journal : pas de valeur enregistrée', setDoc(doc(adminFrais, 'parametr
 await t('journal : jamais modifié', updateDoc(doc(adminFrais, 'parametresJournal/j1'), { champs: [] }), false);
 await t('journal : jamais effacé', deleteDoc(doc(adminFrais, 'parametresJournal/j1')), false);
 await t('journal : ouvrier ne le lit pas', getDoc(doc(ouv, 'parametresJournal/j1')), false);
+await t('ouvrier joint des photos à son événement', updateDoc(doc(ouv, 'evenements/e-photo'), { photos: [{ path: 'evenements/e-ouv/photos/1.jpg', takenAt: 1, by: 'O' }], updatedAt: 5 }), true);
+await t('photos : pas plus de 30', updateDoc(doc(ouv, 'evenements/e-photo'), { photos: Array.from({ length: 31 }, (_, k) => ({ path: 'p' + k, takenAt: k })), updatedAt: 6 }), false);
+await t('ouvrier NE joint PAS de photo à l’événement d’un autre', updateDoc(doc(ouv2, 'evenements/e-photo'), { photos: [], updatedAt: 7 }), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);
