@@ -1,6 +1,6 @@
 /**
- * Tout ce qu'il faut pour dessiner un composant dans l'une des 4 versions
- * (Verre / Classique × clair / sombre).
+ * Tout ce qu'il faut pour dessiner un composant : style iOS, avec ou sans verre,
+ * en clair ou en sombre.
  *
  *   const { isGlass, colors, elevation, scheme } = useDesign();
  */
@@ -13,36 +13,34 @@ import {
 } from "@/constants/theme";
 import { useMemo } from "react";
 
-import { useAppStyle, type AppStyle } from "@/hooks/use-app-style";
+import { useAppStyle } from "@/hooks/use-app-style";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
 type Palette = { [K in keyof (typeof Colors)["light"]]: string };
 
 export type Design = {
-  style: AppStyle;
+  /** Couche verre (surfaces translucides) par-dessus le style iOS */
   isGlass: boolean;
-  /** Style iOS : listes groupées, couleurs système d'Apple */
-  isIos: boolean;
+  /** Style iOS : listes groupées, couleurs système d'Apple (toujours vrai) */
+  isIos: true;
   scheme: ColorScheme;
   colors: Palette;
   elevation: (typeof Elevation)[ColorScheme];
 };
 
 export function useDesign(): Design {
-  const { style, fond } = useAppStyle();
+  const { verre, fond } = useAppStyle();
   const scheme: ColorScheme = useColorScheme() === "dark" ? "dark" : "light";
   const base = Colors[scheme];
   const colors = useMemo<Palette>(() => {
     const avecFond =
       fond === "bleu" ? base : { ...base, ...FONDS[fond][scheme] };
-    if (style !== "ios") return avecFond;
     // iOS : fonds et libellés système, seul l'accent du thème est gardé
     return { ...avecFond, ...IosColors[scheme] } as Palette;
-  }, [base, fond, scheme, style]);
+  }, [base, fond, scheme]);
   return {
-    style,
-    isGlass: style === "verre",
-    isIos: style === "ios",
+    isGlass: verre,
+    isIos: true,
     scheme,
     colors,
     elevation: Elevation[scheme],

@@ -1,6 +1,6 @@
 /**
  * Couleurs du schéma courant (clair / sombre suit le système).
- * Pour le style d'affichage (Verre / Classique) et les ombres : useDesign().
+ * Pour le style d'affichage (style iOS, avec ou sans verre) et les ombres : useDesign().
  */
 
 import { Colors } from "@/constants/theme";

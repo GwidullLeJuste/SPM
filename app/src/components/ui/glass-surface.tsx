@@ -1,8 +1,8 @@
 /**
- * Surface de base de l'interface, dessinée selon le style d'affichage :
- * - Verre : fond translucide (+ flou pour les barres et feuilles), liseré clair 1 px en haut,
- *   bord fin et ombre douce (comme --glass / --glass-hi / --glass-edge / --glass-shadow de Missel) ;
- * - Classique : fond opaque, bordure fine, aucune ombre ni flou.
+ * Surface de base de l'interface (style iOS) :
+ * - sans verre : cartes et champs pleins, sans bordure ni ombre ; barres et feuilles en verre ;
+ * - avec verre : tout translucide (+ flou pour les barres et feuilles), liseré clair 1 px
+ *   en haut, bord fin et ombre douce.
  *
  * Sur iOS 26+, les barres et feuilles utilisent le « Liquid Glass » natif (expo-glass-effect) ;
  * sinon expo-blur (iOS, web). Android : translucide sans flou (plus fluide).
@@ -83,29 +83,15 @@ export function useSurface({
   const floating =
     variant === "bubble" || variant === "bar" || variant === "sheet";
 
-  // iOS : cartes et champs pleins, sans bordure ni ombre (listes groupées) ;
-  // barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26)
-  if (isIos && !floating) {
+  // Sans verre : cartes et champs pleins, sans bordure ni ombre (listes groupées iOS).
+  // Barre d'onglets, en-tête et feuilles restent en verre (Liquid Glass sur iOS 26).
+  if (!isGlass && !floating) {
     return {
       radius: r,
       style: {
         borderRadius: r,
         // Pas de cadre visible (un champ actif ou en erreur colore le sien)
         borderColor: "transparent",
-        backgroundColor:
-          variant === "control" ? colors.backgroundElement : colors.card,
-      },
-      layers: null,
-    };
-  }
-
-  if (!isGlass && !isIos) {
-    return {
-      radius: r,
-      style: {
-        borderRadius: r,
-        borderWidth: 1,
-        borderColor: colors.border,
         backgroundColor:
           variant === "control" ? colors.backgroundElement : colors.card,
       },
@@ -185,7 +171,7 @@ export function useSurface({
   };
 }
 
-/** Conteneur « surface » : Verre (translucide) ou Classique (opaque) selon le réglage. */
+/** Conteneur « surface » : plein ou en verre selon le réglage. */
 export function GlassSurface({
   variant = "card",
   radius,

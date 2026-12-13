@@ -49,7 +49,7 @@ export type ScreenProps = PropsWithChildren<{
 }>;
 
 /**
- * Conteneur de page : fond du style d'affichage (dégradé doux en Verre, uni en Classique),
+ * Conteneur de page : fond du style d'affichage (dégradé doux avec l'effet verre, uni sinon),
  * largeur max (800 px sur mobile, 1100 px sur ordinateur), défilement, clavier. Réserve automatiquement la place de la bulle d'en-tête
  * flottante (en haut) et de la barre d'onglets flottante (en bas) : le contenu défile dessous.
  */

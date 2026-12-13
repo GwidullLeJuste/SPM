@@ -1,18 +1,18 @@
 # SPM Bons — Système de design
 
-Inspiré de l'app « Missel 1962 » du gérant, mais seulement pour ses deux styles **Verre** et **Classique**.
+Style **iOS** (comme les applis Apple : couleurs système, listes groupées, titres larges), avec ou sans la couche **verre**.
 Interdits : textures parchemin, cadres ou bordures dorés, polices à empattement anciennes, vitraux, tout motif religieux, **tout emoji** (règle du gérant). Police : police système moderne uniquement. Icônes : icônes au trait via `components/ui/icon.tsx` (`<Icon name={Icons.xxx} />`).
 
 ## 1. Règle des 4 versions
 
-Chaque écran et chaque composant doit être correct dans les **2 styles × 2 schémas** :
+Chaque écran et chaque composant doit être correct **avec et sans verre × clair et sombre** :
 
 | | Clair | Sombre |
 |---|---|---|
-| **Verre** (défaut) | surfaces translucides, fond dégradé doux | idem en sombre |
-| **Classique** | surfaces opaques plates, bordure fine, fond uni | idem en sombre |
+| **iOS** (défaut) | cartes et champs pleins sans bordure, fond gris système ; barres et feuilles en verre | idem en sombre |
+| **iOS + verre** | cartes et champs translucides, fond dégradé doux | idem en sombre |
 
-- Le style est choisi par l'utilisateur dans la feuille « Compte et affichage » (bouton compte de l'en-tête ou de la barre latérale). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style`) : `const { style, setStyle } = useAppStyle()` (`'verre' | 'classique'`).
+- L'effet verre est un interrupteur de la feuille « Paramètres » (bouton compte). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style` : `'ios'` ou `'verre'`) : `const { verre, setVerre } = useAppStyle()`. `useDesign()` donne `isIos` (toujours vrai) et `isGlass`.
 - Le schéma clair / sombre suit **le système**.
 - Les couleurs passent **uniquement par les jetons** : `const { colors, isGlass, elevation, scheme } = useDesign()` (ou `useTheme()` pour les couleurs seules). Aucune couleur en dur dans les écrans.
 - Ne dessinez pas vous-même de verre : utilisez `GlassSurface`, `Card`, `ListGroup` ou `useSurface()`.
@@ -24,9 +24,9 @@ Chaque écran et chaque composant doit être correct dans les **2 styles × 2 sc
 | Jeton | Usage |
 |---|---|
 | `text`, `textSecondary` | texte principal / secondaire |
-| `background` | fond uni (Classique, base du dégradé Verre) |
-| `backgroundElement`, `backgroundSelected` | champs en Classique, survol / appui |
-| `card`, `border`, `separator` | cartes Classique, bordure fine, traits de liste |
+| `background` | fond uni (sans verre, base du dégradé avec verre) |
+| `backgroundElement`, `backgroundSelected` | champs sans verre, survol / appui |
+| `card`, `border`, `separator` | cartes sans verre, bordure fine, traits de liste |
 | `primary`, `primaryPressed`, `onPrimary`, `primarySoft` | accent unique bleu SPM ; `primarySoft` = pilule active (onglet, filtre, segment) |
 | `danger`, `onDanger`, `dangerSoft` | **en retard**, erreurs, suppression |
 | `success`, `successSoft` | terminé, confirmé |
@@ -45,19 +45,24 @@ Chaque écran et chaque composant doit être correct dans les **2 styles × 2 sc
 - `Layout` : `desktopBreakpoint 1024`, `sidebarBreakpoint 700`, `sidebarWidth 264`, `sidebarCompactWidth 88`, `desktopMaxWidth 1100`, `chromeMargin 12`, `headerButton 44`, `tabBarHeight 66`.
 - `Motion` : `bezier [.3,.7,.2,1]`, durées `fast 300` / `normal 380` / `slow 450`, `stagger 45`, `pressedScale 0.97`, `slide 12`.
 
-## 3. Les deux styles
+## 3. iOS, avec ou sans verre
 
-**Verre**
+**Base iOS (toujours)**
+- Couleurs système d'Apple (`IosColors`), seul l'accent vient du thème choisi.
+- En-tête en barre pleine largeur (titre large pour les onglets, « Retour » + titre centré ailleurs), icônes de liste en carrés de couleur, contrôle segmenté à pastille blanche, boutons en pilule (secondaire teinté sans bordure).
+
+**Sans verre (défaut)**
+- Fond uni `background`, cartes `card` et champs `backgroundElement` pleins, sans bordure ni ombre (angles 12 / 10 px).
+- Barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26+).
+
+**Avec verre**
 - Fond : dégradés radiaux doux aux teintes de l'accent (`AppBackground`, dessiné par `<Screen>`).
 - Cartes et contrôles : fond translucide `glass`, bord 1 px `glassEdge`, **liseré clair 1 px en haut** `glassHi`, ombre `Elevation.glass`. Sans flou (pour que les listes restent fluides).
 - Éléments flottants (bulle d'en-tête, barre d'onglets, barre latérale, feuilles) : flou.
   - iOS 26+ : Liquid Glass natif (`expo-glass-effect`, `GlassView`) ;
   - autres iOS et web : `expo-blur` (`BlurView`, `backdrop-filter` sur le web) + voile `glassVeil` ;
   - Android : `glassStrong` translucide, sans flou.
-- Boutons et puces en pilule ; le bouton principal a un léger halo.
-
-**Classique**
-- Fond uni `background`, surfaces opaques `card`, bordure fine `border`, aucune ombre, aucun flou, angles 12–14 px.
+- Le bouton principal a un léger halo.
 
 ## 4. Mises en page
 
@@ -69,7 +74,7 @@ L'app est **verrouillée en portrait** sur téléphone et tablette. Il n'y a que
 - Le contenu défile **sous** la bulle et la barre : `<Screen>` réserve la place tout seul.
 
 ### Ordinateur (web uniquement, souris + clavier, secrétaires)
-- `'desktop'` (≥ 1024 px) : **barre latérale** à gauche (verre ou classique), logo « SPM », onglets en lignes (icône + libellé), actif en pilule accent, compte en bas.
+- `'desktop'` (≥ 1024 px) : **barre latérale** à gauche (en verre), logo « SPM », onglets en lignes (icône + libellé), actif en pilule accent, compte en bas.
 - `'desktop-compact'` (700–1024 px) : barre latérale réduite aux icônes.
 - Pas de barre en bas. La bulle du haut devient l'en-tête de page (titre 28 px), alignée sur une **colonne centrée de 1100 px max**.
 - Les listes peuvent passer sur 2 colonnes ou en lignes de type tableau (`useIsDesktop()`).
@@ -108,11 +113,11 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 | `ListSeparator` | `inset?` (pour `ItemSeparatorComponent`) |
 | `SegmentedControl` | `options: {value,label,icon?}[]`, `value`, `onChange`, `accessibilityLabel?` |
 | `Sheet` | `visible`, `onClose`, `title?`, `children` (en bas sur mobile, centrée sur ordinateur) |
-| `SettingsSheet` | `visible`, `onClose`, `userName?`, `userEmail?`, `roleLabel?`, `onSignOut?` (contient « Style d'affichage : Verre / Classique ») |
+| `SettingsSheet` | `visible`, `onClose`, `userName?`, `userEmail?`, `roleLabel?`, `onSignOut?` (contient l’interrupteur « Effet verre ») |
 | `TabBar`, `Sidebar` | utilisés par `app/(tabs)/_layout.tsx` uniquement |
 | `PressableScale` | props de `Pressable` ; `style` / `children` peuvent être des fonctions de `{ pressed, hovered, focused }` |
 | `Appear` / `appearAnimation(i)` | apparition en fondu + glissement, en cascade selon l'index |
-| `AppBackground` | fond (dégradé Verre / uni Classique) |
+| `AppBackground` | fond (dégradé avec verre / uni sans) |
 
 Hooks : `useAppStyle`, `useDesign`, `useTheme`, `useLayoutFormat`, `useIsDesktop`, `useChromeInsets`, `useReduceMotion`, `useKeyboardNavigation`.
 

@@ -34,7 +34,7 @@ export type ButtonProps = {
 };
 
 /**
- * Bouton. Verre : en pilule ; Classique : angles 12 px.
+ * Bouton en pilule (style iOS, avec ou sans verre).
  * primary = plein accent, secondary = surface (verre / doux) texte accent, danger = plein rouge,
  * ghost = texte seul.
  */
@@ -51,9 +51,9 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const { isGlass, isIos, colors, elevation } = useDesign();
+  const { isGlass, colors, elevation } = useDesign();
   const inactive = disabled || loading;
-  const radius = isGlass || isIos ? Radius.pill : Radius.medium;
+  const radius = Radius.pill;
   const glassControl = useSurface({ variant: "control", radius });
 
   const palette = {
@@ -63,27 +63,20 @@ export function Button({
       fg: colors.onPrimary,
       border: colors.primary,
     },
-    secondary: isIos
+    secondary: isGlass
       ? {
+          bg: undefined,
+          pressed: colors.primarySoft,
+          fg: colors.primary,
+          border: undefined,
+        }
+      : {
           // iOS : bouton teinté (fond léger de l'accent, sans bordure)
           bg: colors.primarySoft,
           pressed: colors.backgroundSelected,
           fg: colors.primary,
           border: "transparent",
-        }
-      : isGlass
-        ? {
-            bg: undefined,
-            pressed: colors.primarySoft,
-            fg: colors.primary,
-            border: undefined,
-          }
-        : {
-            bg: colors.primarySoft,
-            pressed: colors.backgroundSelected,
-            fg: colors.primary,
-            border: colors.primary,
-          },
+        },
     danger: {
       bg: colors.danger,
       pressed: colors.danger,
@@ -113,11 +106,7 @@ export function Button({
         const pressed = down || hovered;
         return [
           styles.base,
-          useGlass
-            ? glassControl.style
-            : isIos
-              ? null
-              : { borderWidth: 1.5, borderColor: palette.border },
+          useGlass ? glassControl.style : null,
           {
             borderRadius: radius,
             minHeight: size === "large" ? 56 : MinTouchSize,

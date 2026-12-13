@@ -6,7 +6,7 @@ import { useDesign } from "@/hooks/use-design";
 export type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
 
 /**
- * Fond d'écran : uni en Classique ; en Verre, dégradés radiaux doux aux couleurs de l'accent
+ * Fond d'écran : uni sans verre ; avec l'effet verre, dégradés radiaux doux aux couleurs de l'accent
  * (pas de texture, pas d'image). Placé en arrière-plan par <Screen>.
  */
 export function AppBackground({ style }: AppBackgroundProps) {

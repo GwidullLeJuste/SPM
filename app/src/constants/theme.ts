@@ -1,9 +1,8 @@
 /**
  * Jetons de design SPM Bons (voir docs/DESIGN.md).
  *
- * Deux styles d'affichage × deux schémas de couleurs :
- * - « Verre » (défaut) : surfaces translucides floutées sur un fond dégradé doux ;
- * - « Classique » : surfaces opaques, plates, avec une bordure fine.
+ * Style iOS (couleurs système d'Apple, listes groupées), avec ou sans l'effet verre
+ * (surfaces translucides floutées sur un fond dégradé doux), en clair ou en sombre.
  * Le schéma clair / sombre suit le système. Les couleurs passent UNIQUEMENT par ces jetons.
  */
 

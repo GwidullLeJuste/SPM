@@ -1,12 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
 import { CouleursEquipe, MaCouleur } from "@/components/couleurs-equipe";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet } from "@/components/ui/sheet";
 import { FONDS, FOND_IDS, Spacing, Type } from "@/constants/theme";
-import { useAppStyle, type AppStyle } from "@/hooks/use-app-style";
+import { useAppStyle } from "@/hooks/use-app-style";
 import { useDesign } from "@/hooks/use-design";
 
 export type SettingsSheetProps = {
@@ -28,12 +27,6 @@ export type SettingsSheetProps = {
   onCalendar?: () => void;
 };
 
-const STYLE_OPTIONS = [
-  { value: "ios", label: "iOS" },
-  { value: "verre", label: "Verre" },
-  { value: "classique", label: "Classique" },
-] as const satisfies readonly { value: AppStyle; label: string }[];
-
 /** Feuille « Paramètres » ouverte depuis le bouton de compte de l'en-tête : style d'affichage, déconnexion. */
 export function SettingsSheet({
   visible,
@@ -48,7 +41,7 @@ export function SettingsSheet({
   onParametres,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
-  const { style, setStyle, fond, setFond } = useAppStyle();
+  const { verre, setVerre, fond, setFond } = useAppStyle();
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Paramètres">
@@ -73,19 +66,32 @@ export function SettingsSheet({
       ) : null}
 
       <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>
-          Style d&apos;affichage
-        </Text>
-        <SegmentedControl
-          options={STYLE_OPTIONS}
-          value={style}
-          onChange={setStyle}
-          accessibilityLabel="Style d'affichage"
-          testID="style-switch"
-        />
+        <View style={styles.ligne}>
+          <Text
+            style={[styles.label, styles.ligneTexte, { color: colors.text }]}
+          >
+            Effet verre
+          </Text>
+          <Switch
+            testID="verre-switch"
+            accessibilityLabel="Effet verre"
+            value={verre}
+            onValueChange={setVerre}
+            trackColor={{
+              true: colors.success,
+              false: colors.backgroundSelected,
+            }}
+            thumbColor="#FFFFFF"
+            // Web : pastille blanche comme sur iPhone (propriétés de react-native-web)
+            {...({
+              activeThumbColor: "#FFFFFF",
+              activeTrackColor: colors.success,
+            } as object)}
+          />
+        </View>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          iOS : comme les applis Apple. Verre : surfaces translucides. Classique
-          : surfaces pleines. Le mode clair ou sombre suit le réglage du
+          L&apos;appli garde le style iOS. L&apos;effet verre rend les cartes et
+          les champs translucides. Le mode clair ou sombre suit le réglage du
           téléphone ou de l&apos;ordinateur.
         </Text>
       </View>
@@ -186,6 +192,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: Type.small, lineHeight: 20 },
   group: { gap: Spacing.two },
   label: { fontSize: Type.body, fontWeight: "600" },
+  ligne: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  ligneTexte: { flex: 1 },
   fonds: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   fond: { alignItems: "center", gap: Spacing.one, minWidth: 52 },
   pastille: {
