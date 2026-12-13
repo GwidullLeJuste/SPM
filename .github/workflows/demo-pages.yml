@@ -40,7 +40,7 @@ jobs:
       - name: Icône écran d'accueil
         run: |
           B="/${{ github.event.repository.name }}"
-          sed -i "s#</head>#<link rel=\"apple-touch-icon\" href=\"$B/apple-touch-icon.png\"/><meta name=\"apple-mobile-web-app-title\" content=\"SPM\"/><meta name=\"apple-mobile-web-app-capable\" content=\"yes\"/><meta name=\"mobile-web-app-capable\" content=\"yes\"/><meta name=\"theme-color\" content=\"#000000\"/></head>#" dist-pages/index.html
+          sed -i "s|</head>|<link rel=\"apple-touch-icon\" href=\"$B/apple-touch-icon.png\"/><meta name=\"apple-mobile-web-app-title\" content=\"SPM\"/><meta name=\"apple-mobile-web-app-capable\" content=\"yes\"/><meta name=\"mobile-web-app-capable\" content=\"yes\"/><meta name=\"theme-color\" content=\"#000000\"/></head>|" dist-pages/index.html
       - run: cp dist-pages/index.html dist-pages/404.html && touch dist-pages/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
