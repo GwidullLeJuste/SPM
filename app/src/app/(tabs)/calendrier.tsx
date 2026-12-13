@@ -1069,6 +1069,23 @@ export default function AgendaScreen() {
                 )
               }
             />
+            {details.urgence ? (
+              <Button
+                title="Le bon est arrivé"
+                icon={Icons.documents}
+                variant="secondary"
+                fullWidth
+                testID="rdv-bon-arrive"
+                onPress={() => {
+                  const id = details.id;
+                  setDetails(null);
+                  router.push({
+                    pathname: "/bon/nouveau",
+                    params: { urgenceId: id },
+                  });
+                }}
+              />
+            ) : null}
             <ListGroup>
               <ListRow
                 icon={Icons.location}

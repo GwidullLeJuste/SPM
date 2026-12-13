@@ -72,6 +72,18 @@ export interface Regularisation {
   documents?: string[];
 }
 
+/** Trace de l'urgence d'origine quand son bon de travaux est arrivé après */
+export interface ExUrgence {
+  /** N° « URG-… » de l'urgence */
+  numero: string;
+  /** Pièce jointe de l'urgence (capture du SMS ou du mail) */
+  piecePath?: string | null;
+  /** Date de réception du bon (ms) */
+  recuLe: number;
+  par?: string;
+  parNom?: string;
+}
+
 export interface Locataire {
   nom: string;
   telephone?: string;
@@ -129,6 +141,8 @@ export interface WorkOrder {
   endroit?: string;
   /** Urgence sans bon de travaux (SMS, mail ou appel du gestionnaire) : numeroBon généré « URG-… » */
   urgence?: boolean;
+  /** Bon reçu après coup pour une urgence : l'urgence est devenue ce bon */
+  exUrgence?: ExUrgence | null;
   /** Gestionnaire de la résidence (copie au moment du rendez-vous, avec ou sans locataire) */
   contactSurPlace?: ContactSurPlace | null;
   objet: string;

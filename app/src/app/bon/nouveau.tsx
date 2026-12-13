@@ -2,7 +2,9 @@
  * Saisie d'un bon reçu par mail : bailleur, n°, résidence, adresse, locataire, objet, délai,
  * et rendez-vous facultatif (il apparaît alors dans l'Agenda).
  * Paramètres : ?date=yyyy-mm-dd&time=HH:mm (depuis l'Agenda) ; ?urgence=1 pour une urgence
- * sans bon de travaux (message du gestionnaire joint en photo, formulaire rempli à la main).
+ * sans bon de travaux (message du gestionnaire joint en photo, formulaire rempli à la main) ;
+ * ?urgenceId=… quand le bon d'une urgence arrive après : l'urgence devient ce bon. Un bon saisi
+ * normalement qui correspond à une urgence (même adresse ou même locataire) le propose aussi.
  */
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
@@ -25,14 +27,25 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { useUsers } from "@/hooks/use-collection";
+import {
+  useAllWorkOrders,
+  useContacts,
+  useUsers,
+  useWorkOrder,
+} from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { TIME_OPTIONS, parseDateFr } from "@/lib/calendar";
 import { computeDateEcheance, isIsoDate } from "@/lib/dates";
 import { numeroUrgence } from "@/lib/bonLabels";
+import { enregistrerBonArrive } from "@/lib/bon-arrive";
+import { askChoice } from "@/lib/choices";
+import {
+  libelleUrgence,
+  urgencesPourBon,
+  type BonRecu,
+} from "@/lib/urgence-bon";
 import { formatDateLongFr, formatDateShortFr } from "@/lib/format";
 import { moveUploadToSource } from "@/services/uploads";
-import { useContacts } from "@/hooks/use-collection";
 import { majAnnuaire } from "@/lib/annuaire-update";
 import { showToast } from "@/lib/toast";
 import {
@@ -40,7 +53,7 @@ import {
   findByNumeroBon,
   updateWorkOrder,
 } from "@/services/workOrders";
-import type { ExtractedFields, LieuType } from "@/types/models";
+import type { ExtractedFields, LieuType, WorkOrder } from "@/types/models";
 
 const BAILLEURS = [
   { nom: "Erilia", delai: 15 },
@@ -66,8 +79,14 @@ export default function SaisieBonScreen() {
     date?: string;
     time?: string;
     urgence?: string;
+    urgenceId?: string;
   }>();
   const urgence = params.urgence === "1";
+  /** Urgence dont c'est le bon (arrivé après) */
+  const { data: cible } = useWorkOrder(params.urgenceId);
+  const pourUrgence = !!params.urgenceId;
+  // Urgences qu'un bon saisi normalement pourrait compléter
+  const { data: tousBons } = useAllWorkOrders(!urgence && !pourUrgence);
   const { user, role } = useAuth();
   const { data: contacts } = useContacts();
   const { colors } = useDesign();
@@ -115,6 +134,25 @@ export default function SaisieBonScreen() {
   } | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Bon d'une urgence : le formulaire reprend l'urgence ; le PDF du bon complète le reste
+  const [repris, setRepris] = useState(false);
+  if (cible && !repris) {
+    setRepris(true);
+    const connu = BAILLEURS.find((b) => b.nom === cible.bailleur);
+    setAutreBailleur(!connu && !!cible.bailleur);
+    setBailleur(cible.bailleur);
+    setResidence(cible.residence);
+    setRue(cible.adresse.rue);
+    setCodePostal(cible.adresse.codePostal ?? "");
+    setVille(cible.adresse.ville);
+    setLieu(cible.lieuType);
+    setEndroit(cible.endroit ?? "");
+    setLocNom(cible.locataire?.nom ?? "");
+    setLocTel(cible.locataire?.telephone ?? "");
+    setObjet(cible.objet);
+    setDelai(connu ? String(connu.delai) : "");
+  }
 
   const emissionIso = parseDateFr(emission);
   const delaiJours = delai.trim() === "" ? null : Number(delai);
@@ -187,6 +225,65 @@ export default function SaisieBonScreen() {
     if (!delai && !urgence) setDelai(String(d));
   }
 
+  /** Le bon tel que saisi */
+  const bonRecu = (): BonRecu => ({
+    numeroBon: numero.trim(),
+    bailleur: bailleur.trim(),
+    residence: residence.trim(),
+    adresse: {
+      rue: rue.trim(),
+      codePostal: codePostal.trim() || undefined,
+      ville: ville.trim(),
+    },
+    lieuType: lieu,
+    ...(lieu === "parties_communes" && endroit.trim()
+      ? { endroit: endroit.trim() }
+      : {}),
+    locataire:
+      lieu === "logement_occupe" && locNom.trim()
+        ? { nom: locNom.trim(), telephone: locTel.trim() || undefined }
+        : null,
+    objet: objet.trim(),
+    dateEmission: emissionIso!,
+    delaiJours,
+    dateEcheance: echeance,
+  });
+
+  function fermer() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/calendrier");
+  }
+
+  /** L'urgence devient ce bon ; ses attestations passent au n° du bon */
+  async function rattacher(u: WorkOrder) {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const r = await enregistrerBonArrive(
+        u,
+        bonRecu(),
+        file ? { ...file, uri: file.uri } : null,
+        { uid: user.uid, nom: user.displayName },
+      );
+      showToast(
+        `Bon rattaché à l'urgence${
+          r.documents
+            ? ` · ${r.documents} document${r.documents > 1 ? "s" : ""} au n° du bon`
+            : ""
+        }${file && !r.fichierJoint ? " · PDF non joint" : ""}`,
+      );
+      fermer();
+      if (!pourUrgence) router.push(`/bon/${u.id}`);
+    } catch (e) {
+      notify(
+        "Erreur",
+        e instanceof Error ? e.message : "Le bon n'a pas pu être rattaché.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function save() {
     setTried(true);
     const first = Object.values(errors).find(Boolean);
@@ -204,6 +301,44 @@ export default function SaisieBonScreen() {
         );
         return;
       }
+    } catch {
+      // sans réseau : on enregistre quand même
+    } finally {
+      setSaving(false);
+    }
+    if (pourUrgence) {
+      if (cible) void rattacher(cible);
+      return;
+    }
+    const urgences = urgence ? [] : urgencesPourBon(tousBons ?? [], bonRecu());
+    if (urgences.length) {
+      askChoice({
+        title: "C'est le bon d'une urgence ?",
+        message:
+          "Même adresse ou même locataire qu'une urgence. Si oui, l'urgence devient ce bon et ses attestations passent au n° du bon.",
+        choices: [
+          ...urgences.slice(0, 3).map((u, k) => ({
+            label: `Oui : ${libelleUrgence(u)}`,
+            icon: Icons.urgent,
+            run: () => void rattacher(u),
+            testID: `rattacher-urgence-${k}`,
+          })),
+          {
+            label: "Non, c'est un autre bon",
+            icon: Icons.add,
+            run: () => void creer(),
+            testID: "bon-sans-urgence",
+          },
+        ],
+      });
+      return;
+    }
+    void creer();
+  }
+
+  async function creer() {
+    setSaving(true);
+    try {
       const slot = avecRdv === "oui" ? rdvSlot(rdv) : null;
       const id = await createWorkOrder({
         numeroBon: urgence ? numeroUrgence() : numero.trim(),
@@ -272,8 +407,7 @@ export default function SaisieBonScreen() {
         },
         contacts,
       ).then((m) => m && showToast(m));
-      if (router.canGoBack()) router.back();
-      else router.replace("/calendrier");
+      fermer();
     } catch (e) {
       notify(
         "Erreur",
@@ -288,6 +422,19 @@ export default function SaisieBonScreen() {
     <Screen keyboardAvoiding testID="saisie-bon">
       {urgence ? (
         <Stack.Screen options={{ title: "Nouvelle urgence" }} />
+      ) : pourUrgence ? (
+        <Stack.Screen options={{ title: "Bon de l'urgence" }} />
+      ) : null}
+      {pourUrgence ? (
+        <Card testID="bon-urgence-info">
+          <Text style={[styles.titreUrgence, { color: colors.danger }]}>
+            {cible ? libelleUrgence(cible) : "Urgence"}
+          </Text>
+          <Text style={[styles.info, { color: colors.textSecondary }]}>
+            Joignez le bon reçu : l&apos;urgence devient ce bon (n°, échéance,
+            PDF) et ses attestations passent au n° du bon.
+          </Text>
+        </Card>
       ) : null}
       <BonAttachment
         file={file}
@@ -450,35 +597,45 @@ export default function SaisieBonScreen() {
         </Text>
       )}
 
-      <SectionTitle title="Rendez-vous" />
-      <SegmentedControl
-        options={[
-          { value: "non", label: "Plus tard" },
-          { value: "oui", label: "Fixer maintenant" },
-        ]}
-        value={avecRdv}
-        onChange={setAvecRdv}
-        accessibilityLabel="Rendez-vous"
-      />
-      {avecRdv === "oui" ? (
-        <Card>
-          <RdvPicker
-            value={rdv}
-            onChange={setRdv}
-            ouvriers={role === "ouvrier" ? [] : ouvriers}
+      {pourUrgence ? null : (
+        <>
+          <SectionTitle title="Rendez-vous" />
+          <SegmentedControl
+            options={[
+              { value: "non", label: "Plus tard" },
+              { value: "oui", label: "Fixer maintenant" },
+            ]}
+            value={avecRdv}
+            onChange={setAvecRdv}
+            accessibilityLabel="Rendez-vous"
           />
-          {show("rdv") ? (
-            <Text style={{ color: colors.danger }}>{errors.rdv}</Text>
-          ) : null}
-        </Card>
-      ) : (
-        <Text style={[styles.info, { color: colors.textSecondary }]}>
-          {urgence ? "L'urgence" : "Le bon"} ira dans « À planifier ».
-        </Text>
+          {avecRdv === "oui" ? (
+            <Card>
+              <RdvPicker
+                value={rdv}
+                onChange={setRdv}
+                ouvriers={role === "ouvrier" ? [] : ouvriers}
+              />
+              {show("rdv") ? (
+                <Text style={{ color: colors.danger }}>{errors.rdv}</Text>
+              ) : null}
+            </Card>
+          ) : (
+            <Text style={[styles.info, { color: colors.textSecondary }]}>
+              {urgence ? "L'urgence" : "Le bon"} ira dans « À planifier ».
+            </Text>
+          )}
+        </>
       )}
 
       <Button
-        title={urgence ? "Enregistrer l'urgence" : "Enregistrer le bon"}
+        title={
+          urgence
+            ? "Enregistrer l'urgence"
+            : pourUrgence
+              ? "Rattacher le bon"
+              : "Enregistrer le bon"
+        }
         icon={Icons.check}
         onPress={save}
         loading={saving}
@@ -499,4 +656,5 @@ const styles = StyleSheet.create({
   wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   info: { fontSize: Type.small, paddingHorizontal: Spacing.one },
   save: { marginTop: Spacing.three },
+  titreUrgence: { fontSize: Type.body, fontWeight: "600" },
 });
