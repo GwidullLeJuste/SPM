@@ -31,6 +31,8 @@ import {
   enregistrerAppareil,
 } from "@/services/notifications";
 import { vider } from "@/services/file-envoi";
+import { WidgetsSync } from "@/components/widgets-sync";
+import { viderWidgets } from "@/widgets";
 
 function navigationTheme(dark: boolean, fond: FondId) {
   const base = dark ? DarkTheme : DefaultTheme;
@@ -93,6 +95,11 @@ function RootNavigator() {
 
   // Notifications : ce téléphone est enregistré à la connexion ; toucher une
   // notification ouvre le bon, le document ou la facture concernés
+  // Déconnexion : les widgets (écran verrouillé, voiture) n'affichent plus rien
+  useEffect(() => {
+    if (!loading && !uid) viderWidgets();
+  }, [loading, uid]);
+
   useEffect(() => {
     if (!uid) return;
     void enregistrerAppareil(uid);
@@ -134,6 +141,7 @@ function RootNavigator() {
             name="commandes"
             options={{ title: "Commandes de matériel" }}
           />
+          <Stack.Screen name="y-aller" options={{ headerShown: false }} />
           <Stack.Screen
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}
@@ -147,6 +155,7 @@ function RootNavigator() {
       </Stack>
       {signedIn && <BandeauHorsLigne />}
       {signedIn && <Verrou />}
+      {signedIn && <WidgetsSync />}
     </>
   );
 }

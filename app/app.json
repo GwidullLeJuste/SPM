@@ -66,6 +66,90 @@
         {
           "faceIDPermission": "Face ID protège l'accès aux bons et aux adresses gardés sur ce téléphone."
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "Prochaine",
+              "displayName": "Prochaine intervention",
+              "description": "L'heure, le lieu, le locataire et l'état du matériel de votre prochaine intervention.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 180,
+                "targetCellWidth": 3,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            },
+            {
+              "name": "Journee",
+              "displayName": "Ma journée",
+              "description": "Les interventions qui restent aujourd'hui, avec l'état du matériel.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium",
+                  "systemLarge"
+                ]
+              },
+              "android": {
+                "minWidth": 250,
+                "minHeight": 180,
+                "targetCellWidth": 4,
+                "targetCellHeight": 3,
+                "resizeMode": "both"
+              }
+            },
+            {
+              "name": "Materiel",
+              "displayName": "Matériel à récupérer",
+              "description": "Ce que vous devez aller chercher, et chez quel fournisseur.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge"
+                ]
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 180,
+                "targetCellWidth": 3,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            },
+            {
+              "name": "Compteurs",
+              "displayName": "À faire",
+              "description": "Interventions, attestations, devis et matériel en attente.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ]
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 180,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            }
+          ]
+        }
       ]
     ],
     "experiments": {
