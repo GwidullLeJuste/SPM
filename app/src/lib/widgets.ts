@@ -21,6 +21,8 @@ import { cleLien, commandesParRdv, etatMateriel } from "./commandes";
 
 /** Un rendez-vous tel que les widgets l'affichent */
 export type RdvWidget = {
+  /** Identifiant du bon (vide pour un événement de l'agenda) : pour la montre */
+  bonId: string;
   debut: number;
   fin: number;
   /** « 08:30 » */
@@ -48,6 +50,8 @@ export type RdvWidget = {
 };
 
 export type MaterielWidget = {
+  /** Identifiant de la commande : pour la montre */
+  id: string;
   quoi: string;
   chez: string;
   /** « Pour BT 2026 128124 · Le Clos des Oliviers » */
@@ -189,6 +193,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
       const m = materielDe("bon", w.id);
       const adresse = adresseBon(w);
       return {
+        bonId: w.id,
         debut: w.rdv!.start,
         fin: w.rdv!.end,
         heure: heureCourte(w.rdv!.start),
@@ -212,6 +217,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
       .map((v): RdvWidget => {
         const m = materielDe("evenement", v.id);
         return {
+          bonId: "",
           debut: v.rdv.start,
           fin: v.rdv.end,
           heure: heureCourte(v.rdv.start),
@@ -246,6 +252,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
     .slice(0, 12)
     .map(
       (c): MaterielWidget => ({
+        id: c.id,
         quoi: `${c.materiel.trim()}${c.quantite !== 1 ? ` × ${c.quantite}` : ""}`,
         chez: c.fournisseur?.nom?.trim() || "Fournisseur à choisir",
         pour: c.planning?.libelle?.trim() ?? "",

@@ -3,6 +3,7 @@
  *
  *   const { user, role, loading, signIn, signOut } = useAuth();
  */
+import { montre } from "@/montre";
 import type { User as FirebaseUser } from "firebase/auth";
 import {
   createContext,
@@ -88,6 +89,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(async () => {
     setError(null);
     await oublierAppareil();
+    // La montre se déconnecte aussi (si elle est à portée, sinon dès qu'elle l'est)
+    await montre.deconnecter();
     await signOutService();
     // rien ne reste sur le téléphone : données gardées, envois en attente, session
     oublierTout();

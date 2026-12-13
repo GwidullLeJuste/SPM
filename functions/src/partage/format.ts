@@ -1,0 +1,224 @@
+// Copie générée depuis app/src par functions/scripts/partage.js : ne pas modifier ici.
+/**
+ * Formatage (français) et calculs d'affichage — logique pure, sans React Native.
+ */
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+
+import type {
+  Adresse,
+  CalendarSlot,
+  LieuType,
+  ReportLine,
+  Role,
+  WorkOrderStatus,
+} from "./models";
+
+import { type DateInput, toDate } from "./dates";
+
+// ---------- Dates ----------
+
+/** « lun. 12 déc. » */
+export function formatDateFr(input: DateInput | null | undefined): string {
+  if (input == null || input === "") return "";
+  const d = toDate(input);
+  if (Number.isNaN(d.getTime())) return "";
+  return format(d, "EEE d MMM", { locale: fr });
+}
+
+/** « lundi 12 décembre 2026 » */
+export function formatDateLongFr(input: DateInput | null | undefined): string {
+  if (input == null || input === "") return "";
+  const d = toDate(input);
+  if (Number.isNaN(d.getTime())) return "";
+  return format(d, "EEEE d MMMM yyyy", { locale: fr });
+}
+
+/** « 12/12/2026 » */
+export function formatDateShortFr(input: DateInput | null | undefined): string {
+  if (input == null || input === "") return "";
+  const d = toDate(input);
+  if (Number.isNaN(d.getTime())) return "";
+  return format(d, "dd/MM/yyyy");
+}
+
+/** « 09:00 » */
+export function formatTime(input: DateInput): string {
+  return format(toDate(input), "HH:mm");
+}
+
+/** « lun. 12 déc. · 09:00–10:30 » (date de fin ajoutée si le créneau dépasse le jour). */
+export function formatSlot(slot: CalendarSlot | null | undefined): string {
+  if (!slot) return "";
+  const start = toDate(slot.start);
+  const end = toDate(slot.end);
+  const sameDay = format(start, "yyyy-MM-dd") === format(end, "yyyy-MM-dd");
+  return sameDay
+    ? `${formatDateFr(start)} · ${formatTime(start)}–${formatTime(end)}`
+    : `${formatDateFr(start)} ${formatTime(start)} – ${formatDateFr(end)} ${formatTime(end)}`;
+}
+
+// ---------- Téléphone, adresse ----------
+
+/** Chiffres (et « + » initial) d'un numéro. */
+function cleanPhone(phone: string): string {
+  const trimmed = phone.trim();
+  const plus = trimmed.startsWith("+");
+  let digits = trimmed.replace(/\D/g, "");
+  if (!plus && digits.startsWith("0033")) return `+${digits.slice(2)}`;
+  if (plus && digits.startsWith("330") && digits.length === 12)
+    digits = `33${digits.slice(3)}`; // +33 (0)6...
+  return plus ? `+${digits}` : digits;
+}
+
+/** « 06 12 34 56 78 » ; « +33 6 12 34 56 78 » ; autres formats rendus tels quels. */
+export function formatPhoneFr(phone: string | null | undefined): string {
+  if (!phone) return "";
+  const p = cleanPhone(phone);
+  if (/^0\d{9}$/.test(p)) return p.replace(/(\d{2})(?=\d)/g, "$1 ");
+  if (/^\+33\d{9}$/.test(p)) {
+    const national = p.slice(3);
+    return `+33 ${national[0]} ${national.slice(1).replace(/(\d{2})(?=\d)/g, "$1 ")}`;
+  }
+  return phone.trim();
+}
+
+/** Lien « tel: » ; chaîne vide si pas de numéro. */
+export function telLink(phone: string | null | undefined): string {
+  if (!phone) return "";
+  const p = cleanPhone(phone);
+  return p.replace("+", "") ? `tel:${p}` : "";
+}
+
+/** Lien SMS (message) vers le numéro. */
+export function smsLink(phone: string | null | undefined): string {
+  const t = telLink(phone);
+  return t ? `sms:${t.slice(4)}` : "";
+}
+
+/** « 12 avenue des Fleurs, 06000 Nice » */
+export function formatAdresse(
+  adresse: Partial<Adresse> | null | undefined,
+): string {
+  if (!adresse) return "";
+  const cpVille = [adresse.codePostal, adresse.ville]
+    .filter((s) => s && s.trim())
+    .join(" ");
+  return [adresse.rue, cpVille].filter((s) => s && s.trim()).join(", ");
+}
+
+/**
+ * Lien d'itinéraire vers l'adresse.
+ * Passer `Platform.OS` : Apple Plans sur iOS, `geo:` sur Android, Google Maps ailleurs.
+ */
+export function mapsLink(
+  adresse: Partial<Adresse> | string,
+  os: string = "web",
+): string {
+  const text = typeof adresse === "string" ? adresse : formatAdresse(adresse);
+  const q = encodeURIComponent(text);
+  if (os === "ios") return `https://maps.apple.com/?q=${q}`;
+  if (os === "android") return `geo:0,0?q=${q}`;
+  return `https://www.google.com/maps/search/?api=1&query=${q}`;
+}
+
+/** Lien Google Maps universel (navigateur ou application). */
+export function googleMapsLink(adresse: Partial<Adresse> | string): string {
+  return mapsLink(adresse, "web");
+}
+
+// ---------- Libellés ----------
+
+export const STATUS_LABELS: Record<WorkOrderStatus, string> = {
+  a_planifier: "À planifier",
+  planifie: "Planifié",
+  en_cours: "En cours",
+  termine: "Terminé",
+  devis_a_faire: "Devis à faire",
+  facture: "Facturé",
+  annule: "Annulé",
+};
+
+export const STATUS_COLORS: Record<WorkOrderStatus, string> = {
+  a_planifier: "#E5484D", // rouge
+  planifie: "#0090FF", // bleu
+  en_cours: "#F76B15", // orange
+  termine: "#30A46C", // vert
+  devis_a_faire: "#8E4EC6", // violet
+  facture: "#60646C", // gris
+  annule: "#B0B4BA", // gris clair
+};
+
+export function statusLabel(status: WorkOrderStatus): string {
+  return STATUS_LABELS[status] ?? status;
+}
+
+export function statusColor(status: WorkOrderStatus): string {
+  return STATUS_COLORS[status] ?? "#60646C";
+}
+
+export const LIEU_TYPE_LABELS: Record<LieuType, string> = {
+  logement_occupe: "Logement occupé",
+  logement_vide: "Logement vide",
+  parties_communes: "Parties communes",
+};
+
+export function lieuTypeLabel(lieuType: LieuType): string {
+  return LIEU_TYPE_LABELS[lieuType] ?? lieuType;
+}
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: "Administrateur",
+  ouvrier: "Technicien",
+  secretaire: "Secrétaire",
+};
+
+export function roleLabel(role: Role): string {
+  return ROLE_LABELS[role] ?? role;
+}
+
+// ---------- Montants ----------
+
+/** Arrondi au centime (gère les erreurs de virgule flottante, ex. 1.005 -> 1.01). */
+export function roundCents(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return (
+    Math.round((value + Math.sign(value) * Number.EPSILON) * 100) / 100 || 0
+  );
+}
+
+/** « 1 234,50 € » (espaces insécables, indépendant du moteur Intl). */
+export function formatEuro(value: number | null | undefined): string {
+  const v = roundCents(value ?? 0);
+  const negative = v < 0;
+  const [int, dec] = Math.abs(v).toFixed(2).split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return `${negative ? "-" : ""}${grouped},${dec} €`;
+}
+
+export interface Totals {
+  totalHT: number;
+  totalTVA: number;
+  totalTTC: number;
+}
+
+/** Montant HT d'une ligne, arrondi au centime. */
+export function lineTotalHT(
+  line: Pick<ReportLine, "quantite" | "prixUnitaireHT">,
+): number {
+  return roundCents(
+    (Number(line.quantite) || 0) * (Number(line.prixUnitaireHT) || 0),
+  );
+}
+
+/** Totaux HT / TVA / TTC arrondis au centime (TVA calculée sur le total HT). */
+export function computeTotals(
+  lignes: Pick<ReportLine, "quantite" | "prixUnitaireHT">[],
+  tauxTVA: number,
+): Totals {
+  const totalHT = roundCents(
+    lignes.reduce((sum, l) => sum + lineTotalHT(l), 0),
+  );
+  const totalTVA = roundCents((totalHT * (Number(tauxTVA) || 0)) / 100);
+  return { totalHT, totalTVA, totalTTC: roundCents(totalHT + totalTVA) };
+}

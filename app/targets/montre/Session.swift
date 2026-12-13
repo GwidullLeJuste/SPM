@@ -1,0 +1,155 @@
+// Session Firebase de la montre, sans SDK : API REST d'Authentication et fonctions
+// « callable » du serveur (montreTournee, montreAction). Fonctionne en Wi-Fi ou en
+// cellulaire, sans l'iPhone.
+
+import Foundation
+
+enum ErreurSession: LocalizedError {
+  case nonConnecte
+  case deconnecte(String)
+  case serveur(String)
+  case reseau
+
+  var errorDescription: String? {
+    switch self {
+    case .nonConnecte: return "Connectez la montre depuis l'iPhone."
+    case .deconnecte(let m): return m
+    case .serveur(let m): return m
+    case .reseau: return "Pas de connexion. Réessayez en Wi-Fi ou en cellulaire."
+    }
+  }
+}
+
+actor Session {
+  static let shared = Session()
+
+  private var ids: Identifiants? = Trousseau.lire()
+  private var idToken: String?
+  private var expire = Date.distantPast
+
+  var estConnecte: Bool { ids != nil }
+
+  /// Jeton à usage unique transmis par l'iPhone -> session propre à la montre
+  func connecter(jeton: String, apiKey: String, projet: String, region: String) async throws {
+    let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=\(apiKey)")!
+    let rep = try await poster(url, json: ["token": jeton, "returnSecureToken": true])
+    guard let id = rep["idToken"] as? String, let refresh = rep["refreshToken"] as? String else {
+      throw ErreurSession.serveur(Session.message(rep) ?? "La connexion a échoué.")
+    }
+    let nouveaux = Identifiants(apiKey: apiKey, projet: projet, region: region, refreshToken: refresh)
+    ids = nouveaux
+    Trousseau.ecrire(nouveaux)
+    idToken = id
+    expire = Date().addingTimeInterval(Double(rep["expiresIn"] as? String ?? "3600").map { $0 - 120 } ?? 3000)
+  }
+
+  func deconnecter() {
+    ids = nil
+    idToken = nil
+    expire = .distantPast
+    Trousseau.effacer()
+  }
+
+  private func jetonValide() async throws -> String {
+    if let t = idToken, expire > Date() { return t }
+    guard let ids else { throw ErreurSession.nonConnecte }
+    let url = URL(string: "https://securetoken.googleapis.com/v1/token?key=\(ids.apiKey)")!
+    var req = URLRequest(url: url)
+    req.httpMethod = "POST"
+    req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+    Session.entetes(&req)
+    var permis = CharacterSet.alphanumerics
+    permis.insert(charactersIn: "-_.")
+    let refresh = ids.refreshToken.addingPercentEncoding(withAllowedCharacters: permis) ?? ""
+    let corps = "grant_type=refresh_token&refresh_token=\(refresh)"
+    req.httpBody = corps.data(using: .utf8)
+    let (data, reponse) = try await Session.envoyer(req)
+    let rep = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    guard let http = reponse as? HTTPURLResponse else { throw ErreurSession.reseau }
+    if http.statusCode == 400 || http.statusCode == 401 || http.statusCode == 403 {
+      // Compte désactivé ou supprimé, session révoquée : la montre oublie tout
+      deconnecter()
+      throw ErreurSession.deconnecte("Session terminée. Reconnectez la montre depuis l'iPhone.")
+    }
+    guard http.statusCode == 200, let t = rep["id_token"] as? String else {
+      throw ErreurSession.serveur("Le serveur ne répond pas.")
+    }
+    if let r = rep["refresh_token"] as? String, r != ids.refreshToken {
+      var maj = ids
+      maj.refreshToken = r
+      self.ids = maj
+      Trousseau.ecrire(maj)
+    }
+    idToken = t
+    expire = Date().addingTimeInterval(Double(rep["expires_in"] as? String ?? "3600").map { $0 - 120 } ?? 3000)
+    return t
+  }
+
+  /// Appelle une fonction du serveur et décode `result`
+  func appeler<T: Decodable>(_ nom: String, _ donnees: [String: String] = [:], retour: T.Type) async throws -> T {
+    guard let ids else { throw ErreurSession.nonConnecte }
+    for essai in 0..<2 {
+      let jeton = try await jetonValide()
+      let url = URL(string: "https://\(ids.region)-\(ids.projet).cloudfunctions.net/\(nom)")!
+      var req = URLRequest(url: url)
+      req.httpMethod = "POST"
+      req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      req.setValue("Bearer \(jeton)", forHTTPHeaderField: "Authorization")
+      req.httpBody = try JSONSerialization.data(withJSONObject: ["data": donnees])
+      let (data, reponse) = try await Session.envoyer(req)
+      guard let http = reponse as? HTTPURLResponse else { throw ErreurSession.reseau }
+      if http.statusCode == 200 {
+        struct Reponse: Decodable { let result: T }
+        return try JSONDecoder().decode(Reponse.self, from: data).result
+      }
+      let rep = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+      let erreur = rep["error"] as? [String: Any]
+      let statut = erreur?["status"] as? String ?? ""
+      if statut == "UNAUTHENTICATED" && essai == 0 {
+        idToken = nil
+        continue
+      }
+      if statut == "PERMISSION_DENIED" || statut == "UNAUTHENTICATED" {
+        deconnecter()
+        throw ErreurSession.deconnecte(erreur?["message"] as? String ?? "Accès refusé.")
+      }
+      throw ErreurSession.serveur(erreur?["message"] as? String ?? "Le serveur ne répond pas.")
+    }
+    throw ErreurSession.serveur("Le serveur ne répond pas.")
+  }
+
+  // MARK: Utilitaires
+
+  private func poster(_ url: URL, json: [String: Any]) async throws -> [String: Any] {
+    var req = URLRequest(url: url)
+    req.httpMethod = "POST"
+    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    Session.entetes(&req)
+    req.httpBody = try JSONSerialization.data(withJSONObject: json)
+    let (data, _) = try await Session.envoyer(req)
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+  }
+
+  /// Si la clé d'API est limitée aux applis Apple, Google vérifie cet identifiant
+  private static func entetes(_ req: inout URLRequest) {
+    if let id = Bundle.main.bundleIdentifier {
+      req.setValue(id, forHTTPHeaderField: "X-Ios-Bundle-Identifier")
+    }
+  }
+
+  private static func envoyer(_ req: URLRequest) async throws -> (Data, URLResponse) {
+    var r = req
+    r.timeoutInterval = 30
+    do {
+      return try await URLSession.shared.data(for: r)
+    } catch {
+      throw ErreurSession.reseau
+    }
+  }
+
+  private static func message(_ rep: [String: Any]) -> String? {
+    ((rep["error"] as? [String: Any])?["message"] as? String).map { _ in
+      "Le jeton de connexion a expiré. Recommencez depuis l'iPhone."
+    }
+  }
+}

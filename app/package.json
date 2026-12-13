@@ -51,6 +51,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
     "jest": "^30.5.2",

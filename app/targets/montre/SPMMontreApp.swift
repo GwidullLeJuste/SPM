@@ -1,0 +1,28 @@
+// Appli Apple Watch de SPM Bons.
+
+import SwiftUI
+import WatchKit
+
+@main
+struct SPMMontreApp: App {
+  @StateObject private var tournee = Tournee.shared
+  @Environment(\.scenePhase) private var phase
+
+  init() {
+    Liaison.shared.activer()
+  }
+
+  var body: some Scene {
+    WindowGroup {
+      RacineVue()
+        .environmentObject(tournee)
+        .onChange(of: phase) { _, nouvelle in
+          if nouvelle == .active { Task { await tournee.rafraichir() } }
+        }
+    }
+    .backgroundTask(.appRefresh("tournee")) {
+      await Tournee.shared.rafraichir()
+      await Tournee.shared.planifier()
+    }
+  }
+}

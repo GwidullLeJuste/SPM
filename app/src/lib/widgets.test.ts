@@ -173,8 +173,14 @@ describe("donneesWidgets", () => {
       }),
     );
     expect(d.materiel).toEqual([
-      { quoi: "Tablier de volet roulant", chez: "Fournisseur A", pour: "" },
       {
+        id: "1",
+        quoi: "Tablier de volet roulant",
+        chez: "Fournisseur A",
+        pour: "",
+      },
+      {
+        id: "3",
         quoi: "Tablier de volet roulant × 2",
         chez: "Fournisseur à choisir",
         pour: "",

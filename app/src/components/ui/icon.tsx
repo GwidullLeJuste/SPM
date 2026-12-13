@@ -111,6 +111,7 @@ export const Icons = {
     web: "picture_as_pdf",
   },
   key: { ios: "key", android: "key", web: "key" },
+  montre: { ios: "applewatch", android: "watch", web: "watch" },
   copy: { ios: "doc.on.doc", android: "content_copy", web: "content_copy" },
   image: { ios: "photo", android: "image", web: "image" },
   urgent: { ios: "bolt.fill", android: "bolt", web: "bolt" },

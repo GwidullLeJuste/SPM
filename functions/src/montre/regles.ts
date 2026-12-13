@@ -1,0 +1,47 @@
+/**
+ * Règles pures de l'Apple Watch côté serveur (testées) : rôle effectif, fenêtre de la
+ * tournée, heure de Nice.
+ */
+import type { MontreDonnees } from "../partage/montre";
+
+export type RoleMontre = "admin" | "secretaire" | "ouvrier";
+
+/** Rôle des jetons (comme les règles Firestore) : technicien avec droits de secrétaire = secrétaire */
+export function roleEffectif(claims: Record<string, unknown>): RoleMontre | null {
+  const r = claims.role;
+  if (r !== "admin" && r !== "secretaire" && r !== "ouvrier") return null;
+  return r === "ouvrier" && claims.droitsSecretaire === true ? "secretaire" : r;
+}
+
+/** Du début du jour (heure de Nice) à J+8 */
+export function fenetre(now: number): { debut: number; fin: number } {
+  const jour = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const v = (t: string) => Number(jour.find((p) => p.type === t)?.value ?? 0);
+  // Temps écoulé depuis minuit, heure de Nice
+  const depuisMinuit = ((v("hour") * 60 + v("minute")) * 60 + v("second")) * 1000;
+  const debut = now - depuisMinuit - (now % 1000);
+  return { debut, fin: debut + 8 * 86_400_000 };
+}
+
+const formatHeure = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Le serveur tourne en UTC : les heures affichées sont refaites à l'heure de Nice */
+export function aLHeureDeNice(d: MontreDonnees): MontreDonnees {
+  return {
+    ...d,
+    rdvs: d.rdvs.map((r) => ({ ...r, heure: formatHeure.format(r.debut) })),
+  };
+}

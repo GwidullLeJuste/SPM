@@ -31,6 +31,7 @@ import {
   enregistrerAppareil,
 } from "@/services/notifications";
 import { vider } from "@/services/file-envoi";
+import { MontreSync } from "@/components/montre-sync";
 import { WidgetsSync } from "@/components/widgets-sync";
 import { viderWidgets } from "@/widgets";
 
@@ -156,6 +157,7 @@ function RootNavigator() {
       {signedIn && <BandeauHorsLigne />}
       {signedIn && <Verrou />}
       {signedIn && <WidgetsSync />}
+      {signedIn && <MontreSync />}
     </>
   );
 }

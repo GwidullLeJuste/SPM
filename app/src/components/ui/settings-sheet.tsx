@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
 import { CouleursEquipe, MaCouleur } from "@/components/couleurs-equipe";
@@ -7,6 +8,9 @@ import { Sheet } from "@/components/ui/sheet";
 import { FONDS, FOND_IDS, Spacing, Type } from "@/constants/theme";
 import { useAppStyle } from "@/hooks/use-app-style";
 import { useDesign } from "@/hooks/use-design";
+import { connecterMontre } from "@/lib/montre-connexion";
+import { showToast } from "@/lib/toast";
+import { montre } from "@/montre";
 
 export type SettingsSheetProps = {
   visible: boolean;
@@ -42,6 +46,24 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond } = useAppStyle();
+  const [montreDispo, setMontreDispo] = useState(false);
+  const [connexion, setConnexion] = useState(false);
+  useEffect(() => {
+    if (visible) setMontreDispo(montre.disponible());
+  }, [visible]);
+  const connecter = async () => {
+    setConnexion(true);
+    try {
+      await connecterMontre();
+      showToast("Montre connectée");
+    } catch (e) {
+      showToast(
+        e instanceof Error ? e.message : "La montre n'a pas pu être connectée.",
+      );
+    } finally {
+      setConnexion(false);
+    }
+  };
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Paramètres">
@@ -161,6 +183,27 @@ export function SettingsSheet({
           fullWidth
           testID="ouvrir-parametres"
         />
+      ) : null}
+
+      {montreDispo ? (
+        <View style={styles.group}>
+          <Text style={[styles.label, { color: colors.text }]}>
+            Apple Watch
+          </Text>
+          <Button
+            title="Connecter la montre"
+            icon={Icons.montre}
+            variant="secondary"
+            loading={connexion}
+            onPress={connecter}
+            fullWidth
+            testID="connecter-montre"
+          />
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            La montre se connecte à votre compte, puis fonctionne seule en Wi-Fi
+            ou en cellulaire, même sans l&apos;iPhone.
+          </Text>
+        </View>
       ) : null}
 
       {onCalendar ? (
