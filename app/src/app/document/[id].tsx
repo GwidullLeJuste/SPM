@@ -86,7 +86,7 @@ import {
   formatPhoneFr,
   lineTotalHT,
 } from "@/lib/format";
-import { canEditReport, canSeeVersions } from "@/lib/permissions";
+import { canEditReport, canSeePrices, canSeeVersions } from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
 import { findLocataire } from "@/lib/annuaire-auto";
 import { updateContact } from "@/services/contacts";
@@ -255,6 +255,7 @@ function Editor({ report }: { report: Report }) {
   // Un document validé est verrouillé ; on le déverrouille à la main pour le modifier
   const verrouille = report.status !== "brouillon";
   const showVersions = canSeeVersions(role);
+  const voitPrix = canSeePrices(role);
   const devis = report.type === "devis";
   const { data: bpus } = useBpus();
   const { data: users } = useUsers(role !== "ouvrier");
@@ -650,7 +651,7 @@ function Editor({ report }: { report: Report }) {
     try {
       await exportAttestation(
         { ...latest.current, ...patchFrom(f) } as Report,
-        { etabliPar: user?.displayName },
+        { etabliPar: user?.displayName, sansPrix: !voitPrix },
       );
     } catch {
       showToast("Le PDF n'a pas pu être créé.");
@@ -711,7 +712,13 @@ function Editor({ report }: { report: Report }) {
           {l.code ? `${l.code} · ` : ""}
           {l.designation}
         </Text>
-        {devis && !ro ? (
+        {!voitPrix ? (
+          l.unite ? (
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {l.unite}
+            </Text>
+          ) : null
+        ) : devis && !ro ? (
           <View style={styles.prixRow}>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
               PU HT
@@ -1277,7 +1284,7 @@ function Editor({ report }: { report: Report }) {
               ),
             ]
           : f.lignes.map((l, i) => lineRow(l, i))}
-        {f.lignes.length ? (
+        {f.lignes.length && voitPrix ? (
           <Text
             style={[
               devis ? styles.lineTitle : styles.meta,
@@ -1651,6 +1658,7 @@ function Editor({ report }: { report: Report }) {
         onClose={() => setBpuOpen(false)}
         bpus={bailleurBpus.length ? bailleurBpus : (bpus ?? [])}
         bpuId={bpuId}
+        voitPrix={voitPrix}
         onChangeBpu={(v) => set({ bpuId: v })}
         onPick={(line) => {
           setF((cur) => {

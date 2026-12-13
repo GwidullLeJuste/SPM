@@ -8,6 +8,7 @@ import { ActivityIndicator, View } from "react-native";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icons } from "@/components/ui/icon";
 import { useAuth } from "@/hooks/use-auth";
+import { canSeePrices } from "@/lib/permissions";
 import { useDesign } from "@/hooks/use-design";
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
@@ -62,13 +63,16 @@ export function BoutonPdf({
 
 /** PDF d'une attestation ou d'un devis : rien pour un brouillon (il faut d'abord le valider). */
 export function PdfDocument({ report }: { report: Report }) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   if (report.status === "brouillon") return null;
   return (
     <BoutonPdf
       label={`PDF ${report.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
       onExport={() =>
-        exportAttestation(report, { etabliPar: user?.displayName })
+        exportAttestation(report, {
+          etabliPar: user?.displayName,
+          sansPrix: !canSeePrices(role),
+        })
       }
       testID={`pdf-${report.id}`}
     />

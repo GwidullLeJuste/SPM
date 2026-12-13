@@ -35,7 +35,7 @@ import {
   formatDateShortFr,
   formatEuro,
 } from "@/lib/format";
-import { isEditorRole } from "@/lib/permissions";
+import { canSeePrices, isEditorRole } from "@/lib/permissions";
 import { Card } from "@/components/ui/card";
 import { BoutonPdf } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
@@ -263,7 +263,7 @@ export default function Documents() {
                           formatDateShortFr(r.dateIntervention),
                           r.numeroBon ? libelleBon(r.numeroBon) : "",
                           r.residence && r.locataire?.nom ? r.residence : "",
-                          r.type === "devis" && r.totalHT
+                          r.type === "devis" && r.totalHT && canSeePrices(role)
                             ? `${formatEuro(r.totalHT)} HT`
                             : (r.intervenant?.nom ?? ""),
                         ]
@@ -284,6 +284,7 @@ export default function Documents() {
                                 onExport={() =>
                                   exportAttestation(r, {
                                     etabliPar: user?.displayName,
+                                    sansPrix: !canSeePrices(role),
                                   })
                                 }
                                 testID={`pdf-${r.id}`}

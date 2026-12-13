@@ -8,7 +8,7 @@ import { showPrint } from "./print-preview";
 
 export async function exportAttestation(
   r: Report,
-  opts: { etabliPar?: string } = {},
+  opts: { etabliPar?: string; sansPrix?: boolean } = {},
 ): Promise<void> {
   const assets = await attestationAssets(r);
   if (r.type === "devis") {

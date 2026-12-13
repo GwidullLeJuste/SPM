@@ -59,3 +59,13 @@ it("regroupe les lignes par poste et totalise", () => {
   expect(html).toContain('class="bande"');
   expect(html).toMatch(/Total H.T.<\/td><td class="n">644,00/);
 });
+
+it("version technicien : ni prix, ni totaux, ni RIB", () => {
+  const html = devisHtml(r, { sansPrix: true });
+  expect(html).toContain("<b>Volet cuisine</b>");
+  expect(html).toContain("Lame");
+  expect(html).not.toContain("€");
+  expect(html).not.toContain("PU HT");
+  expect(html).not.toContain("Total H.T.");
+  expect(html).not.toMatch(/IBAN/i);
+});

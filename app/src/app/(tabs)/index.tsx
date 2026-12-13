@@ -18,6 +18,7 @@ import { Screen } from "@/components/ui/screen";
 import { Sheet } from "@/components/ui/sheet";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
+import { canSeePrices } from "@/lib/permissions";
 import {
   useAllWorkOrders,
   useOpenWorkOrders,
@@ -388,7 +389,10 @@ function AccueilAdmin() {
           <BoutonPdf
             label={`PDF ${r.type === "devis" ? "du devis" : "de l'attestation"}, afficher et partager`}
             onExport={() =>
-              exportAttestation(r, { etabliPar: user?.displayName })
+              exportAttestation(r, {
+                etabliPar: user?.displayName,
+                sansPrix: !canSeePrices(role),
+              })
             }
             testID={`pdf-${r.id}`}
           />
@@ -706,6 +710,9 @@ function AccueilAdmin() {
           )
         : vide;
     }
+    const trisVisibles = TRIS[id].filter(
+      (t) => t.value !== "montant" || canSeePrices(role),
+    );
     return (
       <View style={styles.liste}>
         <SearchField
@@ -714,11 +721,11 @@ function AccueilAdmin() {
           onClear={() => setRech("")}
           placeholder="N°, locataire, résidence, objet…"
         />
-        {TRIS[id].length > 1 ? (
+        {trisVisibles.length > 1 ? (
           <Select
             label="Trier par"
             value={tri}
-            options={TRIS[id]}
+            options={trisVisibles}
             onChange={setTri}
             testID="trier-par"
           />

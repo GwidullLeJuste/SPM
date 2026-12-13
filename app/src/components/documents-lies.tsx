@@ -7,7 +7,9 @@ import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { StatutIcone } from "@/components/statut-icone";
 import { statutDocumentDe } from "@/lib/statut-visuel";
+import { useAuth } from "@/hooks/use-auth";
 import { useDesign } from "@/hooks/use-design";
+import { canSeePrices } from "@/lib/permissions";
 import { formatDateShortFr, formatEuro } from "@/lib/format";
 import type { Report } from "@/types/models";
 
@@ -21,6 +23,8 @@ export function DocumentsLies({
   onOpen?: () => void;
 }) {
   const { colors } = useDesign();
+  const { role } = useAuth();
+  const voitPrix = canSeePrices(role);
   if (!reports.length)
     return vide ? (
       <Text style={{ color: colors.textSecondary }}>{vide}</Text>
@@ -35,7 +39,7 @@ export function DocumentsLies({
           title={`${r.type === "devis" ? "Devis" : "Attestation"}${r.type === "devis" && r.numeroDevis ? ` ${r.numeroDevis}` : ""}`}
           subtitle={[
             formatDateShortFr(r.dateIntervention),
-            r.type === "devis" && r.totalHT
+            r.type === "devis" && r.totalHT && voitPrix
               ? `${formatEuro(r.totalHT)} HT`
               : (r.intervenant?.nom ?? ""),
             r.locataire?.nom ?? "",

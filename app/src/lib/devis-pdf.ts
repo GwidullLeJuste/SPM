@@ -92,8 +92,11 @@ export function devisHtml(
     photos?: PdfPhoto[];
     etabliPar?: string;
     entreprise?: Entreprise;
+    /** Version technicien : ni prix, ni totaux, ni RIB */
+    sansPrix?: boolean;
   } = {},
 ): string {
+  const sansPrix = !!opts.sansPrix;
   const ent = opts.entreprise ?? ENTREPRISE_DEFAUT;
   const title = devisFileName(r);
   const loc = r.locataire;
@@ -131,12 +134,12 @@ export function devisHtml(
     .map((g, i) => {
       const head =
         g.titre || g.description
-          ? `<tr class="poste"><td>${i + 1}</td><td></td><td>${g.titre ? `<b>${esc(g.titre)}</b>` : ""}${g.description ? `<div>${esc(g.description).replace(/\n/g, "<br>")}</div>` : ""}</td><td></td><td></td><td class="n"><b>${esc(formatEuro(lignesTotal(g.lignes)))}</b></td></tr>`
+          ? `<tr class="poste"><td>${i + 1}</td><td></td><td>${g.titre ? `<b>${esc(g.titre)}</b>` : ""}${g.description ? `<div>${esc(g.description).replace(/\n/g, "<br>")}</div>` : ""}</td><td></td>${sansPrix ? "" : `<td></td><td class="n"><b>${esc(formatEuro(lignesTotal(g.lignes)))}</b></td>`}</tr>`
           : "";
       const lines = g.lignes
         .map(
           (l) =>
-            `<tr><td></td><td class="code">${esc(l.code ?? "")}</td><td>${esc(l.designation)}</td><td class="n">${esc(l.quantite)}${l.unite && !/^(u|unite|unité|forfait|ens)$/i.test(l.unite) ? ` ${esc(l.unite)}` : ""}</td><td class="n">${esc(formatEuro(l.prixUnitaireHT))}</td><td class="n">${esc(formatEuro(lineTotalHT(l)))}</td></tr>`,
+            `<tr><td></td><td class="code">${esc(l.code ?? "")}</td><td>${esc(l.designation)}</td><td class="n">${esc(l.quantite)}${l.unite && !/^(u|unite|unité|forfait|ens)$/i.test(l.unite) ? ` ${esc(l.unite)}` : ""}</td>${sansPrix ? "" : `<td class="n">${esc(formatEuro(l.prixUnitaireHT))}</td><td class="n">${esc(formatEuro(lineTotalHT(l)))}</td>`}</tr>`,
         )
         .join("");
       return head + lines;
@@ -185,10 +188,10 @@ ${constat ? `<h2>Constat</h2><div>${constat}</div>` : ""}
 </div>
 </div>
 <div class="sec"><h2>Détail des prestations</h2>
-<table class="grille presta"><thead><tr><th>N°</th><th>Code</th><th>Désignation</th><th class="n">Qté</th><th class="n">PU HT</th><th class="n">Total HT</th></tr></thead><tbody>${rows}</tbody></table>
-<table class="recap"><tr class="ht"><td>Total H.T.</td><td class="n">${esc(formatEuro(totalHT))}</td></tr><tr><td>TVA ${esc(r.tauxTVA)} %</td><td class="n">${esc(formatEuro((totalHT * r.tauxTVA) / 100))}</td></tr><tr class="ttc"><td>Total T.T.C.</td><td class="n">${esc(formatEuro(totalHT * (1 + r.tauxTVA / 100)))}</td></tr></table>
+<table class="grille presta"><thead><tr><th>N°</th><th>Code</th><th>Désignation</th><th class="n">Qté</th>${sansPrix ? "" : `<th class="n">PU HT</th><th class="n">Total HT</th>`}</tr></thead><tbody>${rows}</tbody></table>
+${sansPrix ? "" : `<table class="recap"><tr class="ht"><td>Total H.T.</td><td class="n">${esc(formatEuro(totalHT))}</td></tr><tr><td>TVA ${esc(r.tauxTVA)} %</td><td class="n">${esc(formatEuro((totalHT * r.tauxTVA) / 100))}</td></tr><tr class="ttc"><td>Total T.T.C.</td><td class="n">${esc(formatEuro(totalHT * (1 + r.tauxTVA / 100)))}</td></tr></table>`}
 </div>
-${ribBloc(ent)}
+${sansPrix ? "" : ribBloc(ent)}
 ${mentionsBloc(ent)}
 ${photosHtml}
 </body></html>`;

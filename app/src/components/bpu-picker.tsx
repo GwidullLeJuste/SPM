@@ -25,6 +25,7 @@ export function BpuPicker({
   bpuId,
   onChangeBpu,
   onPick,
+  voitPrix = true,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -33,6 +34,8 @@ export function BpuPicker({
   bpuId: string | null;
   onChangeBpu: (id: string) => void;
   onPick: (line: ReportLine) => void;
+  /** Faux pour les techniciens : pas de prix dans la liste */
+  voitPrix?: boolean;
 }) {
   const { colors } = useDesign();
   const [q, setQ] = useState("");
@@ -102,11 +105,13 @@ export function BpuPicker({
                   subtitle={[
                     l.section,
                     l.unite,
-                    l.prixHT != null
-                      ? `${formatEuro(l.prixHT)} HT`
-                      : l.pourcent != null
-                        ? `${l.pourcent} %`
-                        : "",
+                    !voitPrix
+                      ? ""
+                      : l.prixHT != null
+                        ? `${formatEuro(l.prixHT)} HT`
+                        : l.pourcent != null
+                          ? `${l.pourcent} %`
+                          : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")}

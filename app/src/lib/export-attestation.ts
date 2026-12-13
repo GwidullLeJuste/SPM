@@ -17,7 +17,7 @@ import { attestationAssets } from "./export-attestation-assets";
 
 export async function exportAttestation(
   r: Report,
-  opts: { etabliPar?: string } = {},
+  opts: { etabliPar?: string; sansPrix?: boolean } = {},
 ): Promise<void> {
   const assets = await attestationAssets(r, true);
   const devis = r.type === "devis";
@@ -34,12 +34,14 @@ export async function exportAttestation(
   if (file.exists) file.delete();
   new File(uri).move(file);
   const path = `reports/${r.id}/${name}.pdf`;
-  try {
-    await envoyerFichierPlusTard(file.uri, path, "application/pdf");
-    await updateReport(r.id, { pdfPath: path });
-  } catch {
-    // hors ligne : le partage reste possible
-  }
+  // Le devis sans prix (technicien) n'est que partagé : le PDF officiel reste celui avec les prix
+  if (!(devis && opts.sansPrix))
+    try {
+      await envoyerFichierPlusTard(file.uri, path, "application/pdf");
+      await updateReport(r.id, { pdfPath: path });
+    } catch {
+      // hors ligne : le partage reste possible
+    }
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, {
       mimeType: "application/pdf",
