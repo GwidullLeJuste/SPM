@@ -50,6 +50,9 @@ voir `docs/SAUVEGARDES.md`) et faire un essai de restauration.
 2. Inviter les secrétaires et les techniciens depuis l'appli (`inviteUser`),
    régler les rôles et le droit « secrétaire » de chacun.
 3. Le patron saisit dans l'appli : paramètres de l'entreprise, cachet, BPU.
+   Il règle aussi le prochain n° de devis (Paramètres, « Numérotation des devis »),
+   celui qui suit le dernier devis fait avant l'appli : sans ce réglage, aucun devis
+   ne reçoit de numéro.
 4. Importer l'Annuaire SPM avec le script d'import, depuis la copie privée
    (jamais par le dépôt).
 
