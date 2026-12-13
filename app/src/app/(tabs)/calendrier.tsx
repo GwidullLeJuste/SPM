@@ -80,6 +80,7 @@ import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { AccesBon } from "@/components/acces-bon";
+import { ActionsRdv } from "@/components/actions-rdv";
 import { contactFromFiche, majAnnuaire } from "@/lib/annuaire-update";
 import {
   gestionnaireSuggestions,
@@ -793,6 +794,7 @@ export default function AgendaScreen() {
               <Badge label={`${daysLate(details)} j de retard`} tone="danger" />
             ) : null}
             <AccesBon wo={details} contacts={contacts} />
+            <ActionsRdv wo={details} />
             <Button
               title={
                 details.sourceFilePath && details.urgence

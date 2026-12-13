@@ -4,6 +4,7 @@
  */
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { AccesBon } from "@/components/acces-bon";
+import { ActionsRdv } from "@/components/actions-rdv";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
@@ -201,6 +202,7 @@ export default function BonScreen() {
       </Card>
 
       <AccesBon wo={wo} contacts={contacts} />
+      <ActionsRdv wo={wo} />
 
       <ListGroup>
         <ListRow

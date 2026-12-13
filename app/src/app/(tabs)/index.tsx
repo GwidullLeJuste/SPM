@@ -41,6 +41,7 @@ import { cleMois, libelleMois } from "@/lib/par-mois";
 import { enCeMoment } from "@/lib/en-ce-moment";
 import { useContacts, useExpenses, useReports } from "@/hooks/use-collection";
 import { AccesBon } from "@/components/acces-bon";
+import { ActionsRdv } from "@/components/actions-rdv";
 import {
   avancesNonRemboursees,
   bonsNonIntervenus,
@@ -985,6 +986,7 @@ function AccueilAdmin() {
                   </ListGroup>
                 ) : null}
                 {actuel ? <AccesBon wo={actuel} contacts={contacts} /> : null}
+                {actuel ? <ActionsRdv wo={actuel} /> : null}
                 {prochain ? (
                   <>
                     <Text
@@ -1004,7 +1006,10 @@ function AccueilAdmin() {
                       />
                     </ListGroup>
                     {actuel ? null : (
-                      <AccesBon wo={prochain} contacts={contacts} />
+                      <>
+                        <AccesBon wo={prochain} contacts={contacts} />
+                        <ActionsRdv wo={prochain} />
+                      </>
                     )}
                   </>
                 ) : null}
