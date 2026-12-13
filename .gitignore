@@ -1,2 +1,6 @@
 demo-artefact*/
 app/public/ocr/
+
+# Tests des règles (émulateur)
+tests/rules/node_modules/
+*-debug.log
