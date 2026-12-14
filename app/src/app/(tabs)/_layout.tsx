@@ -3,7 +3,7 @@ import {
   BottomTabBarHeightCallbackContext,
   type BottomTabBarProps,
 } from "expo-router/js-tabs";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { opsEnAttente } from "@/services/file-envoi";
 import { use, useEffect, useState } from "react";
 import {
@@ -30,10 +30,12 @@ import { useAnnuaireAuto } from "@/hooks/use-annuaire-auto";
 import { useAuth } from "@/hooks/use-auth";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Onglets : icône au trait + libellé court. */
 const TAB_ICONS: Record<string, IconName> = {
   index: Icons.home,
+  "ma-journee": Icons.enCours,
   calendrier: Icons.calendar,
   documents: Icons.documents,
   annuaire: Icons.directory,
@@ -126,18 +128,8 @@ function AppTabBar({
   }, [format, setHeight]);
 
   if (format === "mobile") {
-    const compte: TabItem = {
-      key: "compte",
-      label: "Paramètres",
-      icon: Icons.reglages,
-      focused: false,
-      accessibilityLabel: "Paramètres",
-      testID: "account-button",
-      onPress: onAccount,
-    };
-    return (
-      <TabBar items={[...items, compte]} onHeight={(h) => setHeight?.(h)} />
-    );
+    // Paramètres : roue dentée en haut à droite (BoutonParametres), pas dans la barre
+    return <TabBar items={items} onHeight={(h) => setHeight?.(h)} />;
   }
 
   const compact = format === "desktop-compact";
@@ -166,6 +158,27 @@ function AppTabBar({
         )
       }
     />
+  );
+}
+
+/** Mobile : Paramètres en roue dentée en haut à droite du premier écran (plus de place dans la barre du bas). */
+function BoutonParametres({ onPress }: { onPress: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.parametres,
+        { top: insets.top + 8, right: insets.right + 12 },
+      ]}
+    >
+      <IconButton
+        icon={Icons.reglages}
+        accessibilityLabel="Paramètres"
+        testID="account-button"
+        onPress={onPress}
+      />
+    </View>
   );
 }
 
@@ -200,6 +213,7 @@ export default function TabsLayout() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const desktop = format !== "mobile";
+  const pathname = usePathname();
   const openAccount = () => setAccountOpen(true);
 
   return (
@@ -230,12 +244,20 @@ export default function TabsLayout() {
           }}
         >
           {/* Premier onglet, visible par tout le monde : « Ma journée » pour un technicien
-              (ses interventions du jour), « Accueil » pour le patron et les secrétaires */}
+              (ses interventions du jour), « Suivi » pour le patron et les secrétaires */}
           <Tabs.Screen
             name="index"
             options={{
-              title: role === "ouvrier" ? "Ma journée" : "Accueil",
+              title: role === "ouvrier" ? "Ma journée" : "Suivi",
               href: undefined,
+            }}
+          />
+          {/* Le patron part aussi sur les chantiers : il a en plus la « Ma journée » du technicien */}
+          <Tabs.Screen
+            name="ma-journee"
+            options={{
+              title: "Ma journée",
+              href: role === "admin" ? undefined : null,
             }}
           />
           <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
@@ -248,6 +270,10 @@ export default function TabsLayout() {
           />
           <Tabs.Screen name="annuaire" options={{ title: "Annuaire" }} />
         </Tabs>
+        {/* Mobile : la roue dentée n'est que sur le premier écran (Suivi / Ma journée), où le haut est libre */}
+        {!desktop && (pathname === "/" || pathname === "/ma-journee") ? (
+          <BoutonParametres onPress={openAccount} />
+        ) : null}
         <SettingsSheet
           visible={accountOpen}
           onClose={() => setAccountOpen(false)}
@@ -291,5 +317,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   transparent: { backgroundColor: "transparent" },
   center: { alignItems: "center" },
+  parametres: { position: "absolute" },
   accountRow: { paddingHorizontal: 8, borderRadius: 999 },
 });

@@ -38,7 +38,7 @@ export const DEMO_UIDS = {
   admin: "demo-admin",
   secretaire: "demo-secretaire",
   secretaire2: "demo-secretaire-2",
-  /** Ludwig : technicien avec les droits de secrétaire */
+  /** Ludwig : technicien (mêmes droits que Romain) */
   ouvrier1: "demo-ouvrier-1",
   /** Romain : technicien */
   ouvrier2: "demo-ouvrier-2",
@@ -393,7 +393,6 @@ export function buildSeed(): DemoState {
       email: "ludwig@spm-demo.fr",
       displayName: "Ludwig",
       role: "ouvrier",
-      droitsSecretaire: true,
       phone: "06 00 00 10 04",
       color: "#F2C200",
       active: true,
@@ -826,6 +825,14 @@ export function buildSeed(): DemoState {
   workOrders.forEach((w) => {
     if (!w.urgence) w.sourceFilePath = bonModelePath(w);
   });
+  // Le patron part aussi sur les chantiers : un rendez-vous à venir sur trois (sa « Ma journée »)
+  const debutJour = new Date(today).setHours(0, 0, 0, 0);
+  workOrders
+    .filter((w) => w.rdv && w.rdv.start >= debutJour && w.assignedTo.length)
+    .sort((a, b) => a.rdv!.start - b.rdv!.start)
+    .forEach((w, i) => {
+      if (i % 3 === 0) w.assignedTo = [...w.assignedTo, DEMO_UIDS.admin];
+    });
   const travailDe = (w: WorkOrder) => TRAVAUX.find((t) => t.objet === w.objet)!;
 
   /* ---------------- Gestionnaires (inventés) ---------------- */

@@ -34,11 +34,7 @@ const COMPTES_DEMO = [
   { nom: "Phillipe", role: "Patron", email: "phillipe@spm-demo.fr" },
   { nom: "Samantha", role: "Secrétaire", email: "samantha@spm-demo.fr" },
   { nom: "Justine", role: "Secrétaire", email: "justine@spm-demo.fr" },
-  {
-    nom: "Ludwig",
-    role: "Technicien · droits de secrétaire",
-    email: "ludwig@spm-demo.fr",
-  },
+  { nom: "Ludwig", role: "Technicien", email: "ludwig@spm-demo.fr" },
   { nom: "Romain", role: "Technicien", email: "romain@spm-demo.fr" },
 ] as const;
 
