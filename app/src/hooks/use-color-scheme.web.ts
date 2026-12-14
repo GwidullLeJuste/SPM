@@ -1,16 +1,13 @@
 import { useSyncExternalStore } from "react";
-import { Appearance } from "react-native";
 
-function subscribe(onStoreChange: () => void) {
-  const subscription = Appearance.addChangeListener(onStoreChange);
-  return () => subscription.remove();
-}
+import { ecouterApparence, lireApparence } from "@/lib/apparence";
 
-export function useColorScheme() {
-  // Match the server's fallback during hydration before reading the browser's color scheme.
-  return useSyncExternalStore(
-    subscribe,
-    Appearance.getColorScheme,
-    () => "light",
+/** Mode de l'appli (Paramètres), et non celui du téléphone. */
+export function useColorScheme(): "light" | "dark" {
+  const apparence = useSyncExternalStore(
+    ecouterApparence,
+    lireApparence,
+    lireApparence,
   );
+  return apparence === "sombre" ? "dark" : "light";
 }

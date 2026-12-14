@@ -43,7 +43,8 @@ export function SettingsSheet({
   onParametres,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
-  const { verre, setVerre, fond, setFond } = useAppStyle();
+  const { verre, setVerre, fond, setFond, apparence, setApparence } =
+    useAppStyle();
   const [montreDispo, setMontreDispo] = useState(false);
   const [connexion, setConnexion] = useState(false);
   useEffect(() => {
@@ -90,6 +91,28 @@ export function SettingsSheet({
           <Text
             style={[styles.label, styles.ligneTexte, { color: colors.text }]}
           >
+            Mode sombre
+          </Text>
+          <Switch
+            testID="sombre-switch"
+            accessibilityLabel="Mode sombre"
+            value={apparence === "sombre"}
+            onValueChange={(sombre) => setApparence(sombre ? "sombre" : "clair")}
+            trackColor={{
+              true: colors.success,
+              false: colors.backgroundSelected,
+            }}
+            thumbColor="#FFFFFF"
+            {...({
+              activeThumbColor: "#FFFFFF",
+              activeTrackColor: colors.success,
+            } as object)}
+          />
+        </View>
+        <View style={styles.ligne}>
+          <Text
+            style={[styles.label, styles.ligneTexte, { color: colors.text }]}
+          >
             Effet verre
           </Text>
           <Switch
@@ -111,8 +134,8 @@ export function SettingsSheet({
         </View>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
           L&apos;appli garde le style iOS. L&apos;effet verre rend les cartes et
-          les champs translucides. Le mode clair ou sombre suit le réglage du
-          téléphone ou de l&apos;ordinateur.
+          les champs translucides. Désactivez le mode sombre pour passer
+          l&apos;appli en clair.
         </Text>
       </View>
 

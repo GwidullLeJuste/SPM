@@ -3,7 +3,7 @@
  *
  * Style iOS (couleurs système d'Apple, listes groupées), avec ou sans l'effet verre
  * (surfaces translucides floutées sur un fond dégradé doux), en clair ou en sombre.
- * Le schéma clair / sombre suit le système. Les couleurs passent UNIQUEMENT par ces jetons.
+ * Le schéma clair / sombre se choisit dans les Paramètres (défaut : sombre). Les couleurs passent UNIQUEMENT par ces jetons.
  */
 
 import "@/global.css";
@@ -162,6 +162,7 @@ export const VerreColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
  * Accent clair assez foncé pour du texte blanc (contraste AA), accent sombre clair sous texte foncé.
  */
 export type FondId =
+  | "marine"
   | "bleu"
   | "sable"
   | "vert"
@@ -193,6 +194,26 @@ type Fond = {
 };
 export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
   {
+    // Par défaut : le bleu marine du logo (clé et lettres dorées)
+    marine: {
+      label: "Marine",
+      light: {
+        background: "#F2F4F8",
+        bgTint1: "rgba(31, 58, 147, 0.20)",
+        bgTint2: "rgba(91, 123, 224, 0.16)",
+        primary: "#1F3A93",
+        primaryPressed: "#172C70",
+        primarySoft: "#DFE6F7",
+      },
+      dark: {
+        background: "#0F1A35",
+        bgTint1: "rgba(91, 123, 224, 0.26)",
+        bgTint2: "rgba(217, 174, 74, 0.10)",
+        primary: "#7D97EE",
+        primaryPressed: "#6A86E6",
+        primarySoft: "#22325E",
+      },
+    },
     bleu: {
       label: "Bleu",
       light: {
@@ -594,6 +615,32 @@ export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
     },
   };
 export const FOND_IDS = Object.keys(FONDS) as FondId[];
+
+/**
+ * Fond marine en sombre : le fond, les cartes et les champs restent bleu marine
+ * (au lieu du noir et des gris d'iOS). Fond « verre » un cran plus foncé.
+ */
+export const SurfacesMarine: {
+  dark: Partial<ThemeColorsBase>;
+  verreDark: Partial<ThemeColorsBase>;
+} = {
+  dark: {
+    background: "#0F1A35",
+    card: "#18264A",
+    backgroundElement: "#1F2E56",
+    backgroundSelected: "#2A3B66",
+    border: "#2E3F6B",
+    separator: "rgba(160, 180, 230, 0.16)",
+    textSecondary: "#B4BCD0",
+    glass: "rgba(30, 44, 84, 0.66)",
+    glassStrong: "rgba(20, 31, 62, 0.82)",
+  },
+  verreDark: {
+    background: "#0A1430",
+    glass: "rgba(40, 58, 110, 0.38)",
+    glassStrong: "rgba(24, 36, 72, 0.62)",
+  },
+};
 
 /** Couleurs de marque fixes (indépendantes du thème), ex. logo. */
 export const Brand = {
