@@ -9,9 +9,16 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { appelerRdv, numerosRdv, prevenirRdv } from "@/components/actions-rdv";
 import { Button } from "@/components/ui/button";
+import { useSurface } from "@/components/ui/glass-surface";
 import { Icons, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import {
+  avecAlpha,
+  Radius,
+  Spacing,
+  teinteDouce,
+  Type,
+} from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { accesDuBon } from "@/lib/acces";
 import { objetCourt, quiOuOu } from "@/lib/bonLabels";
@@ -71,11 +78,15 @@ export function CarteMaintenant({
   debuts,
   onCommence,
 }: Props) {
-  const { colors } = useDesign();
+  const { colors, isGlass, scheme } = useDesign();
+  // Style verre : carte vitrée teintée de l'accent ; sinon carte pleine de l'accent
+  const surface = useSurface({ variant: "card", radius: Radius.large });
   const [occupe, setOccupe] = useState(false);
   const { etape, attestationId } = prochaineEtape(wo, reports, { now, parti });
-  const fg = colors.onPrimary;
-  const doux = { color: fg, opacity: 0.82 };
+  const fg = isGlass ? colors.text : colors.onPrimary;
+  const doux = isGlass
+    ? { color: colors.textSecondary }
+    : { color: fg, opacity: 0.82 };
 
   // Heure notée sur cet appareil, sinon repli sur `updatedAt` (voir heureDebut)
   const debut = heureDebut(wo, debuts);
@@ -142,9 +153,19 @@ export function CarteMaintenant({
 
   return (
     <View
-      style={[styles.carte, { backgroundColor: colors.primary }]}
+      style={[
+        styles.carte,
+        isGlass
+          ? [
+              surface.style,
+              teinteDouce(colors.primary, scheme),
+              { borderWidth: 1.5 },
+            ]
+          : { backgroundColor: colors.primary },
+      ]}
       testID={`maintenant-${wo.id}`}
     >
+      {isGlass ? surface.layers : null}
       <PressableScale
         onPress={() =>
           router.push({ pathname: "/bon/[id]", params: { id: wo.id } })
@@ -168,7 +189,15 @@ export function CarteMaintenant({
           {codes.map((k) => (
             <View
               key={k.code}
-              style={[styles.code, { backgroundColor: fg + "24" }]}
+              style={[
+                styles.code,
+                {
+                  backgroundColor: avecAlpha(
+                    isGlass ? colors.primary : fg,
+                    0.14,
+                  ),
+                },
+              ]}
               accessible
               accessibilityLabel={`${k.label} ${k.code.split("").join(" ")}`}
             >
@@ -194,7 +223,7 @@ export function CarteMaintenant({
           // Pendant « J'y vais », c'est le bouton secondaire « Je commence » qui tourne
           loading={occupe && etape !== "y_aller"}
           disabled={occupe}
-          variant="inverse"
+          variant={isGlass ? "primary" : "inverse"}
           size="xl"
           fullWidth
           testID={`etape-${etape}`}
@@ -248,7 +277,7 @@ export function CarteMaintenant({
   );
 }
 
-/** Bouton secondaire sur la carte d'accent (contour clair), serré pour tenir à deux par ligne */
+/** Bouton secondaire sur la carte d'accent (contour clair ; en verre, bouton vitré), serré pour tenir à deux par ligne */
 function Secondaire({
   titre,
   icon,
@@ -262,13 +291,14 @@ function Secondaire({
   loading?: boolean;
   testID?: string;
 }) {
+  const { isGlass } = useDesign();
   return (
     <Button
       title={titre}
       icon={icon}
       onPress={run}
       loading={loading}
-      variant="inverseOutline"
+      variant={isGlass ? "secondary" : "inverseOutline"}
       size="medium"
       style={styles.secondaire}
       testID={testID}
