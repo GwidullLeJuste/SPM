@@ -42,7 +42,12 @@ export interface AppUser {
 }
 
 /** Apparence de l'appli liée au compte : style verre et couleur de fond */
-export type AffichageCompte = { verre: boolean; fond: string };
+export type AffichageCompte = {
+  verre: boolean;
+  fond: string;
+  /** Mode clair ou sombre (absent sur les comptes enregistrés avant ce choix) */
+  apparence?: "sombre" | "clair";
+};
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
 export type LieuType = "logement_occupe" | "logement_vide" | "parties_communes";

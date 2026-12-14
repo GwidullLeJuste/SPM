@@ -94,7 +94,9 @@ service cloud.firestore {
       function affichageOk() {
         return !('affichage' in request.resource.data)
             || (request.resource.data.affichage is map
-                && request.resource.data.affichage.keys().hasOnly(['verre', 'fond'])
+                && request.resource.data.affichage.keys().hasOnly(['verre', 'fond', 'apparence'])
+                && (!('apparence' in request.resource.data.affichage)
+                    || request.resource.data.affichage.apparence in ['sombre', 'clair'])
                 && request.resource.data.affichage.verre is bool
                 && request.resource.data.affichage.fond is string
                 && request.resource.data.affichage.fond.size() <= 30);

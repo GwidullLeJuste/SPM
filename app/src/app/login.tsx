@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -33,11 +34,7 @@ const COMPTES_DEMO = [
   { nom: "Phillipe", role: "Patron", email: "phillipe@spm-demo.fr" },
   { nom: "Samantha", role: "Secrétaire", email: "samantha@spm-demo.fr" },
   { nom: "Justine", role: "Secrétaire", email: "justine@spm-demo.fr" },
-  {
-    nom: "Ludwig",
-    role: "Technicien · droits de secrétaire",
-    email: "ludwig@spm-demo.fr",
-  },
+  { nom: "Ludwig", role: "Technicien", email: "ludwig@spm-demo.fr" },
   { nom: "Romain", role: "Technicien", email: "romain@spm-demo.fr" },
 ] as const;
 
@@ -164,7 +161,12 @@ export default function LoginScreen() {
           accessibilityLabel="SPM"
           style={styles.brand}
         >
-          <Text style={[styles.wordmark, { color: theme.primary }]}>SPM</Text>
+          <Image
+            source={require("../../assets/images/splash-icon.png")}
+            style={styles.logo}
+            contentFit="contain"
+            accessibilityIgnoresInvertColors
+          />
           <Text style={[styles.title, { color: theme.text }]}>
             Bons de travaux
           </Text>
@@ -347,12 +349,8 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
   },
   brand: { alignItems: "center", gap: Spacing.one },
-  wordmark: {
-    fontSize: 64,
-    lineHeight: 70,
-    fontWeight: "900",
-    letterSpacing: 6,
-  },
+  // Logo (clé et « SPM » dorés), sans fond : se pose sur le fond clair ou sombre
+  logo: { width: 150, height: 150 },
   title: { fontSize: Type.title, fontWeight: "700", letterSpacing: -0.3 },
   subtitle: { fontSize: Type.body, textAlign: "center" },
   form: { gap: Spacing.three, padding: Spacing.four },

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
 
 import Animated, {
   Easing,
@@ -161,11 +162,11 @@ export function Sidebar({ items, compact = false, footer }: SidebarProps) {
           style={[styles.brand, compact && styles.brandCompact]}
           accessibilityRole="header"
         >
-          <View style={[styles.logo, { backgroundColor: "#000000" }]}>
-            <Text style={[styles.logoText, { color: "#FFC72C" }]}>
-              SPM
-            </Text>
-          </View>
+          <Image
+            source={require("../../../assets/images/icon.png")}
+            style={styles.logo}
+            accessibilityLabel="SPM"
+          />
           {compact ? null : (
             <Text style={[styles.brandText, { color: colors.text }]}>
               Bons de travaux
@@ -285,14 +286,8 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
   },
   brandCompact: { justifyContent: "center", paddingHorizontal: 0 },
-  logo: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: { fontSize: 15, fontWeight: "800", letterSpacing: 1 },
+  // Icône de l'appli (clé et « SPM » dorés sur bleu marine)
+  logo: { width: 44, height: 44, borderRadius: 12 },
   brandText: { fontSize: Type.section, fontWeight: "800", letterSpacing: -0.2 },
   sideList: { flex: 1, gap: 4 },
   sideRow: {

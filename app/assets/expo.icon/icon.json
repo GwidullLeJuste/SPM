@@ -1,6 +1,6 @@
 {
   "fill": {
-    "automatic-gradient": "extended-srgb:0.10000,0.10000,0.11000,1.00000"
+    "automatic-gradient": "extended-srgb:0.07843,0.12549,0.24706,1.00000"
   },
   "groups": [
     {
@@ -12,18 +12,18 @@
             "scale": 1,
             "translation-in-points": [
               0,
-              -48
+              0
             ]
           }
         },
         {
-          "image-name": "barre.svg",
-          "name": "barre",
+          "image-name": "cle.svg",
+          "name": "cle",
           "position": {
             "scale": 1,
             "translation-in-points": [
               0,
-              123.5
+              0
             ]
           }
         }

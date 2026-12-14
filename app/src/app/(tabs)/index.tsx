@@ -198,20 +198,27 @@ function Bouton({
   );
 }
 
-/** Accueil pour tout le monde ; un technicien n'y voit que ses bons et ses documents. */
+/** Premier onglet : « Ma journée » pour un technicien, « Suivi » pour le patron et les secrétaires. */
 export default function AccueilScreen() {
-  return <AccueilAdmin />;
+  const { role } = useAuth();
+  return <AccueilAdmin vue={role === "ouvrier" ? "journee" : "dashboard"} />;
 }
 
-function AccueilAdmin() {
+/**
+ * « journee » : la vue du technicien (ses interventions du jour, ses documents à finir).
+ * Aussi affichée au patron dans son onglet « Ma journée », car il part sur les chantiers.
+ */
+export type VueAccueil = "dashboard" | "journee";
+
+export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   const { user, role } = useAuth();
   const { colors } = useDesign();
   const desktop = useIsDesktop();
   const { data, loading, error } = useOpenWorkOrders();
   const { data: userList } = useUsers();
   const { data: reports } = useReports();
-  const editeur = role === "admin" || role === "secretaire";
-  const technicien = role === "ouvrier";
+  const technicien = vue === "journee";
+  const editeur = !technicien && (role === "admin" || role === "secretaire");
   // Technicien : ses factures seulement (avances à rembourser) et tous ses bons (interventions faites)
   const { data: expenses } = useExpenses(
     technicien ? (user?.uid ?? null) : null,

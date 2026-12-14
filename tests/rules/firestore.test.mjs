@@ -106,6 +106,8 @@ await t("patron NE modifie PAS la couleur d'un technicien", updateDoc(doc(admin,
 await t("patron renomme un technicien (couleur inchangée)", updateDoc(doc(admin, 'users/O2'), { displayName: 'Technicien deux', color: '#2F9E44' }), true);
 await t("technicien choisit sa couleur", updateDoc(doc(ouv2, 'users/O2'), { color: '#111111' }), true);
 await t("technicien enregistre son apparence", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: true, fond: 'bleu' } }), true);
+await t("technicien enregistre son mode sombre", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: true, fond: 'marine', apparence: 'sombre' } }), true);
+await t("mode inconnu refusé", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: true, fond: 'marine', apparence: 'rose' } }), false);
 await t("apparence mal formée refusée", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: 'oui', fond: 'bleu' } }), false);
 await t("patron NE modifie PAS l'apparence d'un technicien", updateDoc(doc(admin, 'users/O2'), { affichage: { verre: false, fond: 'x' } }), false);
 await t("technicien lit les événements", getDocs(collection(ouv, 'evenements')), true);

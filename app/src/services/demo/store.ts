@@ -21,7 +21,7 @@ import type {
   RelanceRemboursement,
 } from "@/types/models";
 
-import { buildSeed } from "./seed";
+import { buildSeed, DEMO_UIDS } from "./seed";
 
 const STORAGE_KEY = "spm-demo-state-v7";
 
@@ -95,6 +95,9 @@ export const ready: Promise<void> = (async () => {
   }
   // Sauvegarde d'avant les commandes de matériel : on ajoute celles d'exemple
   state.commandes ??= buildSeed().commandes;
+  // Ludwig est redevenu technicien (mêmes droits que Romain) : on retire ses anciens droits de secrétaire
+  const ludwig = state.users[DEMO_UIDS.ouvrier1];
+  if (ludwig?.droitsSecretaire) delete ludwig.droitsSecretaire;
   await ajouterExemples(state);
   loaded = true;
 })();
