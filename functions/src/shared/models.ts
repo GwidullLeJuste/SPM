@@ -492,3 +492,29 @@ export interface Evenement {
   createdAt: number;
   updatedAt: number;
 }
+
+/* ------------------------------------------------------------------ */
+/* ABSENCES (congés, maladie)                                           */
+/* Collection Firestore : absences/{id} -> Absence                      */
+/* ------------------------------------------------------------------ */
+
+export type AbsenceMotif = "conges" | "maladie";
+
+/**
+ * Absence d'une personne du jour `du` au jour `au` (inclus, yyyy-mm-dd). Ses rendez-vous de
+ * la période passent au remplaçant, et on ne peut plus lui en donner pendant ce temps.
+ */
+export interface Absence {
+  id: string;
+  /** uid de la personne absente */
+  uid: string;
+  motif: AbsenceMotif;
+  du: string;
+  au: string;
+  /** uid de la personne qui reprend ses rendez-vous (null = non assignés) */
+  remplacant: string | null;
+  notes?: string;
+  createdBy: string;
+  createdAt: number;
+  updatedAt: number;
+}

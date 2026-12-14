@@ -8,6 +8,7 @@ import type { JournalParametres } from "@/lib/parametres";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type {
+  Absence,
   AppUser,
   Bailleur,
   Commande,
@@ -36,6 +37,8 @@ export interface DemoState {
   expenses: Record<string, Expense>;
   /** Événements de l'agenda sans bon (absent des sauvegardes plus anciennes) */
   evenements?: Record<string, Evenement>;
+  /** Congés et arrêts maladie (absent des sauvegardes plus anciennes) */
+  absences?: Record<string, Absence>;
   /** Commandes de matériel (absent des sauvegardes plus anciennes) */
   commandes?: Record<string, Commande>;
   /** Demandes de remboursement des techniciens (absent des sauvegardes plus anciennes) */

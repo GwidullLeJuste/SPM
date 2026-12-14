@@ -136,6 +136,16 @@ export const Icons = {
     android: "auto_fix_high",
     web: "auto_fix_high",
   },
+  conges: {
+    ios: "sun.max.fill",
+    android: "beach_access",
+    web: "beach_access",
+  },
+  maladie: {
+    ios: "cross.case.fill",
+    android: "medical_services",
+    web: "medical_services",
+  },
   magic: {
     ios: "text.viewfinder",
     android: "document_scanner",

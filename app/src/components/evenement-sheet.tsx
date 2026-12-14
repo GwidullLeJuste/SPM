@@ -33,6 +33,7 @@ import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { DURATION_OPTIONS } from "@/lib/calendar";
 import { codesAvecNouveau, fichesPourCode } from "@/lib/acces";
+import { absentsSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
 import { contactSearchText } from "@/lib/annuaire";
 import { updateContact } from "@/services/contacts";
 import { formatDateLongFr, formatDateShortFr, formatTime } from "@/lib/format";
@@ -46,6 +47,7 @@ import {
   uploadEvenementPhoto,
 } from "@/services/evenements";
 import type {
+  Absence,
   AppUser,
   Contact,
   Evenement,
@@ -96,6 +98,8 @@ type Props = {
   materiel?: EtatMateriel | null;
   /** Annuaire : le code d'accès saisi est reporté dans la fiche choisie */
   contacts?: Contact[] | null;
+  /** Congés / maladie : on ne peut pas assigner une personne absente */
+  absences?: Absence[];
 };
 
 /** Reporte le code dans la fiche de l'annuaire ; renvoie la phrase à afficher, ou null. */
@@ -138,6 +142,7 @@ export function EvenementSheet({
   materiel,
   onCommander,
   contacts,
+  absences,
 }: Props) {
   // SAV : le bon du retour (adresse, téléphones, documents)
   const { data: bonSav } = useWorkOrder(evenement?.workOrderId);
@@ -208,6 +213,18 @@ export function EvenementSheet({
     const slot = rdvSlot(rdv);
     if (!titre.trim() || !slot) return;
     if (code.trim() && !fiche) return;
+    const absents = absentsSur(absences ?? [], rdv.assignedTo, slot);
+    if (absents.length) {
+      showToast(
+        absents
+          .map(
+            ({ uid, absence: a }) =>
+              `${namesOf([uid])} est absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+          )
+          .join(" "),
+      );
+      return;
+    }
     setSaving(true);
     try {
       const data = {
@@ -451,7 +468,12 @@ export function EvenementSheet({
               placeholder="Adresse ou nom du lieu"
               testID="evenement-lieu"
             />
-            <RdvPicker value={rdv} onChange={setRdv} ouvriers={ouvriers} />
+            <RdvPicker
+              value={rdv}
+              onChange={setRdv}
+              ouvriers={ouvriers}
+              absences={absences}
+            />
             {ouvriers.length ? (
               <Text style={[styles.aide, { color: colors.textSecondary }]}>
                 Personne de coché : l'événement est pour toute l'équipe.

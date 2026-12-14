@@ -29,6 +29,7 @@ import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  useAbsences,
   useAllWorkOrders,
   useContacts,
   useUsers,
@@ -36,7 +37,8 @@ import {
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { TIME_OPTIONS, parseDateFr } from "@/lib/calendar";
-import { computeDateEcheance, isIsoDate } from "@/lib/dates";
+import { computeDateEcheance, isIsoDate, todayIso } from "@/lib/dates";
+import { absentsSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
 import { numeroUrgence } from "@/lib/bonLabels";
 import { enregistrerBonArrive } from "@/lib/bon-arrive";
 import { askChoice } from "@/lib/choices";
@@ -92,6 +94,8 @@ export default function SaisieBonScreen() {
   const { data: contacts } = useContacts();
   const { colors } = useDesign();
   const { data: users } = useUsers(role !== "ouvrier");
+  /** Congés / maladie : on ne donne pas de rendez-vous à une personne absente */
+  const { data: absences } = useAbsences(todayIso());
   const ouvriers = useMemo(
     () =>
       (users ?? [])
@@ -251,7 +255,14 @@ export default function SaisieBonScreen() {
     rdv:
       avecRdv === "oui" && !rdvSlot(rdv)
         ? "Date de rendez-vous invalide"
-        : null,
+        : avecRdv === "oui"
+          ? absentsSur(absences ?? [], rdv.assignedTo, rdvSlot(rdv))
+              .map(
+                ({ uid, absence: a }) =>
+                  `${uid === user?.uid ? "Vous êtes" : `${users?.find((u) => u.uid === uid)?.displayName ?? "La personne"} est`} absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+              )
+              .join(" ") || null
+          : null,
   };
   const show = (k: keyof typeof errors) => (tried ? errors[k] : null);
 
@@ -675,6 +686,7 @@ export default function SaisieBonScreen() {
                 value={rdv}
                 onChange={setRdv}
                 ouvriers={role === "ouvrier" ? [] : ouvriers}
+                absences={absences}
               />
               {show("rdv") ? (
                 <Text style={{ color: colors.danger }}>{errors.rdv}</Text>

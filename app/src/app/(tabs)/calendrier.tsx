@@ -40,6 +40,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  useAbsences,
   useCommandes,
   useContacts,
   useEvenementsForRange,
@@ -92,6 +93,13 @@ import { bonRef, locataireLabel, objetCourt, quiOuOu } from "@/lib/bonLabels";
 import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
 import { EvenementSheet } from "@/components/evenement-sheet";
+import { AbsenceSheet } from "@/components/absence-sheet";
+import {
+  absencesDuJour,
+  absentsSur,
+  MOTIF_LABELS,
+  periodeAbsence,
+} from "@/lib/absences";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
 import { BoutonsDocuments } from "@/components/boutons-documents";
@@ -111,7 +119,9 @@ import { evenementSav } from "@/lib/sav";
 import { filtrerBons } from "@/lib/bons-recherche";
 import { SearchField } from "@/components/ui/search-field";
 import type {
+  Absence,
   AppUser,
+  CalendarSlot,
   Commande,
   ContactSurPlace,
   Evenement,
@@ -208,6 +218,10 @@ export default function AgendaScreen() {
   const [choixOpen, setChoixOpen] = useState(false);
   /** Feuille d'événement sans bon : 'nouveau', un événement, ou fermée */
   const [evOuvert, setEvOuvert] = useState<Evenement | "nouveau" | null>(null);
+  /** Congés / maladie : 'nouvelle', une absence, ou fermée */
+  const [absOuverte, setAbsOuverte] = useState<Absence | "nouvelle" | null>(
+    null,
+  );
   /** « Ajouter un événement » ouvert pour une commande prête chez le fournisseur */
   const [recupProposee, setRecupProposee] = useState<Commande | null>(null);
   /** Liste des commandes à récupérer dépliée dans « Ajouter un événement » */
@@ -272,7 +286,7 @@ export default function AgendaScreen() {
     etatMateriel(parRdv.get(cleLien({ type, id })), (u) =>
       u ? nomsDe([u]) : "",
     );
-  const { data: userList } = useUsers(!isOuvrier);
+  const { data: userList } = useUsers();
   const { data: contacts } = useContacts();
 
   /** Gestionnaire de la résidence : celui enregistré avec le rendez-vous, sinon celui de l'annuaire. */
@@ -308,13 +322,39 @@ export default function AgendaScreen() {
     () => new Map((userList ?? []).map((u) => [u.uid, u])),
     [userList],
   );
-  const ouvriers = useMemo(
+  /** Toute l'équipe de terrain (patron et techniciens) */
+  const equipe = useMemo(
     () =>
       (userList ?? [])
         .filter((u) => u.active && u.role !== "secretaire")
         .sort((a, b) => a.displayName.localeCompare(b.displayName)),
     [userList],
   );
+  /** Personnes qu'on peut assigner (un technicien ne planifie que lui-même) */
+  const ouvriers = useMemo(() => (isOuvrier ? [] : equipe), [isOuvrier, equipe]);
+
+  /** Congés et arrêts maladie, depuis le début de la période affichée (ou aujourd'hui) */
+  const debutVue = toIsoDate(start);
+  const { data: absencesData } = useAbsences(
+    debutVue < todayIso() ? debutVue : todayIso(),
+  );
+  const absences = useMemo(() => absencesData ?? [], [absencesData]);
+  /** Absences montrées : celles des personnes filtrées (toutes sans filtre) */
+  const absencesVues = (iso: string) =>
+    absencesDuJour(absences, iso).filter(
+      (a) => isOuvrier || personnes.length === 0 || personnes.includes(a.uid),
+    );
+  /** Message si une personne choisie est absente sur le créneau, sinon null */
+  const absentsMessage = (uids: string[], slot: CalendarSlot | null) => {
+    const l = absentsSur(absences, uids, slot);
+    if (!l.length) return null;
+    return l
+      .map(
+        ({ uid, absence: a }) =>
+          `${nomsDe([uid])} est absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+      )
+      .join("\n");
+  };
 
   const byDay = useMemo(() => {
     const m = new Map<string, WorkOrder[]>();
@@ -462,6 +502,11 @@ export default function AgendaScreen() {
       notify("Date invalide", "Saisissez la date au format jj/mm/aaaa.");
       return;
     }
+    const absent = absentsMessage(rdv.assignedTo, slot);
+    if (absent) {
+      notify("Personne absente", absent);
+      return;
+    }
     setSaving(true);
     try {
       const choisi = gestChoisi
@@ -517,6 +562,11 @@ export default function AgendaScreen() {
 
   async function saveAssign() {
     if (!assigning) return;
+    const absent = absentsMessage(assignees, assigning.rdv ?? null);
+    if (absent) {
+      notify("Personne absente", absent);
+      return;
+    }
     setSaving(true);
     try {
       await setRdv(assigning.id, assigning.rdv ?? null, assignees);
@@ -606,8 +656,68 @@ export default function AgendaScreen() {
     })),
   ];
 
+  /** Bandeau des absents du jour : touché, il ouvre l'absence */
+  const bandeauAbsences = (iso: string) => {
+    const l = absencesVues(iso);
+    if (!l.length) return null;
+    return (
+      <View style={styles.absences} testID="absences-du-jour">
+        {l.map((a) => {
+          const couleur =
+            (a.uid === user?.uid ? user?.color : users.get(a.uid)?.color) ??
+            colors.primary;
+          return (
+            <PressableScale
+              key={a.id}
+              onPress={() => setAbsOuverte(a)}
+              accessibilityRole="button"
+              accessibilityLabel={`${nomsDe([a.uid])} : ${MOTIF_LABELS[a.motif]} ${periodeAbsence(a)}`}
+              style={[
+                styles.absence,
+                {
+                  backgroundColor: colors.warning + "1A",
+                  borderLeftColor: couleur,
+                },
+              ]}
+              testID={`absence-${a.id}`}
+            >
+              <Icon
+                name={a.motif === "maladie" ? Icons.maladie : Icons.conges}
+                size={20}
+                color={colors.warning}
+              />
+              <View style={styles.absenceTexte}>
+                <Text
+                  style={[styles.absenceTitre, { color: colors.text }]}
+                  numberOfLines={1}
+                >
+                  {nomsDe([a.uid]) || "—"} · {MOTIF_LABELS[a.motif]}
+                </Text>
+                <Text
+                  style={[styles.absenceSub, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {periodeAbsence(a)}
+                  {a.remplacant
+                    ? ` · remplacé par ${nomsDe([a.remplacant])}`
+                    : " · pas de remplaçant"}
+                </Text>
+              </View>
+              <Icon
+                name={Icons.chevronRight}
+                size={16}
+                color={colors.textSecondary}
+              />
+            </PressableScale>
+          );
+        })}
+      </View>
+    );
+  };
+
   const grilleJour = (
     <View onLayout={(e) => setGrilleY(e.nativeEvent.layout.y)}>
+      {bandeauAbsences(day)}
       <Card style={styles.grilleCard}>
         <DayTimeline
           day={day}
@@ -640,6 +750,7 @@ export default function AgendaScreen() {
               const evs = evByDay.get(c.iso) ?? [];
               const selected = c.iso === day;
               const isToday = c.iso === today;
+              const absJour = absencesVues(c.iso);
               // Pire état du matériel du jour : rouge (non faisable) avant orange (à récupérer)
               const etats = [
                 ...list.map((wo) => materielDe("bon", wo.id)),
@@ -699,6 +810,23 @@ export default function AgendaScreen() {
                       {c.day}
                     </Text>
                   </View>
+                  {absJour.length ? (
+                    <View
+                      style={styles.absenceJour}
+                      testID={`jour-absence-${c.iso}`}
+                      accessibilityLabel={`Absent : ${nomsDe(absJour.map((a) => a.uid))}`}
+                    >
+                      <Icon
+                        name={
+                          absJour.every((a) => a.motif === "maladie")
+                            ? Icons.maladie
+                            : Icons.conges
+                        }
+                        size={11}
+                        color={colors.warning}
+                      />
+                    </View>
+                  ) : null}
                   {alerteJour ? (
                     <View
                       style={[
@@ -938,6 +1066,17 @@ export default function AgendaScreen() {
               }}
               testID="choix-sans-bon"
             />
+            <ListRow
+              icon={Icons.conges}
+              title="Congés ou maladie"
+              subtitle="Ses rendez-vous passent à un remplaçant pendant l'absence"
+              chevron
+              onPress={() => {
+                setChoixOpen(false);
+                setAbsOuverte("nouvelle");
+              }}
+              testID="choix-absence"
+            />
             {!isOuvrier ? (
               <ListRow
                 icon={Icons.location}
@@ -1011,8 +1150,22 @@ export default function AgendaScreen() {
           (evOuvert !== null && peutModifier(evOuvert))
         }
         namesOf={nomsDe}
+        absences={absences}
         contacts={contacts}
         onSaved={(ms) => setDay(toIsoDate(ms))}
+      />
+
+      <AbsenceSheet
+        visible={absOuverte !== null}
+        onClose={() => setAbsOuverte(null)}
+        absence={absOuverte === "nouvelle" ? null : absOuverte}
+        day={day}
+        moi={user}
+        editeur={!isOuvrier}
+        equipe={equipe}
+        absences={absences}
+        namesOf={nomsDe}
+        onSaved={(du) => setDay(du)}
       />
 
       <ChoisirBonSav
@@ -1034,6 +1187,7 @@ export default function AgendaScreen() {
         defaultAssigned={isOuvrier && user ? [user.uid] : []}
         canEdit
         namesOf={nomsDe}
+        absences={absences}
         preRempli={evSav ?? undefined}
         onSaved={(ms) => setDay(toIsoDate(ms))}
       />
@@ -1049,6 +1203,7 @@ export default function AgendaScreen() {
         defaultAssigned={evRecup?.demandePar ? [evRecup.demandePar] : []}
         canEdit
         namesOf={nomsDe}
+        absences={absences}
         preRempli={
           evRecup
             ? { ...evenementRecuperation(evRecup), commandeId: evRecup.id }
@@ -1355,6 +1510,8 @@ export default function AgendaScreen() {
               value={assignees}
               onChange={setAssignees}
               ouvriers={ouvriers}
+              absences={absences}
+              slot={assigning.rdv ?? null}
             />
             <Button
               title="Enregistrer"
@@ -1446,6 +1603,7 @@ export default function AgendaScreen() {
               value={rdv}
               onChange={setRdvValue}
               ouvriers={isOuvrier ? [] : ouvriers}
+              absences={absences}
             />
             {askGestionnaire && gestOptions.length ? (
               <Select
@@ -1509,6 +1667,20 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   evLigne: { borderLeftWidth: 4, borderRadius: Radius.medium },
+  absences: { gap: Spacing.two, marginBottom: Spacing.two },
+  absence: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderLeftWidth: 4,
+    borderRadius: Radius.medium,
+  },
+  absenceTexte: { flex: 1, minWidth: 0 },
+  absenceTitre: { fontSize: Type.body, fontWeight: "700" },
+  absenceSub: { fontSize: Type.small },
+  absenceJour: { position: "absolute", top: 3, left: 3 },
   dotEv: { backgroundColor: "transparent", borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
   toolbar: { gap: Spacing.two },

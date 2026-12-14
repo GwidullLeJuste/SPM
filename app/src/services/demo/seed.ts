@@ -9,6 +9,7 @@ import { libelleBon, lienBon } from "@/lib/commandes";
 import { computeDateEcheance } from "@/lib/dates";
 import { computeTotals } from "@/lib/format";
 import type {
+  Absence,
   Commande,
   Evenement,
   AccessCode,
@@ -28,6 +29,7 @@ import type {
   WorkOrderStatus,
   SuiteDevis,
 } from "@/types/models";
+import { plageAbsence, remplacerAssignes } from "@/lib/absences";
 
 import { bonModelePath } from "./bon-modele-path";
 import type { DemoState } from "./store";
@@ -1615,6 +1617,34 @@ export function buildSeed(): DemoState {
     },
   ];
 
+  // Romain en congés la semaine prochaine, remplacé par Ludwig
+  const isoDans = (offset: number) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const absences: Absence[] = [
+    {
+      id: "abs-1",
+      uid: DEMO_UIDS.ouvrier2,
+      motif: "conges",
+      du: isoDans(7),
+      au: isoDans(11),
+      remplacant: DEMO_UIDS.ouvrier1,
+      createdBy: DEMO_UIDS.ouvrier2,
+      createdAt: now - 3 * jourMs,
+      updatedAt: now - 3 * jourMs,
+    },
+  ];
+
+  // Ses rendez-vous de la période sont déjà passés à son remplaçant
+  for (const a of absences) {
+    const [debut, fin] = plageAbsence(a);
+    for (const x of [...workOrders, ...evenements])
+      if (x.rdv && x.rdv.start >= debut && x.rdv.start < fin)
+        x.assignedTo = remplacerAssignes(x.assignedTo, a.uid, a.remplacant);
+  }
+
   const byId = <T>(list: T[], key: (x: T) => string) =>
     Object.fromEntries(list.map((x) => [key(x), x]));
   return {
@@ -1626,6 +1656,7 @@ export function buildSeed(): DemoState {
     contacts: byId(contacts, (c) => c.id),
     expenses: byId(expenses, (e) => e.id),
     evenements: byId(evenements, (e) => e.id),
+    absences: byId(absences, (a) => a.id),
     commandes: byId(commandes, (c) => c.id),
     bailleurs: byId(bailleurs, (b) => b.id),
     files: {},

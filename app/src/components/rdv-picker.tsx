@@ -14,8 +14,9 @@ import {
   makeSlot,
   parseDateFr,
 } from "@/lib/calendar";
+import { absenceSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
 import { formatDateLongFr } from "@/lib/format";
-import type { AppUser, CalendarSlot } from "@/types/models";
+import type { Absence, AppUser, CalendarSlot } from "@/types/models";
 
 export interface RdvValue {
   /** Saisie libre jj/mm/aaaa */
@@ -44,11 +45,14 @@ export function RdvPicker({
   value,
   onChange,
   ouvriers,
+  absences,
 }: {
   value: RdvValue;
   onChange: (v: RdvValue) => void;
   /** Ouvriers proposés (vide pour un ouvrier qui se planifie lui-même) */
   ouvriers: AppUser[];
+  /** Congés / maladie : ces personnes ne peuvent pas être choisies ce jour-là */
+  absences?: Absence[];
 }) {
   const iso = parseDateFr(value.dateText);
   const set = (patch: Partial<RdvValue>) => onChange({ ...value, ...patch });
@@ -88,6 +92,8 @@ export function RdvPicker({
           value={value.assignedTo}
           onChange={(assignedTo) => set({ assignedTo })}
           ouvriers={ouvriers}
+          absences={absences}
+          slot={iso ? rdvSlot(value) : null}
         />
       ) : null}
     </View>
@@ -103,20 +109,39 @@ export function AssigneePicker({
   onChange,
   ouvriers,
   label = "Assigné à",
+  absences,
+  slot,
 }: {
   value: string[];
   onChange: (v: string[]) => void;
   ouvriers: AppUser[];
   label?: string;
+  /** Congés / maladie : personnes grisées sur le créneau `slot` */
+  absences?: Absence[];
+  slot?: CalendarSlot | null;
 }) {
+  const absenceDe = (uid: string) =>
+    absences && slot ? absenceSur(absences, uid, slot) : null;
   const options: SelectOption<string>[] = [
     { value: NONE, label: "Personne" },
-    ...ouvriers.map((u) => ({
-      value: u.uid,
-      label: u.displayName,
-      color: u.color,
-    })),
+    ...ouvriers.map((u) => {
+      const a = absenceDe(u.uid);
+      return {
+        value: u.uid,
+        label: u.displayName,
+        color: u.color,
+        disabled: !!a,
+        detail: a
+          ? `${MOTIF_LABELS[a.motif]} ${periodeAbsence(a)}`
+          : undefined,
+      };
+    }),
   ];
+  const absentsChoisis = value
+    .map((uid) => ({ uid, a: absenceDe(uid) }))
+    .filter((x) => x.a);
+  const nom = (uid: string) =>
+    ouvriers.find((u) => u.uid === uid)?.displayName ?? "";
   return (
     <MultiSelect
       label={label}
@@ -124,6 +149,16 @@ export function AssigneePicker({
       options={options}
       clearValue={NONE}
       onChange={onChange}
+      error={
+        absentsChoisis.length
+          ? absentsChoisis
+              .map(
+                ({ uid, a }) =>
+                  `${nom(uid)} est absent (${MOTIF_LABELS[a!.motif].toLowerCase()} ${periodeAbsence(a!)}).`,
+              )
+              .join(" ")
+          : null
+      }
       hint={
         value.length === 0
           ? "Non assigné : visible dans l'Agenda, à attribuer plus tard."

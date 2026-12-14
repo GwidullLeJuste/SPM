@@ -23,6 +23,10 @@ export interface SelectOption<T extends string> {
   label: string;
   /** Pastille de couleur devant le libellé (couleur de l'ouvrier) */
   color?: string;
+  /** Choix multiple : option grisée, qu'on ne peut pas cocher (ex. personne en congés) */
+  disabled?: boolean;
+  /** Petite ligne sous le libellé (ex. « Congés du 22/12 au 02/01 ») */
+  detail?: string;
 }
 
 export function Select<T extends string>({
@@ -183,6 +187,7 @@ export function MultiSelect<T extends string>({
   clearValue,
   placeholder = "Choisir…",
   hint,
+  error,
   testID,
 }: {
   label: string;
@@ -192,6 +197,8 @@ export function MultiSelect<T extends string>({
   clearValue?: T;
   placeholder?: string;
   hint?: string;
+  /** Message d'erreur en rouge, à la place de l'aide */
+  error?: string | null;
   testID?: string;
 }) {
   const { colors } = useDesign();
@@ -207,6 +214,11 @@ export function MultiSelect<T extends string>({
     ? chosen.map((o) => o.label).join(", ")
     : (clear?.label ?? placeholder);
   const toggle = (v: T) => {
+    if (
+      options.find((o) => o.value === v)?.disabled &&
+      !values.includes(v)
+    )
+      return;
     if (v === clearValue) onChange([]);
     else
       onChange(
@@ -282,21 +294,26 @@ export function MultiSelect<T extends string>({
                 o.value === clearValue
                   ? values.length === 0
                   : values.includes(o.value);
+              const grise = !!o.disabled && !on;
               return (
                 <Pressable
                   key={o.value}
                   onPress={() => toggle(o.value)}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
+                  accessibilityState={{ checked: on, disabled: grise }}
+                  accessibilityHint={o.detail}
+                  testID={testID ? `${testID}-${o.value}` : undefined}
                   style={({ pressed }) => [
                     styles.item,
                     i > 0 && {
                       borderTopWidth: StyleSheet.hairlineWidth,
                       borderTopColor: colors.separator,
                     },
-                    (pressed || on) && {
-                      backgroundColor: colors.primary + "14",
-                    },
+                    (pressed || on) &&
+                      !grise && {
+                        backgroundColor: colors.primary + "14",
+                      },
+                    grise && styles.grise,
                   ]}
                 >
                   {o.color ? (
@@ -304,17 +321,29 @@ export function MultiSelect<T extends string>({
                   ) : (
                     <View style={styles.dotSpace} />
                   )}
-                  <Text
-                    style={[
-                      styles.itemText,
-                      {
-                        color: on ? colors.primary : colors.text,
-                        fontWeight: on ? "700" : "500",
-                      },
-                    ]}
-                  >
-                    {o.label}
-                  </Text>
+                  <View style={styles.itemTexts}>
+                    <Text
+                      style={[
+                        styles.itemLabel,
+                        {
+                          color: on ? colors.primary : colors.text,
+                          fontWeight: on ? "700" : "500",
+                        },
+                      ]}
+                    >
+                      {o.label}
+                    </Text>
+                    {o.detail ? (
+                      <Text
+                        style={[
+                          styles.itemDetail,
+                          { color: on ? colors.danger : colors.textSecondary },
+                        ]}
+                      >
+                        {o.detail}
+                      </Text>
+                    ) : null}
+                  </View>
                   <Icon
                     name={on ? Icons.success : Icons.check}
                     size={20}
@@ -346,7 +375,9 @@ export function MultiSelect<T extends string>({
           </Pressable>
         </View>
       ) : null}
-      {hint ? (
+      {error ? (
+        <Text style={[styles.hint, { color: colors.danger }]}>{error}</Text>
+      ) : hint ? (
         <Text style={[styles.hint, { color: colors.textSecondary }]}>
           {hint}
         </Text>
@@ -378,6 +409,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   itemText: { flex: 1, fontSize: Type.bodyLarge },
+  itemTexts: { flex: 1, paddingVertical: Spacing.one },
+  itemLabel: { fontSize: Type.bodyLarge },
+  itemDetail: { fontSize: Type.small },
+  grise: { opacity: 0.5 },
   dot: { width: 12, height: 12, borderRadius: 6 },
   dotSpace: { width: 12 },
   dotStack: { marginRight: -Spacing.one },

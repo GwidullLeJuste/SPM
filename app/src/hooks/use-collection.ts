@@ -12,6 +12,7 @@ import { enLigne } from "@/lib/hors-ligne/reseau";
 import { ecrire, lire, stockageDisponible } from "@/lib/hors-ligne/stockage";
 import { opsEnAttente, surChangementFile } from "@/services/file-envoi";
 
+import { subscribeAbsences } from "@/services/absences";
 import { subscribeBpus } from "@/services/bpu";
 import { subscribeCommandes } from "@/services/commandes";
 import { subscribeContacts } from "@/services/contacts";
@@ -31,6 +32,7 @@ import {
   subscribeWorkOrdersForRange,
 } from "@/services/workOrders";
 import type {
+  Absence,
   AppUser,
   Bpu,
   Commande,
@@ -281,6 +283,18 @@ export function useEvenementsForRange(
       ),
     [startMs, endMs, assignedTo],
     { cle: `evenements|rdv|${startMs}|${endMs}|${assignedTo ?? ""}` },
+  );
+}
+
+/** Congés et arrêts maladie qui ne sont pas finis avant `depuisIso` (toute l'équipe). */
+export function useAbsences(
+  depuisIso: string,
+  enabled = true,
+): SubscriptionState<Absence[]> {
+  return useSubscription<Absence[]>(
+    (ok, ko) => (enabled ? subscribeAbsences(depuisIso, ok, ko) : null),
+    [depuisIso, enabled],
+    { cle: enabled ? `absences|${depuisIso}` : null },
   );
 }
 
