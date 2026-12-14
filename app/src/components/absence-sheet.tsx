@@ -3,17 +3,26 @@
  * À l'enregistrement, ses rendez-vous de la période passent au remplaçant ; on ne peut
  * plus lui en donner pendant ce temps (voir AssigneePicker).
  */
+import * as DocumentPicker from "expo-document-picker";
 import { useMemo, useState } from "react";
-import { Alert, Platform, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/ui/icon";
+import { Icon, Icons } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
-import { Spacing, Type } from "@/constants/theme";
+import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import {
   chevauchement,
@@ -23,14 +32,23 @@ import {
 } from "@/lib/absences";
 import { parseDateFr } from "@/lib/calendar";
 import { formatDateLongFr, formatDateShortFr } from "@/lib/format";
+import { openStoredFile } from "@/lib/open-file";
+import { scanFacture } from "@/lib/scan-facture";
 import { showToast } from "@/lib/toast";
 import {
   createAbsence,
   deleteAbsence,
+  newAbsenceId,
   transfererRendezVous,
   updateAbsence,
+  uploadJustificatif,
 } from "@/services/absences";
-import type { Absence, AbsenceMotif, AppUser } from "@/types/models";
+import type {
+  Absence,
+  AbsenceJustificatif,
+  AbsenceMotif,
+  AppUser,
+} from "@/types/models";
 
 const PERSONNE = "__personne__";
 
@@ -74,6 +92,11 @@ export function AbsenceSheet({
   const [notes, setNotes] = useState("");
   const [essai, setEssai] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Maladie : arrêt de travail joint (scan PDF ou photo) */
+  const [justif, setJustif] = useState<AbsenceJustificatif | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+  /** Identifiant de l'absence, réservé pour y ranger l'arrêt avant l'enregistrement */
+  const [absId, setAbsId] = useState("");
 
   // Remis à zéro à chaque ouverture (et quand l'absence affichée change)
   const cle = visible ? (absence?.id ?? "nouvelle") : null;
@@ -88,6 +111,8 @@ export function AbsenceSheet({
       setAu(formatDateShortFr(absence?.au ?? day));
       setRemplacant(absence?.remplacant ?? PERSONNE);
       setNotes(absence?.notes ?? "");
+      setJustif(absence?.justificatif ?? null);
+      setAbsId(absence?.id ?? newAbsenceId());
     }
   }
 
@@ -119,6 +144,151 @@ export function AbsenceSheet({
       ? remplacant
       : PERSONNE;
 
+  /** L'arrêt est rangé dans le dossier de la personne : changer de personne le retire */
+  const justifOk =
+    motif === "maladie" && justif?.path.startsWith(`absences/${qui}/`)
+      ? justif
+      : null;
+
+  const joindre = async (f: { uri: string; nom: string; mimeType: string }) => {
+    if (!qui) {
+      showToast("Choisissez d'abord la personne absente.");
+      return;
+    }
+    setEnvoi(true);
+    try {
+      const j = await uploadJustificatif(qui, absId, f);
+      setJustif(j);
+      if (absence) await updateAbsence(absence.id, { justificatif: j });
+      showToast("Arrêt de travail joint");
+    } catch (e) {
+      showToast(
+        e instanceof Error ? e.message : "L'arrêt n'a pas pu être envoyé.",
+      );
+    } finally {
+      setEnvoi(false);
+    }
+  };
+  const scanner = async () => {
+    try {
+      const r = await scanFacture(null, "arret-maladie");
+      if (r) await joindre({ uri: r.uri, nom: r.name, mimeType: r.mimeType });
+    } catch {
+      showToast("Le scanner n'a pas pu s'ouvrir.");
+    }
+  };
+  const choisirFichier = async () => {
+    const r = await DocumentPicker.getDocumentAsync({
+      type: ["application/pdf", "image/*"],
+      copyToCacheDirectory: true,
+    });
+    const a = r.canceled ? null : r.assets?.[0];
+    if (!a) return;
+    await joindre({
+      uri: a.uri,
+      nom: a.name,
+      mimeType:
+        a.mimeType ??
+        (a.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+    });
+  };
+  const retirerJustif = () => {
+    setJustif(null);
+    if (absence)
+      updateAbsence(absence.id, { justificatif: null }).catch(() =>
+        showToast("L'arrêt n'a pas pu être retiré."),
+      );
+  };
+  const voirJustif = (j: AbsenceJustificatif) =>
+    openStoredFile(j.path).catch(() =>
+      showToast("Le fichier n'a pas pu être ouvert."),
+    );
+
+  /** Bloc « Arrêt de travail » : scanner, choisir un fichier, voir, retirer */
+  const blocArret = (
+    <View style={styles.arret} testID="absence-arret">
+      <View style={styles.arretTete}>
+        <Icon name={Icons.maladie} size={18} color={colors.text} />
+        <Text style={[styles.arretTitre, { color: colors.text }]}>
+          Arrêt de travail
+        </Text>
+      </View>
+      {envoi ? (
+        <View style={styles.arretLigne}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={[styles.info, { color: colors.textSecondary }]}>
+            Envoi de l’arrêt…
+          </Text>
+        </View>
+      ) : justifOk ? (
+        <View
+          style={[
+            styles.arretFichier,
+            { backgroundColor: colors.success + "1A", borderColor: colors.success + "66" },
+          ]}
+        >
+          <Icon
+            name={justifOk.mimeType.includes("pdf") ? Icons.pdf : Icons.image}
+            size={22}
+            color={colors.success}
+          />
+          <View style={styles.flex}>
+            <Text
+              style={[styles.arretNom, { color: colors.text }]}
+              numberOfLines={1}
+            >
+              {justifOk.nom}
+            </Text>
+            <Text style={[styles.aide, { color: colors.textSecondary }]}>
+              Joint le {formatDateShortFr(justifOk.ajouteLe)}
+            </Text>
+          </View>
+          <IconButton
+            icon={Icons.eye}
+            accessibilityLabel="Voir l'arrêt de travail"
+            onPress={() => voirJustif(justifOk)}
+            variant="plain"
+            testID="absence-arret-voir"
+          />
+          <IconButton
+            icon={Icons.close}
+            accessibilityLabel="Retirer l'arrêt de travail"
+            onPress={retirerJustif}
+            variant="plain"
+            testID="absence-arret-retirer"
+          />
+        </View>
+      ) : (
+        <>
+          <Text style={[styles.aide, { color: colors.textSecondary }]}>
+            Scannez l’arrêt ou joignez le PDF / la photo. Seuls vous et le
+            bureau pouvez le voir.
+          </Text>
+          <View style={styles.arretLigne}>
+            <Button
+              title="Scanner l'arrêt"
+              icon={Icons.camera}
+              variant="secondary"
+              size="medium"
+              onPress={scanner}
+              style={styles.flex}
+              testID="absence-arret-scanner"
+            />
+            <Button
+              title="Fichier"
+              icon={Icons.attach}
+              variant="secondary"
+              size="medium"
+              onPress={choisirFichier}
+              style={styles.flex}
+              testID="absence-arret-fichier"
+            />
+          </View>
+        </>
+      )}
+    </View>
+  );
+
   const enregistrer = async () => {
     setEssai(true);
     if (!qui || !periode || doublon) return;
@@ -131,9 +301,10 @@ export function AbsenceSheet({
         au: periode.au,
         remplacant: remplacantOk === PERSONNE ? null : remplacantOk,
         notes: notes.trim() || undefined,
+        justificatif: justifOk ?? (absence?.justificatif ? null : undefined),
       };
       if (absence) await updateAbsence(absence.id, data);
-      else await createAbsence(data);
+      else await createAbsence(data, absId);
       let transfert = "";
       try {
         const { bons, evenements } = await transfererRendezVous(data);
@@ -209,6 +380,12 @@ export function AbsenceSheet({
           </>
         ) : (
           <>
+            {absence ? (
+              <Text style={[styles.info, { color: colors.textSecondary }]}>
+                Changez les dates pour raccourcir ou prolonger l’absence : les
+                rendez-vous des nouveaux jours passent aussi au remplaçant.
+              </Text>
+            ) : null}
             <SegmentedControl
               options={[
                 { value: "conges", label: "Congés", icon: Icons.conges },
@@ -274,6 +451,7 @@ export function AbsenceSheet({
               }
               testID="absence-au"
             />
+            {motif === "maladie" ? blocArret : null}
             <Select
               label="Remplacé par"
               value={remplacantOk}
@@ -332,4 +510,19 @@ const styles = StyleSheet.create({
   body: { gap: Spacing.three, paddingBottom: Spacing.three },
   info: { fontSize: Type.body, lineHeight: 24 },
   aide: { fontSize: Type.small },
+  flex: { flex: 1, minWidth: 0 },
+  arret: { gap: Spacing.two },
+  arretTete: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  arretTitre: { fontSize: Type.body, fontWeight: "700" },
+  arretLigne: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  arretFichier: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+    paddingLeft: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.medium,
+  },
+  arretNom: { fontSize: Type.body, fontWeight: "600" },
 });

@@ -32,6 +32,11 @@ await t('auteur remplace son PDF', up(ouv, 'reports/r1/attestation.pdf', 'applic
 await t('autre ouvrier NE remplace PAS le PDF', up(ouv2, 'reports/r1/attestation.pdf', 'application/pdf', 'O2'), false);
 await t('secrétaire remplace le PDF', up(sec, 'reports/r1/attestation.pdf', 'application/pdf', 'S'), true);
 await t('ouvrier NE supprime PAS un PDF', deleteObject(ref(ouv, 'reports/r1/attestation.pdf')), false);
+await t('technicien joint son arrêt de travail', up(ouv, 'absences/O/a1/arret.pdf', 'application/pdf', 'O'), true);
+await t('technicien relit son arrêt', getBytes(ref(ouv, 'absences/O/a1/arret.pdf')), true);
+await t('collègue NE lit PAS l’arrêt de travail', getBytes(ref(ouv2, 'absences/O/a1/arret.pdf')), false);
+await t('collègue NE joint PAS d’arrêt pour un autre', up(ouv2, 'absences/O/a1/x.jpg', 'image/jpeg', 'O2'), false);
+await t('secrétaire lit l’arrêt de travail', getBytes(ref(sec, 'absences/O/a1/arret.pdf')), true);
 await t('ouvrier ne lit pas le ticket d’un autre', getBytes(ref(ouv2, 'expenses/O/e-ok/1.jpg')), false);
 await t('secrétaire lit le ticket', getBytes(ref(sec, 'expenses/O/e-ok/1.jpg')), true);
 await t('auteur NE remplace PAS un ticket validé', up(ouv, 'expenses/O/e-ok/1.jpg', 'image/jpeg'), false);

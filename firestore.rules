@@ -140,9 +140,12 @@ service cloud.firestore {
             && d.au is string && d.au.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && d.au >= d.du
             && (d.remplacant == null || (isNonEmptyString(d.remplacant) && d.remplacant != d.uid))
-            && (!('notes' in d) || (d.notes is string && d.notes.size() <= 500));
+            && (!('notes' in d) || (d.notes is string && d.notes.size() <= 500))
+            && (!('justificatif' in d) || d.justificatif == null
+                || (d.justificatif is map && d.justificatif.path is string
+                    && d.justificatif.path.matches('absences/' + d.uid + '/.*')));
       }
-      // Toute l'équipe voit qui est absent
+      // Toute l'équipe voit qui est absent (l'arrêt de travail lui-même est protégé dans Storage)
       allow read: if isStaff() || isSecretaire();
       // Chacun déclare ses absences ; patron et secrétaires, celles de tout le monde
       allow create: if (isStaff() || isSecretaire())

@@ -15,11 +15,11 @@ import {
 } from "firebase/firestore";
 
 import { plageAbsence, remplacerAssignes } from "@/lib/absences";
-import type { Absence } from "@/types/models";
+import type { Absence, AbsenceJustificatif } from "@/types/models";
 
 import { EVENEMENTS } from "./evenements";
 import { auth, db } from "./firebase";
-import { ecrireDoc } from "./file-envoi";
+import { ecrireDoc, envoyerFichierPlusTard } from "./file-envoi";
 import {
   type ErrorCallback,
   requireUid,
@@ -31,7 +31,7 @@ export const ABSENCES = "absences";
 
 export type AbsenceInput = Pick<
   Absence,
-  "uid" | "motif" | "du" | "au" | "remplacant" | "notes"
+  "uid" | "motif" | "du" | "au" | "remplacant" | "notes" | "justificatif"
 >;
 
 /** Absences qui ne sont pas finies avant `depuisIso` (yyyy-mm-dd). */
@@ -56,10 +56,35 @@ export function subscribeAbsences(
   );
 }
 
-export async function createAbsence(input: AbsenceInput): Promise<string> {
+/** Identifiant d'une nouvelle absence, réservé avant l'enregistrement (pour y joindre l'arrêt). */
+export function newAbsenceId(): string {
+  return doc(collection(db, ABSENCES)).id;
+}
+
+/** Envoie l'arrêt de travail (scan PDF ou photo) de l'absence `id` de `uid`. */
+export async function uploadJustificatif(
+  uid: string,
+  id: string,
+  f: { uri: string; nom: string; mimeType: string },
+): Promise<AbsenceJustificatif> {
+  requireUid();
+  const ext = f.mimeType === "application/pdf" ? "pdf" : f.mimeType === "image/png" ? "png" : "jpg";
+  const path = `absences/${uid}/${id}/arret-${Date.now()}.${ext}`;
+  await envoyerFichierPlusTard(
+    f.uri,
+    path,
+    ext === "jpg" ? "image/jpeg" : f.mimeType,
+  );
+  return { path, nom: f.nom, mimeType: f.mimeType, ajouteLe: Date.now() };
+}
+
+export async function createAbsence(
+  input: AbsenceInput,
+  id?: string,
+): Promise<string> {
   const uid = requireUid();
   const now = Date.now();
-  const ref = doc(collection(db, ABSENCES));
+  const ref = id ? doc(db, ABSENCES, id) : doc(collection(db, ABSENCES));
   await ecrireDoc({
     type: "set",
     chemin: `${ABSENCES}/${ref.id}`,

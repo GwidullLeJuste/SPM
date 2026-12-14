@@ -127,6 +127,8 @@ await t("motif inconnu refusé", setDoc(doc(ouv, 'absences/a4'), abs('O', 'O', {
 await t("fin avant début refusée (absence)", setDoc(doc(ouv, 'absences/a5'), abs('O', 'O', { du: '2027-01-05', au: '2027-01-02' })), false);
 await t("remplacé par soi-même refusé", setDoc(doc(ouv, 'absences/a6'), abs('O', 'O', { remplacant: 'O' })), false);
 await t("absence sans remplaçant acceptée", setDoc(doc(ouv, 'absences/a7'), abs('O', 'O', { remplacant: null })), true);
+await t("arrêt joint dans le dossier de la personne", setDoc(doc(ouv, 'absences/a8'), abs('O', 'O', { motif: 'maladie', justificatif: { path: 'absences/O/a8/arret.pdf', nom: 'arret.pdf', mimeType: 'application/pdf', ajouteLe: 1 } })), true);
+await t("arrêt rangé chez un autre refusé", setDoc(doc(ouv, 'absences/a9'), abs('O', 'O', { motif: 'maladie', justificatif: { path: 'absences/O2/a9/arret.pdf', nom: 'x', mimeType: 'application/pdf', ajouteLe: 1 } })), false);
 await t("collègue lit les absences", getDocs(collection(ouv2, 'absences')), true);
 await t("technicien modifie ses congés", updateDoc(doc(ouv, 'absences/a1'), { au: '2027-01-03', updatedAt: 2 }), true);
 await t("collègue ne modifie pas ses congés", updateDoc(doc(ouv2, 'absences/a1'), { au: '2027-01-04' }), false);

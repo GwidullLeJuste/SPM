@@ -695,12 +695,17 @@ export default function AgendaScreen() {
                 </Text>
                 <Text
                   style={[styles.absenceSub, { color: colors.textSecondary }]}
-                  numberOfLines={1}
+                  numberOfLines={2}
                 >
                   {periodeAbsence(a)}
                   {a.remplacant
                     ? ` · remplacé par ${nomsDe([a.remplacant])}`
                     : " · pas de remplaçant"}
+                  {a.motif === "maladie" && (!isOuvrier || a.uid === user?.uid)
+                    ? a.justificatif
+                      ? " · arrêt joint"
+                      : " · arrêt à joindre"
+                    : ""}
                 </Text>
               </View>
               <Icon
@@ -811,8 +816,17 @@ export default function AgendaScreen() {
                     </Text>
                   </View>
                   {absJour.length ? (
-                    <View
+                    <PressableScale
                       style={styles.absenceJour}
+                      onPress={() => {
+                        setDay(c.iso);
+                        // La sienne d'abord, sinon la première du jour
+                        setAbsOuverte(
+                          absJour.find((a) => a.uid === user?.uid) ?? absJour[0],
+                        );
+                      }}
+                      hitSlop={8}
+                      accessibilityRole="button"
                       testID={`jour-absence-${c.iso}`}
                       accessibilityLabel={`Absent : ${nomsDe(absJour.map((a) => a.uid))}`}
                     >
@@ -825,7 +839,7 @@ export default function AgendaScreen() {
                         size={11}
                         color={colors.warning}
                       />
-                    </View>
+                    </PressableScale>
                   ) : null}
                   {alerteJour ? (
                     <View

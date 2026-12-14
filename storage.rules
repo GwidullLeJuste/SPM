@@ -7,6 +7,7 @@ rules_version = '2';
 //   reports/{reportId}/...       PDF généré + photos
 //   evenements/{id}/photos/...   photos des événements de l'agenda
 //   commandes/{id}/photos/...    photos des commandes de matériel
+//   absences/{uid}/{id}/...      arrêts de travail (personne concernée et bureau)
 service firebase.storage {
   match /b/{bucket}/o {
 
@@ -90,6 +91,14 @@ service firebase.storage {
       allow read: if hasRole();
       allow create, update: if peutEcrire() && request.resource.contentType.matches('image/.*');
       allow delete: if isEditor();
+    }
+
+    // ---------- Arrêts de travail (absences maladie) ----------
+    // absences/{uid}/{absenceId}/{fichier} : donnée de santé, lue et envoyée par la personne
+    // elle-même et par le bureau (patron, secrétaires) seulement
+    match /absences/{uid}/{absenceId}/{fileName} {
+      allow read, delete: if hasRole() && (request.auth.uid == uid || isEditor());
+      allow create, update: if hasRole() && (request.auth.uid == uid || isEditor()) && isValidFile();
     }
 
     // ---------- Photos des commandes de matériel ----------

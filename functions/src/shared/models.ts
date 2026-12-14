@@ -514,7 +514,17 @@ export interface Absence {
   /** uid de la personne qui reprend ses rendez-vous (null = non assignés) */
   remplacant: string | null;
   notes?: string;
+  /** Maladie : scan ou photo de l'arrêt de travail (lu par la personne et le bureau seulement) */
+  justificatif?: AbsenceJustificatif | null;
   createdBy: string;
   createdAt: number;
   updatedAt: number;
+}
+
+/** Fichier joint à une absence (Storage absences/{uid}/{absenceId}/…) */
+export interface AbsenceJustificatif {
+  path: string;
+  nom: string;
+  mimeType: string;
+  ajouteLe: number;
 }

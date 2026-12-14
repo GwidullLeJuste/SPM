@@ -2,16 +2,17 @@
 import type { Unsubscribe } from "firebase/firestore";
 
 import { plageAbsence, remplacerAssignes } from "@/lib/absences";
-import type { Absence } from "@/types/models";
+import type { Absence, AbsenceJustificatif } from "@/types/models";
 
 import { mutate, newId, watch } from "./store";
+import { uploadLocalFile } from "./uploads";
 import { type ErrorCallback, requireUid } from "./workOrders";
 
 export const ABSENCES = "absences";
 
 export type AbsenceInput = Pick<
   Absence,
-  "uid" | "motif" | "du" | "au" | "remplacant" | "notes"
+  "uid" | "motif" | "du" | "au" | "remplacant" | "notes" | "justificatif"
 >;
 
 export function subscribeAbsences(
@@ -28,10 +29,29 @@ export function subscribeAbsences(
   );
 }
 
-export async function createAbsence(input: AbsenceInput): Promise<string> {
+export function newAbsenceId(): string {
+  return newId("abs");
+}
+
+export async function uploadJustificatif(
+  uid: string,
+  id: string,
+  f: { uri: string; nom: string; mimeType: string },
+): Promise<AbsenceJustificatif> {
+  requireUid();
+  const ext = f.mimeType === "application/pdf" ? "pdf" : f.mimeType === "image/png" ? "png" : "jpg";
+  const path = `absences/${uid}/${id}/arret-${Date.now()}.${ext}`;
+  await uploadLocalFile(f.uri, path, f.mimeType);
+  return { path, nom: f.nom, mimeType: f.mimeType, ajouteLe: Date.now() };
+}
+
+export async function createAbsence(
+  input: AbsenceInput,
+  idDemande?: string,
+): Promise<string> {
   const uid = requireUid();
   const now = Date.now();
-  const id = newId("abs");
+  const id = idDemande ?? newId("abs");
   await mutate((s) => {
     s.absences = {
       ...(s.absences ?? {}),
