@@ -23,16 +23,16 @@ export const COULEURS_TECH = [
 /**
  * Couleurs réservées de l'agenda, jamais proposées à une personne :
  * bleu = couleur de base (événements sans bon, bon non assigné), rouge = non faisable,
- * gris = pas fait, rose = attestation faite, vert clair = devis fait.
+ * gris = attestation ou devis en brouillon, rose = attestation faite, vert clair = devis fait.
  */
 export const COULEUR_BASE = "#1F6FEB";
-export const COULEUR_NON_FAIT = "#8E8E93";
+export const COULEUR_BROUILLON = "#8E8E93";
 export const COULEUR_ATTESTATION = "#F06292";
 export const COULEUR_DEVIS = "#7CB342";
 /** Rouge « non faisable » (clair et sombre) : réservé lui aussi */
 export const COULEURS_RESERVEES = [
   COULEUR_BASE,
-  COULEUR_NON_FAIT,
+  COULEUR_BROUILLON,
   COULEUR_ATTESTATION,
   COULEUR_DEVIS,
   "#E53935",

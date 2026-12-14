@@ -96,7 +96,7 @@ import {
   COULEUR_ATTESTATION,
   COULEUR_BASE,
   COULEUR_DEVIS,
-  COULEUR_NON_FAIT,
+  COULEUR_BROUILLON,
   texteSur,
 } from "@/lib/technicien";
 import { EvenementSheet } from "@/components/evenement-sheet";
@@ -446,49 +446,51 @@ export default function AgendaScreen() {
       : wo.assignedTo.length === 0
         ? COULEUR_BASE
         : (users.get(wo.assignedTo[0])?.color ?? COULEUR_BASE);
-  /** Attestation / devis rédigé (hors brouillon) pour chaque bon */
-  const docsFaits = useMemo(() => {
-    const m = new Map<string, { attestation: boolean; devis: boolean }>();
+  /** Attestations et devis de chaque bon : terminés (hors brouillon) ou encore en brouillon */
+  const docsDuBon = useMemo(() => {
+    type Etat = { faits: Set<string>; brouillons: Set<string> };
+    const m = new Map<string, Etat>();
     for (const r of allReports ?? []) {
-      if (!r.workOrderId || r.status === "brouillon") continue;
-      const d = m.get(r.workOrderId) ?? { attestation: false, devis: false };
-      d[r.type] = true;
+      if (!r.workOrderId) continue;
+      const d = m.get(r.workOrderId) ?? {
+        faits: new Set(),
+        brouillons: new Set(),
+      };
+      (r.status === "brouillon" ? d.brouillons : d.faits).add(r.type);
       m.set(r.workOrderId, d);
     }
     return m;
   }, [allReports]);
   /**
    * Couleur d'un bon dans l'agenda : rose attestation faite, vert clair devis fait,
-   * rouge non faisable, gris pas fait (rendez-vous passé), sinon celle de l'intervenant.
+   * gris attestation ou devis en brouillon, rouge non faisable, sinon celle de l'ouvrier.
    */
   const etatBon = (
     wo: WorkOrder,
   ): { couleur: string; etiquette?: string; garderVif?: boolean } => {
-    const docs = docsFaits.get(wo.id);
-    if (docs?.attestation)
+    const docs = docsDuBon.get(wo.id);
+    if (docs?.faits.has("attestation"))
       return {
         couleur: COULEUR_ATTESTATION,
         etiquette: "Attestation faite",
         garderVif: true,
       };
-    if (docs?.devis)
+    if (docs?.faits.has("devis"))
       return {
         couleur: COULEUR_DEVIS,
         etiquette: "Devis fait",
         garderVif: true,
       };
-    if (materielDe("bon", wo.id)?.nonFaisable)
-      return { couleur: colors.danger, garderVif: true };
-    if (
-      wo.rdv &&
-      wo.rdv.end <= Date.now() &&
-      (wo.status === "planifie" || wo.status === "en_cours")
-    )
+    if (docs?.brouillons.size)
       return {
-        couleur: COULEUR_NON_FAIT,
-        etiquette: "Pas fait",
+        couleur: COULEUR_BROUILLON,
+        etiquette: docs.brouillons.has("attestation")
+          ? "Attestation en brouillon"
+          : "Devis en brouillon",
         garderVif: true,
       };
+    if (materielDe("bon", wo.id)?.nonFaisable)
+      return { couleur: colors.danger, garderVif: true };
     return { couleur: colorOf(wo) };
   };
   /** Événement sans bon : rouge s'il manque du matériel, sinon bleu de base */

@@ -1,7 +1,7 @@
 /**
  * Journée sur une grille horaire : une ligne par heure, chaque rendez-vous à son heure,
  * hauteur selon la durée, bulle pleine à la couleur donnée par l'agenda (intervenant, ou
- * état : rouge non faisable, gris pas fait, rose attestation faite, vert clair devis fait, bleu de base). Rendez-vous simultanés côte à côte.
+ * état : rouge non faisable, gris brouillon, rose attestation faite, vert clair devis fait, bleu de base). Rendez-vous simultanés côte à côte.
  * Aujourd'hui : heure en cours surlignée, trait rouge avec l'heure exacte, rendez-vous en cours
  * encadrés et marqués « En cours », rendez-vous passés estompés ; un appui sur une heure libre propose d'y planifier un bon.
  */
@@ -36,9 +36,9 @@ export type TimelineItem = {
     court: string;
     nonFaisable?: boolean;
   };
-  /** État affiché en tête de bulle (« Pas fait », « Attestation faite »…), sinon celui du matériel */
+  /** État affiché en tête de bulle (« Attestation faite », « Devis en brouillon »…), sinon celui du matériel */
   etiquette?: string;
-  /** Rendez-vous terminé (passé, fait, ou sa couleur dit déjà son état) : ne pas l'estomper */
+  /** Sa couleur dit déjà son état : ne pas l'estomper une fois passé */
   garderVif?: boolean;
   onPress: () => void;
 };
