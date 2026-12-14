@@ -12,7 +12,7 @@ export const COULEURS_TECH = [
   { nom: "Vert foncé", hex: "#1B5E20" },
   { nom: "Olive", hex: "#7A7414" },
   { nom: "Jaune", hex: "#F2C200" },
-  { nom: "Orange", hex: "#F57C00" },
+  { nom: "Lavande", hex: "#B39DDB" },
   { nom: "Bordeaux", hex: "#7B1035" },
   { nom: "Prune", hex: "#6A1B6A" },
   { nom: "Violet", hex: "#9C4DDB" },
@@ -24,7 +24,8 @@ export const COULEURS_TECH = [
  * Couleurs réservées de l'agenda, jamais proposées à une personne :
  * bleu = couleur de base (événements sans bon, bon non assigné), rouge = non faisable,
  * gris = attestation ou devis en brouillon, rose = attestation faite, vert clair = devis fait
- * (sur la moitié de la bulle, l'autre moitié restant à la couleur du technicien).
+ * (sur la moitié de la bulle, l'autre moitié restant à la couleur du technicien) ; rouge foncé =
+ * non faisable, orange = matériel à récupérer ; cadre rouge vif = urgence.
  */
 export const COULEUR_BASE = "#1F6FEB";
 export const COULEUR_BROUILLON = "#8E8E93";
@@ -32,12 +33,17 @@ export const COULEUR_ATTESTATION = "#F06292";
 export const COULEUR_DEVIS = "#7CB342";
 /** Non faisable (matériel manquant) : rouge foncé, bien distinct du rose des attestations */
 export const COULEUR_NON_FAISABLE = "#C62828";
+/** Matériel à récupérer avant d'y aller */
+export const COULEUR_MATERIEL = "#F57C00";
+/** Urgence : cadre rouge vif autour de la bulle */
+export const COULEUR_URGENCE = "#E53935";
 /** Rouge « non faisable » (clair et sombre) : réservé lui aussi */
 export const COULEURS_RESERVEES = [
   COULEUR_BASE,
   COULEUR_BROUILLON,
   COULEUR_ATTESTATION,
   COULEUR_DEVIS,
+  COULEUR_MATERIEL,
   "#E53935",
   "#C62828",
   "#E5534B",

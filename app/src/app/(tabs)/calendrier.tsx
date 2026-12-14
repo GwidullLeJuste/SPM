@@ -98,6 +98,7 @@ import {
   COULEUR_BASE,
   COULEUR_BROUILLON,
   COULEUR_DEVIS,
+  COULEUR_MATERIEL,
   COULEUR_NON_FAISABLE,
   texteSur,
 } from "@/lib/technicien";
@@ -482,7 +483,8 @@ export default function AgendaScreen() {
   }, [allReports]);
   /**
    * Couleur d'un bon dans l'agenda : celle de l'ouvrier, avec une moitié rose si
-   * l'attestation est faite, verte si le devis est fait, grise s'il est en brouillon, rouge foncé si non faisable.
+   * l'attestation est faite, verte si le devis est fait, grise s'il est en brouillon, rouge foncé si non faisable, orange si du matériel est à
+   * récupérer. Une urgence a en plus un cadre rouge (voir DayTimeline).
    */
   const etatBon = (
     wo: WorkOrder,
@@ -526,6 +528,8 @@ export default function AgendaScreen() {
         moitie: COULEUR_NON_FAISABLE,
         garderVif: true,
       };
+    if (materielDe("bon", wo.id)?.ton === "warning")
+      return { couleur: colorOf(wo), moitie: COULEUR_MATERIEL };
     return { couleur: colorOf(wo) };
   };
   /** Événement sans bon : bleu de base (moitié rouge foncé s'il manque du matériel) */
@@ -775,6 +779,7 @@ export default function AgendaScreen() {
       ),
       // Ce qu'on lit en premier : le locataire (ou le lieu) ; le n° du bon ensuite
       title: wo.urgence ? `Urgence · ${quiOuOu(wo)}` : quiOuOu(wo),
+      urgence: !!wo.urgence,
       sub: [
         residenceVille(wo),
         objetCourt(wo.objet, 60),

@@ -48,7 +48,7 @@ describe("couleurs des techniciens", () => {
         );
   });
 
-  it("ne propose aucune couleur réservée de l'agenda (rouge, gris, bleu, rose, vert clair)", () => {
+  it("ne propose aucune couleur réservée de l'agenda (rouge, gris, bleu, rose, vert clair, orange)", () => {
     for (const hex of PALETTE_TECH)
       for (const r of COULEURS_RESERVEES)
         expect(ecartCouleurs(hex, r)).toBeGreaterThanOrEqual(30);
