@@ -7,8 +7,16 @@
  * normalement qui correspond à une urgence (même adresse ou même locataire) le propose aussi.
  */
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
-import { Alert, Platform, StyleSheet, Text, View } from "react-native";
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  Alert,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { BonAttachment, type AttachedFile } from "@/components/bon-attachment";
 import { urgencesSansBon } from "@/components/urgences-sans-bon";
@@ -20,9 +28,10 @@ import {
 } from "@/components/rdv-picker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Icons } from "@/components/ui/icon";
+import { Icon, Icons } from "@/components/ui/icon";
 import { Select } from "@/components/ui/select";
 import { Screen } from "@/components/ui/screen";
+import { SectionRepliable } from "@/components/ui/section-repliable";
 import { SectionTitle } from "@/components/ui/section-title";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { TextField } from "@/components/ui/text-field";
@@ -48,6 +57,14 @@ import {
   type BonRecu,
 } from "@/lib/urgence-bon";
 import { formatDateLongFr, formatDateShortFr } from "@/lib/format";
+import {
+  champsLus,
+  completerDepuisAnnuaire,
+  ouvrirDetails,
+  reprisPerimes,
+  type ChampBon,
+  type Origine,
+} from "@/lib/saisie-bon";
 import { moveUploadToSource } from "@/services/uploads";
 import { majAnnuaire } from "@/lib/annuaire-update";
 import { showToast } from "@/lib/toast";
@@ -58,6 +75,7 @@ import {
 } from "@/services/workOrders";
 import type { ExtractedFields, LieuType, WorkOrder } from "@/types/models";
 
+/** Bailleurs proposés (aucun service ne lit encore la collection « bailleurs ») */
 const BAILLEURS = [
   { nom: "Erilia", delai: 15 },
   { nom: "CDC Habitat", delai: 10 },
@@ -138,6 +156,14 @@ export default function SaisieBonScreen() {
     warnings: string[];
   } | null>(null);
   const [tried, setTried] = useState(false);
+  /** D'où vient chaque champ pré-rempli : lu sur le bon ou repris de l'annuaire */
+  const [origine, setOrigine] = useState<Partial<Record<ChampBon, Origine>>>(
+    {},
+  );
+  /** « Plus de détails » ouvert ; la clé force la réouverture quand on pré-remplit */
+  const [details, setDetails] = useState({ ouvert: false, cle: 0 });
+  const ouvrirLesDetails = () =>
+    setDetails((d) => ({ ouvert: true, cle: d.cle + 1 }));
   const [saving, setSaving] = useState(false);
 
   // Bon d'une urgence : le formulaire reprend l'urgence ; le PDF du bon complète le reste
@@ -165,6 +191,7 @@ export default function SaisieBonScreen() {
     }
     vide(residence, setResidence, u.residence);
     if (!rue.trim()) {
+      ouvrirLesDetails();
       setRue(u.adresse.rue);
       setCodePostal(u.adresse.codePostal ?? "");
       setVille(u.adresse.ville);
@@ -192,6 +219,7 @@ export default function SaisieBonScreen() {
     setLocTel(cible.locataire?.telephone ?? "");
     setObjet(cible.objet);
     setDelai(connu ? String(connu.delai) : "");
+    ouvrirLesDetails();
   }
 
   const emissionIso = parseDateFr(emission);
@@ -234,11 +262,99 @@ export default function SaisieBonScreen() {
     setEcheanceLue(f.dateEcheance ?? null);
     if (f.dateEcheance) filled++;
     setSummary({ filled, warnings: f.warnings ?? [] });
+    const lus = champsLus(f);
+    const marques: Partial<Record<ChampBon, Origine>> = {};
+    for (const c of lus) marques[c] = "lu";
+    // Date d'émission non lue : la date du jour reste, à vérifier
+    if (!marques.emission) marques.emission = "jour";
+    // Annuaire : téléphone du locataire et code postal encore manquants
+    const annuaire = completerDepuisAnnuaire(
+      {
+        bailleur: f.bailleur?.trim() || bailleur,
+        residence: f.residence?.trim() || residence,
+        adresse: {
+          rue: f.adresse?.rue?.trim() || rue,
+          ville: f.adresse?.ville?.trim() || ville,
+          codePostal: f.adresse?.codePostal?.trim() || codePostal,
+        },
+        locataire:
+          (f.lieuType ?? lieu) === "logement_occupe"
+            ? {
+                nom: f.locataire?.nom?.trim() || locNom,
+                telephone: f.locataire?.telephone?.trim() || locTel,
+              }
+            : null,
+      },
+      contacts,
+    );
+    if (annuaire.telephone) {
+      setLocTel(annuaire.telephone);
+      marques.locTel = "annuaire";
+    }
+    if (annuaire.codePostal) {
+      setCodePostal(annuaire.codePostal);
+      marques.codePostal = "annuaire";
+    }
+    setOrigine(marques);
+    if (ouvrirDetails(Object.keys(marques) as ChampBon[])) ouvrirLesDetails();
   }
+
+  /** Locataire ou résidence saisis à la main : l'annuaire complète téléphone et code postal */
+  function completerAnnuaire() {
+    const r = completerDepuisAnnuaire(
+      {
+        bailleur,
+        residence,
+        adresse: { rue, ville, codePostal },
+        locataire:
+          lieu === "logement_occupe"
+            ? { nom: locNom, telephone: locTel }
+            : null,
+      },
+      contacts,
+    );
+    if (r.telephone) setLocTel(r.telephone);
+    if (r.codePostal) setCodePostal(r.codePostal);
+    if (r.telephone || r.codePostal)
+      setOrigine((o) => ({
+        ...o,
+        ...(r.telephone ? { locTel: "annuaire" as const } : {}),
+        ...(r.codePostal ? { codePostal: "annuaire" as const } : {}),
+      }));
+  }
+
+  /** Champ changé à la main : il n'est plus marqué « lu sur le bon » */
+  function oublier(c: ChampBon) {
+    setOrigine((o) => {
+      if (!o[c]) return o;
+      const n = { ...o };
+      delete n[c];
+      return n;
+    });
+  }
+  const saisir = (c: ChampBon, set: (t: string) => void) => (t: string) => {
+    set(t);
+    oublier(c);
+  };
+  /** Locataire ou résidence changés : on efface ce que l'annuaire avait repris pour l'ancien */
+  const saisirCle =
+    (c: "locNom" | "residence", set: (t: string) => void) => (t: string) => {
+      saisir(c, set)(t);
+      for (const p of reprisPerimes(c, origine)) {
+        if (p === "locTel") setLocTel("");
+        if (p === "codePostal") setCodePostal("");
+        oublier(p);
+      }
+    };
+  /** Bon lu avec au moins un champ : on marque les champs lus et ceux qui manquent */
+  const lecture = !urgence && !!summary && summary.filled > 0;
+  const marque = (c: ChampBon, valeur: string, requis = false): Etat =>
+    origine[c] ?? (lecture && requis && !valeur.trim() ? "manque" : null);
 
   function removeFile() {
     setFile(null);
     setSummary(null);
+    setOrigine({});
   }
 
   const errors = {
@@ -267,6 +383,7 @@ export default function SaisieBonScreen() {
   const show = (k: keyof typeof errors) => (tried ? errors[k] : null);
 
   function pickBailleur(nom: string, d: number) {
+    oublier("bailleur");
     setAutreBailleur(false);
     setBailleur(nom);
     if (!delai && !urgence) setDelai(String(d));
@@ -471,6 +588,15 @@ export default function SaisieBonScreen() {
     }
   }
 
+  const resumeDetails =
+    [
+      residence.trim(),
+      [rue.trim(), codePostal.trim()].filter(Boolean).join(" "),
+      lieu === "logement_occupe" ? locNom.trim() : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Résidence, adresse, logement, locataire";
+
   return (
     <Screen keyboardAvoiding testID="saisie-bon">
       {urgence ? (
@@ -489,6 +615,18 @@ export default function SaisieBonScreen() {
           </Text>
         </Card>
       ) : null}
+
+      {/* 1. Scanner d'abord : la lecture remplit le reste */}
+      {!urgence && !file ? (
+        <View style={styles.entete}>
+          <Text
+            style={[styles.grandTitre, { color: colors.text }]}
+            accessibilityRole="header"
+          >
+            Scanner ou importer le bon
+          </Text>
+        </View>
+      ) : null}
       <BonAttachment
         file={file}
         onRead={urgence ? (_f, attached) => setFile(attached) : applyFields}
@@ -496,105 +634,128 @@ export default function SaisieBonScreen() {
         summary={summary}
         mode={urgence ? "piece" : "bon"}
       />
-      {!urgence && !pourUrgence && urgencesOuvertes.length ? (
-        <Select
-          label="Urgence liée (facultatif)"
-          value={urgenceChoisie ?? AUCUNE}
-          options={[
-            { value: AUCUNE, label: "Aucune : bon normal" },
-            ...urgencesOuvertes.map((u) => ({
-              value: u.id,
-              label: [libelleUrgence(u), u.residence]
-                .filter(Boolean)
-                .join(" · "),
-            })),
-          ]}
-          onChange={(v) => choisirUrgence(v === AUCUNE ? null : v)}
-          hint="C'est le bon d'une urgence déjà enregistrée ? Choisissez-la : l'urgence devient ce bon et ses attestations passent au n° du bon."
-          testID="choix-urgence-liee"
-        />
-      ) : null}
-      <SectionTitle title="Bailleur" />
-      <Select
-        label="Bailleur"
-        value={autreBailleur ? AUTRE : bailleur || null}
-        placeholder="Choisir le bailleur"
-        options={[
-          ...BAILLEURS.map((b) => ({ value: b.nom, label: b.nom })),
-          { value: AUTRE, label: "Autre" },
-        ]}
-        onChange={(v) => {
-          if (v === AUTRE) {
-            setAutreBailleur(true);
-            setBailleur("");
-          } else {
-            const b = BAILLEURS.find((x) => x.nom === v);
-            if (b) pickBailleur(b.nom, b.delai);
-          }
-        }}
-        testID="choix-bailleur"
+
+      {/* 2. L'essentiel (obligatoire) */}
+      <SectionTitle
+        title={lecture ? "Vérifiez" : urgence ? "L'urgence" : "Le bon"}
+        style={styles.section}
       />
-      {autreBailleur ? (
-        <TextField
-          label="Nom du bailleur"
-          value={bailleur}
-          onChangeText={setBailleur}
-          required
+      {lecture ? (
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          Vérifiez les champs marqués « Lu sur le bon » et complétez ceux
+          marqués « À compléter ».
+        </Text>
+      ) : null}
+      <View>
+        <Select
+          label="Bailleur"
+          value={autreBailleur ? AUTRE : bailleur || null}
+          placeholder="Choisir le bailleur"
+          options={[
+            ...BAILLEURS.map((b) => ({ value: b.nom, label: b.nom })),
+            { value: AUTRE, label: "Autre" },
+          ]}
+          onChange={(v) => {
+            if (v === AUTRE) {
+              oublier("bailleur");
+              setAutreBailleur(true);
+              setBailleur("");
+            } else {
+              const b = BAILLEURS.find((x) => x.nom === v);
+              if (b) pickBailleur(b.nom, b.delai);
+            }
+          }}
+          testID="choix-bailleur"
         />
+        {autreBailleur ? null : (
+          <Marque etat={marque("bailleur", bailleur, true)} />
+        )}
+      </View>
+      {autreBailleur ? (
+        <Champ etat={marque("bailleur", bailleur, true)}>
+          <TextField
+            label="Nom du bailleur"
+            value={bailleur}
+            onChangeText={saisir("bailleur", setBailleur)}
+            required
+          />
+        </Champ>
       ) : null}
       {show("bailleur") ? (
         <Text style={{ color: colors.danger }}>{errors.bailleur}</Text>
       ) : null}
 
-      <SectionTitle title={urgence ? "Urgence" : "Bon de travaux"} />
       {urgence ? (
         <Text style={[styles.info, { color: colors.textSecondary }]}>
           Pas de bon de travaux : elle apparaîtra comme « Urgence » dans
           l&apos;agenda.
         </Text>
       ) : (
-        <TextField
-          label="N° du bon"
-          value={numero}
-          onChangeText={setNumero}
-          required
-          error={show("numero")}
-          autoCapitalize="characters"
-        />
+        <Champ etat={show("numero") ? null : marque("numero", numero, true)}>
+          <TextField
+            label="N° du bon"
+            value={numero}
+            onChangeText={saisir("numero", setNumero)}
+            required
+            error={show("numero")}
+            autoCapitalize="characters"
+          />
+        </Champ>
       )}
-      <TextField
-        label="Objet de l'intervention"
-        value={objet}
-        onChangeText={setObjet}
-        required
-        multiline
-        error={show("objet")}
-        placeholder="Ex. : volet roulant chambre bloqué"
-      />
+      <Champ etat={show("objet") ? null : marque("objet", objet, true)}>
+        <TextField
+          label="Objet de l'intervention"
+          value={objet}
+          onChangeText={saisir("objet", setObjet)}
+          required
+          multiline
+          error={show("objet")}
+          placeholder="Ex. : volet roulant chambre bloqué"
+        />
+      </Champ>
+      <Champ etat={show("ville") ? null : marque("ville", ville, true)}>
+        <TextField
+          label="Ville"
+          value={ville}
+          onChangeText={saisir("ville", setVille)}
+          required
+          error={show("ville")}
+          hint={lecture ? undefined : "Sert au tri par secteur"}
+        />
+      </Champ>
       <View style={styles.row}>
-        <TextField
-          label={urgence ? "Reçue le" : "Émis le"}
-          value={emission}
-          onChangeText={(t) => {
-            setEmission(t);
-            setEcheanceLue(null);
-          }}
-          placeholder="jj/mm/aaaa"
-          keyboardType="numbers-and-punctuation"
-          error={show("emission")}
-          containerStyle={styles.flex}
-        />
-        <TextField
-          label="Délai (jours)"
-          value={delai}
-          onChangeText={(t) => {
-            setDelai(t);
-            setEcheanceLue(null);
-          }}
-          keyboardType="number-pad"
-          error={show("delai")}
-          containerStyle={styles.flex}
-        />
+        <Champ
+          etat={show("emission") ? null : marque("emission", emission, true)}
+          style={styles.flex}
+        >
+          <TextField
+            label={urgence ? "Reçue le" : "Émis le"}
+            value={emission}
+            onChangeText={(t) => {
+              saisir("emission", setEmission)(t);
+              setEcheanceLue(null);
+            }}
+            placeholder="jj/mm/aaaa"
+            keyboardType="numbers-and-punctuation"
+            required
+            error={show("emission")}
+          />
+        </Champ>
+        <Champ
+          etat={show("delai") ? null : marque("delai", delai)}
+          style={styles.flex}
+        >
+          <TextField
+            label="Délai (jours)"
+            value={delai}
+            onChangeText={(t) => {
+              saisir("delai", setDelai)(t);
+              setEcheanceLue(null);
+            }}
+            keyboardType="number-pad"
+            error={show("delai")}
+          />
+        </Champ>
       </View>
       {echeance ? (
         <Text style={[styles.info, { color: colors.textSecondary }]}>
@@ -602,75 +763,84 @@ export default function SaisieBonScreen() {
         </Text>
       ) : null}
 
-      <SectionTitle title="Lieu" />
-      <TextField
-        label="Résidence"
-        value={residence}
-        onChangeText={setResidence}
-        placeholder="Ex. : Les Mimosas"
-      />
-      <TextField
-        label="Adresse"
-        value={rue}
-        onChangeText={setRue}
-        placeholder="N°, rue, bâtiment, appartement"
-      />
-      <View style={styles.row}>
-        <TextField
-          label="Code postal"
-          value={codePostal}
-          onChangeText={setCodePostal}
-          keyboardType="number-pad"
-          containerStyle={styles.cp}
-        />
-        <TextField
-          label="Ville"
-          value={ville}
-          onChangeText={setVille}
-          required
-          error={show("ville")}
-          containerStyle={styles.flex}
-        />
-      </View>
-      <Label>Logement</Label>
-      <SegmentedControl
-        options={LIEUX}
-        value={lieu}
-        onChange={setLieu}
-        accessibilityLabel="Type de lieu"
-      />
-      {lieu === "logement_occupe" ? (
-        <>
+      {/* 3. Le reste, replié (ouvert tout seul si la lecture ou l'annuaire y ont mis quelque chose) */}
+      <SectionRepliable
+        key={`details-${details.cle}`}
+        title="Plus de détails"
+        resume={resumeDetails}
+        initialOpen={details.ouvert}
+        testID="plus-de-details"
+      >
+        <Champ etat={marque("residence", residence)}>
           <TextField
-            label="Locataire"
-            value={locNom}
-            onChangeText={setLocNom}
-            placeholder="Nom du locataire"
+            label="Résidence"
+            value={residence}
+            onChangeText={saisirCle("residence", setResidence)}
+            onBlur={completerAnnuaire}
+            placeholder="Ex. : Les Mimosas"
           />
+        </Champ>
+        <Champ etat={marque("rue", rue)}>
           <TextField
-            label="Téléphone du locataire"
-            value={locTel}
-            onChangeText={setLocTel}
-            keyboardType="phone-pad"
+            label="Adresse"
+            value={rue}
+            onChangeText={saisir("rue", setRue)}
+            placeholder="N°, rue, bâtiment, appartement"
           />
-        </>
-      ) : lieu === "parties_communes" ? (
-        <TextField
-          label="Endroit"
-          value={endroit}
-          onChangeText={setEndroit}
-          placeholder="Ex. : hall bât A, local poubelles, parking, portail"
-          testID="champ-endroit"
+        </Champ>
+        <Champ etat={marque("codePostal", codePostal)} style={styles.cp}>
+          <TextField
+            label="Code postal"
+            value={codePostal}
+            onChangeText={saisir("codePostal", setCodePostal)}
+            keyboardType="number-pad"
+          />
+        </Champ>
+        <Label>Logement</Label>
+        <SegmentedControl
+          options={LIEUX}
+          value={lieu}
+          onChange={setLieu}
+          accessibilityLabel="Type de lieu"
         />
-      ) : (
-        <Text style={[styles.info, { color: colors.textSecondary }]}>
-          Pas de locataire à prévenir.
-        </Text>
-      )}
+        {lieu === "logement_occupe" ? (
+          <>
+            <Champ etat={marque("locNom", locNom)}>
+              <TextField
+                label="Locataire"
+                value={locNom}
+                onChangeText={saisirCle("locNom", setLocNom)}
+                onBlur={completerAnnuaire}
+                placeholder="Nom du locataire"
+              />
+            </Champ>
+            <Champ etat={marque("locTel", locTel)}>
+              <TextField
+                label="Téléphone du locataire"
+                value={locTel}
+                onChangeText={saisir("locTel", setLocTel)}
+                keyboardType="phone-pad"
+              />
+            </Champ>
+          </>
+        ) : lieu === "parties_communes" ? (
+          <TextField
+            label="Endroit"
+            value={endroit}
+            onChangeText={setEndroit}
+            placeholder="Ex. : hall bât A, local poubelles, parking, portail"
+            testID="champ-endroit"
+          />
+        ) : (
+          <Text style={[styles.info, { color: colors.textSecondary }]}>
+            Pas de locataire à prévenir.
+          </Text>
+        )}
+      </SectionRepliable>
 
       {pourUrgence ? null : (
         <>
-          <SectionTitle title="Rendez-vous" />
+          <SectionTitle title="Rendez-vous" style={styles.section} />
           <SegmentedControl
             options={[
               { value: "non", label: "Plus tard" },
@@ -700,6 +870,37 @@ export default function SaisieBonScreen() {
         </>
       )}
 
+      {/* 4. Options : bon d'une urgence déjà enregistrée */}
+      {!urgence && !pourUrgence && urgencesOuvertes.length ? (
+        <SectionRepliable
+          title="Options"
+          resume={
+            urgenceLiee
+              ? `Urgence liée : ${libelleUrgence(urgenceLiee)}`
+              : "Bon d'une urgence déjà enregistrée"
+          }
+          initialOpen={!!urgenceChoisie}
+          testID="options-bon"
+        >
+          <Select
+            label="Urgence liée (facultatif)"
+            value={urgenceChoisie ?? AUCUNE}
+            options={[
+              { value: AUCUNE, label: "Aucune : bon normal" },
+              ...urgencesOuvertes.map((u) => ({
+                value: u.id,
+                label: [libelleUrgence(u), u.residence]
+                  .filter(Boolean)
+                  .join(" · "),
+              })),
+            ]}
+            onChange={(v) => choisirUrgence(v === AUCUNE ? null : v)}
+            hint="L'urgence devient ce bon et ses attestations passent au n° du bon."
+            testID="choix-urgence-liee"
+          />
+        </SectionRepliable>
+      ) : null}
+
       <Button
         title={
           urgence
@@ -719,6 +920,62 @@ export default function SaisieBonScreen() {
   );
 }
 
+/** Origine d'un champ : lu sur le bon, repris de l'annuaire, ou obligatoire encore vide */
+type Etat = Origine | "manque" | null;
+
+/** Petite ligne sous un champ : « Lu sur le bon », « Repris de l'annuaire » ou « À compléter » */
+function Marque({ etat }: { etat: Etat }) {
+  const { colors } = useDesign();
+  if (!etat) return null;
+  const { couleur, icone, texte } =
+    etat === "lu"
+      ? {
+          couleur: colors.success,
+          icone: Icons.success,
+          texte: "Lu sur le bon",
+        }
+      : etat === "annuaire"
+        ? {
+            couleur: colors.primary,
+            icone: Icons.directory,
+            texte: "Repris de l'annuaire",
+          }
+        : etat === "jour"
+          ? {
+              couleur: colors.warning,
+              icone: Icons.warning,
+              texte: "À vérifier : date du jour",
+            }
+          : {
+              couleur: colors.warning,
+              icone: Icons.warning,
+              texte: "À compléter",
+            };
+  return (
+    <View style={styles.marque}>
+      <Icon name={icone} size={16} color={couleur} />
+      <Text style={[styles.marqueTexte, { color: couleur }]}>{texte}</Text>
+    </View>
+  );
+}
+
+function Champ({
+  etat,
+  style,
+  children,
+}: {
+  etat: Etat;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  return (
+    <View style={style}>
+      {children}
+      <Marque etat={etat} />
+    </View>
+  );
+}
+
 const AUTRE = "__autre__";
 const AUCUNE = "__aucune__";
 
@@ -729,5 +986,16 @@ const styles = StyleSheet.create({
   wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   info: { fontSize: Type.small, paddingHorizontal: Spacing.one },
   save: { marginTop: Spacing.three },
+  entete: { gap: Spacing.one, paddingHorizontal: Spacing.one },
+  grandTitre: { fontSize: Type.header, fontWeight: "700" },
+  section: { marginTop: Spacing.two },
+  marque: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.one,
+    marginTop: Spacing.one,
+    paddingHorizontal: Spacing.one,
+  },
+  marqueTexte: { fontSize: Type.small, fontWeight: "600" },
   titreUrgence: { fontSize: Type.body, fontWeight: "600" },
 });
