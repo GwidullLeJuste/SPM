@@ -47,6 +47,10 @@ export async function createExpenseWithId(
   id: string,
   draft: ExpenseDraft,
 ): Promise<void> {
+  if (!draft.photoPaths.length)
+    throw new Error(
+      "Une facture doit avoir sa photo ou son PDF en pièce jointe.",
+    );
   const now = Date.now();
   await mutate((s) => {
     s.expenses[id] = stripUndefined({

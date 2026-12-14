@@ -24,13 +24,25 @@ import { readDocument } from "@/lib/bonReader/read";
 import { todayIso } from "@/lib/dates";
 import { CATEGORIE_LABELS, parseMontant } from "@/lib/factures";
 import { parseReceipt } from "@/lib/receiptParser";
-import { canScan, scanFacture } from "@/lib/scan-facture";
+import {
+  ajoutPage,
+  canScan,
+  type ScanResult,
+  scanAuto,
+  scanFacture,
+} from "@/lib/scan-facture";
 import { showToast } from "@/lib/toast";
 import { createExpenseWithId, newExpenseId } from "@/services/expenses";
 import { envoyerFichierPlusTard } from "@/services/uploads";
 import type { ExpenseCategory, PaymentMethod } from "@/types/models";
 
-type Fichier = { uri: string; mimeType: string; name: string; lecture: string };
+type Fichier = {
+  uri: string;
+  mimeType: string;
+  name: string;
+  lecture: string;
+  scan?: ScanResult;
+};
 
 const isoToFr = (iso: string) => iso.split("-").reverse().join("/");
 const frToIso = (fr: string) => {
@@ -60,7 +72,8 @@ export default function NouvelleFacture() {
       const ocr = await readDocument({
         uri: f.lecture,
         mimeType: f.lecture === f.uri ? f.mimeType : "image/jpeg",
-        name: f.name,
+        // image de la 1re page : un nom en .pdf la ferait lire comme un PDF
+        name: f.lecture === f.uri ? f.name : "page-1.jpg",
         onProgress: setLecture,
       });
       const r = parseReceipt({ lines: ocr.lines });
@@ -90,7 +103,21 @@ export default function NouvelleFacture() {
           mimeType: s.mimeType,
           name: s.name,
           lecture: s.firstPage,
+          scan: s,
         });
+    } catch {
+      showToast("Le scanner n'a pas pu s'ouvrir.");
+    }
+  };
+  // Appli web : une photo par page, ajoutée à la fin du PDF (déjà lu à la 1re page)
+  const ajouterPage = async () => {
+    if (!fichier?.scan) return;
+    try {
+      const s = await scanFacture(fichier.scan);
+      if (s) {
+        setFichier({ ...fichier, uri: s.uri, scan: s });
+        showToast(`Page ${s.pages?.length ?? 2} ajoutée au PDF`);
+      }
     } catch {
       showToast("Le scanner n'a pas pu s'ouvrir.");
     }
@@ -99,7 +126,7 @@ export default function NouvelleFacture() {
   const { scan } = useLocalSearchParams<{ scan?: string }>();
   const scanLance = useRef(false);
   useEffect(() => {
-    if (scan === "1" && canScan && !scanLance.current) {
+    if (scan === "1" && scanAuto && !scanLance.current) {
       scanLance.current = true;
       scanner();
     }
@@ -108,7 +135,7 @@ export default function NouvelleFacture() {
 
   const importer = async () => {
     const r = await DocumentPicker.getDocumentAsync({
-      type: canScan ? ["application/pdf"] : ["application/pdf", "image/*"],
+      type: scanAuto ? ["application/pdf"] : ["application/pdf", "image/*"],
       copyToCacheDirectory: true,
     });
     const a = r.canceled ? null : r.assets?.[0];
@@ -125,7 +152,7 @@ export default function NouvelleFacture() {
     paiement === "avance_ouvrier" ? (parseMontant(du) ?? montant) : null;
   const dateIso = frToIso(date);
   const manques = [
-    ...(fichier ? [] : ["la facture (scan, PDF ou photo)"]),
+    ...(fichier ? [] : ["la photo ou le PDF de la facture (obligatoire)"]),
     ...(fournisseur.trim() ? [] : ["le fournisseur"]),
     ...(montant == null ? ["le montant"] : []),
     ...(dateIso ? [] : ["la date (jj/mm/aaaa)"]),
@@ -180,15 +207,19 @@ export default function NouvelleFacture() {
               style={[styles.flex, styles.body, { color: colors.text }]}
               numberOfLines={1}
             >
-              {fichier.mimeType.includes("pdf") ? "PDF prêt" : "Photo prête"} ·{" "}
-              {fichier.name}
+              {fichier.mimeType.includes("pdf")
+                ? (fichier.scan?.pages?.length ?? 0) > 1
+                  ? `PDF prêt (${fichier.scan!.pages!.length} pages)`
+                  : "PDF prêt"
+                : "Photo prête"}{" "}
+              · {fichier.name}
             </Text>
           </View>
         ) : (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            {canScan
+            {scanAuto
               ? "Posez la facture à plat : le scanner du téléphone (comme dans Notes) détecte la page, la redresse et en fait un PDF."
-              : "Le scanner fonctionne dans l’application sur le téléphone. Ici, importez le PDF de la facture."}
+              : "Posez la facture à plat et photographiez-la en entier : la photo est éclaircie comme un scan et mise en PDF. Plusieurs pages ? Ajoutez-les ensuite."}
           </Text>
         )}
         {lecture ? (
@@ -212,11 +243,20 @@ export default function NouvelleFacture() {
             testID="scanner"
           />
         ) : null}
+        {ajoutPage && fichier?.scan ? (
+          <Button
+            title="Ajouter une page"
+            icon={Icons.add}
+            variant="secondary"
+            onPress={ajouterPage}
+            testID="ajouter-page"
+          />
+        ) : null}
         <Button
           title={
-            canScan
+            scanAuto
               ? "Importer un PDF reçu par mail"
-              : "Importer la facture (PDF ou scan)"
+              : "Importer un PDF ou une photo"
           }
           icon={Icons.attach}
           variant={canScan ? "ghost" : "secondary"}

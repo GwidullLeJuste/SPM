@@ -23,13 +23,21 @@ export function texteBon(w: WorkOrder): string {
   );
 }
 
-/** Garde les bons qui contiennent tous les mots cherchés (accents et majuscules ignorés ; espaces ignorés dans les n° de tél.). */
-export function filtrerBons(bons: WorkOrder[], q: string): WorkOrder[] {
+/**
+ * Garde les bons qui contiennent tous les mots cherchés (accents et majuscules ignorés ; espaces ignorés dans les n° de tél.).
+ * `enPlus` ajoute du texte cherchable propre à l'écran (ex. le nom du gestionnaire).
+ */
+export function filtrerBons(
+  bons: WorkOrder[],
+  q: string,
+  enPlus?: (w: WorkOrder) => string | null | undefined,
+): WorkOrder[] {
   const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
   if (!words.length) return bons;
   const chiffres = q.replace(/\D/g, "");
   return bons.filter((w) => {
-    const t = texteBon(w);
+    const extra = enPlus?.(w);
+    const t = extra ? `${texteBon(w)} ${normalizeSearch(extra)}` : texteBon(w);
     return (
       words.every((m) => t.includes(m)) ||
       (chiffres.length >= 6 && t.replace(/\s/g, "").includes(chiffres))

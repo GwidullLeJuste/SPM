@@ -233,12 +233,15 @@ function AccueilAdmin() {
       (c) => c.statut === "recuperee" && !commandePosee(c, attestees),
     );
   }, [commandes, reports]);
+  // Nombre de commandes récupérées (pas encore posées) par personne
   const recupereurs = [
-    ...new Set(
-      recupereesNonPosees
-        .map((c) => c.recupereePar)
-        .filter((u): u is string => !!u),
-    ),
+    ...recupereesNonPosees
+      .reduce((m, c) => {
+        if (c.recupereePar)
+          m.set(c.recupereePar, (m.get(c.recupereePar) ?? 0) + 1);
+        return m;
+      }, new Map<string, number>())
+      .entries(),
   ];
   // Heure actuelle, mise à jour chaque minute pour « En ce moment »
   const [now, setNow] = useState(() => Date.now());
@@ -1036,7 +1039,12 @@ function AccueilAdmin() {
               title={LIBELLE_STATUT.recuperee}
               subtitle={
                 recupereurs.length
-                  ? `Par ${recupereurs.map((u) => nomTech(u) ?? "?").join(", ")}`
+                  ? recupereurs
+                      .map(
+                        ([u, n], i) =>
+                          `${n}${i ? "" : ` récupérée${n > 1 ? "s" : ""}`} par ${nomTech(u) ?? "?"}`,
+                      )
+                      .join(", ")
                   : "Matériel récupéré, pas encore posé"
               }
               right={

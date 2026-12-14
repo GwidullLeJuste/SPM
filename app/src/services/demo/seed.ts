@@ -29,6 +29,7 @@ import type {
   SuiteDevis,
 } from "@/types/models";
 
+import { bonModelePath } from "./bon-modele-path";
 import type { DemoState } from "./store";
 
 export const DEMO_UIDS = {
@@ -101,6 +102,247 @@ function fakeSignature(r: ReturnType<typeof rng>): string {
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="110" viewBox="0 0 320 110"><path d="${d}" fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round"/></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/* ---------------- Travaux types (codes et prix d'exemple) ---------------- */
+const L = (
+  code: string,
+  designation: string,
+  quantite: number,
+  prixUnitaireHT: number,
+  unite = "u",
+): ReportLine => ({ code, designation, quantite, unite, prixUnitaireHT });
+const DEP = () => L("DEP-1", "Déplacement", 1, 38, "forfait");
+export type Travail = {
+  objet: string;
+  constat: string;
+  travaux: string;
+  lignes: () => ReportLine[];
+  communes?: boolean;
+  devis?: boolean;
+  mesure?: string;
+};
+export const TRAVAUX: Travail[] = [
+  {
+    objet: "Serrure porte palière bloquée",
+    constat: "Serrure de la porte palière bloquée, la clé ne tourne plus.",
+    travaux: "Remplacement de la serrure 3 points et fourniture de 2 clés A2P.",
+    lignes: () => [
+      L("SE5-10", "Fourniture et pose serrure 3 points", 1, 245),
+      L("SE3-2B", "Fourniture clé A2P", 2, 18),
+      DEP(),
+    ],
+  },
+  {
+    objet: "Volet roulant chambre bloqué en position basse",
+    constat: "Volet roulant de la chambre bloqué en bas, sangle effilochée.",
+    travaux: "Remplacement de la sangle et de l’enrouleur, essais OK.",
+    lignes: () => [
+      L("ME5-20", "Fourniture et pose sangle", 1, 34),
+      L("ME5-21", "Fourniture et pose enrouleur", 1, 58),
+      DEP(),
+    ],
+    mesure: "Volet chambre",
+  },
+  {
+    objet: "Remplacement moteur volet roulant séjour",
+    constat: "Moteur du volet roulant du séjour hors service.",
+    travaux:
+      "Remplacement par un moteur Somfy radio avec télécommande, réglage des fins de course.",
+    lignes: () => [
+      L("VR3-5", "Fourniture et pose moteur radio + télécommande", 1, 312),
+      L("ME2-7", "Remise en jeu", 1, 62),
+      DEP(),
+    ],
+    devis: true,
+    mesure: "Volet séjour",
+  },
+  {
+    objet: "Crémone fenêtre séjour cassée",
+    constat: "Crémone de la fenêtre du séjour cassée, l’ouvrant ne ferme plus.",
+    travaux: "Fourniture et pose d’une crémone, réglage de l’ouvrant.",
+    lignes: () => [L("SE2-8", "Fourniture et pose crémone", 1, 88), DEP()],
+  },
+  {
+    objet: "Porte-fenêtre balcon difficile à fermer",
+    constat: "Porte-fenêtre du balcon frotte, fermeture difficile.",
+    travaux: "Remise en jeu de l’ouvrant et réglage des paumelles.",
+    lignes: () => [L("ME2-7", "Remise en jeu menuiserie", 1, 62), DEP()],
+  },
+  {
+    objet: "Ferme-porte hall d’entrée à remplacer",
+    constat: "Ferme-porte du hall fuyard, la porte claque.",
+    travaux: "Remplacement du ferme-porte (force 4) et réglage.",
+    lignes: () => [
+      L("SE4-12", "Fourniture et pose ferme-porte force 4", 1, 186),
+      DEP(),
+    ],
+    communes: true,
+    devis: true,
+  },
+  {
+    objet: "Porte local poubelles ne ferme plus",
+    constat: "Pêne de la serrure du local poubelles cassé.",
+    travaux: "Remplacement de la serrure et de la gâche.",
+    lignes: () => [L("SE3-25", "Fourniture et pose serrure", 1, 233), DEP()],
+    communes: true,
+  },
+  {
+    objet: "Fourniture de 3 clés boîte aux lettres",
+    constat: "Perte des clés de boîte aux lettres.",
+    travaux:
+      "Remplacement de la serrure de boîte aux lettres et fourniture de 3 clés.",
+    lignes: () => [
+      L("SE3-311", "Fourniture et pose serrure boîte aux lettres", 1, 46),
+      DEP(),
+    ],
+  },
+  {
+    objet: "Cylindre porte d’entrée à remplacer (perte de clés)",
+    constat: "Perte des clés du logement, cylindre à remplacer.",
+    travaux: "Remplacement du cylindre et fourniture de 3 clés.",
+    lignes: () => [
+      L("SE3-20", "Fourniture et pose cylindre", 1, 96),
+      L("SE3-2B", "Fourniture clé", 1, 18),
+      DEP(),
+    ],
+  },
+  {
+    objet: "Sangle volet roulant cassée",
+    constat: "Sangle du volet roulant cassée, tablier en position basse.",
+    travaux: "Remplacement de la sangle, essais OK.",
+    lignes: () => [L("ME5-20", "Fourniture et pose sangle", 1, 34), DEP()],
+    mesure: "Volet cuisine",
+  },
+  {
+    objet: "Double cardan volet roulant cuisine",
+    constat: "Double cardan du volet roulant de la cuisine cassé.",
+    travaux: "Remplacement du double cardan et remise en jeu.",
+    lignes: () => [
+      L("ME5-14", "Fourniture et pose double cardan", 1, 52),
+      L("ME2-7", "Remise en jeu", 1, 62),
+      DEP(),
+    ],
+  },
+  {
+    objet: "Vitrage porte hall fissuré",
+    constat: "Vitrage de la porte du hall fissuré, risque de coupure.",
+    travaux: "Sécurisation puis remplacement du vitrage feuilleté.",
+    lignes: () => [
+      L("VI1-4", "Fourniture et pose vitrage feuilleté", 1, 214),
+      DEP(),
+    ],
+    communes: true,
+    devis: true,
+  },
+  {
+    objet: "Porte de placard coulissante déraillée",
+    constat: "Porte de placard sortie du rail, roulette cassée.",
+    travaux: "Remplacement des roulettes et remise sur rail.",
+    lignes: () => [L("ME3-2", "Remise en jeu porte de placard", 1, 48), DEP()],
+  },
+  {
+    objet: "Changement de serrure après départ locataire",
+    constat: "Logement libéré, changement de serrure demandé.",
+    travaux: "Remplacement du cylindre et fourniture de 3 clés numérotées.",
+    lignes: () => [L("SE3-20", "Fourniture et pose cylindre", 1, 96), DEP()],
+  },
+  {
+    objet: "Poignée porte-fenêtre arrachée",
+    constat: "Poignée de la porte-fenêtre arrachée.",
+    travaux: "Fourniture et pose d’une poignée.",
+    lignes: () => [L("SE2-4", "Fourniture et pose poignée", 1, 32), DEP()],
+  },
+  {
+    objet: "Serrure PTT panneau boîtes aux lettres",
+    constat: "Serrure PTT du panneau de boîtes aux lettres hors service.",
+    travaux: "Remplacement de la serrure PTT.",
+    lignes: () => [
+      L("SE3-25", "Fourniture et pose serrure PTT", 1, 233),
+      DEP(),
+    ],
+    communes: true,
+  },
+  {
+    objet: "Entrée d’air fenêtre chambre",
+    constat: "Absence d’entrée d’air sur la fenêtre de la chambre.",
+    travaux: "Création d’une entrée d’air sur le dormant.",
+    lignes: () => [L("ME2-3", "Création entrée d’air", 1, 74), DEP()],
+  },
+  {
+    objet: "Volet battant à refixer",
+    constat: "Gond du volet battant descellé.",
+    travaux: "Rescellement des gonds et réglage du volet.",
+    lignes: () => [L("ME4-1", "Rescellement gond", 2, 45), DEP()],
+  },
+  {
+    objet: "Contrôle des ferme-portes (6 portes)",
+    constat: "6 ferme-portes à contrôler, 2 hors service.",
+    travaux: "Remplacement de 2 ferme-portes et réglage des 4 autres.",
+    lignes: () => [
+      L("SE4-12", "Fourniture et pose ferme-porte force 4", 2, 186),
+      L("SE4-2", "Réglage ferme-porte", 4, 28),
+      DEP(),
+    ],
+    communes: true,
+    devis: true,
+  },
+  {
+    objet: "Serrure portail piéton à changer",
+    constat: "Serrure du portail piéton grippée.",
+    travaux: "Remplacement de la serrure du portail.",
+    lignes: () => [
+      L("SE3-24", "Fourniture et pose serrure portail", 1, 198),
+      DEP(),
+    ],
+    communes: true,
+  },
+  {
+    objet: "Porte de garage basculante bloquée",
+    constat: "Serrure de la porte de garage bloquée.",
+    travaux: "Remplacement de la serrure de la porte de garage.",
+    lignes: () => [L("SE3-25", "Fourniture et pose serrure", 1, 233), DEP()],
+  },
+  {
+    objet: "Tablier volet roulant à remplacer",
+    constat: "Lames du tablier cassées sur la moitié de la hauteur.",
+    travaux: "Remplacement complet du tablier PVC.",
+    lignes: () => [
+      L("VR2-1", "Fourniture et pose tablier PVC", 2, 220, "m2"),
+      DEP(),
+    ],
+    devis: true,
+    mesure: "Volet chambre 2",
+  },
+  {
+    objet: "Remise en état menuiseries avant relocation",
+    constat: "Logement vide : menuiseries à reprendre avant relocation.",
+    travaux: "Remise en jeu de 4 ouvrants, remplacement de 2 poignées.",
+    lignes: () => [
+      L("ME2-7", "Remise en jeu menuiserie", 4, 62),
+      L("SE2-4", "Fourniture et pose poignée", 2, 32),
+      DEP(),
+    ],
+    devis: true,
+  },
+  {
+    objet: "Barre de seuil porte d’entrée décollée",
+    constat: "Barre de seuil décollée, risque de chute.",
+    travaux: "Refixation de la barre de seuil.",
+    lignes: () => [L("ME1-2", "Fixation barre de seuil", 1, 41), DEP()],
+  },
+  {
+    objet: "Garde-corps balcon à resserrer",
+    constat: "Garde-corps du balcon avec du jeu.",
+    travaux: "Resserrage et ajout de 2 fixations.",
+    lignes: () => [L("MT1-5", "Reprise fixation garde-corps", 1, 125), DEP()],
+    devis: true,
+  },
+];
+
+/** Travail type d'un bon (d'après son objet). */
+export function travailPour(objet: string): Travail | undefined {
+  return TRAVAUX.find((t) => t.objet === objet);
 }
 
 export function buildSeed(): DemoState {
@@ -178,25 +420,7 @@ export function buildSeed(): DemoState {
     { id: "erilia", nom: "Erilia", delaiDefautJours: 15 },
     { id: "cdc-habitat", nom: "CDC Habitat", delaiDefautJours: 10 },
     { id: "batigere", nom: "Batigère", delaiDefautJours: 15 },
-    {
-      id: "cote-azur-habitat",
-      nom: "Côte d'Azur Habitat",
-      delaiDefautJours: 8,
-    },
-    {
-      id: "metropole-nice",
-      nom: "Métropole Nice Côte d’Azur",
-      delaiDefautJours: 10,
-    },
   ];
-  const PREFIX: Record<string, string> = {
-    Erilia: "BT 2026 ",
-    "CDC Habitat": "OS-26-",
-    Batigère: "DT2026-",
-    "Côte d'Azur Habitat": "CAH-",
-    "Métropole Nice Côte d’Azur": "NOV-26-",
-  };
-
   /* ---------------- Résidences (inventées) ---------------- */
   type Res = {
     nom: string;
@@ -307,7 +531,7 @@ export function buildSeed(): DemoState {
       rue: "15 chemin des Lavandes",
       cp: "06130",
       ville: "Grasse",
-      bats: ["Villas", "2"],
+      bats: ["A", "B"],
       codes: [{ label: "Portail véhicules", code: "9178" }],
     },
     {
@@ -329,304 +553,14 @@ export function buildSeed(): DemoState {
       codes: [{ label: "Portail", code: "4407" }],
     },
     {
-      nom: "Cité des Rosiers",
-      bailleur: "Côte d'Azur Habitat",
-      rue: "22 avenue des Rosiers",
-      cp: "06210",
-      ville: "Mandelieu-la-Napoule",
-      bats: ["A", "B", "C", "D"],
-      codes: [
-        { label: "Bât D", code: "6041" },
-        { label: "Local poubelles", code: "Clé triangle" },
-      ],
-      gardien: "06 00 00 41 03",
-    },
-    {
-      nom: "Le Hameau du Loup",
-      bailleur: "Côte d'Azur Habitat",
-      rue: "6 allée des Cyprès",
-      cp: "06800",
-      ville: "Cagnes-sur-Mer",
-      bats: ["1", "2"],
-      codes: [{ label: "Entrée", code: "2051" }],
-    },
-    {
-      nom: "Les Restanques",
-      bailleur: "Côte d'Azur Habitat",
-      rue: "14 chemin des Restanques",
-      cp: "06500",
-      ville: "Menton",
-      bats: ["A", "B"],
-      codes: [{ label: "Hall", code: "9036" }],
-    },
-    {
-      nom: "Le Val Fleuri",
-      bailleur: "Côte d'Azur Habitat",
-      rue: "31 avenue du Val",
-      cp: "06100",
-      ville: "Nice",
-      bats: ["1", "2", "3"],
-      codes: [{ label: "Hall 1", code: "3307" }],
-      gardien: "06 00 00 41 05",
-    },
-    {
-      nom: "Groupe scolaire des Oliviers",
-      bailleur: "Métropole Nice Côte d’Azur",
-      rue: "7 rue de l’École",
+      nom: "Le Clos Saint-Roch",
+      bailleur: "Batigère",
+      rue: "11 rue des Amandiers",
       cp: "06300",
       ville: "Nice",
-      bats: ["Maternelle", "Élémentaire"],
-      codes: [{ label: "Loge", code: "Badge à la loge" }],
-    },
-    {
-      nom: "Gymnase du Port",
-      bailleur: "Métropole Nice Côte d’Azur",
-      rue: "18 quai Lunel",
-      cp: "06300",
-      ville: "Nice",
-      bats: ["Principal"],
-      codes: [],
-    },
-  ];
-
-  /* ---------------- Travaux types (codes et prix d'exemple) ---------------- */
-  const L = (
-    code: string,
-    designation: string,
-    quantite: number,
-    prixUnitaireHT: number,
-    unite = "u",
-  ): ReportLine => ({ code, designation, quantite, unite, prixUnitaireHT });
-  const DEP = () => L("DEP-1", "Déplacement", 1, 38, "forfait");
-  type Travail = {
-    objet: string;
-    constat: string;
-    travaux: string;
-    lignes: () => ReportLine[];
-    communes?: boolean;
-    devis?: boolean;
-    mesure?: string;
-  };
-  const TRAVAUX: Travail[] = [
-    {
-      objet: "Serrure porte palière bloquée",
-      constat: "Serrure de la porte palière bloquée, la clé ne tourne plus.",
-      travaux:
-        "Remplacement de la serrure 3 points et fourniture de 2 clés A2P.",
-      lignes: () => [
-        L("SE5-10", "Fourniture et pose serrure 3 points", 1, 245),
-        L("SE3-2B", "Fourniture clé A2P", 2, 18),
-        DEP(),
-      ],
-    },
-    {
-      objet: "Volet roulant chambre bloqué en position basse",
-      constat: "Volet roulant de la chambre bloqué en bas, sangle effilochée.",
-      travaux: "Remplacement de la sangle et de l’enrouleur, essais OK.",
-      lignes: () => [
-        L("ME5-20", "Fourniture et pose sangle", 1, 34),
-        L("ME5-21", "Fourniture et pose enrouleur", 1, 58),
-        DEP(),
-      ],
-      mesure: "Volet chambre",
-    },
-    {
-      objet: "Remplacement moteur volet roulant séjour",
-      constat: "Moteur du volet roulant du séjour hors service.",
-      travaux:
-        "Remplacement par un moteur Somfy radio avec télécommande, réglage des fins de course.",
-      lignes: () => [
-        L("VR3-5", "Fourniture et pose moteur radio + télécommande", 1, 312),
-        L("ME2-7", "Remise en jeu", 1, 62),
-        DEP(),
-      ],
-      devis: true,
-      mesure: "Volet séjour",
-    },
-    {
-      objet: "Crémone fenêtre séjour cassée",
-      constat:
-        "Crémone de la fenêtre du séjour cassée, l’ouvrant ne ferme plus.",
-      travaux: "Fourniture et pose d’une crémone, réglage de l’ouvrant.",
-      lignes: () => [L("SE2-8", "Fourniture et pose crémone", 1, 88), DEP()],
-    },
-    {
-      objet: "Porte-fenêtre balcon difficile à fermer",
-      constat: "Porte-fenêtre du balcon frotte, fermeture difficile.",
-      travaux: "Remise en jeu de l’ouvrant et réglage des paumelles.",
-      lignes: () => [L("ME2-7", "Remise en jeu menuiserie", 1, 62), DEP()],
-    },
-    {
-      objet: "Ferme-porte hall d’entrée à remplacer",
-      constat: "Ferme-porte du hall fuyard, la porte claque.",
-      travaux: "Remplacement du ferme-porte (force 4) et réglage.",
-      lignes: () => [
-        L("SE4-12", "Fourniture et pose ferme-porte force 4", 1, 186),
-        DEP(),
-      ],
-      communes: true,
-      devis: true,
-    },
-    {
-      objet: "Porte local poubelles ne ferme plus",
-      constat: "Pêne de la serrure du local poubelles cassé.",
-      travaux: "Remplacement de la serrure et de la gâche.",
-      lignes: () => [L("SE3-25", "Fourniture et pose serrure", 1, 233), DEP()],
-      communes: true,
-    },
-    {
-      objet: "Fourniture de 3 clés boîte aux lettres",
-      constat: "Perte des clés de boîte aux lettres.",
-      travaux:
-        "Remplacement de la serrure de boîte aux lettres et fourniture de 3 clés.",
-      lignes: () => [
-        L("SE3-311", "Fourniture et pose serrure boîte aux lettres", 1, 46),
-        DEP(),
-      ],
-    },
-    {
-      objet: "Cylindre porte d’entrée à remplacer (perte de clés)",
-      constat: "Perte des clés du logement, cylindre à remplacer.",
-      travaux: "Remplacement du cylindre et fourniture de 3 clés.",
-      lignes: () => [
-        L("SE3-20", "Fourniture et pose cylindre", 1, 96),
-        L("SE3-2B", "Fourniture clé", 1, 18),
-        DEP(),
-      ],
-    },
-    {
-      objet: "Sangle volet roulant cassée",
-      constat: "Sangle du volet roulant cassée, tablier en position basse.",
-      travaux: "Remplacement de la sangle, essais OK.",
-      lignes: () => [L("ME5-20", "Fourniture et pose sangle", 1, 34), DEP()],
-      mesure: "Volet cuisine",
-    },
-    {
-      objet: "Double cardan volet roulant cuisine",
-      constat: "Double cardan du volet roulant de la cuisine cassé.",
-      travaux: "Remplacement du double cardan et remise en jeu.",
-      lignes: () => [
-        L("ME5-14", "Fourniture et pose double cardan", 1, 52),
-        L("ME2-7", "Remise en jeu", 1, 62),
-        DEP(),
-      ],
-    },
-    {
-      objet: "Vitrage porte hall fissuré",
-      constat: "Vitrage de la porte du hall fissuré, risque de coupure.",
-      travaux: "Sécurisation puis remplacement du vitrage feuilleté.",
-      lignes: () => [
-        L("VI1-4", "Fourniture et pose vitrage feuilleté", 1, 214),
-        DEP(),
-      ],
-      communes: true,
-      devis: true,
-    },
-    {
-      objet: "Porte de placard coulissante déraillée",
-      constat: "Porte de placard sortie du rail, roulette cassée.",
-      travaux: "Remplacement des roulettes et remise sur rail.",
-      lignes: () => [
-        L("ME3-2", "Remise en jeu porte de placard", 1, 48),
-        DEP(),
-      ],
-    },
-    {
-      objet: "Changement de serrure après départ locataire",
-      constat: "Logement libéré, changement de serrure demandé.",
-      travaux: "Remplacement du cylindre et fourniture de 3 clés numérotées.",
-      lignes: () => [L("SE3-20", "Fourniture et pose cylindre", 1, 96), DEP()],
-    },
-    {
-      objet: "Poignée porte-fenêtre arrachée",
-      constat: "Poignée de la porte-fenêtre arrachée.",
-      travaux: "Fourniture et pose d’une poignée.",
-      lignes: () => [L("SE2-4", "Fourniture et pose poignée", 1, 32), DEP()],
-    },
-    {
-      objet: "Serrure PTT panneau boîtes aux lettres",
-      constat: "Serrure PTT du panneau de boîtes aux lettres hors service.",
-      travaux: "Remplacement de la serrure PTT.",
-      lignes: () => [
-        L("SE3-25", "Fourniture et pose serrure PTT", 1, 233),
-        DEP(),
-      ],
-      communes: true,
-    },
-    {
-      objet: "Entrée d’air fenêtre chambre",
-      constat: "Absence d’entrée d’air sur la fenêtre de la chambre.",
-      travaux: "Création d’une entrée d’air sur le dormant.",
-      lignes: () => [L("ME2-3", "Création entrée d’air", 1, 74), DEP()],
-    },
-    {
-      objet: "Volet battant à refixer",
-      constat: "Gond du volet battant descellé.",
-      travaux: "Rescellement des gonds et réglage du volet.",
-      lignes: () => [L("ME4-1", "Rescellement gond", 2, 45), DEP()],
-    },
-    {
-      objet: "Contrôle des ferme-portes (6 portes)",
-      constat: "6 ferme-portes à contrôler, 2 hors service.",
-      travaux: "Remplacement de 2 ferme-portes et réglage des 4 autres.",
-      lignes: () => [
-        L("SE4-12", "Fourniture et pose ferme-porte force 4", 2, 186),
-        L("SE4-2", "Réglage ferme-porte", 4, 28),
-        DEP(),
-      ],
-      communes: true,
-      devis: true,
-    },
-    {
-      objet: "Serrure portail piéton à changer",
-      constat: "Serrure du portail piéton grippée.",
-      travaux: "Remplacement de la serrure du portail.",
-      lignes: () => [
-        L("SE3-24", "Fourniture et pose serrure portail", 1, 198),
-        DEP(),
-      ],
-      communes: true,
-    },
-    {
-      objet: "Porte de garage basculante bloquée",
-      constat: "Serrure de la porte de garage bloquée.",
-      travaux: "Remplacement de la serrure de la porte de garage.",
-      lignes: () => [L("SE3-25", "Fourniture et pose serrure", 1, 233), DEP()],
-    },
-    {
-      objet: "Tablier volet roulant à remplacer",
-      constat: "Lames du tablier cassées sur la moitié de la hauteur.",
-      travaux: "Remplacement complet du tablier PVC.",
-      lignes: () => [
-        L("VR2-1", "Fourniture et pose tablier PVC", 2, 220, "m2"),
-        DEP(),
-      ],
-      devis: true,
-      mesure: "Volet chambre 2",
-    },
-    {
-      objet: "Remise en état menuiseries avant relocation",
-      constat: "Logement vide : menuiseries à reprendre avant relocation.",
-      travaux: "Remise en jeu de 4 ouvrants, remplacement de 2 poignées.",
-      lignes: () => [
-        L("ME2-7", "Remise en jeu menuiserie", 4, 62),
-        L("SE2-4", "Fourniture et pose poignée", 2, 32),
-        DEP(),
-      ],
-      devis: true,
-    },
-    {
-      objet: "Barre de seuil porte d’entrée décollée",
-      constat: "Barre de seuil décollée, risque de chute.",
-      travaux: "Refixation de la barre de seuil.",
-      lignes: () => [L("ME1-2", "Fixation barre de seuil", 1, 41), DEP()],
-    },
-    {
-      objet: "Garde-corps balcon à resserrer",
-      constat: "Garde-corps du balcon avec du jeu.",
-      travaux: "Resserrage et ajout de 2 fixations.",
-      lignes: () => [L("MT1-5", "Reprise fixation garde-corps", 1, 125), DEP()],
-      devis: true,
+      bats: ["A", "B", "C"],
+      codes: [{ label: "Hall", code: "1406" }],
+      gardien: "06 00 00 41 06",
     },
   ];
 
@@ -741,21 +675,25 @@ export function buildSeed(): DemoState {
   const N = 180;
   for (let i = 0; i < N; i++) {
     const res = r.pick(RESIDENCES);
-    const ecole = res.bailleur.startsWith("Métropole");
-    let t = r.pick(TRAVAUX);
-    if (ecole && !t.communes) t = r.pick(TRAVAUX.filter((x) => x.communes));
-    const lieu: LieuType =
-      t.communes || ecole
-        ? "parties_communes"
-        : t.objet.includes("relocation") || t.objet.includes("départ")
-          ? "logement_vide"
-          : "logement_occupe";
+    const t = r.pick(TRAVAUX);
+    const lieu: LieuType = t.communes
+      ? "parties_communes"
+      : t.objet.includes("relocation") || t.objet.includes("départ")
+        ? "logement_vide"
+        : "logement_occupe";
     const bat = r.pick(res.bats);
     const apt = r.int(1, 64);
+    const etage = r.int(0, 5);
+    const etageTxt = etage === 0 ? "RDC" : `Étage ${etage}`;
+    // Adresse écrite comme le lecteur de bons la sort pour chaque modèle de bailleur
     const rue =
       lieu === "parties_communes"
         ? `${res.rue}, Bât ${bat}`
-        : `${res.rue}, Bât ${bat}, Apt ${apt}`;
+        : res.bailleur === "Erilia"
+          ? `${res.rue}, Bât ${bat}, Esc 0${r.int(1, 4)}, ${etageTxt}, Apt ${apt}`
+          : res.bailleur === "CDC Habitat"
+            ? `${res.rue}, Bât ${bat}, Porte ${apt}, ${etageTxt}`
+            : `${res.rue}, ${etageTxt}, Porte ${/^[A-Z]$/.test(bat) ? bat : "C"}${String(etage * 10 + (apt % 10)).padStart(3, "0")}`;
     // Émis entre il y a 120 jours et aujourd'hui (plus dense sur les dernières semaines)
     const emisIlYa = Math.floor(Math.pow(r.next(), 1.6) * 120);
     const bailleur = bailleurs.find((b) => b.nom === res.bailleur)!;
@@ -824,7 +762,13 @@ export function buildSeed(): DemoState {
         : null;
     workOrders.push({
       id: `wo-${String(i + 1).padStart(3, "0")}`,
-      numeroBon: `${PREFIX[res.bailleur]}${120_000 + i * 53 + r.int(0, 40)}`,
+      // N° au format de chaque modèle : « BT 2026 141294 », « F01/Y16779 », « DT2026-1290 »
+      numeroBon:
+        res.bailleur === "Erilia"
+          ? `BT ${dateEmission.slice(0, 4)} ${140_000 + i * 53 + r.int(0, 40)}`
+          : res.bailleur === "CDC Habitat"
+            ? `F01/Y${16_000 + i * 7 + r.int(0, 5)}`
+            : `DT${dateEmission.slice(0, 4)}-${String(1000 + i * 5 + r.int(0, 4)).padStart(4, "0")}`,
       bailleur: res.bailleur,
       residence: res.nom,
       adresse: { rue, codePostal: res.cp, ville: res.ville },
@@ -867,6 +811,10 @@ export function buildSeed(): DemoState {
       w.numeroBon = `URG-${w.dateEmission.replace(/-/g, "")}-${String(r.int(700, 1900)).padStart(4, "0")}`;
       w.notes = "Appel du gestionnaire : à sécuriser dans la journée.";
     });
+  // Document d'origine : copie du modèle du bailleur, dessinée à l'ouverture (uploads.ts)
+  workOrders.forEach((w) => {
+    if (!w.urgence) w.sourceFilePath = bonModelePath(w);
+  });
   const travailDe = (w: WorkOrder) => TRAVAUX.find((t) => t.objet === w.objet)!;
 
   /* ---------------- Gestionnaires (inventés) ---------------- */
@@ -968,30 +916,13 @@ export function buildSeed(): DemoState {
       tel: "06 00 00 31 03",
     },
     {
-      nom: "Nicolas Girard",
-      bailleur: "Côte d'Azur Habitat",
-      agence: "Secteur Ouest",
-      adresse: "2 rue de l’Estérel, 06210 Mandelieu-la-Napoule",
-      ville: "Mandelieu-la-Napoule",
-      tel: "06 00 00 31 04",
-      mail: "n.girard@exemple-bailleur.fr",
-    },
-    {
-      nom: "Hélène Roche",
-      bailleur: "Côte d'Azur Habitat",
-      agence: "Secteur Est",
-      adresse: "11 avenue de la Paix, 06500 Menton",
-      ville: "Menton",
-      tel: "06 00 00 31 08",
-    },
-    {
-      nom: "Service bâtiments",
-      bailleur: "Métropole Nice Côte d’Azur",
-      agence: "Demandes NOVAZUR",
-      adresse: "5 rue de l’Hôtel de Ville, 06300 Nice",
+      nom: "Chloé Bernard",
+      bailleur: "Batigère",
+      agence: "Agence PACA",
+      adresse: "1 boulevard des Essais, 06000 Nice",
       ville: "Nice",
-      tel: "04 00 00 31 09",
-      mail: "batiments@exemple-metropole.fr",
+      tel: "06 00 00 31 06",
+      mail: "c.bernard@exemple-bailleur.fr",
     },
   ];
   const gestIds = GEST.map((g) =>
@@ -1237,7 +1168,7 @@ export function buildSeed(): DemoState {
         numero: wo.numeroBon,
         date: wo.dateEmission,
         objet: wo.objet,
-        storagePath: `demo/bt-${wo.id}.pdf`,
+        storagePath: wo.sourceFilePath ?? bonModelePath(wo),
         workOrderId: wo.id,
       },
     ];

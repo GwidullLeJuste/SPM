@@ -6,17 +6,27 @@ import * as Print from "expo-print";
 import DocumentScanner from "react-native-document-scanner-plugin";
 
 import { asDataUri } from "./export-attestation-assets";
+import type { JpegPage } from "./pdf-images";
 
 export type ScanResult = {
   uri: string;
   mimeType: string;
   name: string;
   firstPage: string;
+  /** Pages déjà scannées (appli web seulement). */
+  pages?: JpegPage[];
 };
 
 export const canScan = true;
+/** « Scanner une facture » ouvre directement le scanner. */
+export const scanAuto = true;
+/** Le scanner du téléphone gère lui-même plusieurs pages. */
+export const ajoutPage = false;
 
-export async function scanFacture(): Promise<ScanResult | null> {
+export async function scanFacture(
+  _ajouterA?: ScanResult | null,
+  prefixe = "facture",
+): Promise<ScanResult | null> {
   const { scannedImages, status } = await DocumentScanner.scanDocument({
     croppedImageQuality: 70,
   });
@@ -40,7 +50,7 @@ export async function scanFacture(): Promise<ScanResult | null> {
   return {
     uri,
     mimeType: "application/pdf",
-    name: `facture-${Date.now()}.pdf`,
+    name: `${prefixe}-${Date.now()}.pdf`,
     firstPage: first.startsWith("file:") ? first : `file://${first}`,
   };
 }

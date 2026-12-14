@@ -162,6 +162,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "gwidull",
+    "extra": {
+      "eas": {
+        "projectId": "cdabdeb4-8763-4057-b471-56393c545508"
+      }
     }
   }
 }

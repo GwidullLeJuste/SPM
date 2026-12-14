@@ -22,7 +22,7 @@ import type {
 
 import { buildSeed } from "./seed";
 
-const STORAGE_KEY = "spm-demo-state-v5";
+const STORAGE_KEY = "spm-demo-state-v6";
 
 export interface DemoState {
   version: 1;

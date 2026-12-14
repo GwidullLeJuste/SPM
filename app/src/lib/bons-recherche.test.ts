@@ -47,3 +47,9 @@ it("cherche sans accents ni majuscules, sur plusieurs mots", () => {
 it("retrouve un numéro de téléphone tapé avec des espaces", () => {
   expect(filtrerBons(bons, "06 00 00 00 01").map((w) => w.id)).toEqual(["a"]);
 });
+
+test("cherche aussi dans le texte ajouté par l'écran (gestionnaire)", () => {
+  const gest = (w: WorkOrder) => (w.id === "b" ? "Nicolas Girard" : undefined);
+  expect(filtrerBons(bons, "girard", gest).map((w) => w.id)).toEqual(["b"]);
+  expect(filtrerBons(bons, "girard").length).toBe(0);
+});
