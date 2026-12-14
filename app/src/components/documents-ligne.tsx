@@ -1,0 +1,358 @@
+/**
+ * Ligne d'un document (attestation, devis) dans l'onglet Documents.
+ * Téléphone : locataire et lieu en gros, technicien et date dessous.
+ * Ordinateur : colonnes (locataire, lieu, technicien, date, n° de bon), comme un tableau.
+ * Mode « sélection » : une case à cocher à gauche ; toucher la ligne coche ou décoche.
+ */
+import { router } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
+
+import { ActionsDocument, LIGNE_DOCUMENT } from "@/components/actions-document";
+import { AvatarTech } from "@/components/avatar-tech";
+import { AvecBailleur } from "@/components/bulle-bailleur";
+import { Icon, Icons } from "@/components/ui/icon";
+import { ListRow } from "@/components/ui/list-row";
+import { PressableScale } from "@/components/ui/pressable-scale";
+import { MinTouchSize, Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
+import { lieuDocument, titreDocument } from "@/lib/documents-envoi";
+import { formatDateShortFr, formatEuro } from "@/lib/format";
+import type { AppUser, Report } from "@/types/models";
+
+type Personne = Pick<AppUser, "uid" | "displayName" | "color">;
+
+/** « BT 123 », sans doubler le préfixe quand le n° commence déjà par BT. */
+export const libelleBon = (n: string) =>
+  !n.trim() ? "Sans n°" : /^bt\b/i.test(n.trim()) ? n.trim() : `BT ${n.trim()}`;
+
+export type SelectionLigne = {
+  coche: boolean;
+  onBasculer: () => void;
+  /** Pendant l'enregistrement : on ne peut plus cocher ni décocher */
+  desactive?: boolean;
+};
+
+type Props = {
+  report: Report;
+  equipe: ReadonlyMap<string, Personne>;
+  /** Montant HT du devis visible (patron et secrétaires) */
+  voirPrix: boolean;
+  /** Disposition en colonnes (ordinateur) */
+  colonnes: boolean;
+  /** Présent en mode sélection */
+  selection?: SelectionLigne;
+  separator?: boolean;
+};
+
+/** Infos secondaires : technicien, date, n° de bon (et montant d'un devis). */
+function infosSecondaires(r: Report, voirPrix: boolean): string[] {
+  return [
+    r.intervenant?.nom ?? "",
+    formatDateShortFr(r.dateIntervention),
+    r.numeroBon ? libelleBon(r.numeroBon) : "",
+    r.type === "devis" && r.totalHT && voirPrix
+      ? `${formatEuro(r.totalHT)} HT`
+      : "",
+  ].filter(Boolean);
+}
+
+export function DocumentLigne(props: Props) {
+  return props.colonnes ? (
+    <LigneColonnes {...props} />
+  ) : (
+    <LigneMobile {...props} />
+  );
+}
+
+/** Case à cocher dessinée (26 px visibles ; la ligne entière est la zone tactile). */
+export function CaseACocher({ coche }: { coche: boolean }) {
+  const { colors } = useDesign();
+  return (
+    <View
+      style={[
+        styles.case,
+        coche
+          ? { backgroundColor: colors.primary, borderColor: colors.primary }
+          : { borderColor: colors.textSecondary },
+      ]}
+    >
+      {coche ? (
+        <Icon name={Icons.check} size={18} color={colors.onPrimary} />
+      ) : null}
+    </View>
+  );
+}
+
+function Avatar({ report: r, equipe }: Pick<Props, "report" | "equipe">) {
+  return (
+    <AvecBailleur
+      bailleur={r.bailleur}
+      testID={`bailleur-${r.id}`}
+      left={
+        <AvatarTech
+          assignedTo={r.intervenant?.uid ? [r.intervenant.uid] : []}
+          users={equipe}
+          testID={`tech-${r.id}`}
+        />
+      }
+    />
+  );
+}
+
+function LigneMobile({
+  report: r,
+  equipe,
+  voirPrix,
+  selection,
+  separator,
+}: Props) {
+  const { colors, isGlass } = useDesign();
+  const lieu = lieuDocument(r);
+  const titre = [titreDocument(r), lieu].filter(Boolean).join(" · ");
+  const sousTitre = infosSecondaires(r, voirPrix).join(" · ");
+  if (selection) {
+    // Case à cocher : annoncée comme telle par VoiceOver / TalkBack (cochée ou non)
+    return (
+      <PressableScale
+        onPress={selection.onBasculer}
+        disabled={selection.desactive}
+        pressedScale={0.985}
+        accessibilityRole="checkbox"
+        accessibilityState={{
+          checked: selection.coche,
+          disabled: !!selection.desactive,
+        }}
+        accessibilityLabel={`${titre}, ${sousTitre}`}
+        style={({ pressed, hovered }) => [
+          styles.ligneMobile,
+          (pressed || hovered) && {
+            backgroundColor: isGlass
+              ? colors.glassStrong
+              : colors.backgroundSelected,
+          },
+        ]}
+        testID={`choix-${r.id}`}
+      >
+        <CaseACocher coche={selection.coche} />
+        <View style={styles.textes}>
+          <Text
+            style={[styles.titre, { color: colors.text }]}
+            numberOfLines={2}
+          >
+            {titre}
+          </Text>
+          <Text
+            style={[styles.secondaire, { color: colors.textSecondary }]}
+            numberOfLines={2}
+          >
+            {sousTitre}
+          </Text>
+        </View>
+      </PressableScale>
+    );
+  }
+  return (
+    <ListRow
+      left={<Avatar report={r} equipe={equipe} />}
+      title={titre}
+      subtitle={sousTitre}
+      subtitleSmall
+      {...LIGNE_DOCUMENT}
+      right={<ActionsDocument report={r} testID={`statut-${r.id}`} />}
+      separator={separator}
+      onPress={() => router.push(`/document/${r.id}`)}
+      testID={`doc-${r.id}`}
+    />
+  );
+}
+
+/** Largeurs des colonnes (en-tête et lignes alignés) */
+const COL = {
+  gauche: 44,
+  technicien: 120,
+  date: 105,
+  bon: 190,
+  actions: 52,
+} as const;
+
+/** En-tête des colonnes, au-dessus des lignes (ordinateur). */
+export function EnteteColonnes({ selection }: { selection?: boolean }) {
+  const { colors } = useDesign();
+  const t = [styles.entete, { color: colors.textSecondary }];
+  return (
+    <View
+      style={styles.ligneCol}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View style={[styles.ligneCol, styles.enteteLigne]}>
+        <View style={{ width: COL.gauche }} />
+        <Text style={[t, styles.flex2]}>
+          {selection ? "Document" : "Locataire"}
+        </Text>
+        <Text style={[t, styles.flex2]}>Lieu</Text>
+        <Text style={[t, { width: COL.technicien }]}>Technicien</Text>
+        <Text style={[t, { width: COL.date }]}>Date</Text>
+        <Text style={[t, { width: COL.bon }]}>N° de bon</Text>
+      </View>
+      <View style={{ width: COL.actions }} />
+    </View>
+  );
+}
+
+function LigneColonnes({
+  report: r,
+  equipe,
+  voirPrix,
+  selection,
+  separator,
+}: Props) {
+  const { colors, isGlass } = useDesign();
+  const titre = titreDocument(r);
+  const lieu = lieuDocument(r);
+  const technicien = r.intervenant?.nom ?? "";
+  const date = formatDateShortFr(r.dateIntervention);
+  const bon = r.numeroBon ? libelleBon(r.numeroBon) : "";
+  const prix =
+    r.type === "devis" && r.totalHT && voirPrix
+      ? `${formatEuro(r.totalHT)} HT`
+      : "";
+  const secondaire = [styles.secondaire, { color: colors.textSecondary }];
+  const contenu = (
+    <>
+      <View style={[styles.gauche, { width: COL.gauche }]}>
+        {selection ? (
+          <CaseACocher coche={selection.coche} />
+        ) : (
+          <Avatar report={r} equipe={equipe} />
+        )}
+      </View>
+      <Text
+        style={[styles.titre, styles.flex2, { color: colors.text }]}
+        numberOfLines={2}
+      >
+        {titre}
+      </Text>
+      <Text
+        style={[styles.lieu, styles.flex2, { color: colors.text }]}
+        numberOfLines={2}
+      >
+        {lieu || "—"}
+      </Text>
+      <Text style={[secondaire, { width: COL.technicien }]} numberOfLines={1}>
+        {technicien || "—"}
+      </Text>
+      <Text
+        style={[secondaire, styles.chiffres, { width: COL.date }]}
+        numberOfLines={1}
+      >
+        {date}
+      </Text>
+      <View style={{ width: COL.bon }}>
+        <Text style={[secondaire, styles.chiffres]} numberOfLines={2}>
+          {bon || "—"}
+        </Text>
+        {prix ? (
+          <Text style={[secondaire, styles.chiffres]} numberOfLines={1}>
+            {prix}
+          </Text>
+        ) : null}
+      </View>
+    </>
+  );
+  const etiquette = [titre, lieu, technicien, date, bon, prix]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <View style={styles.ligneCol}>
+      <PressableScale
+        onPress={
+          selection
+            ? selection.onBasculer
+            : () => router.push(`/document/${r.id}`)
+        }
+        disabled={selection?.desactive}
+        pressedScale={0.99}
+        accessibilityRole={selection ? "checkbox" : "button"}
+        accessibilityState={
+          selection
+            ? { checked: selection.coche, disabled: !!selection.desactive }
+            : undefined
+        }
+        accessibilityLabel={etiquette}
+        style={({ pressed, hovered }) => [
+          styles.ligneCol,
+          styles.presse,
+          (pressed || hovered) && {
+            backgroundColor: isGlass
+              ? colors.glassStrong
+              : colors.backgroundSelected,
+          },
+        ]}
+        testID={selection ? `choix-${r.id}` : `doc-${r.id}`}
+      >
+        {contenu}
+      </PressableScale>
+      <View style={[styles.actions, { width: COL.actions }]}>
+        {selection ? null : (
+          <ActionsDocument report={r} testID={`statut-${r.id}`} />
+        )}
+      </View>
+      {separator ? (
+        <View style={[styles.trait, { backgroundColor: colors.separator }]} />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  case: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ligneMobile: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.three,
+    minHeight: MinTouchSize + 4,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+  },
+  textes: { flex: 1, gap: 2 },
+  ligneCol: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  presse: {
+    minHeight: MinTouchSize + 12,
+    gap: Spacing.three,
+    paddingLeft: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  enteteLigne: {
+    gap: Spacing.three,
+    paddingLeft: Spacing.three,
+    paddingRight: 0,
+    paddingBottom: Spacing.one,
+  },
+  entete: { fontSize: Type.small, fontWeight: "600" },
+  gauche: { alignItems: "center" },
+  flex2: { flex: 2, minWidth: 0 },
+  titre: { fontSize: Type.body, fontWeight: "600" },
+  lieu: { fontSize: Type.body },
+  secondaire: { fontSize: Type.small },
+  chiffres: { fontVariant: ["tabular-nums"] },
+  actions: { alignItems: "center", paddingRight: Spacing.two },
+  trait: {
+    position: "absolute",
+    left: Spacing.three,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
+  },
+});

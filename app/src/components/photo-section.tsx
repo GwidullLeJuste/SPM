@@ -1,6 +1,8 @@
 /**
  * Photos d'une attestation, par catégorie (défauts constatés, avant, après) :
  * appareil photo du téléphone ou galerie, miniatures, agrandir, retirer.
+ * Galerie : plusieurs photos d'un coup. Appareil photo : après chaque photo,
+ * « Autre photo » relance l'appareil sans repasser par les boutons.
  */
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -95,8 +97,37 @@ export function PhotoSection({
   readOnly?: boolean;
 }) {
   const { colors } = useDesign();
-  const [busy, setBusy] = useState(false);
+  // Photos en cours d'envoi (miniatures d'attente)
+  const [enCours, setEnCours] = useState(0);
   const mine = photos.filter((p) => p.kind === kind);
+
+  /** Envoie les photos une par une (chacune garde sa file d'envoi hors ligne). */
+  async function envoyer(assets: ImagePicker.ImagePickerAsset[]) {
+    setEnCours(assets.length);
+    try {
+      for (const [i, a] of assets.entries()) {
+        await onAdd({ uri: a.uri, mimeType: a.mimeType ?? "image/jpeg" });
+        setEnCours(assets.length - i - 1);
+      }
+    } finally {
+      setEnCours(0);
+    }
+  }
+
+  /** Après une photo : en prendre une autre tout de suite, ou s'arrêter. */
+  const encoreUne = () =>
+    new Promise<boolean>((resolve) => {
+      if (Platform.OS === "web") return resolve(false);
+      Alert.alert(
+        "Photo ajoutée",
+        "Prendre une autre photo ?",
+        [
+          { text: "Terminé", style: "cancel", onPress: () => resolve(false) },
+          { text: "Autre photo", onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
 
   async function add(source: "camera" | "library") {
     if (source === "camera" && Platform.OS !== "web") {
@@ -113,19 +144,21 @@ export function PhotoSection({
       mediaTypes: ["images"],
       quality: 0.6,
     };
-    const r =
-      source === "camera"
-        ? await ImagePicker.launchCameraAsync(opts)
-        : await ImagePicker.launchImageLibraryAsync(opts);
-    if (r.canceled || !r.assets?.[0]) return;
-    setBusy(true);
-    try {
-      await onAdd({
-        uri: r.assets[0].uri,
-        mimeType: r.assets[0].mimeType ?? "image/jpeg",
+    if (source === "library") {
+      const r = await ImagePicker.launchImageLibraryAsync({
+        ...opts,
+        allowsMultipleSelection: true,
+        orderedSelection: true,
       });
-    } finally {
-      setBusy(false);
+      if (r.canceled || !r.assets?.length) return;
+      await envoyer(r.assets);
+      return;
+    }
+    for (;;) {
+      const r = await ImagePicker.launchCameraAsync(opts);
+      if (r.canceled || !r.assets?.[0]) return;
+      await envoyer([r.assets[0]]);
+      if (!(await encoreUne())) return;
     }
   }
 
@@ -157,8 +190,9 @@ export function PhotoSection({
               onRemove={readOnly ? undefined : () => remove(p)}
             />
           ))}
-          {busy ? (
+          {Array.from({ length: enCours }, (_, i) => (
             <View
+              key={`envoi-${i}`}
               style={[
                 styles.thumb,
                 { backgroundColor: colors.backgroundSelected },
@@ -166,9 +200,9 @@ export function PhotoSection({
             >
               <ActivityIndicator />
             </View>
-          ) : null}
+          ))}
         </View>
-      ) : busy ? (
+      ) : enCours ? (
         <ActivityIndicator style={styles.busy} />
       ) : null}
       {readOnly ? null : (
@@ -178,15 +212,18 @@ export function PhotoSection({
             icon={Icons.camera}
             size="medium"
             variant="secondary"
+            disabled={enCours > 0}
             onPress={() => add("camera")}
             style={styles.flex}
             testID={`photo-${kind}`}
           />
           <Button
             title="Galerie"
+            accessibilityHint="Choisir une ou plusieurs photos"
             icon={Icons.image}
             size="medium"
             variant="secondary"
+            disabled={enCours > 0}
             onPress={() => add("library")}
             style={styles.flex}
           />

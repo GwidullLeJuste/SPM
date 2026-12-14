@@ -12,6 +12,7 @@ import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import {
+  avecAlpha,
   MinTouchSize,
   Radius,
   Spacing,
@@ -20,7 +21,19 @@ import {
 } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+/**
+ * primary = plein accent ; secondary = fond doux texte accent ; danger = plein rouge ;
+ * ghost = texte seul ;
+ * inverse = sur une carte couleur d'accent : fond blanc (`card`), texte accent (bouton principal) ;
+ * inverseOutline = sur une carte couleur d'accent : contour clair, texte `onPrimary` (actions secondaires).
+ */
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "danger"
+  | "ghost"
+  | "inverse"
+  | "inverseOutline";
 
 export type ButtonProps = {
   title: string;
@@ -30,8 +43,11 @@ export type ButtonProps = {
   loading?: boolean;
   disabled?: boolean;
   icon?: IconName;
-  /** 'large' (défaut, 56 px) ou 'medium' (MinTouchSize) */
-  size?: "large" | "medium";
+  /**
+   * 'large' (défaut, 56 px), 'medium' (MinTouchSize) ou 'xl' (64 px, texte 19 gras) pour
+   * l'action principale d'un écran (« J'y vais », « Je commence », « Terminé »).
+   */
+  size?: "xl" | "large" | "medium";
   fullWidth?: boolean;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
@@ -43,6 +59,8 @@ export type ButtonProps = {
  * Bouton en pilule (style iOS, avec ou sans verre).
  * primary = plein accent, secondary = surface (verre / doux) texte accent, danger = plein rouge,
  * ghost = texte seul. En style verre, primary et danger passent en teinte douce.
+ * Sur une carte couleur d'accent : `variant="inverse"` (blanc, texte accent) et
+ * `variant="inverseOutline"` (contour clair) ; `size="xl"` pour le gros bouton de l'écran.
  */
 export function Button({
   title,
@@ -60,6 +78,7 @@ export function Button({
   const { isGlass, colors, scheme } = useDesign();
   const inactive = disabled || loading;
   const radius = Radius.pill;
+  const xl = size === "xl";
   const teinte =
     variant === "primary"
       ? colors.primary
@@ -101,10 +120,24 @@ export function Button({
       fg: colors.primary,
       border: "transparent",
     },
+    // Posés sur une carte d'accent : toujours pleins, même en style verre
+    inverse: {
+      bg: colors.card,
+      pressed: colors.primarySoft,
+      fg: colors.primary,
+      border: colors.card,
+    },
+    inverseOutline: {
+      bg: "transparent",
+      pressed: avecAlpha(colors.onPrimary, 0.16),
+      fg: colors.onPrimary,
+      border: avecAlpha(colors.onPrimary, 0.5),
+    },
   }[variant];
+  const surAccent = variant === "inverse" || variant === "inverseOutline";
   // Style verre : boutons de couleur en teinte douce (fond léger, contour et texte de la couleur)
   const douce = isGlass && teinte ? teinte : undefined;
-  const useGlass = isGlass && variant !== "ghost" && !douce;
+  const useGlass = isGlass && variant !== "ghost" && !surAccent && !douce;
   const fg = douce ?? palette.fg;
 
   return (
@@ -124,7 +157,11 @@ export function Button({
           useGlass ? glassControl.style : null,
           {
             borderRadius: radius,
-            minHeight: size === "large" ? 56 : MinTouchSize,
+            minHeight: xl ? 64 : size === "large" ? 56 : MinTouchSize,
+          },
+          variant === "inverseOutline" && {
+            borderWidth: 1.5,
+            borderColor: palette.border,
           },
           douce
             ? teinteDouce(douce, scheme, pressed)
@@ -151,9 +188,12 @@ export function Button({
         {loading ? (
           <ActivityIndicator color={fg} />
         ) : (
-          icon && <Icon name={icon} size={22} color={fg} />
+          icon && <Icon name={icon} size={xl ? 26 : 22} color={fg} />
         )}
-        <Text style={[styles.label, { color: fg }]} numberOfLines={2}>
+        <Text
+          style={[styles.label, xl && styles.labelXl, { color: fg }]}
+          numberOfLines={2}
+        >
           {title}
         </Text>
       </View>
@@ -171,4 +211,5 @@ const styles = StyleSheet.create({
   fullWidth: { alignSelf: "stretch" },
   content: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   label: { fontSize: Type.bodyLarge, fontWeight: "600", textAlign: "center" },
+  labelXl: { fontSize: Type.buttonXl, fontWeight: "700" },
 });

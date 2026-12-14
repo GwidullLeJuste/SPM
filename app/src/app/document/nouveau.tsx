@@ -3,6 +3,8 @@
  *  - ?wo=<id> (depuis l'agenda) : créé à partir du rendez-vous (ou ouvre celui qui existe déjà, sauf ?nouveau=1) ;
  *  - ?contact=<id> (devis depuis l'annuaire) : créé à partir de la fiche résidence / locataire ;
  *  - sinon : choix dans l'agenda (rendez-vous du jour d'abord) ou, pour un devis, dans l'annuaire.
+ * Pré-rempli : bâtiment et logement ; attestation d'un retour (?date=) : constat = ce qu'il restait
+ * à faire ; devis accepté ou validé sur le bon : ses lignes (les prix restent cachés à l'ouvrier).
  */
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +30,10 @@ import { useDesign } from "@/hooks/use-design";
 import { normalizeSearch } from "@/lib/annuaire";
 import { askChoice } from "@/lib/choices";
 import { planningCandidates } from "@/lib/attestation";
+import {
+  constatPourRetour,
+  lignesPourNouvelleAttestation,
+} from "@/lib/attestation-prefill";
 import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
 import { agenceOf, bpuPourBon } from "@/lib/bpu";
 import { batLogtPour } from "@/lib/batiment-logement";
@@ -83,10 +89,7 @@ function useCreate(
       };
     } else if (contactId) {
       const c = contacts.find((x) => x.id === contactId);
-      if (!c) {
-        setError("Fiche introuvable dans l’annuaire.");
-        return;
-      }
+      if (!c) return; // message plus bas
       started.current = true;
       const residence =
         c.cat === "Résidences"
@@ -95,16 +98,28 @@ function useCreate(
       draft = reportFromContact(c, contacts, type, user.uid);
       draft.bpuId = bpuPourBon(draft.bailleur, agenceOf(residence), bpus)?.id;
     } else return;
-    if (type === "devis") {
-      // Devis : daté du jour ; bâtiment et logement repris de l'annuaire ou du dernier document
+    // Bâtiment et logement repris de l'annuaire ou du dernier document du locataire
+    draft = { ...draft, ...batLogtPour(draft, contacts, tousDocs) };
+    if (type === "devis") draft = { ...draft, dateIntervention: todayIso() };
+    const retour = !!dateRetour && isIsoDate(dateRetour);
+    if (type === "attestation" && dateRetour && retour)
+      draft = { ...draft, dateIntervention: dateRetour };
+    if (type === "attestation" && woId) {
+      // Retour (SAV) : le constat reprend ce qu'il restait à faire au dernier passage
+      const constat = retour ? constatPourRetour(woId, tousDocs) : null;
+      // Devis accepté ou validé sur ce bon : mêmes lignes (codes et quantités)
+      const duDevis = lignesPourNouvelleAttestation(woId, tousDocs);
       draft = {
         ...draft,
-        dateIntervention: todayIso(),
-        ...batLogtPour(draft, contacts, tousDocs),
+        ...(constat ? { constat } : {}),
+        ...(duDevis
+          ? {
+              lignes: duDevis.lignes,
+              bpuId: duDevis.bpuId ?? draft.bpuId,
+            }
+          : {}),
       };
     }
-    if (dateRetour && isIsoDate(dateRetour) && type === "attestation")
-      draft = { ...draft, dateIntervention: dateRetour };
     createReport({
       ...draft,
       ...(type === "attestation"
@@ -122,9 +137,28 @@ function useCreate(
             : `Impossible de créer ${LABEL[type]}.`,
         ),
       );
-  }, [type, woId, contactId, wo, existing, contacts, bpus, user, tousDocs]);
+  }, [
+    type,
+    woId,
+    contactId,
+    wo,
+    existing,
+    contacts,
+    bpus,
+    user,
+    tousDocs,
+    dateRetour,
+    force,
+  ]);
 
-  return error;
+  const ficheIntrouvable =
+    !woId &&
+    !!contactId &&
+    !!contacts &&
+    !contacts.some((x) => x.id === contactId);
+  return (
+    error ?? (ficheIntrouvable ? "Fiche introuvable dans l’annuaire." : null)
+  );
 }
 
 export default function NouveauDocument() {

@@ -5,7 +5,13 @@
  * Enregistrement automatique ; chaque modification garde la version précédente
  * (historique visible par le patron et les secrétaires).
  */
-import { libelleBon, lienBon, referenceBon } from "@/lib/commandes";
+import {
+  detailsCommande,
+  libelleBon,
+  lienBon,
+  referenceBon,
+} from "@/lib/commandes";
+import { patchEnvoi } from "@/lib/documents-envoi";
 import { CommandeFlux } from "@/components/commande-flux";
 import type { ContexteCommande } from "@/components/commande-sheet";
 import { StatutIcone } from "@/components/statut-icone";
@@ -20,7 +26,6 @@ import {
   useUsers,
   useWorkOrder,
 } from "@/hooks/use-collection";
-import { detailsCommande } from "@/lib/commandes";
 import { statutCommande, statutSuiteDevis } from "@/lib/statut-visuel";
 import {
   patchSuite,
@@ -35,10 +40,12 @@ import {
   type MaterielPropose,
 } from "@/lib/materiel-document";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  AccessibilityInfo,
   AppState,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -46,6 +53,7 @@ import {
   View,
   type ScrollViewInstance,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BpuPicker } from "@/components/bpu-picker";
 import { ControlesCodes } from "@/components/controles-codes";
@@ -55,6 +63,9 @@ import { SignatureField } from "@/components/signature-field";
 import { Etoiles } from "@/components/etoiles";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { GlassSurface, useSurface } from "@/components/ui/glass-surface";
+import { SectionRepliable } from "@/components/ui/section-repliable";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon, Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
@@ -64,7 +75,16 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import {
+  Layout,
+  MaxContentWidth,
+  MinTouchSize,
+  Radius,
+  Spacing,
+  Type,
+} from "@/constants/theme";
+import { useChromeInsets } from "@/hooks/use-chrome-insets";
+import { useIsDesktop } from "@/hooks/use-layout-format";
 import { useAuth } from "@/hooks/use-auth";
 import { DocumentsLies } from "@/components/documents-lies";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
@@ -156,6 +176,53 @@ const frToIso = (fr: string) => {
   const m = fr.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
 };
+
+/** Date du jour (décalée de n jours en arrière) au format aaaa-mm-jj, heure locale */
+const isoDuJour = (joursAvant = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() - joursAvant);
+  const deux = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+};
+
+/** Champs vers lesquels le bouton du bas peut amener, dans l'ordre de la page */
+type Cible =
+  | "entete"
+  | "reste"
+  | "constat"
+  | "lignes"
+  | "compteRendu"
+  | "sigIntervenant"
+  | "sigPlace";
+const ORDRE_CIBLES: Cible[] = [
+  "entete",
+  "reste",
+  "constat",
+  "lignes",
+  "compteRendu",
+  "sigIntervenant",
+  "sigPlace",
+];
+/** Devis : la description des travaux vient avant le détail des prestations */
+const ORDRE_CIBLES_DEVIS: Cible[] = [
+  "entete",
+  "constat",
+  "compteRendu",
+  "lignes",
+  "sigIntervenant",
+  "sigPlace",
+];
+
+/** Retrouve le champ à compléter à partir du libellé « il manque … » */
+function cibleDuManque(manque: string): Cible {
+  if (/intervenant/i.test(manque)) return "sigIntervenant";
+  if (/signat/i.test(manque)) return "sigPlace";
+  if (/reste/i.test(manque)) return "reste";
+  if (/constat/i.test(manque)) return "constat";
+  if (/compte-rendu|travaux/i.test(manque)) return "compteRendu";
+  if (/ligne|prix|code/i.test(manque)) return "lignes";
+  return "entete";
+}
 
 function formFrom(r: Report): Form {
   const kind = r.signature?.signataire ?? defaultSignataire(r);
@@ -308,7 +375,9 @@ function Editor({ report }: { report: Report }) {
   const firstChange = useRef(true);
   const dirty = useRef(false);
   const latest = useRef(report);
-  latest.current = report;
+  useEffect(() => {
+    latest.current = report;
+  }, [report]);
   const [dateText, setDateText] = useState(isoToFr(report.dateIntervention));
 
   // N° de devis : donné par le compteur dès que le devis est sur le serveur, jamais tapé
@@ -316,11 +385,8 @@ function Editor({ report }: { report: Report }) {
   const numeroEnCours = useRef(false);
   useEffect(() => {
     if (!devis || report.numeroDevis?.trim() || !editable || !uid) return;
-    if (numeroEnCours.current) return;
-    if (!enLigne()) {
-      setNumeroAttente("Le numéro sera donné dès le retour du réseau.");
-      return;
-    }
+    // Hors ligne : rien n'est demandé (le message vient de messageNumero)
+    if (numeroEnCours.current || !enLigne()) return;
     numeroEnCours.current = true;
     attribuerNumeroDevis(report.id, uid)
       .then(() => setNumeroAttente(null))
@@ -335,6 +401,9 @@ function Editor({ report }: { report: Report }) {
         numeroEnCours.current = false;
       });
   }, [devis, report.id, report.numeroDevis, report.updatedAt, editable, uid]);
+  const messageNumero = !enLigne()
+    ? "Le numéro sera donné dès le retour du réseau."
+    : (numeroAttente ?? "Attribution du numéro…");
 
   const set = (p: Partial<Form>) => {
     if (!editable || verrouille) return;
@@ -347,7 +416,9 @@ function Editor({ report }: { report: Report }) {
   // Enregistrement automatique sur le serveur (file d'envoi si pas de réseau) ;
   // la version d'avant est gardée à la première modification
   const fRef = useRef(f);
-  fRef.current = f;
+  useEffect(() => {
+    fRef.current = f;
+  }, [f]);
   /** Une modification pas encore partie vers le serveur */
   const nonEnvoye = useRef(false);
   const sauver = async () => {
@@ -468,10 +539,128 @@ function Editor({ report }: { report: Report }) {
         } as Report),
         ...(f.intervenant?.image ? [] : ["la signature de l'intervenant"]),
       ];
+  // Signature sur place : on dit qui doit signer (« la signature du locataire »)
+  const quiSigne = SIGNATAIRE_LABELS[f.signataire].replace(
+    /^(Le|La|Une|Un) /,
+    (m) =>
+      m === "Le "
+        ? "du "
+        : m === "La "
+          ? "de la "
+          : m === "Une "
+            ? "d'une "
+            : "d'un ",
+  );
+  // Dans l'ordre de la page
+  const ordre = devis ? ORDRE_CIBLES_DEVIS : ORDRE_CIBLES;
+  const libellesManques = [...manques]
+    .sort(
+      (a, b) =>
+        ordre.indexOf(cibleDuManque(a)) - ordre.indexOf(cibleDuManque(b)),
+    )
+    .map((m) => (m === "la signature" ? `la signature ${quiSigne}` : m));
+  /** Texte court du bouton du bas : ce qu'il faut faire, avec un verbe */
+  const actionDuManque = (m: string) => {
+    switch (cibleDuManque(m)) {
+      case "sigIntervenant":
+        if (!f.intervenant) return "Choisir l'intervenant";
+        return f.intervenant.uid === uid
+          ? "Signer comme intervenant"
+          : `Faire signer ${f.intervenant.nom}`;
+      case "sigPlace":
+        return /nom/i.test(m)
+          ? "Écrire le nom du signataire"
+          : `Faire signer ${SIGNATAIRE_LABELS[f.signataire].toLowerCase()}`;
+      case "constat":
+        return "Écrire le constat";
+      case "compteRendu":
+        return devis ? "Décrire les travaux" : "Écrire le compte-rendu";
+      case "reste":
+        return "Dire ce qui reste à faire";
+      case "lignes":
+        return "Ajouter une ligne de prix";
+      default:
+        return /date/i.test(m) ? "Mettre la date" : `Compléter : ${m}`;
+    }
+  };
+  // Premier champ à compléter, dans l'ordre de la page
+  // (le n° de devis ne se tape pas : on n'y envoie pas, on dit seulement qu'on l'attend)
+  const numeroManquant = manques.some((m) => /num[ée]ro/i.test(m));
+  const premierManque =
+    manques
+      .filter((m) => !/num[ée]ro/i.test(m))
+      .map((m) => ({
+        cible: cibleDuManque(m),
+        action: actionDuManque(m),
+        libelle: m === "la signature" ? `la signature ${quiSigne}` : m,
+      }))
+      .sort((a, b) => ordre.indexOf(a.cible) - ordre.indexOf(b.cible))[0] ??
+    null;
+
+  // Position de chaque carte dans la page, pour y amener le technicien
+  const chrome = useChromeInsets();
+  const safe = useSafeAreaInsets();
+  const desktop = useIsDesktop();
+  const rayonCarte = useSurface({ variant: "card" }).radius;
+  const positions = useRef<Partial<Record<Cible, number>>>({});
+  const [surligne, setSurligne] = useState<Cible | null>(null);
+  const minuteurSurligne = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (minuteurSurligne.current) clearTimeout(minuteurSurligne.current);
+    },
+    [],
+  );
+  const allerA = (cible: Cible, libelle: string) => {
+    Keyboard.dismiss();
+    AccessibilityInfo.announceForAccessibility(`À remplir : ${libelle}`);
+    const y = positions.current[cible] ?? 0;
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, y - chrome.top - Spacing.three),
+      animated: true,
+    });
+    setSurligne(cible);
+    if (minuteurSurligne.current) clearTimeout(minuteurSurligne.current);
+    minuteurSurligne.current = setTimeout(() => setSurligne(null), 2200);
+  };
+  /** Carte repérable : le bouton du bas peut y amener et l'entourer un instant */
+  const cible = (c: Cible, contenu: ReactNode) => (
+    <View
+      key={`cible-${c}`}
+      onLayout={(e) => {
+        positions.current[c] = e.nativeEvent.layout.y;
+      }}
+      testID={`cible-${c}`}
+    >
+      {contenu}
+      {surligne === c ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.surligne,
+            { borderColor: colors.danger, borderRadius: rayonCarte + 3 },
+          ]}
+          testID="surligne"
+        />
+      ) : null}
+    </View>
+  );
+
+  // Barre du bas : masquée pendant la saisie au clavier (elle cacherait le champ)
+  const [clavier, setClavier] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener("keyboardDidShow", () => setClavier(true));
+    const b = Keyboard.addListener("keyboardDidHide", () => setClavier(false));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
+  const [hauteurBarre, setHauteurBarre] = useState(120);
 
   const addPhoto = async (kind: ReportPhoto["kind"], p: NewPhoto) => {
     const ext = p.mimeType.includes("png") ? "png" : "jpg";
-    const path = `reports/${report.id}/photos/${kind}-${Date.now()}.${ext}`;
+    const path = `reports/${report.id}/photos/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     await envoyerFichierPlusTard(p.uri, path, p.mimeType);
     setF((cur) => {
       dirty.current = true;
@@ -627,12 +816,7 @@ function Editor({ report }: { report: Report }) {
   const marquerEnvoye = async (envoye: boolean) => {
     setBusy("envoye");
     try {
-      await updateReport(
-        report.id,
-        envoye
-          ? { status: "envoye", envoyeLe: Date.now(), aRenvoyer: null }
-          : { status: "finalise", envoyeLe: null },
-      );
+      await updateReport(report.id, patchEnvoi(envoye));
       showToast(
         envoye
           ? "Marqué comme envoyé au bailleur"
@@ -988,427 +1172,134 @@ function Editor({ report }: { report: Report }) {
     </Card>
   );
 
-  return (
-    <Screen
-      keyboardAvoiding
-      scrollEnabled={!scrollLock}
-      scrollRef={scrollRef}
-      testID="attestation"
-    >
-      <Stack.Screen options={{ title: devis ? "Devis" : "Attestation" }} />
-      {verrouille ? (
-        <Card testID="bloc-valide">
-          <View style={styles.headRow}>
-            <Icon name={Icons.check} color={colors.success} size={20} />
-            <Text style={[styles.valideTitre, { color: colors.success }]}>
-              {devis ? "Devis terminé" : "Attestation terminée"} — verrouillé
-            </Text>
-          </View>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Validé le{" "}
-            {new Date(
-              report.valideLe ??
-                versions?.find((v) => v.motif === "validation")?.savedAt ??
-                report.updatedAt,
-            ).toLocaleDateString("fr-FR")}
-            . Les champs sont bloqués ; déverrouillez pour modifier.
-          </Text>
-          {report.aRenvoyer && report.status !== "envoye" ? (
-            <Text
-              style={[styles.meta, { color: colors.danger }]}
-              testID="a-renvoyer"
-            >
-              À renvoyer au bailleur. {report.aRenvoyer.motif}
-            </Text>
-          ) : null}
-          {report.status === "envoye" ? (
-            <Text
-              style={[styles.meta, { color: colors.textSecondary }]}
-              testID="envoye-le"
-            >
-              Envoyé au bailleur
-              {report.envoyeLe
-                ? ` le ${new Date(report.envoyeLe).toLocaleDateString("fr-FR")}`
-                : ""}
-              .
-            </Text>
-          ) : null}
-          <Button
-            title="Exporter en PDF"
-            icon={Icons.pdf}
-            variant="secondary"
-            loading={busy === "pdf"}
-            onPress={exporter}
-            testID="exporter-pdf"
-          />
-          {peutMarquer ? (
-            report.status === "envoye" ? (
-              <Button
-                title="Annuler l'envoi"
-                icon={Icons.close}
-                variant="ghost"
-                loading={busy === "envoye"}
-                onPress={() => marquerEnvoye(false)}
-                testID="annuler-envoi"
-              />
-            ) : (
-              <Button
-                title="Marquer comme envoyé"
-                icon={Icons.mail}
-                loading={busy === "envoye"}
-                onPress={() => marquerEnvoye(true)}
-                testID="marquer-envoye"
-              />
-            )
-          ) : null}
-          {devis ? (
-            <View style={{ gap: Spacing.one }} testID="suite-devis">
-              {editable || peutMarquer ? (
-                <Select
-                  label="Suite du devis"
-                  value={suite ?? ATTENTE}
-                  options={optionsSuite}
-                  onChange={(v) =>
-                    void changerSuite(v === ATTENTE ? null : (v as SuiteDevis))
-                  }
-                  hint={
-                    peutMarquer
-                      ? undefined
-                      : "Facturé et payé : Phillipe ou le secrétariat."
-                  }
-                  testID="choix-suite-devis"
-                />
-              ) : (
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  Suite :{" "}
-                  {suite
-                    ? statutSuiteDevis(suite).libelle
-                    : "en attente de réponse"}
-                </Text>
-              )}
-              {report.suiteDevisLe && suite ? (
-                <Text
-                  style={[styles.meta, { color: colors.textSecondary }]}
-                  testID="suite-le"
-                >
-                  {statutSuiteDevis(suite).libelle} le{" "}
-                  {new Date(report.suiteDevisLe).toLocaleDateString("fr-FR")}.
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          {editable ? (
-            <Button
-              title="Déverrouiller pour modifier"
-              icon={Icons.lock}
-              variant="ghost"
-              loading={busy === "deverrouiller"}
-              onPress={deverrouiller}
-              testID="deverrouiller"
-            />
-          ) : null}
-          {showVersions ? (
-            <Button
-              title={`Historique des versions${versions?.length ? ` (${versions.length})` : ""}`}
-              icon={Icons.documents}
-              variant="ghost"
-              onPress={() => setHistoryOpen(true)}
-              testID="historique"
-            />
-          ) : null}
-        </Card>
-      ) : null}
-
-      <Card>
-        <View style={styles.headRow}>
-          <Text style={[styles.h1, { color: colors.text }]} numberOfLines={2}>
-            {report.locataire?.nom || report.residence || "Attestation"}
-          </Text>
-          <Text
-            style={[
-              styles.saved,
-              {
-                color: saved === "error" ? colors.danger : colors.textSecondary,
-              },
-            ]}
-            testID="etat-enregistrement"
-          >
-            {verrouille
-              ? "Verrouillé"
-              : ro
-                ? "Lecture seule"
-                : saved === "saving"
-                  ? "Enregistrement…"
-                  : saved === "error"
-                    ? "Non enregistré"
-                    : "Enregistré"}
-          </Text>
-        </View>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {[report.bailleur, libelleBon(report.numeroBon), report.residence]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {formatAdresse(report.adresse)}
-        </Text>
-        {report.locataire?.nom ? (
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Locataire :{" "}
-            {[
-              report.locataire.nom,
-              report.locataire.telephone
-                ? formatPhoneFr(report.locataire.telephone)
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-        ) : null}
-        {report.gestionnaire?.nom ? (
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            Gestionnaire :{" "}
-            {[
-              report.gestionnaire.nom,
-              report.gestionnaire.telephone
-                ? formatPhoneFr(report.gestionnaire.telephone)
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-        ) : null}
+  // Blocs de la page (attestation : regroupés en « Ce qui a été fait », « Photos », « Signatures »)
+  const blocEtat = cible(
+    "reste",
+    <Card>
+      <SectionTitle title="État de l'intervention" />
+      <SegmentedControl
+        options={[
+          { value: "terminee", label: "Terminée" },
+          { value: "a_reprendre", label: "Il reste à faire" },
+        ]}
+        value={f.etatIntervention}
+        onChange={(v) => set({ etatIntervention: v })}
+        testID="etat-intervention"
+      />
+      {f.etatIntervention === "a_reprendre" ? (
         <TextField
-          label={devis ? "Date du devis" : "Date d'intervention"}
-          value={dateText}
-          editable={!ro}
-          placeholder="jj/mm/aaaa"
-          keyboardType="numbers-and-punctuation"
-          onChangeText={(t) => {
-            setDateText(t);
-            const iso = frToIso(t);
-            if (iso) set({ dateIntervention: iso });
-          }}
-        />
-        {devis ? (
-          <>
-            <TextField
-              label="N° de devis"
-              value={report.numeroDevis?.trim() || "En attente"}
-              editable={false}
-              hint={
-                report.numeroDevis?.trim()
-                  ? "Donné automatiquement, non modifiable."
-                  : (numeroAttente ?? "Attribution du numéro…")
-              }
-              testID="devis-numero"
-            />
-            <TextField
-              label="Objet"
-              value={f.objet}
-              editable={!ro}
-              placeholder="Révision 2 volets roulants : cuisine et séjour"
-              onChangeText={(t) => set({ objet: t })}
-              testID="devis-objet"
-            />
-            <TextField
-              label="Bâtiment / Escalier / Étage"
-              value={f.batiment}
-              editable={!ro}
-              placeholder="Bâtiment B / – / Rez-de-chaussée"
-              onChangeText={(t) => set({ batiment: t })}
-              testID="devis-batiment"
-            />
-            <TextField
-              label="Logement"
-              value={f.logement}
-              editable={!ro}
-              placeholder="Appartement n°…, porte n°…, Type 3"
-              onChangeText={(t) => set({ logement: t })}
-              testID="devis-logement"
-            />
-          </>
-        ) : null}
-        {!devis && intervenants.length && !ro ? (
-          <Select
-            label="Intervenant"
-            value={f.intervenant?.uid ?? null}
-            options={intervenants}
-            placeholder="Qui a fait l'intervention ?"
-            onChange={(v) => {
-              const u = (users ?? []).find((x) => x.uid === v);
-              if (u)
-                set({
-                  intervenant: {
-                    uid: u.uid,
-                    nom: u.displayName,
-                    image:
-                      f.intervenant?.uid === u.uid ? f.intervenant.image : null,
-                    signedAt: null,
-                  },
-                });
-            }}
-            testID="choisir-intervenant"
-          />
-        ) : f.intervenant && !devis ? (
-          <Text style={[styles.meta, { color: colors.text }]}>
-            Intervenant : {f.intervenant.nom}
-          </Text>
-        ) : null}
-      </Card>
-      {bon || associes.length || !ro ? (
-        <Card testID="associes">
-          <SectionTitle
-            title={bon || associes.length ? "Associés" : "Bon de travaux"}
-            count={(bon ? 1 : 0) + associes.length || undefined}
-          />
-          {bon ? (
-            <ListGroup>
-              <ListRow
-                icon={Icons.documents}
-                title={
-                  bon.urgence
-                    ? "Urgence"
-                    : /^bt\b/i.test(bon.numeroBon.trim())
-                      ? bon.numeroBon.trim()
-                      : `BT ${bon.numeroBon.trim()}`
-                }
-                subtitle={["Bon de travaux", bon.bailleur, bon.objet]
-                  .filter(Boolean)
-                  .join(" · ")}
-                chevron
-                onPress={() =>
-                  router.push({ pathname: "/bon/[id]", params: { id: bon.id } })
-                }
-                testID="associe-bon"
-              />
-            </ListGroup>
-          ) : null}
-          <DocumentsLies reports={associes} />
-          {ro ? null : (
-            <Button
-              title={bon ? "Changer de bon" : "Associer un bon de travaux"}
-              icon={bon ? Icons.edit : Icons.add}
-              variant="secondary"
-              size="medium"
-              onPress={() => setChoixBon(true)}
-              testID="associer-bon"
-            />
-          )}
-        </Card>
-      ) : null}
-
-      {devis ? null : (
-        <Card>
-          <SectionTitle title="État de l'intervention" />
-          <SegmentedControl
-            options={[
-              { value: "terminee", label: "Terminée" },
-              { value: "a_reprendre", label: "Il reste à faire" },
-            ]}
-            value={f.etatIntervention}
-            onChange={(v) => set({ etatIntervention: v })}
-            testID="etat-intervention"
-          />
-          {f.etatIntervention === "a_reprendre" ? (
-            <TextField
-              label="Ce qui reste à faire"
-              value={f.resteAFaire}
-              editable={!ro}
-              multiline
-              onChangeText={(t) => set({ resteAFaire: t })}
-              testID="reste-a-faire"
-            />
-          ) : null}
-        </Card>
-      )}
-
-      <Card>
-        <SectionTitle title="Constat" />
-        <TextField
-          label="Le problème de départ"
-          value={f.constat}
+          label="Ce qui reste à faire"
+          value={f.resteAFaire}
           editable={!ro}
           multiline
-          onChangeText={(t) => set({ constat: t })}
-          testID="constat"
+          onChangeText={(t) => set({ resteAFaire: t })}
+          testID="reste-a-faire"
         />
-      </Card>
-
-      {devis ? null : (
-        <Card>
-          <SectionTitle title={PHOTO_KINDS[0].title} />
-          <TextField
-            label="Description"
-            hint={PHOTO_KINDS[0].hint}
-            value={f.defautsConstates}
-            editable={!ro}
-            multiline
-            onChangeText={(t) => set({ defautsConstates: t })}
-            testID="defauts"
-          />
-          <PhotoSection
-            kind="defaut"
-            title="Photos des défauts"
-            photos={f.photos.filter((p) => p.kind === "defaut")}
-            onAdd={(p) => addPhoto("defaut", p)}
-            onRemove={(p) =>
-              set({ photos: f.photos.filter((x) => x.path !== p.path) })
-            }
-            readOnly={ro}
-          />
-        </Card>
-      )}
-
+      ) : null}
+    </Card>,
+  );
+  const blocConstat = cible(
+    "constat",
+    <Card>
+      <SectionTitle title="Constat" />
+      <TextField
+        label="Le problème de départ"
+        value={f.constat}
+        editable={!ro}
+        multiline
+        onChangeText={(t) => set({ constat: t })}
+        testID="constat"
+      />
+    </Card>,
+  );
+  const nbDefauts = f.photos.filter((p) => p.kind === "defaut").length;
+  const blocDefauts = (
+    <SectionRepliable
+      title={PHOTO_KINDS[0].title}
+      count={nbDefauts || undefined}
+      resume={
+        f.defautsConstates.trim() || nbDefauts
+          ? f.defautsConstates.trim() ||
+            `${nbDefauts} photo${nbDefauts > 1 ? "s" : ""}`
+          : "Rien de signalé. Touchez pour en ajouter."
+      }
+      initialOpen={!!(f.defautsConstates.trim() || nbDefauts)}
+      testID="section-defauts"
+    >
       <Card>
+        <TextField
+          label="Description"
+          hint={PHOTO_KINDS[0].hint}
+          value={f.defautsConstates}
+          editable={!ro}
+          multiline
+          onChangeText={(t) => set({ defautsConstates: t })}
+          testID="defauts"
+        />
         <PhotoSection
-          kind="avant"
-          title={devis ? "Photos" : PHOTO_KINDS[1].title}
-          hint={devis ? "Ce qui est à refaire." : PHOTO_KINDS[1].hint}
-          photos={f.photos.filter((p) => p.kind === "avant")}
-          onAdd={(p) => addPhoto("avant", p)}
+          kind="defaut"
+          title="Photos des défauts"
+          photos={f.photos.filter((p) => p.kind === "defaut")}
+          onAdd={(p) => addPhoto("defaut", p)}
           onRemove={(p) =>
             set({ photos: f.photos.filter((x) => x.path !== p.path) })
           }
           readOnly={ro}
         />
-        {devis
-          ? f.photos
-              .filter((p) => p.kind === "avant")
-              .map((p, n) => (
-                <TextField
-                  key={p.path}
-                  label={`Légende de la photo ${n + 1}`}
-                  placeholder="état actuel du volet roulant de la cuisine"
-                  value={p.legende ?? ""}
-                  editable={!ro}
-                  onChangeText={(t) =>
-                    set({
-                      photos: f.photos.map((x) =>
-                        x.path === p.path ? { ...x, legende: t } : x,
-                      ),
-                    })
-                  }
-                />
-              ))
-          : null}
       </Card>
-
-      {/* Attestation : les codes d'abord, le compte-rendu s'écrit à partir d'eux */}
-      {!devis ? (
-        <>
-          {cartePieces}
-          {carteCR}
-        </>
-      ) : (
-        <>
-          {carteCR}
-          {cartePieces}
-        </>
-      )}
-
+    </SectionRepliable>
+  );
+  const blocAvant = (
+    <Card>
+      <PhotoSection
+        kind="avant"
+        title={devis ? "Photos" : PHOTO_KINDS[1].title}
+        hint={devis ? "Ce qui est à refaire." : PHOTO_KINDS[1].hint}
+        photos={f.photos.filter((p) => p.kind === "avant")}
+        onAdd={(p) => addPhoto("avant", p)}
+        onRemove={(p) =>
+          set({ photos: f.photos.filter((x) => x.path !== p.path) })
+        }
+        readOnly={ro}
+      />
+      {devis
+        ? f.photos
+            .filter((p) => p.kind === "avant")
+            .map((p, n) => (
+              <TextField
+                key={p.path}
+                label={`Légende de la photo ${n + 1}`}
+                placeholder="état actuel du volet roulant de la cuisine"
+                value={p.legende ?? ""}
+                editable={!ro}
+                onChangeText={(t) =>
+                  set({
+                    photos: f.photos.map((x) =>
+                      x.path === p.path ? { ...x, legende: t } : x,
+                    ),
+                  })
+                }
+              />
+            ))
+        : null}
+    </Card>
+  );
+  const blocMesures = (
+    <SectionRepliable
+      title="Mesures"
+      count={f.mesures.length || undefined}
+      resume={
+        f.mesures.length
+          ? f.mesures
+              .map((m) => m.element)
+              .filter(Boolean)
+              .join(", ")
+          : "Aucune mesure. Touchez pour en ajouter."
+      }
+      initialOpen={f.mesures.length > 0}
+      testID="section-mesures"
+    >
       <Card>
-        <SectionTitle title="Mesures" />
         {f.mesures.map((m, i) => (
           <View
             key={i}
@@ -1467,322 +1358,787 @@ function Editor({ report }: { report: Report }) {
           />
         )}
       </Card>
-
-      {devis ? null : (
+    </SectionRepliable>
+  );
+  const blocApres = (
+    <Card>
+      <PhotoSection
+        kind="apres"
+        title={PHOTO_KINDS[2].title}
+        hint={PHOTO_KINDS[2].hint}
+        photos={f.photos.filter((p) => p.kind === "apres")}
+        onAdd={(p) => addPhoto("apres", p)}
+        onRemove={(p) =>
+          set({ photos: f.photos.filter((x) => x.path !== p.path) })
+        }
+        readOnly={ro}
+      />
+    </Card>
+  );
+  const blocSigIntervenant = cible(
+    "sigIntervenant",
+    <Card>
+      <SectionTitle title="Intervenant" />
+      <SignatureField
+        title="Signature de l'intervenant"
+        who={f.intervenant?.nom ?? ""}
+        image={f.intervenant?.image}
+        readOnly={ro || !f.intervenant}
+        // L'intervenant qui signe pour lui-même retrouve sa signature d'un geste
+        memoriserPour={f.intervenant && f.intervenant.uid === uid ? uid : null}
+        onChange={(image) =>
+          f.intervenant &&
+          set({
+            intervenant: {
+              ...f.intervenant,
+              image,
+              signedAt: image ? Date.now() : null,
+            },
+          })
+        }
+        testID="signer-intervenant"
+      />
+      {!f.intervenant ? (
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          Choisissez d&apos;abord l&apos;intervenant.
+        </Text>
+      ) : null}
+    </Card>,
+  );
+  const blocSigPlace = cible(
+    "sigPlace",
+    <Card>
+      <SectionTitle title="Sur place" />
+      <Select
+        label="Qui signe ?"
+        value={f.signataire}
+        options={options.map((k) => ({
+          value: k,
+          label: SIGNATAIRE_LABELS[k],
+        }))}
+        onChange={chooseSignataire}
+        testID="choisir-signataire"
+      />
+      <TextField
+        label="Nom"
+        value={f.sigNom}
+        editable={!ro}
+        onChangeText={(t) => set({ sigNom: t })}
+        testID="signataire-nom"
+      />
+      {f.signataire === "autre" ? (
         <>
-          <Card>
-            <PhotoSection
-              kind="apres"
-              title={PHOTO_KINDS[2].title}
-              hint={PHOTO_KINDS[2].hint}
-              photos={f.photos.filter((p) => p.kind === "apres")}
-              onAdd={(p) => addPhoto("apres", p)}
-              onRemove={(p) =>
-                set({ photos: f.photos.filter((x) => x.path !== p.path) })
+          <TextField
+            label="Qualité"
+            placeholder="Gardien, voisin, famille…"
+            value={f.sigQualite}
+            editable={!ro}
+            onChangeText={(t) => set({ sigQualite: t })}
+          />
+          <TextField
+            label="Téléphone"
+            value={f.sigTel}
+            editable={!ro}
+            keyboardType="phone-pad"
+            onChangeText={(t) => set({ sigTel: t })}
+          />
+          <TextField
+            label="Mail"
+            value={f.sigMail}
+            editable={!ro}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            onChangeText={(t) => set({ sigMail: t })}
+          />
+        </>
+      ) : null}
+      {f.signataire === "locataire" && (f.avisNote || f.avisTexte) ? (
+        <View style={styles.avis} testID="avis-locataire">
+          <Text style={[styles.avisTitre, { color: colors.text }]}>
+            Avis du locataire
+          </Text>
+          {f.avisNote ? (
+            <Etoiles note={f.avisNote} testID="avis-note-lecture" />
+          ) : null}
+          {f.avisTexte ? (
+            <Text style={[styles.meta, { color: colors.text }]}>
+              {f.avisTexte}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <SignatureField
+        title={`Signature ${SIGNATAIRE_LABELS[f.signataire].replace(/^(Le|Une) /, (m) => (m === "Le " ? "du " : "d'une "))}`}
+        who={f.sigNom}
+        image={f.signature?.image}
+        readOnly={ro}
+        // Locataire : d'abord la note et l'avis en plein écran, puis la signature
+        avis={
+          f.signataire === "locataire"
+            ? {
+                note: f.avisNote,
+                texte: f.avisTexte,
+                onChange: (avisNote, avisTexte) => set({ avisNote, avisTexte }),
               }
-              readOnly={ro}
-            />
-          </Card>
+            : undefined
+        }
+        onChange={(image) =>
+          set({
+            signature: image
+              ? {
+                  signataire: f.signataire,
+                  nom: f.sigNom,
+                  image,
+                  signedAt: Date.now(),
+                }
+              : null,
+          })
+        }
+        testID="signer-sur-place"
+      />
+    </Card>,
+  );
+  const titreGroupe = (titre: string) => (
+    <Text
+      key={`groupe-${titre}`}
+      style={[styles.groupe, { color: colors.text }]}
+      accessibilityRole="header"
+    >
+      {titre}
+    </Text>
+  );
 
-          <Card>
-            <SectionTitle title="Signature de l'intervenant" />
-            <SignatureField
-              title="Signature de l'intervenant"
-              who={f.intervenant?.nom ?? ""}
-              image={f.intervenant?.image}
-              readOnly={ro || !f.intervenant}
-              onChange={(image) =>
-                f.intervenant &&
-                set({
-                  intervenant: {
-                    ...f.intervenant,
-                    image,
-                    signedAt: image ? Date.now() : null,
-                  },
-                })
-              }
-              testID="signer-intervenant"
-            />
-            {!f.intervenant ? (
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                Choisissez d&apos;abord l&apos;intervenant.
+  // Barre du bas : un seul bouton, « Compléter : … » tant qu'il manque quelque chose,
+  // puis « Valider l'attestation »
+  const avecBarre = !ro;
+  const basBarre = chrome.bottom + Math.max(safe.bottom, Spacing.three);
+  const titreValider = versions?.some((v) => v.motif === "validation")
+    ? "Valider à nouveau"
+    : `Valider ${devis ? "le devis" : "l'attestation"}`;
+  const barre =
+    avecBarre && !clavier ? (
+      <View
+        pointerEvents="box-none"
+        style={[styles.barreZone, { bottom: basBarre }]}
+        onLayout={(e) => setHauteurBarre(e.nativeEvent.layout.height)}
+      >
+        <GlassSurface
+          variant="bar"
+          radius={Radius.tabBar}
+          style={[
+            styles.barre,
+            { maxWidth: desktop ? Layout.desktopMaxWidth : MaxContentWidth },
+          ]}
+          testID="barre-valider"
+        >
+          {!premierManque && numeroManquant ? (
+            <Text
+              style={[styles.manques, { color: colors.textSecondary }]}
+              numberOfLines={2}
+              testID="numero-attente"
+            >
+              {messageNumero}
+            </Text>
+          ) : manques.length > 1 ? (
+            <Text
+              style={[styles.manques, { color: colors.textSecondary }]}
+              numberOfLines={2}
+              testID="manques"
+            >
+              Il manque {manques.length} choses : {libellesManques.join(", ")}.
+            </Text>
+          ) : null}
+          <Button
+            title={
+              premierManque
+                ? premierManque.action
+                : numeroManquant
+                  ? "En attente du numéro de devis"
+                  : titreValider
+            }
+            icon={
+              premierManque
+                ? Icons.edit
+                : numeroManquant
+                  ? Icons.aTraiter
+                  : Icons.check
+            }
+            disabled={!premierManque && numeroManquant}
+            fullWidth
+            loading={busy === "valider"}
+            onPress={() =>
+              premierManque
+                ? allerA(premierManque.cible, premierManque.libelle)
+                : void valider()
+            }
+            accessibilityHint={
+              premierManque
+                ? "Amène au champ à remplir"
+                : "Valide et verrouille le document"
+            }
+            testID="valider-attestation"
+          />
+        </GlassSurface>
+      </View>
+    ) : null;
+
+  return (
+    <View style={styles.flex}>
+      <Screen
+        keyboardAvoiding
+        scrollEnabled={!scrollLock}
+        scrollRef={scrollRef}
+        contentStyle={
+          avecBarre
+            ? { paddingBottom: hauteurBarre + basBarre + Spacing.four }
+            : undefined
+        }
+        testID="attestation"
+      >
+        <Stack.Screen options={{ title: devis ? "Devis" : "Attestation" }} />
+        {verrouille ? (
+          <Card testID="bloc-valide">
+            <View style={styles.headRow}>
+              <Icon name={Icons.check} color={colors.success} size={20} />
+              <Text style={[styles.valideTitre, { color: colors.success }]}>
+                {devis ? "Devis terminé" : "Attestation terminée"} — verrouillé
+              </Text>
+            </View>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              Validé le{" "}
+              {new Date(
+                report.valideLe ??
+                  versions?.find((v) => v.motif === "validation")?.savedAt ??
+                  report.updatedAt,
+              ).toLocaleDateString("fr-FR")}
+              . Les champs sont bloqués ; déverrouillez pour modifier.
+            </Text>
+            {report.aRenvoyer && report.status !== "envoye" ? (
+              <Text
+                style={[styles.meta, { color: colors.danger }]}
+                testID="a-renvoyer"
+              >
+                À renvoyer au bailleur. {report.aRenvoyer.motif}
               </Text>
             ) : null}
-          </Card>
-
-          <Card>
-            <SectionTitle title="Signature sur place" />
-            <Select
-              label="Qui signe ?"
-              value={f.signataire}
-              options={options.map((k) => ({
-                value: k,
-                label: SIGNATAIRE_LABELS[k],
-              }))}
-              onChange={chooseSignataire}
-              testID="choisir-signataire"
-            />
-            <TextField
-              label="Nom"
-              value={f.sigNom}
-              editable={!ro}
-              onChangeText={(t) => set({ sigNom: t })}
-              testID="signataire-nom"
-            />
-            {f.signataire === "autre" ? (
-              <>
-                <TextField
-                  label="Qualité"
-                  placeholder="Gardien, voisin, famille…"
-                  value={f.sigQualite}
-                  editable={!ro}
-                  onChangeText={(t) => set({ sigQualite: t })}
-                />
-                <TextField
-                  label="Téléphone"
-                  value={f.sigTel}
-                  editable={!ro}
-                  keyboardType="phone-pad"
-                  onChangeText={(t) => set({ sigTel: t })}
-                />
-                <TextField
-                  label="Mail"
-                  value={f.sigMail}
-                  editable={!ro}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  onChangeText={(t) => set({ sigMail: t })}
-                />
-              </>
+            {report.status === "envoye" ? (
+              <Text
+                style={[styles.meta, { color: colors.textSecondary }]}
+                testID="envoye-le"
+              >
+                Envoyé au bailleur
+                {report.envoyeLe
+                  ? ` le ${new Date(report.envoyeLe).toLocaleDateString("fr-FR")}`
+                  : ""}
+                .
+              </Text>
             ) : null}
-            {f.signataire === "locataire" && (f.avisNote || f.avisTexte) ? (
-              <View style={styles.avis} testID="avis-locataire">
-                <Text style={[styles.avisTitre, { color: colors.text }]}>
-                  Avis du locataire
-                </Text>
-                {f.avisNote ? (
-                  <Etoiles note={f.avisNote} testID="avis-note-lecture" />
-                ) : null}
-                {f.avisTexte ? (
-                  <Text style={[styles.meta, { color: colors.text }]}>
-                    {f.avisTexte}
+            <Button
+              title="Exporter en PDF"
+              icon={Icons.pdf}
+              variant="secondary"
+              loading={busy === "pdf"}
+              onPress={exporter}
+              testID="exporter-pdf"
+            />
+            {peutMarquer ? (
+              report.status === "envoye" ? (
+                <Button
+                  title="Annuler l'envoi"
+                  icon={Icons.close}
+                  variant="ghost"
+                  loading={busy === "envoye"}
+                  onPress={() => marquerEnvoye(false)}
+                  testID="annuler-envoi"
+                />
+              ) : (
+                <Button
+                  title="Marquer comme envoyé"
+                  icon={Icons.mail}
+                  loading={busy === "envoye"}
+                  onPress={() => marquerEnvoye(true)}
+                  testID="marquer-envoye"
+                />
+              )
+            ) : null}
+            {devis ? (
+              <View style={{ gap: Spacing.one }} testID="suite-devis">
+                {editable || peutMarquer ? (
+                  <Select
+                    label="Suite du devis"
+                    value={suite ?? ATTENTE}
+                    options={optionsSuite}
+                    onChange={(v) =>
+                      void changerSuite(
+                        v === ATTENTE ? null : (v as SuiteDevis),
+                      )
+                    }
+                    hint={
+                      peutMarquer
+                        ? undefined
+                        : "Facturé et payé : Phillipe ou le secrétariat."
+                    }
+                    testID="choix-suite-devis"
+                  />
+                ) : (
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    Suite :{" "}
+                    {suite
+                      ? statutSuiteDevis(suite).libelle
+                      : "en attente de réponse"}
+                  </Text>
+                )}
+                {report.suiteDevisLe && suite ? (
+                  <Text
+                    style={[styles.meta, { color: colors.textSecondary }]}
+                    testID="suite-le"
+                  >
+                    {statutSuiteDevis(suite).libelle} le{" "}
+                    {new Date(report.suiteDevisLe).toLocaleDateString("fr-FR")}.
                   </Text>
                 ) : null}
               </View>
             ) : null}
-            <SignatureField
-              title={`Signature ${SIGNATAIRE_LABELS[f.signataire].replace(/^(Le|Une) /, (m) => (m === "Le " ? "du " : "d'une "))}`}
-              who={f.sigNom}
-              image={f.signature?.image}
-              readOnly={ro}
-              // Locataire : d'abord la note et l'avis en plein écran, puis la signature
-              avis={
-                f.signataire === "locataire"
-                  ? {
-                      note: f.avisNote,
-                      texte: f.avisTexte,
-                      onChange: (avisNote, avisTexte) =>
-                        set({ avisNote, avisTexte }),
-                    }
-                  : undefined
-              }
-              onChange={(image) =>
-                set({
-                  signature: image
-                    ? {
-                        signataire: f.signataire,
-                        nom: f.sigNom,
-                        image,
-                        signedAt: Date.now(),
-                      }
-                    : null,
-                })
-              }
-              testID="signer-sur-place"
-            />
+            {editable ? (
+              <Button
+                title="Déverrouiller pour modifier"
+                icon={Icons.lock}
+                variant="ghost"
+                loading={busy === "deverrouiller"}
+                onPress={deverrouiller}
+                testID="deverrouiller"
+              />
+            ) : null}
+            {showVersions ? (
+              <Button
+                title={`Historique des versions${versions?.length ? ` (${versions.length})` : ""}`}
+                icon={Icons.documents}
+                variant="ghost"
+                onPress={() => setHistoryOpen(true)}
+                testID="historique"
+              />
+            ) : null}
           </Card>
-        </>
-      )}
+        ) : null}
 
-      {!verrouille && manques.length ? (
-        <Text
-          style={[styles.manques, { color: colors.warning }]}
-          testID="manques"
-        >
-          Il manque : {manques.join(", ")}.
-        </Text>
-      ) : null}
-      {ro ? null : (
-        <Button
-          title={
-            versions?.some((v) => v.motif === "validation")
-              ? "Valider à nouveau"
-              : `Valider ${devis ? "le devis" : "l'attestation"}`
-          }
-          icon={Icons.check}
-          disabled={!!manques.length}
-          loading={busy === "valider"}
-          onPress={valider}
-          testID="valider-attestation"
-        />
-      )}
-      {ro ? null : (
-        <Button
-          title="Enregistrer le brouillon"
-          icon={Icons.documents}
-          variant="secondary"
-          loading={busy === "brouillon"}
-          onPress={enregistrerBrouillon}
-          testID="enregistrer-brouillon"
-        />
-      )}
-      {verrouille ? null : (
-        <>
-          {/* Pas de PDF pour un brouillon : il faut d'abord valider le document */}
-          {showVersions ? (
-            <Button
-              title={`Historique des versions${versions?.length ? ` (${versions.length})` : ""}`}
-              icon={Icons.documents}
-              variant="ghost"
-              onPress={() => setHistoryOpen(true)}
-              testID="historique"
-            />
-          ) : null}
-        </>
-      )}
-
-      {aCommander ? (
-        <Card testID="materiel-a-commander">
-          <SectionTitle title="Matériel à commander" />
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            {materiel.length
-              ? `Lu dans ${devis ? "le devis accepté" : "ce qui reste à faire"}. Vérifiez puis confirmez chaque commande.`
-              : `Rien de reconnu dans ${devis ? "le devis" : "ce qui reste à faire"} : commandez à la main si besoin.`}
-          </Text>
-          {materiel.map((p) => {
-            const deja = commandesDuDoc.find((c) =>
-              dejaCommande(p, report.id, [c]),
-            );
-            const resume = detailsCommande(p);
-            return (
-              <View
-                key={p.cle}
-                style={[styles.propose, { borderTopColor: colors.separator }]}
-                testID={`propose-${p.cle}`}
+        {cible(
+          "entete",
+          <Card>
+            <View style={styles.headRow}>
+              <Text
+                style={[styles.h1, { color: colors.text }]}
+                numberOfLines={2}
               >
-                <View style={styles.proposeHaut}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[styles.proposeTitre, { color: colors.text }]}>
-                      {p.quantite !== 1 ? `${p.quantite} × ` : ""}
-                      {p.titre}
-                    </Text>
-                    {resume ? (
+                {report.locataire?.nom || report.residence || "Attestation"}
+              </Text>
+              <Text
+                style={[
+                  styles.saved,
+                  {
+                    color:
+                      saved === "error" ? colors.danger : colors.textSecondary,
+                  },
+                ]}
+                testID="etat-enregistrement"
+              >
+                {verrouille
+                  ? "Verrouillé"
+                  : ro
+                    ? "Lecture seule"
+                    : saved === "saving"
+                      ? "Enregistrement…"
+                      : saved === "error"
+                        ? "Non enregistré"
+                        : "Enregistré"}
+              </Text>
+            </View>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {[report.bailleur, libelleBon(report.numeroBon), report.residence]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {formatAdresse(report.adresse)}
+            </Text>
+            {report.locataire?.nom ? (
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                Locataire :{" "}
+                {[
+                  report.locataire.nom,
+                  report.locataire.telephone
+                    ? formatPhoneFr(report.locataire.telephone)
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            ) : null}
+            {report.gestionnaire?.nom ? (
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                Gestionnaire :{" "}
+                {[
+                  report.gestionnaire.nom,
+                  report.gestionnaire.telephone
+                    ? formatPhoneFr(report.gestionnaire.telephone)
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            ) : null}
+            {ro ? (
+              <TextField
+                label={devis ? "Date du devis" : "Date d'intervention"}
+                value={dateText}
+                editable={false}
+              />
+            ) : (
+              <View style={styles.dateBloc} testID="date-intervention">
+                <Text style={[styles.dateLabel, { color: colors.text }]}>
+                  {devis ? "Date du devis" : "Date d'intervention"}
+                </Text>
+                {/* En un geste : aujourd'hui ou hier ; le champ reste pour une autre date */}
+                <View style={styles.dateRangee}>
+                  {[
+                    {
+                      label: "Aujourd'hui",
+                      iso: isoDuJour(0),
+                      id: "aujourdhui",
+                    },
+                    { label: "Hier", iso: isoDuJour(1), id: "hier" },
+                  ].map((d) => (
+                    <Chip
+                      key={d.id}
+                      label={d.label}
+                      icon={
+                        f.dateIntervention === d.iso ? Icons.check : undefined
+                      }
+                      selected={f.dateIntervention === d.iso}
+                      onPress={() => {
+                        setDateText(isoToFr(d.iso));
+                        set({ dateIntervention: d.iso });
+                      }}
+                      style={styles.dateChip}
+                      testID={`date-${d.id}`}
+                    />
+                  ))}
+                </View>
+                <TextField
+                  label="Autre date"
+                  value={dateText}
+                  placeholder="jj/mm/aaaa"
+                  keyboardType="numbers-and-punctuation"
+                  onChangeText={(t) => {
+                    setDateText(t);
+                    const iso = frToIso(t);
+                    if (iso) set({ dateIntervention: iso });
+                  }}
+                  testID="date-autre"
+                />
+              </View>
+            )}
+            {devis ? (
+              <>
+                <TextField
+                  label="N° de devis"
+                  value={report.numeroDevis?.trim() || "En attente"}
+                  editable={false}
+                  hint={
+                    report.numeroDevis?.trim()
+                      ? "Donné automatiquement, non modifiable."
+                      : messageNumero
+                  }
+                  testID="devis-numero"
+                />
+                <TextField
+                  label="Objet"
+                  value={f.objet}
+                  editable={!ro}
+                  placeholder="Révision 2 volets roulants : cuisine et séjour"
+                  onChangeText={(t) => set({ objet: t })}
+                  testID="devis-objet"
+                />
+                <TextField
+                  label="Bâtiment / Escalier / Étage"
+                  value={f.batiment}
+                  editable={!ro}
+                  placeholder="Bâtiment B / – / Rez-de-chaussée"
+                  onChangeText={(t) => set({ batiment: t })}
+                  testID="devis-batiment"
+                />
+                <TextField
+                  label="Logement"
+                  value={f.logement}
+                  editable={!ro}
+                  placeholder="Appartement n°…, porte n°…, Type 3"
+                  onChangeText={(t) => set({ logement: t })}
+                  testID="devis-logement"
+                />
+              </>
+            ) : null}
+            {!devis && intervenants.length && !ro ? (
+              <Select
+                label="Intervenant"
+                value={f.intervenant?.uid ?? null}
+                options={intervenants}
+                placeholder="Qui a fait l'intervention ?"
+                onChange={(v) => {
+                  const u = (users ?? []).find((x) => x.uid === v);
+                  if (u)
+                    set({
+                      intervenant: {
+                        uid: u.uid,
+                        nom: u.displayName,
+                        image:
+                          f.intervenant?.uid === u.uid
+                            ? f.intervenant.image
+                            : null,
+                        signedAt: null,
+                      },
+                    });
+                }}
+                testID="choisir-intervenant"
+              />
+            ) : f.intervenant && !devis ? (
+              <Text style={[styles.meta, { color: colors.text }]}>
+                Intervenant : {f.intervenant.nom}
+              </Text>
+            ) : null}
+          </Card>,
+        )}
+        {bon || associes.length || !ro ? (
+          <Card testID="associes">
+            <SectionTitle
+              title={bon || associes.length ? "Associés" : "Bon de travaux"}
+              count={(bon ? 1 : 0) + associes.length || undefined}
+            />
+            {bon ? (
+              <ListGroup>
+                <ListRow
+                  icon={Icons.documents}
+                  title={
+                    bon.urgence
+                      ? "Urgence"
+                      : /^bt\b/i.test(bon.numeroBon.trim())
+                        ? bon.numeroBon.trim()
+                        : `BT ${bon.numeroBon.trim()}`
+                  }
+                  subtitle={["Bon de travaux", bon.bailleur, bon.objet]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  chevron
+                  onPress={() =>
+                    router.push({
+                      pathname: "/bon/[id]",
+                      params: { id: bon.id },
+                    })
+                  }
+                  testID="associe-bon"
+                />
+              </ListGroup>
+            ) : null}
+            <DocumentsLies reports={associes} />
+            {ro ? null : (
+              <Button
+                title={bon ? "Changer de bon" : "Associer un bon de travaux"}
+                icon={bon ? Icons.edit : Icons.add}
+                variant="secondary"
+                size="medium"
+                onPress={() => setChoixBon(true)}
+                testID="associer-bon"
+              />
+            )}
+          </Card>
+        ) : null}
+
+        {devis ? (
+          <>
+            {blocConstat}
+            {blocAvant}
+            {cible("compteRendu", carteCR)}
+            {cible("lignes", cartePieces)}
+            {blocMesures}
+          </>
+        ) : (
+          <>
+            {titreGroupe("Ce qui a été fait")}
+            {blocEtat}
+            {blocConstat}
+            {/* Les codes d'abord : le compte-rendu s'écrit à partir d'eux */}
+            {cible("lignes", cartePieces)}
+            {cible("compteRendu", carteCR)}
+            {blocMesures}
+            {titreGroupe("Photos")}
+            {blocAvant}
+            {blocApres}
+            {blocDefauts}
+            {titreGroupe("Signatures")}
+            {blocSigIntervenant}
+            {blocSigPlace}
+          </>
+        )}
+
+        {ro ? null : (
+          <Button
+            title="Enregistrer le brouillon"
+            icon={Icons.documents}
+            variant="secondary"
+            loading={busy === "brouillon"}
+            onPress={enregistrerBrouillon}
+            testID="enregistrer-brouillon"
+          />
+        )}
+        {verrouille ? null : (
+          <>
+            {/* Pas de PDF pour un brouillon : il faut d'abord valider le document */}
+            {showVersions ? (
+              <Button
+                title={`Historique des versions${versions?.length ? ` (${versions.length})` : ""}`}
+                icon={Icons.documents}
+                variant="ghost"
+                onPress={() => setHistoryOpen(true)}
+                testID="historique"
+              />
+            ) : null}
+          </>
+        )}
+
+        {aCommander ? (
+          <Card testID="materiel-a-commander">
+            <SectionTitle title="Matériel à commander" />
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {materiel.length
+                ? `Lu dans ${devis ? "le devis accepté" : "ce qui reste à faire"}. Vérifiez puis confirmez chaque commande.`
+                : `Rien de reconnu dans ${devis ? "le devis" : "ce qui reste à faire"} : commandez à la main si besoin.`}
+            </Text>
+            {materiel.map((p) => {
+              const deja = commandesDuDoc.find((c) =>
+                dejaCommande(p, report.id, [c]),
+              );
+              const resume = detailsCommande(p);
+              return (
+                <View
+                  key={p.cle}
+                  style={[styles.propose, { borderTopColor: colors.separator }]}
+                  testID={`propose-${p.cle}`}
+                >
+                  <View style={styles.proposeHaut}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text
+                        style={[styles.proposeTitre, { color: colors.text }]}
+                      >
+                        {p.quantite !== 1 ? `${p.quantite} × ` : ""}
+                        {p.titre}
+                      </Text>
+                      {resume ? (
+                        <Text
+                          style={[styles.meta, { color: colors.textSecondary }]}
+                        >
+                          {resume}
+                        </Text>
+                      ) : null}
                       <Text
                         style={[styles.meta, { color: colors.textSecondary }]}
+                        numberOfLines={2}
                       >
-                        {resume}
+                        D&apos;après : {p.source}
                       </Text>
+                    </View>
+                    {deja ? (
+                      <StatutIcone statut={statutCommande(deja.statut)} />
                     ) : null}
-                    <Text
-                      style={[styles.meta, { color: colors.textSecondary }]}
-                      numberOfLines={2}
-                    >
-                      D'après : {p.source}
-                    </Text>
                   </View>
-                  {deja ? (
-                    <StatutIcone statut={statutCommande(deja.statut)} />
-                  ) : null}
+                  {deja ? null : (
+                    <Button
+                      title="Vérifier et commander"
+                      icon={Icons.add}
+                      fullWidth
+                      onPress={() => {
+                        setPropose(p);
+                        setCommandeOuverte(true);
+                      }}
+                      testID={`commander-${p.cle}`}
+                    />
+                  )}
                 </View>
-                {deja ? null : (
-                  <Button
-                    title="Vérifier et commander"
-                    icon={Icons.add}
-                    fullWidth
-                    onPress={() => {
-                      setPropose(p);
-                      setCommandeOuverte(true);
-                    }}
-                    testID={`commander-${p.cle}`}
-                  />
-                )}
-              </View>
-            );
-          })}
-        </Card>
-      ) : null}
+              );
+            })}
+          </Card>
+        ) : null}
 
-      <Button
-        title="Commander du matériel"
-        icon={Icons.add}
-        variant="secondary"
-        onPress={() => {
-          setPropose(null);
-          setCommandeOuverte(true);
-        }}
-        testID="document-commander"
-      />
-      <ChoisirBonDocument
-        visible={choixBon}
-        onClose={() => setChoixBon(false)}
-        report={report}
-        actuel={bon?.id ?? null}
-        onPick={(wo) => void associerBon(wo)}
-      />
-      <CommandeFlux
-        visible={commandeOuverte}
-        onClose={() => {
-          setCommandeOuverte(false);
-          setPropose(null);
-        }}
-        commande={null}
-        contexte={contexteCommande}
-      />
+        <Button
+          title="Commander du matériel"
+          icon={Icons.add}
+          variant="secondary"
+          onPress={() => {
+            setPropose(null);
+            setCommandeOuverte(true);
+          }}
+          testID="document-commander"
+        />
+        <ChoisirBonDocument
+          visible={choixBon}
+          onClose={() => setChoixBon(false)}
+          report={report}
+          actuel={bon?.id ?? null}
+          onPick={(wo) => void associerBon(wo)}
+        />
+        <CommandeFlux
+          visible={commandeOuverte}
+          onClose={() => {
+            setCommandeOuverte(false);
+            setPropose(null);
+          }}
+          commande={null}
+          contexte={contexteCommande}
+        />
 
-      <BpuPicker
-        visible={bpuOpen}
-        onClose={() => setBpuOpen(false)}
-        bpus={bailleurBpus.length ? bailleurBpus : (bpus ?? [])}
-        bpuId={bpuId}
-        voitPrix={voitPrix}
-        onChangeBpu={(v) => set({ bpuId: v })}
-        onPick={(line) => {
-          setF((cur) => {
-            dirty.current = true;
-            const i = cur.lignes.findIndex(
-              (l) =>
-                l.code &&
-                l.code === line.code &&
-                (l.poste ?? null) === (devis ? posteCible : null),
-            );
-            if (i >= 0)
+        <BpuPicker
+          visible={bpuOpen}
+          onClose={() => setBpuOpen(false)}
+          bpus={bailleurBpus.length ? bailleurBpus : (bpus ?? [])}
+          bpuId={bpuId}
+          voitPrix={voitPrix}
+          onChangeBpu={(v) => set({ bpuId: v })}
+          onPick={(line) => {
+            setF((cur) => {
+              dirty.current = true;
+              const i = cur.lignes.findIndex(
+                (l) =>
+                  l.code &&
+                  l.code === line.code &&
+                  (l.poste ?? null) === (devis ? posteCible : null),
+              );
+              if (i >= 0)
+                return {
+                  ...cur,
+                  lignes: cur.lignes.map((l, j) =>
+                    j === i ? { ...l, quantite: l.quantite + 1 } : l,
+                  ),
+                };
+              const withPoste =
+                devis && posteCible !== null
+                  ? { ...line, poste: posteCible }
+                  : line;
               return {
                 ...cur,
-                lignes: cur.lignes.map((l, j) =>
-                  j === i ? { ...l, quantite: l.quantite + 1 } : l,
-                ),
+                lignes: [...cur.lignes, withPoste],
+                bpuId: cur.bpuId ?? bpuId,
               };
-            const withPoste =
-              devis && posteCible !== null
-                ? { ...line, poste: posteCible }
-                : line;
-            return {
-              ...cur,
-              lignes: [...cur.lignes, withPoste],
-              bpuId: cur.bpuId ?? bpuId,
-            };
-          });
-          showToast("Ajouté");
-        }}
-      />
-      {showVersions ? (
-        <History
-          visible={historyOpen}
-          onClose={() => setHistoryOpen(false)}
-          versions={versions ?? []}
+            });
+            showToast("Ajouté");
+          }}
         />
-      ) : null}
-    </Screen>
+        {showVersions ? (
+          <History
+            visible={historyOpen}
+            onClose={() => setHistoryOpen(false)}
+            versions={versions ?? []}
+          />
+        ) : null}
+      </Screen>
+      {barre}
+    </View>
   );
 }
 
@@ -1941,7 +2297,33 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two,
   },
   mesureRow: { flexDirection: "row", gap: Spacing.two, alignItems: "flex-end" },
-  manques: { fontSize: Type.body, fontWeight: "600" },
+  manques: { fontSize: Type.body, textAlign: "center" },
+  barreZone: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    paddingHorizontal: Layout.chromeMargin,
+  },
+  barre: { width: "100%", padding: Spacing.two, gap: Spacing.two },
+  surligne: {
+    position: "absolute",
+    top: -3,
+    left: -3,
+    right: -3,
+    bottom: -3,
+    borderWidth: 2.5,
+  },
+  groupe: {
+    fontSize: Type.header,
+    fontWeight: "800",
+    marginTop: Spacing.three,
+    paddingHorizontal: Spacing.one,
+  },
+  dateBloc: { gap: Spacing.two },
+  dateLabel: { fontSize: Type.body, fontWeight: "600" },
+  dateRangee: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  dateChip: { minHeight: MinTouchSize },
   version: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingVertical: Spacing.two,

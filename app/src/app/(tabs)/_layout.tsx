@@ -2,7 +2,6 @@ import {
   Tabs,
   BottomTabBarHeightCallbackContext,
   type BottomTabBarProps,
-  type BottomTabHeaderProps,
 } from "expo-router/js-tabs";
 import { router } from "expo-router";
 import { opsEnAttente } from "@/services/file-envoi";
@@ -29,7 +28,6 @@ import { Sidebar, TabBar, type TabItem } from "@/components/ui/tab-bar";
 import { Motion } from "@/constants/theme";
 import { useAnnuaireAuto } from "@/hooks/use-annuaire-auto";
 import { useAuth } from "@/hooks/use-auth";
-import { useDesign } from "@/hooks/use-design";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
 
@@ -78,7 +76,7 @@ function tabItems({
 }: BottomTabBarProps): TabItem[] {
   return state.routes.flatMap((route, index) => {
     const { options } = descriptors[route.key];
-    // Onglet masqué (href: null → display: 'none'), ex. Accueil pour un non-admin
+    // Onglet masqué (href: null → display: 'none')
     if (
       (options.tabBarItemStyle as { display?: string } | undefined)?.display ===
       "none"
@@ -194,7 +192,7 @@ const sceneInterpolator = ({
 });
 
 export default function TabsLayout() {
-  const { isAdmin, user, role, signOut } = useAuth();
+  const { user, role, signOut } = useAuth();
   // Annuaire reporté en continu depuis les bons et documents (patron, secrétaires)
   useAnnuaireAuto(role === "admin" || role === "secretaire");
   const format = useLayoutFormat();
@@ -231,18 +229,21 @@ export default function TabsLayout() {
                 }),
           }}
         >
-          {/* Accueil (retards, du jour, à planifier) : réservé aux admins ; les autres arrivent sur l'Agenda */}
+          {/* Premier onglet, visible par tout le monde : « Ma journée » pour un technicien
+              (ses interventions du jour), « Accueil » pour le patron et les secrétaires */}
           <Tabs.Screen
             name="index"
-            options={{ title: "Accueil", href: undefined }}
+            options={{
+              title: role === "ouvrier" ? "Ma journée" : "Accueil",
+              href: undefined,
+            }}
           />
           <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
           <Tabs.Screen
             name="documents"
             options={{
               title: "Documents",
-              tabBarLabel: "Docs",
-              tabBarAccessibilityLabel: "Attestations et devis",
+              tabBarAccessibilityLabel: "Documents, attestations et devis",
             }}
           />
           <Tabs.Screen name="annuaire" options={{ title: "Annuaire" }} />

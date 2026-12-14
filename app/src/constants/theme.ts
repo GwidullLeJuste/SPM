@@ -8,7 +8,7 @@
 
 import "@/global.css";
 
-import { Platform } from "react-native";
+import { Platform, type TextStyle } from "react-native";
 
 export const Colors = {
   light: {
@@ -87,12 +87,13 @@ export const Colors = {
 export const IosColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
   light: {
     text: "#000000",
-    // Plus sombre que le gris système d'Apple (#F2F2F7) : cartes blanches mieux détachées
-    background: "#E0E2E9",
-    backgroundElement: "#E9E9EE",
+    // « Bleu SPM sobre » : gris très clair et net, cartes blanches sans ombre posées dessus
+    background: "#F2F3F6",
+    // Champs et contrôles : un cran plus foncé que le fond pour rester visibles dessus
+    backgroundElement: "#E6E8ED",
     backgroundSelected: "#D1D1D6",
-    // Contraste ≥ 4,5:1 sur le fond
-    textSecondary: "#58585D",
+    // Contraste ≥ 4,5:1 sur le fond et sur les cartes (lecture en extérieur)
+    textSecondary: "#55565C",
     card: "#FFFFFF",
     border: "#C6C6C8",
     separator: "rgba(60, 60, 67, 0.29)",
@@ -654,7 +655,7 @@ export const Fonts = Platform.select({
 export const Type = {
   /** Légendes, badges, libellés d'onglets uniquement */
   caption: 14,
-  /** Texte secondaire court (sous-titres de ligne, aide) */
+  /** Métadonnées seulement (date, numéro, aide courte) ; une info utile (adresse) prend `body` */
   small: 15,
   /** Texte courant */
   body: 17,
@@ -666,7 +667,14 @@ export const Type = {
   header: 22,
   /** Grand titre de page / connexion */
   title: 28,
+  /** Grand titre d'onglet (« Ma journée », « Agenda »…) */
+  largeTitle: 30,
+  /** Bouton très haut (action principale de l'écran) */
+  buttonXl: 19,
 } as const;
+
+/** Chiffres à chasse fixe : heures et nombres alignés d'une ligne à l'autre */
+export const ChiffresAlignes: TextStyle = { fontVariant: ["tabular-nums"] };
 
 export const Spacing = {
   half: 2,
@@ -691,9 +699,9 @@ export const Radius = {
   pill: 999,
   /** Carte en style Verre */
   card: 22,
-  /** Carte en style Classique */
-  cardClassic: 14,
-  /** Liste groupée iOS */
+  /** Carte sans verre (style iOS par défaut) : grand arrondi, sans ombre */
+  cardClassic: 16,
+  /** Liste groupée iOS en style verre */
   cardIos: 12,
   /** Champ, recherche (iOS) */
   controlIos: 10,

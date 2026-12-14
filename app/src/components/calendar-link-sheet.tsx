@@ -17,7 +17,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Icons } from "@/components/ui/icon";
+import { Icon, Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
@@ -127,8 +127,21 @@ export function CalendarLinkSheet({
         {link ? (
           <>
             {link.demo ? (
-              <Card accent="warning">
-                <Text style={[styles.small, { color: colors.text }]}>
+              // Avertissement : fond orange doux + pictogramme (plus de liseré de couleur)
+              <Card
+                style={[
+                  styles.avertissement,
+                  { backgroundColor: colors.warningSoft },
+                ]}
+              >
+                <Icon name={Icons.warning} size={22} color={colors.warning} />
+                <Text
+                  style={[
+                    styles.small,
+                    styles.avertissementTexte,
+                    { color: colors.text },
+                  ]}
+                >
                   Démo : le lien n&apos;est pas encore actif. Il fonctionnera
                   dès que l&apos;application sera en ligne.
                 </Text>
@@ -207,6 +220,8 @@ const styles = StyleSheet.create({
   body: { gap: Spacing.three },
   text: { fontSize: Type.body },
   small: { fontSize: Type.small },
+  avertissement: { flexDirection: "row", alignItems: "flex-start" },
+  avertissementTexte: { flex: 1 },
   label: { fontSize: Type.small, fontWeight: "600" },
   url: { fontSize: Type.small, padding: Spacing.two, borderRadius: 8 },
 });
