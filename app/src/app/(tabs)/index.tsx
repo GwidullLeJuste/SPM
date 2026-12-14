@@ -390,7 +390,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   const suivi = useMemo(() => {
     if (!editeur) return [];
     return (userList ?? [])
-      .filter((u) => u.active && u.role === "ouvrier")
+      .filter((u) => u.active && (u.role === "ouvrier" || u.technicien))
       .sort((a, b) => a.displayName.localeCompare(b.displayName))
       .map((u) => ({
         u,

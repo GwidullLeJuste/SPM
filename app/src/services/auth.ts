@@ -210,6 +210,7 @@ export async function loadSession(
       "Utilisateur",
     role: baseRole,
     ...(droitsSecretaire ? { droitsSecretaire: true } : {}),
+    ...(data?.technicien === true ? { technicien: true } : {}),
     phone: data?.phone,
     color: data?.color,
     active: data?.active !== false,

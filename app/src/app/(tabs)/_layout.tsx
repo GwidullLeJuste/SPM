@@ -284,7 +284,9 @@ export default function TabsLayout() {
             user
               ? user.droitsSecretaire
                 ? "Technicien · droits de secrétaire"
-                : ROLE_LABELS[user.role]
+                : user.technicien && user.role === "admin"
+                  ? "Technicien · droits de patron"
+                  : ROLE_LABELS[user.role]
               : undefined
           }
           onCalendar={() => {

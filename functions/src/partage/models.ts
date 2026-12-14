@@ -38,6 +38,11 @@ export interface AppUser {
   invitedBy?: string; // uid admin
   /** Technicien qui a les mêmes droits qu'une secrétaire (planning, documents, factures) */
   droitsSecretaire?: boolean;
+  /**
+   * Patron (rôle admin, mêmes droits) qui travaille sur le terrain : affiché « Technicien »
+   * et suivi comme les techniciens (interventions sans attestation, brouillons)
+   */
+  technicien?: boolean;
 }
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */

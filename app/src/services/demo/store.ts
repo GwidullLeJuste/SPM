@@ -95,9 +95,13 @@ export const ready: Promise<void> = (async () => {
   }
   // Sauvegarde d'avant les commandes de matériel : on ajoute celles d'exemple
   state.commandes ??= buildSeed().commandes;
-  // Ludwig est redevenu technicien (mêmes droits que Romain) : on retire ses anciens droits de secrétaire
+  // Ludwig : technicien avec les droits du patron (sauvegardes d'avant ce changement)
   const ludwig = state.users[DEMO_UIDS.ouvrier1];
-  if (ludwig?.droitsSecretaire) delete ludwig.droitsSecretaire;
+  if (ludwig) {
+    delete ludwig.droitsSecretaire;
+    ludwig.role = "admin";
+    ludwig.technicien = true;
+  }
   await ajouterExemples(state);
   loaded = true;
 })();

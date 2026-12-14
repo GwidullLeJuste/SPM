@@ -38,7 +38,7 @@ export const DEMO_UIDS = {
   admin: "demo-admin",
   secretaire: "demo-secretaire",
   secretaire2: "demo-secretaire-2",
-  /** Ludwig : technicien (mêmes droits que Romain) */
+  /** Ludwig : technicien avec les droits du patron */
   ouvrier1: "demo-ouvrier-1",
   /** Romain : technicien */
   ouvrier2: "demo-ouvrier-2",
@@ -392,7 +392,8 @@ export function buildSeed(): DemoState {
       uid: DEMO_UIDS.ouvrier1,
       email: "ludwig@spm-demo.fr",
       displayName: "Ludwig",
-      role: "ouvrier",
+      role: "admin",
+      technicien: true,
       phone: "06 00 00 10 04",
       color: "#F2C200",
       active: true,
@@ -753,8 +754,7 @@ export function buildSeed(): DemoState {
         status = "termine";
         rdv = slotAt(-r.int(1, 8));
       }
-    }
-    else if (status === "termine" || status === "facture")
+    } else if (status === "termine" || status === "facture")
       rdv = slotAt(-Math.max(1, Math.min(emisIlYa - 1, r.int(2, 14))));
     const assigned =
       status === "a_planifier" && r.chance(0.6)

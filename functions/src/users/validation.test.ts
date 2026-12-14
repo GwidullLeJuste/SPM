@@ -43,6 +43,11 @@ describe('parseUpdate', () => {
   it('refuse une couleur invalide', () => {
     expect(parseUpdate({ uid: 'u1', color: 'red' }).ok).toBe(false);
   });
+
+  it('accepte « technicien » seul (patron affiché comme technicien)', () => {
+    expect(parseUpdate({ uid: 'u1', technicien: true }).ok).toBe(true);
+    expect(parseUpdate({ uid: 'u1', technicien: 'oui' }).ok).toBe(false);
+  });
   it('exige un uid', () => {
     expect(parseUpdate({ role: 'admin' }).ok).toBe(false);
   });

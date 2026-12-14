@@ -177,6 +177,9 @@ export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
   if (req.color !== undefined) {
     docUpdate.color = req.color.toUpperCase();
   }
+  if (req.technicien !== undefined) {
+    docUpdate.technicien = req.technicien ? true : FieldValue.delete();
+  }
   if (req.role !== undefined || req.droitsSecretaire !== undefined) {
     const claims: Record<string, unknown> = { ...(user.customClaims ?? {}) };
     if (req.role !== undefined) {

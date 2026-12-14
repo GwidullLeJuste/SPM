@@ -12,6 +12,8 @@
  * Utilisation (depuis le dossier functions/) :
  *   GOOGLE_CLOUD_PROJECT=<id-projet> npx -y tsx scripts/bootstrap-admin.ts <email> "<Nom>"
  *   npx -y tsx scripts/bootstrap-admin.ts <email> "<Nom>" --project <id-projet>
+ *   Ajouter --technicien pour un patron qui travaille sur le terrain : mêmes droits que le
+ *   patron, mais affiché « Technicien » dans l'appli (ex. Ludwig).
  *
  * Effet :
  *   - crée le compte Firebase Auth (ou réutilise celui qui existe déjà),
@@ -28,7 +30,7 @@ import { pickUserColor } from '../src/users/roles';
 
 function usage(msg?: string): never {
   if (msg) console.error(`Erreur : ${msg}\n`);
-  console.error('Utilisation : npx -y tsx scripts/bootstrap-admin.ts <email> "<Nom>" [--project <id-projet>]');
+  console.error('Utilisation : npx -y tsx scripts/bootstrap-admin.ts <email> "<Nom>" [--project <id-projet>] [--technicien]');
   process.exit(1);
 }
 
@@ -40,6 +42,9 @@ async function main() {
     projectId = args[i + 1];
     args.splice(i, 2);
   }
+  const t = args.indexOf('--technicien');
+  const technicien = t >= 0;
+  if (technicien) args.splice(t, 1);
   const [rawEmail, rawName] = args;
   if (!rawEmail || !rawName) usage();
   if (!projectId) usage('projet non indiqué (GOOGLE_CLOUD_PROJECT ou --project).');
@@ -72,7 +77,10 @@ async function main() {
   const ref = db.collection('users').doc(user.uid);
   const snap = await ref.get();
   if (snap.exists) {
-    await ref.set({ role: 'admin', active: true, email }, { merge: true });
+    await ref.set(
+      { role: 'admin', active: true, email, ...(technicien ? { technicien: true } : {}) },
+      { merge: true },
+    );
   } else {
     const all = await db.collection('users').select('color').get();
     const doc: AppUser = {
@@ -83,10 +91,13 @@ async function main() {
       color: pickUserColor(all.docs.map((d) => d.get('color') as string | undefined)),
       active: true,
       createdAt: Date.now(),
+      ...(technicien ? { technicien: true } : {}),
     };
     await ref.set(doc);
   }
-  console.log(`Rôle admin attribué à ${email} (users/${user.uid}).`);
+  console.log(
+    `Rôle admin attribué à ${email} (users/${user.uid})${technicien ? ', affiché « Technicien »' : ''}.`,
+  );
 
   const url = process.env.APP_LOGIN_URL || 'https://spm-bons.web.app';
   const link = await auth.generatePasswordResetLink(email, { url });
