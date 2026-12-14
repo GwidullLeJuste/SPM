@@ -105,6 +105,9 @@ await t("technicien ne modifie pas la couleur d'un collègue", updateDoc(doc(ouv
 await t("patron NE modifie PAS la couleur d'un technicien", updateDoc(doc(admin, 'users/O2'), { color: '#000000' }), false);
 await t("patron renomme un technicien (couleur inchangée)", updateDoc(doc(admin, 'users/O2'), { displayName: 'Technicien deux', color: '#2F9E44' }), true);
 await t("technicien choisit sa couleur", updateDoc(doc(ouv2, 'users/O2'), { color: '#111111' }), true);
+await t("technicien enregistre son apparence", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: true, fond: 'bleu' } }), true);
+await t("apparence mal formée refusée", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: 'oui', fond: 'bleu' } }), false);
+await t("patron NE modifie PAS l'apparence d'un technicien", updateDoc(doc(admin, 'users/O2'), { affichage: { verre: false, fond: 'x' } }), false);
 await t("technicien lit les événements", getDocs(collection(ouv, 'evenements')), true);
 await t("technicien crée un événement à son nom", setDoc(doc(ouv, 'evenements/n1'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1 }), true);
 await t("technicien ne crée pas au nom d'un autre", setDoc(doc(ouv, 'evenements/n2'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'S', createdAt: 1, updatedAt: 1 }), false);

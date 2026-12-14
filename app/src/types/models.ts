@@ -37,7 +37,12 @@ export interface AppUser {
   invitedBy?: string; // uid admin
   /** Technicien qui a les mêmes droits qu'une secrétaire (planning, documents, factures) */
   droitsSecretaire?: boolean;
+  /** Apparence choisie par la personne, la même sur téléphone et ordinateur */
+  affichage?: AffichageCompte;
 }
+
+/** Apparence de l'appli liée au compte : style verre et couleur de fond */
+export type AffichageCompte = { verre: boolean; fond: string };
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
 export type LieuType = "logement_occupe" | "logement_vide" | "parties_communes";

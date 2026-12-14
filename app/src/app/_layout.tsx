@@ -21,7 +21,12 @@ import { AppHeader } from "@/components/ui/app-header";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Colors, FONDS, type FondId } from "@/constants/theme";
 import { useEffect, type ReactNode } from "react";
-import { AppStyleProvider, useAppStyle } from "@/hooks/use-app-style";
+import {
+  AffichageDuCompte,
+  AppStyleProvider,
+  useAppStyle,
+} from "@/hooks/use-app-style";
+import { setMonAffichage } from "@/services/users";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useDesign } from "@/hooks/use-design";
@@ -119,6 +124,12 @@ function RootNavigator() {
 
   return (
     <>
+      {/* Apparence (verre, fond) liée au compte : la même sur téléphone et ordinateur */}
+      <AffichageDuCompte
+        uid={uid ?? null}
+        affichage={user?.affichage}
+        enregistrer={setMonAffichage}
+      />
       <Stack
         screenOptions={{
           headerBackButtonDisplayMode: "minimal",

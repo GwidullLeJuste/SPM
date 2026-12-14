@@ -20,6 +20,7 @@ import {
 import { httpsCallable } from "firebase/functions";
 
 import {
+  type AffichageCompte,
   type AppUser,
   FUNCTIONS,
   type InviteRequest,
@@ -124,6 +125,14 @@ export function inviteUser(req: InviteRequest): Promise<{ uid: string }> {
 /** Modifie rôle, activation, nom, téléphone ou couleur d'un utilisateur. */
 export function updateUser(req: UpdateUserRequest): Promise<{ ok: true }> {
   return call<UpdateUserRequest, { ok: true }>(FUNCTIONS.updateUser, req);
+}
+
+/** Apparence de l'appli (verre, fond) enregistrée sur le compte : la même partout. */
+export async function setMonAffichage(
+  uid: string,
+  affichage: AffichageCompte,
+): Promise<void> {
+  await updateDoc(doc(db, USERS, uid), { affichage });
 }
 
 /** Chacun choisit sa propre couleur (autorisé par les règles : seul le champ color change). */

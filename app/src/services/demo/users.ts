@@ -4,7 +4,12 @@
  */
 import type { Unsubscribe } from "firebase/firestore";
 
-import type { AppUser, InviteRequest, UpdateUserRequest } from "@/types/models";
+import type {
+  AffichageCompte,
+  AppUser,
+  InviteRequest,
+  UpdateUserRequest,
+} from "@/types/models";
 
 import { auth } from "./firebase";
 import { clone, delay, getState, mutate, newId, ready, watch } from "./store";
@@ -105,6 +110,16 @@ export async function updateUser(
     };
   });
   return { ok: true };
+}
+
+export async function setMonAffichage(
+  uid: string,
+  affichage: AffichageCompte,
+): Promise<void> {
+  await mutate((s) => {
+    const cur = s.users[uid];
+    if (cur) s.users[uid] = { ...cur, affichage };
+  });
 }
 
 /** Démo : aucun e-mail n'est envoyé. */

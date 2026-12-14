@@ -89,11 +89,20 @@ service cloud.firestore {
       // Écriture réservée à l'admin (en pratique via Cloud Functions / Admin SDK)
       allow create, delete: if isAdmin();
 
-      // L'admin modifie tout sauf la couleur des autres (chacun choisit seule la sienne) ;
-      // un utilisateur ne modifie que sa couleur et son téléphone
-      allow update: if (isAdmin() && (request.auth.uid == uid || doesNotChange(['color'])))
-                    || (hasRole() && request.auth.uid == uid
-                        && onlyChanges(['color', 'phone']));
+      // L'admin modifie tout sauf la couleur et l'apparence des autres (chacun choisit les
+      // siennes) ; un utilisateur ne modifie que sa couleur, son téléphone et son apparence
+      function affichageOk() {
+        return !('affichage' in request.resource.data)
+            || (request.resource.data.affichage is map
+                && request.resource.data.affichage.keys().hasOnly(['verre', 'fond'])
+                && request.resource.data.affichage.verre is bool
+                && request.resource.data.affichage.fond is string
+                && request.resource.data.affichage.fond.size() <= 30);
+      }
+      allow update: if affichageOk()
+                    && ((isAdmin() && (request.auth.uid == uid || doesNotChange(['color', 'affichage'])))
+                        || (hasRole() && request.auth.uid == uid
+                            && onlyChanges(['color', 'phone', 'affichage'])));
     }
 
     // Téléphones d'une personne pour les notifications : chacun gère les siens ;
