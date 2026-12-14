@@ -108,6 +108,8 @@ import { showToast } from "@/lib/toast";
 import { grouperAPlanifier } from "@/lib/a-planifier";
 import { ChoisirBonSav } from "@/components/choisir-bon-sav";
 import { evenementSav } from "@/lib/sav";
+import { filtrerBons } from "@/lib/bons-recherche";
+import { SearchField } from "@/components/ui/search-field";
 import type {
   AppUser,
   Commande,
@@ -205,6 +207,8 @@ export default function AgendaScreen() {
   /** Événement « récupérer le matériel » pré-rempli pour cette commande */
   const [evRecup, setEvRecup] = useState<Commande | null>(null);
   /** Bons à planifier : triés par priorité, ou par ville puis secteur (même gestionnaire) */
+  /** Recherche dans les bons à planifier : n°, ville, gestionnaire, locataire, résidence, objet… */
+  const [rechAPlanifier, setRechAPlanifier] = useState("");
   const [triAPlanifier, setTriAPlanifier] = useState<"priorite" | "ville">(
     "ville",
   );
@@ -348,13 +352,18 @@ export default function AgendaScreen() {
       ),
     [commandes],
   );
+  const aPlanifierFiltres = useMemo(
+    () => filtrerBons(aPlanifier, rechAPlanifier, (wo) => contactOf(wo)?.nom),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [aPlanifier, rechAPlanifier, contacts],
+  );
   const groupesAPlanifier = useMemo(
     () =>
       triAPlanifier === "ville"
-        ? grouperAPlanifier(aPlanifier, (wo) => contactOf(wo)?.nom)
+        ? grouperAPlanifier(aPlanifierFiltres, (wo) => contactOf(wo)?.nom)
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [aPlanifier, triAPlanifier, contacts],
+    [aPlanifierFiltres, triAPlanifier, contacts],
   );
 
   const colorOf = (wo: WorkOrder) =>
@@ -1345,6 +1354,13 @@ export default function AgendaScreen() {
         title="Bons à planifier"
         plein
       >
+        <SearchField
+          value={rechAPlanifier}
+          onChangeText={setRechAPlanifier}
+          onClear={() => setRechAPlanifier("")}
+          placeholder="N°, ville, gestionnaire, locataire…"
+          testID="recherche-a-planifier"
+        />
         <Select
           label="Trier par"
           value={triAPlanifier}
@@ -1355,6 +1371,11 @@ export default function AgendaScreen() {
           onChange={(v) => setTriAPlanifier(v as "priorite" | "ville")}
           testID="tri-a-planifier"
         />
+        {rechAPlanifier && aPlanifierFiltres.length === 0 ? (
+          <Text style={[styles.info, { color: colors.textSecondary }]}>
+            Aucun bon ne correspond.
+          </Text>
+        ) : null}
         {groupesAPlanifier ? (
           groupesAPlanifier.map((g) => (
             <View key={g.ville} style={styles.groupeVille}>
@@ -1383,7 +1404,7 @@ export default function AgendaScreen() {
             </View>
           ))
         ) : (
-          <ListGroup>{aPlanifier.map(ligneAPlanifier)}</ListGroup>
+          <ListGroup>{aPlanifierFiltres.map(ligneAPlanifier)}</ListGroup>
         )}
       </Sheet>
 

@@ -1,5 +1,5 @@
 /**
- * « Joindre le bon » : choisir le PDF reçu par mail (ou photographier le bon),
+ * « Joindre le bon » : scanner le bon en PDF ou choisir le PDF reçu par mail,
  * le lire sur l'appareil et pré-remplir le formulaire.
  */
 import * as DocumentPicker from "expo-document-picker";
@@ -19,6 +19,7 @@ import { Icon, Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { scanFacture } from "@/lib/scan-facture";
 import { attachFile, extractFromFile } from "@/services/extraction";
 import type { ExtractedFields } from "@/types/models";
 
@@ -96,20 +97,13 @@ export function BonAttachment({
     );
   }
 
-  async function takePhoto() {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      setError("Autorisez l'appareil photo dans les réglages du téléphone.");
-      return;
+  async function scanner() {
+    try {
+      const s = await scanFacture(null, piece ? "urgence" : "bon");
+      if (s) await handle(s.uri, s.name, s.mimeType);
+    } catch {
+      setError("Le scanner n'a pas pu s'ouvrir.");
     }
-    const r = await ImagePicker.launchCameraAsync({ quality: 0.9 });
-    if (r.canceled || !r.assets?.[0]) return;
-    const a = r.assets[0];
-    await handle(
-      a.uri,
-      a.fileName ?? `photo-${piece ? "urgence" : "bon"}-${Date.now()}.jpg`,
-      a.mimeType ?? "image/jpeg",
-    );
   }
 
   async function pickImage() {
@@ -225,10 +219,19 @@ export function BonAttachment({
           </View>
         </View>
         <View style={styles.buttons}>
+          <Button
+            title="Scanner"
+            icon={Icons.camera}
+            onPress={scanner}
+            size="medium"
+            style={styles.flex}
+            testID="scanner-bon"
+          />
           {piece && Platform.OS !== "web" ? (
             <Button
               title="Galerie"
               icon={Icons.image}
+              variant="secondary"
               onPress={pickImage}
               size="medium"
               style={styles.flex}
@@ -236,30 +239,14 @@ export function BonAttachment({
             />
           ) : null}
           <Button
-            title={
-              piece
-                ? Platform.OS === "web"
-                  ? "Choisir une photo ou un PDF"
-                  : "Fichier"
-                : "Choisir le PDF"
-            }
+            title={piece ? "Fichier" : "Choisir le PDF"}
             icon={Icons.attach}
-            variant={piece && Platform.OS !== "web" ? "secondary" : "primary"}
+            variant="secondary"
             onPress={pickFile}
             size="medium"
             style={styles.flex}
             testID={piece ? "joindre-piece" : "joindre-pdf"}
           />
-          {Platform.OS !== "web" ? (
-            <Button
-              title="Photographier"
-              icon={Icons.camera}
-              variant="secondary"
-              onPress={takePhoto}
-              size="medium"
-              style={styles.flex}
-            />
-          ) : null}
         </View>
         {error ? (
           <Text style={[styles.sub, { color: colors.danger }]}>{error}</Text>
