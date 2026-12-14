@@ -32,9 +32,11 @@ type Props = {
     | "locataire"
     | "contactSurPlace"
   >;
+  /** « Y aller » en tuile douce comme les autres (quand un autre gros bouton est l'action principale) */
+  yAllerSecondaire?: boolean;
 };
 
-export function ActionsRdv({ wo }: Props) {
+export function ActionsRdv({ wo, yAllerSecondaire = false }: Props) {
   const adresse = formatAdresse(wo.adresse);
   const dest = destinataireMessage(wo);
   const aAppeler = numerosRdv(wo);
@@ -56,7 +58,7 @@ export function ActionsRdv({ wo }: Props) {
             key: "y-aller",
             title: "Y aller",
             icon: Icons.navigate,
-            primary: true,
+            primary: !yAllerSecondaire,
             run: () => void openItinerary(wo.adresse),
           },
         ]

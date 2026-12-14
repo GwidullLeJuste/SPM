@@ -4,9 +4,8 @@
  * maintenant est la carte pleine couleur (`CarteMaintenant`). Journée vide : la première
  * intervention du prochain jour qui en a une.
  */
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { CarteMaintenant } from "@/components/ma-journee-carte";
@@ -14,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon, Icons } from "@/components/ui/icon";
 import { Spacing, Type } from "@/constants/theme";
+import { useDebutsIntervention } from "@/hooks/use-debuts-intervention";
 import { useDesign } from "@/hooks/use-design";
 import { objetCourt, quiOuOu } from "@/lib/bonLabels";
 import { formatDateLongFr, formatTime } from "@/lib/format";
@@ -36,34 +36,6 @@ type Props = {
   now: number;
 };
 
-const CLE_DEBUTS = "spm-debuts-intervention";
-
-/** Heures de début notées sur l'appareil en appuyant sur « Je commence » */
-function useDebuts() {
-  const [debuts, setDebuts] = useState<Record<string, number>>({});
-  useEffect(() => {
-    AsyncStorage.getItem(CLE_DEBUTS)
-      .then((v) => {
-        if (v) setDebuts(JSON.parse(v) as Record<string, number>);
-      })
-      .catch(() => undefined);
-  }, []);
-  const noter = useCallback((id: string, heure: number) => {
-    setDebuts((d) => {
-      // On ne garde que la dernière semaine
-      const limite = heure - 7 * 24 * 3600_000;
-      const n = Object.fromEntries(
-        Object.entries({ ...d, [id]: heure }).filter(([, h]) => h > limite),
-      );
-      AsyncStorage.setItem(CLE_DEBUTS, JSON.stringify(n)).catch(
-        () => undefined,
-      );
-      return n;
-    });
-  }, []);
-  return { debuts, noter };
-}
-
 function majuscule(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
@@ -82,7 +54,7 @@ const openBon = (id: string) =>
 
 export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
   const { colors } = useDesign();
-  const { debuts, noter } = useDebuts();
+  const { debuts, noter } = useDebutsIntervention();
   /** Bons pour lesquels « J'y vais » a été touché (gardé tant que l'écran est monté) */
   const [partis, setPartis] = useState<Readonly<Record<string, true>>>({});
   const duJour = useMemo(
