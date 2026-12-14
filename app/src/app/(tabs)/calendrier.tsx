@@ -10,7 +10,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -44,6 +43,7 @@ import {
   useCommandes,
   useContacts,
   useEvenementsForRange,
+  useAllWorkOrders,
   useOpenWorkOrders,
   useReports,
   useUsers,
@@ -65,6 +65,7 @@ import { CommandeFlux } from "@/components/commande-flux";
 import { documentsDuBon } from "@/lib/liens";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
+import { useChromeInsets } from "@/hooks/use-chrome-insets";
 import {
   WEEKDAYS,
   WEEKDAYS_SHORT,
@@ -73,7 +74,7 @@ import {
   rangeFor,
   shift,
 } from "@/lib/calendar";
-import { daysLate, isOverdue, toDate, toIsoDate, todayIso } from "@/lib/dates";
+import { daysLate, isOverdue, toIsoDate, todayIso } from "@/lib/dates";
 import {
   formatAdresse,
   formatDateLongFr,
@@ -121,13 +122,13 @@ import { setRdv } from "@/services/workOrders";
 import { updateCommande } from "@/services/commandes";
 import { showToast } from "@/lib/toast";
 import { grouperAPlanifier } from "@/lib/a-planifier";
+import { suggererTechnicien } from "@/lib/suggestion-technicien";
 import { ChoisirBonSav } from "@/components/choisir-bon-sav";
 import { evenementSav } from "@/lib/sav";
 import { filtrerBons } from "@/lib/bons-recherche";
 import { SearchField } from "@/components/ui/search-field";
 import type {
   Absence,
-  AppUser,
   CalendarSlot,
   Commande,
   ContactSurPlace,
@@ -184,22 +185,37 @@ export default function AgendaScreen() {
 
   const [view, setView] = useState<View3>("jour");
   const [day, setDay] = useState(todayIso());
-  // Aujourd'hui : la page descend toute seule jusqu'au trait de l'heure actuelle
+  // Vue Jour : la page s'ouvre un peu avant le premier rendez-vous (ou maintenant, si plus tôt),
+  // entre 7 h et 18 h : la journée de travail est à l'écran, même consultée le soir
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const { top: chromeHaut } = useChromeInsets();
   const [grilleY, setGrilleY] = useState<number | null>(null);
-  const [nowY, setNowY] = useState<number | null>(null);
+  const [ouverture, setOuverture] = useState<{ day: string; y: number } | null>(
+    null,
+  );
+  /** Jour (vue|jour) déjà ouvert, et position où on l'a ouvert */
   const dejaDefile = useRef("");
+  const yDefile = useRef<number | null>(null);
+  /** L'utilisateur a touché la page : on ne la déplace plus toute seule */
+  const pageTouchee = useRef(false);
   useEffect(() => {
     if (view !== "jour") return;
-    if (grilleY === null || nowY === null || day !== todayIso()) return;
+    if (grilleY === null || ouverture === null || ouverture.day !== day) return;
     const cle = `${view}|${day}`;
-    if (dejaDefile.current === cle) return;
-    dejaDefile.current = cle;
+    if (dejaDefile.current === cle) {
+      // Rendez-vous arrivés après l'ouverture : on recale, tant que la page n'a pas été touchée
+      if (pageTouchee.current || yDefile.current === ouverture.y) return;
+    } else {
+      dejaDefile.current = cle;
+      pageTouchee.current = false;
+    }
+    yDefile.current = ouverture.y;
     scrollRef.current?.scrollTo({
-      y: Math.max(0, grilleY + nowY - 220),
+      // sous la bulle d'en-tête, qui flotte au-dessus du contenu
+      y: Math.max(0, grilleY + ouverture.y - chromeHaut),
       animated: true,
     });
-  }, [grilleY, nowY, view, day]);
+  }, [grilleY, ouverture, view, day, chromeHaut]);
   // Vue Mois : la page s'ouvre toujours en haut (pas sur l'heure du jour)
   useEffect(() => {
     if (view !== "mois") return;
@@ -413,6 +429,8 @@ export default function AgendaScreen() {
     const c = commandes.find((x) => x.id === params.recuperer);
     router.setParams({ recuperer: undefined });
     if (!c) return;
+    // Ouverture demandée par un lien : un seul passage, pas de rendu en cascade
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setRecupProposee(c);
     setChoixRecup(false);
     setHeureChoisie(null);
@@ -467,18 +485,25 @@ export default function AgendaScreen() {
    */
   const etatBon = (
     wo: WorkOrder,
-  ): { couleur: string; etiquette?: string; garderVif?: boolean } => {
+  ): {
+    couleur: string;
+    etiquette?: string;
+    icone?: TimelineItem["icone"];
+    garderVif?: boolean;
+  } => {
     const docs = docsDuBon.get(wo.id);
     if (docs?.faits.has("attestation"))
       return {
         couleur: COULEUR_ATTESTATION,
         etiquette: "Attestation faite",
+        icone: "fait",
         garderVif: true,
       };
     if (docs?.faits.has("devis"))
       return {
         couleur: COULEUR_DEVIS,
         etiquette: "Devis fait",
+        icone: "fait",
         garderVif: true,
       };
     if (docs?.brouillons.size)
@@ -487,6 +512,7 @@ export default function AgendaScreen() {
         etiquette: docs.brouillons.has("attestation")
           ? "Attestation en brouillon"
           : "Devis en brouillon",
+        icone: "brouillon",
         garderVif: true,
       };
     if (materielDe("bon", wo.id)?.nonFaisable)
@@ -510,6 +536,7 @@ export default function AgendaScreen() {
   const today = todayIso();
 
   function openPlanning(wo: WorkOrder) {
+    suggestionPosee.current = null;
     setDetails(null);
     setAPlanifierOpen(false);
     setGestChoisi(null);
@@ -529,6 +556,47 @@ export default function AgendaScreen() {
           : [],
     });
   }
+
+  // Bon sans personne assignée : on propose le technicien passé le plus récemment
+  // à la même résidence (ou adresse), sinon dans la même ville. La secrétaire peut changer.
+  // Chargés à la première planification, puis gardés (pas de réabonnement à chaque feuille)
+  const [besoinTousBons, setBesoinTousBons] = useState(false);
+  if (!besoinTousBons && !isOuvrier && (planning !== null || aPlanifierOpen))
+    setBesoinTousBons(true);
+  const { data: tousBons } = useAllWorkOrders(besoinTousBons);
+  const suggestion = useMemo(
+    () =>
+      planning && !isOuvrier && !planning.assignedTo.length && tousBons
+        ? suggererTechnicien(
+            planning,
+            tousBons,
+            ouvriers.map((u) => u.uid),
+          )
+        : null,
+    [planning, isOuvrier, tousBons, ouvriers],
+  );
+  /** Bon pour lequel la suggestion a déjà été posée (une seule fois, sans écraser un choix) */
+  const suggestionPosee = useRef<string | null>(null);
+  useEffect(() => {
+    if (!planning || !suggestion) return;
+    if (suggestionPosee.current === planning.id) return;
+    suggestionPosee.current = planning.id;
+    setRdvValue((v) =>
+      v && v.assignedTo.length === 0
+        ? { ...v, assignedTo: [suggestion.uid] }
+        : v,
+    );
+  }, [planning, suggestion]);
+  const suggestionAffichee =
+    suggestion &&
+    rdv?.assignedTo.length === 1 &&
+    rdv.assignedTo[0] === suggestion.uid
+      ? `Proposé : ${users.get(suggestion.uid)?.displayName ?? "—"} (dernier passage ${
+          suggestion.raison === "residence"
+            ? "à cette adresse"
+            : `à ${planning?.adresse.ville}`
+        } le ${formatDateShortFr(suggestion.date)}). Vous pouvez choisir quelqu'un d'autre.`
+      : null;
 
   /** Résidence du bon dans l'annuaire, et faut-il choisir son gestionnaire ? */
   const planResidence = useMemo(
@@ -668,7 +736,11 @@ export default function AgendaScreen() {
   };
   const newBon = () => {
     setPickerOpen(false);
-    router.push({ pathname: "/bon/nouveau", params: { date: day } });
+    // L'heure touchée sur la grille suit jusqu'au nouveau bon
+    router.push({
+      pathname: "/bon/nouveau",
+      params: heureChoisie ? { date: day, time: heureChoisie } : { date: day },
+    });
   };
 
   /* ---------------- vues ---------------- */
@@ -690,8 +762,13 @@ export default function AgendaScreen() {
       ...(({ couleur, ...reste }) => ({ color: couleur, ...reste }))(
         etatBon(wo),
       ),
-      title: [bonRef(wo), quiOuOu(wo)].filter(Boolean).join(" · "),
-      sub: [residenceVille(wo), objetCourt(wo.objet, 60)]
+      // Ce qu'on lit en premier : le locataire (ou le lieu) ; le n° du bon ensuite
+      title: wo.urgence ? `Urgence · ${quiOuOu(wo)}` : quiOuOu(wo),
+      sub: [
+        residenceVille(wo),
+        objetCourt(wo.objet, 60),
+        wo.urgence ? "" : bonRef(wo),
+      ]
         .filter(Boolean)
         .join(" · "),
       who: namesOf(wo),
@@ -785,7 +862,7 @@ export default function AgendaScreen() {
           isToday={day === today}
           items={itemsDuJour(day)}
           onPressHour={(time) => addEvenement(time)}
-          onMaintenant={setNowY}
+          onOuverture={(y) => setOuverture({ day, y })}
         />
       </Card>
     </View>
@@ -986,738 +1063,777 @@ export default function AgendaScreen() {
 
   return (
     <Screen testID="agenda" scrollRef={scrollRef}>
-      {/* ---------- barre d'outils ---------- */}
-      <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
-        <SegmentedControl
-          options={VIEWS}
-          value={view}
-          onChange={setView}
-          accessibilityLabel="Vue"
-          style={desktop ? styles.views : undefined}
-        />
-        <View style={styles.nav}>
-          <IconButton
-            icon={Icons.chevronLeft}
-            accessibilityLabel="Précédent"
-            onPress={() => setDay(shift(day, view, -1))}
+      {/* Tout appui (ou glissé) sur la page arrête le recalage automatique de la journée */}
+      <View
+        onTouchStart={() => {
+          pageTouchee.current = true;
+        }}
+      >
+        {/* ---------- barre d'outils ---------- */}
+        <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
+          <SegmentedControl
+            options={VIEWS}
+            value={view}
+            onChange={setView}
+            accessibilityLabel="Vue"
+            style={desktop ? styles.views : undefined}
           />
-          <Text
-            style={[styles.title, { color: colors.text }]}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
-          <IconButton
-            icon={Icons.chevronRight}
-            accessibilityLabel="Suivant"
-            onPress={() => setDay(shift(day, view, 1))}
-          />
-        </View>
-        <View style={styles.actions}>
-          <Button
-            title="Aujourd'hui"
-            variant="secondary"
-            size="medium"
-            onPress={() => setDay(today)}
-            style={!desktop && styles.actionBtn}
-          />
-          <Button
-            title="Ajouter un événement"
-            icon={Icons.add}
-            size="medium"
-            onPress={() => addEvenement()}
-            testID="agenda-ajouter"
-            style={!desktop && styles.actionBtn}
-          />
-        </View>
-      </View>
-
-      {!isOuvrier && ouvriers.length > 0 ? (
-        <MultiSelect
-          label="Planning de"
-          values={filtres}
-          clearValue={ALL}
-          options={[
-            { value: ALL, label: "Tout le monde" },
-            { value: NONE, label: "Non assignés" },
-            ...ouvriers.map((u) => ({
-              value: u.uid,
-              label: u.displayName,
-              color: u.color,
-            })),
-          ]}
-          onChange={setFiltres}
-          testID="filtre-personne"
-        />
-      ) : null}
-
-      {/* Le nombre de bons à planifier : patron et secrétaires seulement */}
-      {!isOuvrier && aPlanifier.length > 0 ? (
-        <Card
-          onPress={() => setAPlanifierOpen(true)}
-          accent="warning"
-          accessibilityLabel={`${aPlanifier.length} bons à planifier`}
-        >
-          <View style={styles.banner}>
-            <Icon name={Icons.calendar} size={22} color={colors.warning} />
-            <Text style={[styles.bannerText, { color: colors.text }]}>
-              {aPlanifier.length} bon{aPlanifier.length > 1 ? "s" : ""} à
-              planifier
+          <View style={styles.nav}>
+            <IconButton
+              icon={Icons.chevronLeft}
+              accessibilityLabel="Précédent"
+              onPress={() => setDay(shift(day, view, -1))}
+            />
+            <Text
+              style={[styles.title, { color: colors.text }]}
+              numberOfLines={1}
+            >
+              {title}
             </Text>
-            <Icon
-              name={Icons.chevronRight}
-              size={16}
-              color={colors.textSecondary}
+            <IconButton
+              icon={Icons.chevronRight}
+              accessibilityLabel="Suivant"
+              onPress={() => setDay(shift(day, view, 1))}
             />
           </View>
-        </Card>
-      ) : null}
-
-      {view === "mois" ? monthView : grilleJour}
-
-      <Sheet
-        visible={choixOpen}
-        onClose={() => {
-          setChoixOpen(false);
-          setRecupProposee(null);
-          setChoixRecup(false);
-        }}
-        title="Ajouter un événement"
-      >
-        <View style={styles.sheet} testID="choix-evenement">
-          {heureChoisie ? (
-            <Text style={[styles.info, { color: colors.textSecondary }]}>
-              {formatDateLongFr(day)} à {heureChoisie}
-            </Text>
-          ) : null}
-          <ListGroup>
-            <ListRow
-              icon={Icons.documents}
-              title="Avec un bon de travaux"
-              subtitle="Choisir le bon à planifier (ou saisir un nouveau bon)"
-              chevron
-              onPress={() => {
-                setChoixOpen(false);
-                setPickerOpen(true);
-              }}
-              testID="choix-avec-bon"
+          <View style={styles.actions}>
+            <Button
+              title="Aujourd'hui"
+              variant="secondary"
+              size="medium"
+              onPress={() => setDay(today)}
+              style={!desktop && styles.actionBtn}
             />
-            <ListRow
-              icon={Icons.urgent}
-              title="Urgence, pas encore de bon"
-              subtitle="Appel ou SMS du gestionnaire. Le bon se rattache quand il arrive."
-              chevron
-              onPress={() => {
-                setChoixOpen(false);
-                router.push({
-                  pathname: "/bon/nouveau",
-                  params: {
-                    urgence: "1",
-                    date: day,
-                    ...(heureChoisie ? { time: heureChoisie } : {}),
-                  },
-                });
-              }}
-              testID="choix-urgence"
+            <Button
+              title="Ajouter un événement"
+              icon={Icons.add}
+              size="medium"
+              onPress={() => addEvenement()}
+              testID="agenda-ajouter"
+              style={!desktop && styles.actionBtn}
             />
-            <ListRow
-              icon={Icons.retour}
-              title="Retour chez le client (SAV)"
-              subtitle="Reste à faire ou SAV sur un bon déjà passé"
-              chevron
-              onPress={() => {
-                setChoixOpen(false);
-                setSavOuvert(true);
-              }}
-              testID="choix-sav"
-            />
-            <ListRow
-              icon={Icons.calendar}
-              title="Autre événement"
-              subtitle="Réunion, livraison, rendez-vous fournisseur…"
-              chevron
-              onPress={() => {
-                setChoixOpen(false);
-                setEvOuvert("nouveau");
-              }}
-              testID="choix-sans-bon"
-            />
-            <ListRow
-              icon={Icons.conges}
-              title="Congés ou maladie"
-              subtitle="Ses rendez-vous passent à un remplaçant pendant l'absence"
-              chevron
-              onPress={() => {
-                setChoixOpen(false);
-                setAbsOuverte("nouvelle");
-              }}
-              testID="choix-absence"
-            />
-            {!isOuvrier ? (
-              <ListRow
-                icon={Icons.location}
-                title="Récupérer du matériel chez un fournisseur"
-                subtitle={
-                  recupProposee
-                    ? `${resumeCommande(recupProposee)}${recupProposee.fournisseur?.nom ? ` · ${recupProposee.fournisseur.nom}` : ""}`
-                    : aRecuperer.length
-                      ? `${aRecuperer.length} commande${aRecuperer.length > 1 ? "s" : ""} prête${aRecuperer.length > 1 ? "s" : ""} à récupérer`
-                      : "Aucune commande prête pour l'instant"
-                }
-                chevron
-                onPress={() => {
-                  if (recupProposee) {
-                    setChoixOpen(false);
-                    setEvRecup(recupProposee);
-                    setRecupProposee(null);
-                  } else if (aRecuperer.length === 1) {
-                    setChoixOpen(false);
-                    setEvRecup(aRecuperer[0]);
-                  } else if (aRecuperer.length) setChoixRecup(!choixRecup);
-                  else showToast("Aucune commande prête chez un fournisseur.");
-                }}
-                testID="choix-recuperer"
-              />
-            ) : null}
-          </ListGroup>
-          {choixRecup && !recupProposee && aRecuperer.length > 1 ? (
-            <ListGroup>
-              {aRecuperer.map((c) => (
-                <ListRow
-                  key={c.id}
-                  icon={Icons.documents}
-                  title={resumeCommande(c)}
-                  subtitle={[c.fournisseur?.nom, c.pour]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  chevron
-                  onPress={() => {
-                    setChoixOpen(false);
-                    setChoixRecup(false);
-                    setEvRecup(c);
-                  }}
-                  testID={`choix-recup-${c.id}`}
-                />
-              ))}
-            </ListGroup>
-          ) : null}
+          </View>
         </View>
-      </Sheet>
 
-      <EvenementSheet
-        visible={evOuvert !== null}
-        onClose={() => setEvOuvert(null)}
-        evenement={evOuvert === "nouveau" ? null : evOuvert}
-        onCommander={(wo) => {
-          setEvOuvert(null);
-          setCommandeBon(wo);
-        }}
-        materiel={
-          evOuvert && evOuvert !== "nouveau"
-            ? materielDe("evenement", evOuvert.id)
-            : null
-        }
-        day={day}
-        time={heureChoisie}
-        ouvriers={isOuvrier ? [] : ouvriers}
-        defaultAssigned={isOuvrier && user ? [user.uid] : personnes}
-        canEdit={
-          evOuvert === "nouveau" ||
-          (evOuvert !== null && peutModifier(evOuvert))
-        }
-        namesOf={nomsDe}
-        absences={absences}
-        contacts={contacts}
-        onSaved={(ms) => setDay(toIsoDate(ms))}
-      />
+        {!isOuvrier && ouvriers.length > 0 ? (
+          <MultiSelect
+            label="Planning de"
+            values={filtres}
+            clearValue={ALL}
+            options={[
+              { value: ALL, label: "Tout le monde" },
+              { value: NONE, label: "Non assignés" },
+              ...ouvriers.map((u) => ({
+                value: u.uid,
+                label: u.displayName,
+                color: u.color,
+              })),
+            ]}
+            onChange={setFiltres}
+            testID="filtre-personne"
+          />
+        ) : null}
 
-      <AbsenceSheet
-        visible={absOuverte !== null}
-        onClose={() => setAbsOuverte(null)}
-        absence={absOuverte === "nouvelle" ? null : absOuverte}
-        day={day}
-        moi={user}
-        editeur={!isOuvrier}
-        equipe={equipe}
-        absences={absences}
-        namesOf={nomsDe}
-        onSaved={(du) => setDay(du)}
-      />
+        {/* Le nombre de bons à planifier : patron et secrétaires seulement */}
+        {!isOuvrier && aPlanifier.length > 0 ? (
+          <Card
+            onPress={() => setAPlanifierOpen(true)}
+            accent="warning"
+            accessibilityLabel={`${aPlanifier.length} bons à planifier`}
+          >
+            <View style={styles.banner}>
+              <Icon name={Icons.calendar} size={22} color={colors.warning} />
+              <Text style={[styles.bannerText, { color: colors.text }]}>
+                {aPlanifier.length} bon{aPlanifier.length > 1 ? "s" : ""} à
+                planifier
+              </Text>
+              <Icon
+                name={Icons.chevronRight}
+                size={16}
+                color={colors.textSecondary}
+              />
+            </View>
+          </Card>
+        ) : null}
 
-      <ChoisirBonSav
-        visible={savOuvert}
-        onClose={() => setSavOuvert(false)}
-        onPick={(b) => {
-          setSavOuvert(false);
-          setEvSav(evenementSav(b));
-        }}
-      />
-      {/* Retour chez le client : titre, adresse, reste à faire pré-remplis, relié au bon */}
-      <EvenementSheet
-        visible={evSav !== null}
-        onClose={() => setEvSav(null)}
-        evenement={null}
-        day={day}
-        time={heureChoisie ?? "08:00"}
-        ouvriers={isOuvrier ? [] : ouvriers}
-        defaultAssigned={isOuvrier && user ? [user.uid] : []}
-        canEdit
-        namesOf={nomsDe}
-        absences={absences}
-        preRempli={evSav ?? undefined}
-        onSaved={(ms) => setDay(toIsoDate(ms))}
-      />
+        {view === "mois" ? monthView : grilleJour}
 
-      {/* Récupérer une commande chez le fournisseur : titre, lieu et notes pré-remplis */}
-      <EvenementSheet
-        visible={evRecup !== null}
-        onClose={() => setEvRecup(null)}
-        evenement={null}
-        day={heureChoisie ? day : toIsoDate(Date.now() + 86_400_000)}
-        time={heureChoisie ?? "08:00"}
-        ouvriers={ouvriers}
-        defaultAssigned={evRecup?.demandePar ? [evRecup.demandePar] : []}
-        canEdit
-        namesOf={nomsDe}
-        absences={absences}
-        preRempli={
-          evRecup
-            ? { ...evenementRecuperation(evRecup), commandeId: evRecup.id }
-            : undefined
-        }
-        onSaved={(ms, info) => {
-          setDay(toIsoDate(ms));
-          const c = evRecup;
-          if (!c || !info) return;
-          updateCommande(c.id, {
-            evenementId: info.id,
-            recuperateur: info.assignedTo[0] ?? null,
-          }).catch(() =>
-            showToast("La commande n'a pas pu être reliée à l'événement."),
-          );
-        }}
-      />
-
-      <BonPicker
-        visible={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        bons={pickable}
-        onPick={(wo) => {
-          setPickerOpen(false);
-          openPlanning(wo);
-        }}
-        onNew={newBon}
-      />
-
-      <CommandeFlux
-        visible={commandeBon !== null}
-        onClose={() => setCommandeBon(null)}
-        commande={null}
-        contexte={
-          commandeBon
-            ? {
-                workOrderId: commandeBon.id,
-                planning: commandeBon.rdv ? lienBon(commandeBon) : null,
-                reference: referenceBon(commandeBon),
-                pour: [libelleBon(commandeBon.numeroBon), commandeBon.residence]
-                  .filter(Boolean)
-                  .join(" · "),
-              }
-            : undefined
-        }
-      />
-
-      {/* ---------- fiche d'un rendez-vous ---------- */}
-      <Sheet
-        visible={details !== null}
-        onClose={() => setDetails(null)}
-        title={details ? bonLabel(details) : ""}
-      >
-        {details ? (
-          <View style={styles.sheet}>
-            <Text style={[styles.objet, { color: colors.text }]}>
-              {objetCourt(details.objet, 80)}
-            </Text>
-            {objetCourt(details.objet, 80) !== details.objet.trim() ? (
-              <Text style={[styles.objetLong, { color: colors.textSecondary }]}>
-                {details.objet.trim()}
+        <Sheet
+          visible={choixOpen}
+          onClose={() => {
+            setChoixOpen(false);
+            setRecupProposee(null);
+            setChoixRecup(false);
+          }}
+          title="Ajouter un événement"
+        >
+          <View style={styles.sheet} testID="choix-evenement">
+            {heureChoisie ? (
+              <Text style={[styles.info, { color: colors.textSecondary }]}>
+                {formatDateLongFr(day)} à {heureChoisie}
               </Text>
             ) : null}
-            {details.rdv ? (
-              <Badge
-                label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`}
-                tone="primary"
-              />
-            ) : null}
-            {isOverdue(details) ? (
-              <Badge label={`${daysLate(details)} j de retard`} tone="danger" />
-            ) : null}
-            <MaterielRdv
-              etat={materielDe("bon", details.id)}
-              onOpen={() => setDetails(null)}
-            />
-            <AccesBon wo={details} contacts={contacts} />
-            <ActionsRdv wo={details} />
-            <Button
-              title={
-                details.sourceFilePath && details.urgence
-                  ? "Voir la pièce jointe"
-                  : "PDF du bon"
-              }
-              icon={
-                details.sourceFilePath &&
-                !/\.pdf$/i.test(details.sourceFilePath)
-                  ? Icons.image
-                  : Icons.pdf
-              }
-              variant="secondary"
-              fullWidth
-              testID="voir-fichier"
-              onPress={() =>
-                exportBon(details, {
-                  noms: details.assignedTo
-                    .map((u) =>
-                      u === user?.uid
-                        ? user.displayName
-                        : users.get(u)?.displayName,
-                    )
-                    .filter((n): n is string => !!n),
-                }).catch((e: unknown) =>
-                  notify(
-                    "Fichier",
-                    e instanceof Error && e.message
-                      ? e.message
-                      : "Le fichier n'a pas pu être ouvert.",
-                  ),
-                )
-              }
-            />
-            {details.urgence ? (
-              <Button
-                title="Le bon est arrivé"
-                icon={Icons.documents}
-                variant="secondary"
-                fullWidth
-                testID="rdv-bon-arrive"
-                onPress={() => {
-                  const id = details.id;
-                  setDetails(null);
-                  router.push({
-                    pathname: "/bon/nouveau",
-                    params: { urgenceId: id },
-                  });
-                }}
-              />
-            ) : null}
             <ListGroup>
               <ListRow
-                icon={Icons.location}
-                title={details.residence || details.adresse.ville}
-                subtitle={formatAdresse(details.adresse)}
-                onPress={() => openItinerary(details.adresse)}
-                onLongPress={() => copyAdresse(details.adresse)}
-                accessibilityHint="Ouvre l'itinéraire"
+                icon={Icons.documents}
+                title="Avec un bon de travaux"
+                subtitle="Choisir le bon à planifier (ou saisir un nouveau bon)"
+                chevron
+                onPress={() => {
+                  setChoixOpen(false);
+                  setPickerOpen(true);
+                }}
+                testID="choix-avec-bon"
               />
-              {details.locataire ? (
-                <ListRow
-                  icon={Icons.phone}
-                  title={details.locataire.nom}
-                  subtitle={[
-                    "Locataire",
-                    details.locataire.telephone
-                      ? formatPhoneFr(details.locataire.telephone)
-                      : "pas de téléphone",
-                  ].join(" · ")}
-                  onPress={
-                    details.locataire.telephone
-                      ? () =>
-                          contactPhone(
-                            details.locataire!.telephone,
-                            details.locataire!.nom,
-                          )
-                      : undefined
-                  }
-                  onLongPress={
-                    details.locataire.telephone
-                      ? () => copyPhone(details.locataire!.telephone)
-                      : undefined
-                  }
-                />
-              ) : (
-                <ListRow
-                  icon={Icons.person}
-                  title={
-                    details.lieuType === "parties_communes"
-                      ? "Parties communes"
-                      : "Logement vide"
-                  }
-                  subtitle="Pas de locataire"
-                />
-              )}
-              {(() => {
-                const g = contactOf(details);
-                if (!g) return null;
-                return (
-                  <>
-                    <ListRow
-                      icon={Icons.phone}
-                      title={g.nom}
-                      subtitle={[
-                        `${g.role} de la résidence`,
-                        g.telephone
-                          ? formatPhoneFr(g.telephone)
-                          : "Pas de téléphone",
-                      ].join(" · ")}
-                      onPress={
-                        g.telephone
-                          ? () => contactPhone(g.telephone, g.nom)
-                          : undefined
-                      }
-                      onLongPress={
-                        g.telephone ? () => copyPhone(g.telephone) : undefined
-                      }
-                      testID="contact-gestionnaire"
-                    />
-                    {g.mail ? (
-                      <ListRow
-                        icon={Icons.mail}
-                        title={g.mail}
-                        subtitle="E-mail · appui long pour copier"
-                        onPress={() => contactMail(g.mail, g.nom)}
-                        onLongPress={() => copyMail(g.mail)}
-                        testID="mail-gestionnaire"
-                      />
-                    ) : null}
-                  </>
-                );
-              })()}
+              <ListRow
+                icon={Icons.urgent}
+                title="Urgence, pas encore de bon"
+                subtitle="Appel ou SMS du gestionnaire. Le bon se rattache quand il arrive."
+                chevron
+                onPress={() => {
+                  setChoixOpen(false);
+                  router.push({
+                    pathname: "/bon/nouveau",
+                    params: {
+                      urgence: "1",
+                      date: day,
+                      ...(heureChoisie ? { time: heureChoisie } : {}),
+                    },
+                  });
+                }}
+                testID="choix-urgence"
+              />
+              <ListRow
+                icon={Icons.retour}
+                title="Retour chez le client (SAV)"
+                subtitle="Reste à faire ou SAV sur un bon déjà passé"
+                chevron
+                onPress={() => {
+                  setChoixOpen(false);
+                  setSavOuvert(true);
+                }}
+                testID="choix-sav"
+              />
+              <ListRow
+                icon={Icons.calendar}
+                title="Autre événement"
+                subtitle="Réunion, livraison, rendez-vous fournisseur…"
+                chevron
+                onPress={() => {
+                  setChoixOpen(false);
+                  setEvOuvert("nouveau");
+                }}
+                testID="choix-sans-bon"
+              />
+              <ListRow
+                icon={Icons.conges}
+                title="Congés ou maladie"
+                subtitle="Ses rendez-vous passent à un remplaçant pendant l'absence"
+                chevron
+                onPress={() => {
+                  setChoixOpen(false);
+                  setAbsOuverte("nouvelle");
+                }}
+                testID="choix-absence"
+              />
               {!isOuvrier ? (
                 <ListRow
-                  icon={Icons.account}
-                  title="Assigné à"
-                  subtitle={namesOf(details)}
-                  onPress={() => openAssign(details)}
-                  accessibilityHint="Changer l'ouvrier assigné"
+                  icon={Icons.location}
+                  title="Récupérer du matériel chez un fournisseur"
+                  subtitle={
+                    recupProposee
+                      ? `${resumeCommande(recupProposee)}${recupProposee.fournisseur?.nom ? ` · ${recupProposee.fournisseur.nom}` : ""}`
+                      : aRecuperer.length
+                        ? `${aRecuperer.length} commande${aRecuperer.length > 1 ? "s" : ""} prête${aRecuperer.length > 1 ? "s" : ""} à récupérer`
+                        : "Aucune commande prête pour l'instant"
+                  }
+                  chevron
+                  onPress={() => {
+                    if (recupProposee) {
+                      setChoixOpen(false);
+                      setEvRecup(recupProposee);
+                      setRecupProposee(null);
+                    } else if (aRecuperer.length === 1) {
+                      setChoixOpen(false);
+                      setEvRecup(aRecuperer[0]);
+                    } else if (aRecuperer.length) setChoixRecup(!choixRecup);
+                    else
+                      showToast("Aucune commande prête chez un fournisseur.");
+                  }}
+                  testID="choix-recuperer"
                 />
               ) : null}
             </ListGroup>
-            {(() => {
-              const docs = documentsDuBon(details, allReports ?? []);
-              return docs.length ? (
-                <View style={{ gap: Spacing.one }} testID="agenda-docs-lies">
-                  <Text style={[styles.info, { color: colors.textSecondary }]}>
-                    Attestations et devis associés
-                  </Text>
-                  <DocumentsLies
-                    reports={docs}
-                    onOpen={() => setDetails(null)}
+            {choixRecup && !recupProposee && aRecuperer.length > 1 ? (
+              <ListGroup>
+                {aRecuperer.map((c) => (
+                  <ListRow
+                    key={c.id}
+                    icon={Icons.documents}
+                    title={resumeCommande(c)}
+                    subtitle={[c.fournisseur?.nom, c.pour]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    chevron
+                    onPress={() => {
+                      setChoixOpen(false);
+                      setChoixRecup(false);
+                      setEvRecup(c);
+                    }}
+                    testID={`choix-recup-${c.id}`}
                   />
-                </View>
-              ) : null;
-            })()}
-            {details.dateEcheance ? (
-              <Text style={[styles.info, { color: colors.textSecondary }]}>
-                Échéance : {formatDateLongFr(details.dateEcheance)}
-              </Text>
+                ))}
+              </ListGroup>
             ) : null}
-            {!isOuvrier ? (
+          </View>
+        </Sheet>
+
+        <EvenementSheet
+          visible={evOuvert !== null}
+          onClose={() => setEvOuvert(null)}
+          evenement={evOuvert === "nouveau" ? null : evOuvert}
+          onCommander={(wo) => {
+            setEvOuvert(null);
+            setCommandeBon(wo);
+          }}
+          materiel={
+            evOuvert && evOuvert !== "nouveau"
+              ? materielDe("evenement", evOuvert.id)
+              : null
+          }
+          day={day}
+          time={heureChoisie}
+          ouvriers={isOuvrier ? [] : ouvriers}
+          defaultAssigned={isOuvrier && user ? [user.uid] : personnes}
+          canEdit={
+            evOuvert === "nouveau" ||
+            (evOuvert !== null && peutModifier(evOuvert))
+          }
+          namesOf={nomsDe}
+          absences={absences}
+          contacts={contacts}
+          onSaved={(ms) => setDay(toIsoDate(ms))}
+        />
+
+        <AbsenceSheet
+          visible={absOuverte !== null}
+          onClose={() => setAbsOuverte(null)}
+          absence={absOuverte === "nouvelle" ? null : absOuverte}
+          day={day}
+          moi={user}
+          editeur={!isOuvrier}
+          equipe={equipe}
+          absences={absences}
+          namesOf={nomsDe}
+          onSaved={(du) => setDay(du)}
+        />
+
+        <ChoisirBonSav
+          visible={savOuvert}
+          onClose={() => setSavOuvert(false)}
+          onPick={(b) => {
+            setSavOuvert(false);
+            setEvSav(evenementSav(b));
+          }}
+        />
+        {/* Retour chez le client : titre, adresse, reste à faire pré-remplis, relié au bon */}
+        <EvenementSheet
+          visible={evSav !== null}
+          onClose={() => setEvSav(null)}
+          evenement={null}
+          day={day}
+          time={heureChoisie ?? "08:00"}
+          ouvriers={isOuvrier ? [] : ouvriers}
+          defaultAssigned={isOuvrier && user ? [user.uid] : []}
+          canEdit
+          namesOf={nomsDe}
+          absences={absences}
+          preRempli={evSav ?? undefined}
+          onSaved={(ms) => setDay(toIsoDate(ms))}
+        />
+
+        {/* Récupérer une commande chez le fournisseur : titre, lieu et notes pré-remplis */}
+        <EvenementSheet
+          visible={evRecup !== null}
+          onClose={() => setEvRecup(null)}
+          evenement={null}
+          day={heureChoisie ? day : toIsoDate(Date.now() + 86_400_000)}
+          time={heureChoisie ?? "08:00"}
+          ouvriers={ouvriers}
+          defaultAssigned={evRecup?.demandePar ? [evRecup.demandePar] : []}
+          canEdit
+          namesOf={nomsDe}
+          absences={absences}
+          preRempli={
+            evRecup
+              ? { ...evenementRecuperation(evRecup), commandeId: evRecup.id }
+              : undefined
+          }
+          onSaved={(ms, info) => {
+            setDay(toIsoDate(ms));
+            const c = evRecup;
+            if (!c || !info) return;
+            updateCommande(c.id, {
+              evenementId: info.id,
+              recuperateur: info.assignedTo[0] ?? null,
+            }).catch(() =>
+              showToast("La commande n'a pas pu être reliée à l'événement."),
+            );
+          }}
+        />
+
+        <BonPicker
+          visible={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          bons={pickable}
+          onPick={(wo) => {
+            setPickerOpen(false);
+            openPlanning(wo);
+          }}
+          onNew={newBon}
+        />
+
+        <CommandeFlux
+          visible={commandeBon !== null}
+          onClose={() => setCommandeBon(null)}
+          commande={null}
+          contexte={
+            commandeBon
+              ? {
+                  workOrderId: commandeBon.id,
+                  planning: commandeBon.rdv ? lienBon(commandeBon) : null,
+                  reference: referenceBon(commandeBon),
+                  pour: [
+                    libelleBon(commandeBon.numeroBon),
+                    commandeBon.residence,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                }
+              : undefined
+          }
+        />
+
+        {/* ---------- fiche d'un rendez-vous ---------- */}
+        <Sheet
+          visible={details !== null}
+          onClose={() => setDetails(null)}
+          title={details ? bonLabel(details) : ""}
+        >
+          {details ? (
+            <View style={styles.sheet}>
+              <Text style={[styles.objet, { color: colors.text }]}>
+                {objetCourt(details.objet, 80)}
+              </Text>
+              {objetCourt(details.objet, 80) !== details.objet.trim() ? (
+                <Text
+                  style={[styles.objetLong, { color: colors.textSecondary }]}
+                >
+                  {details.objet.trim()}
+                </Text>
+              ) : null}
+              {details.rdv ? (
+                <Badge
+                  label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`}
+                  tone="primary"
+                />
+              ) : null}
+              {isOverdue(details) ? (
+                <Badge
+                  label={`${daysLate(details)} j de retard`}
+                  tone="danger"
+                />
+              ) : null}
+              <MaterielRdv
+                etat={materielDe("bon", details.id)}
+                onOpen={() => setDetails(null)}
+              />
+              <AccesBon wo={details} contacts={contacts} />
+              <ActionsRdv wo={details} />
               <Button
                 title={
-                  details.assignedTo.length
-                    ? "Changer l'assignation"
-                    : "Assigner à un ouvrier"
+                  details.sourceFilePath && details.urgence
+                    ? "Voir la pièce jointe"
+                    : "PDF du bon"
                 }
-                icon={Icons.account}
+                icon={
+                  details.sourceFilePath &&
+                  !/\.pdf$/i.test(details.sourceFilePath)
+                    ? Icons.image
+                    : Icons.pdf
+                }
                 variant="secondary"
                 fullWidth
-                onPress={() => openAssign(details)}
-              />
-            ) : null}
-            <BoutonsDocuments
-              woId={details.id}
-              avant={() => setDetails(null)}
-              onCommander={() => {
-                setCommandeBon(details);
-                setDetails(null);
-              }}
-              testID="fiche-docs"
-            />
-            <Button
-              title="Fiche du bon"
-              icon={Icons.documents}
-              variant="secondary"
-              fullWidth
-              onPress={() => {
-                const woId = details.id;
-                setDetails(null);
-                router.push({ pathname: "/bon/[id]", params: { id: woId } });
-              }}
-              testID="ouvrir-fiche-bon"
-            />
-            <Button
-              title="Déplacer le rendez-vous"
-              icon={Icons.calendar}
-              variant="secondary"
-              fullWidth
-              onPress={() => openPlanning(details)}
-            />
-            <Button
-              title="Retirer du planning"
-              variant="ghost"
-              fullWidth
-              onPress={() => removeRdv(details)}
-            />
-          </View>
-        ) : null}
-      </Sheet>
-
-      {/* ---------- assigner / désassigner ---------- */}
-      <Sheet
-        visible={assigning !== null}
-        onClose={() => setAssigning(null)}
-        title={assigning ? bonLabel(assigning) : ""}
-      >
-        {assigning ? (
-          <View style={styles.sheet}>
-            <Text style={[styles.info, { color: colors.textSecondary }]}>
-              {assigning.objet} · {assigning.adresse.ville}
-            </Text>
-            <AssigneePicker
-              value={assignees}
-              onChange={setAssignees}
-              ouvriers={ouvriers}
-              absences={absences}
-              slot={assigning.rdv ?? null}
-            />
-            <Button
-              title="Enregistrer"
-              icon={Icons.check}
-              fullWidth
-              loading={saving}
-              onPress={saveAssign}
-            />
-          </View>
-        ) : null}
-      </Sheet>
-
-      {/* ---------- liste des bons à planifier ---------- */}
-      <Sheet
-        visible={aPlanifierOpen}
-        onClose={() => setAPlanifierOpen(false)}
-        title="Bons à planifier"
-        plein
-      >
-        <SearchField
-          value={rechAPlanifier}
-          onChangeText={setRechAPlanifier}
-          onClear={() => setRechAPlanifier("")}
-          placeholder="N°, ville, gestionnaire, locataire…"
-          testID="recherche-a-planifier"
-        />
-        <Select
-          label="Trier par"
-          value={triAPlanifier}
-          options={[
-            { value: "ville", label: "Ville, puis secteur (gestionnaire)" },
-            { value: "priorite", label: "Échéance" },
-          ]}
-          onChange={(v) => setTriAPlanifier(v as "priorite" | "ville")}
-          testID="tri-a-planifier"
-        />
-        {rechAPlanifier && aPlanifierFiltres.length === 0 ? (
-          <Text style={[styles.info, { color: colors.textSecondary }]}>
-            Aucun bon ne correspond.
-          </Text>
-        ) : null}
-        {groupesAPlanifier ? (
-          groupesAPlanifier.map((g) => (
-            <View key={g.ville} style={styles.groupeVille}>
-              <Text
-                style={[styles.titreVille, { color: colors.text }]}
-                accessibilityRole="header"
-              >
-                {g.ville} ({g.total})
-              </Text>
-              {g.secteurs.map((sct) => (
-                <View key={sct.gestionnaire} style={styles.groupeSecteur}>
-                  <Text
-                    style={[
-                      styles.titreSecteur,
-                      { color: colors.textSecondary },
-                    ]}
-                  >
-                    {sct.gestionnaire
-                      ? `Secteur ${sct.gestionnaire}`
-                      : "Sans gestionnaire"}{" "}
-                    · {sct.bons.length}
-                  </Text>
-                  <ListGroup>{sct.bons.map(ligneAPlanifier)}</ListGroup>
-                </View>
-              ))}
-            </View>
-          ))
-        ) : (
-          <ListGroup>{aPlanifierFiltres.map(ligneAPlanifier)}</ListGroup>
-        )}
-      </Sheet>
-
-      {/* ---------- placer / déplacer un rendez-vous ---------- */}
-      <Sheet
-        visible={planning !== null}
-        onClose={() => setPlanning(null)}
-        title={planning ? bonLabel(planning) : ""}
-      >
-        {planning && rdv ? (
-          <ScrollView
-            style={styles.sheetScroll}
-            contentContainerStyle={styles.sheet}
-          >
-            <Text style={[styles.info, { color: colors.textSecondary }]}>
-              {planning.objet} · {planning.adresse.ville}
-            </Text>
-            <RdvPicker
-              value={rdv}
-              onChange={setRdvValue}
-              ouvriers={isOuvrier ? [] : ouvriers}
-              absences={absences}
-            />
-            {askGestionnaire && gestOptions.length ? (
-              <Select
-                label="Gestionnaire de la résidence"
-                value={gestChoisi}
-                options={gestOptions}
-                onChange={setGestChoisi}
-                placeholder="Choisir dans l'annuaire"
-                hint={
-                  planResidence
-                    ? "Pas de gestionnaire dans la fiche de la résidence : votre choix y sera enregistré."
-                    : "Résidence absente de l'annuaire : elle sera ajoutée, avec ce gestionnaire."
+                testID="voir-fichier"
+                onPress={() =>
+                  exportBon(details, {
+                    noms: details.assignedTo
+                      .map((u) =>
+                        u === user?.uid
+                          ? user.displayName
+                          : users.get(u)?.displayName,
+                      )
+                      .filter((n): n is string => !!n),
+                  }).catch((e: unknown) =>
+                    notify(
+                      "Fichier",
+                      e instanceof Error && e.message
+                        ? e.message
+                        : "Le fichier n'a pas pu être ouvert.",
+                    ),
+                  )
                 }
-                testID="choisir-gestionnaire"
               />
-            ) : !planResidence &&
-              planning.residence.trim() &&
-              contacts?.length ? (
+              {details.urgence ? (
+                <Button
+                  title="Le bon est arrivé"
+                  icon={Icons.documents}
+                  variant="secondary"
+                  fullWidth
+                  testID="rdv-bon-arrive"
+                  onPress={() => {
+                    const id = details.id;
+                    setDetails(null);
+                    router.push({
+                      pathname: "/bon/nouveau",
+                      params: { urgenceId: id },
+                    });
+                  }}
+                />
+              ) : null}
+              <ListGroup>
+                <ListRow
+                  icon={Icons.location}
+                  title={details.residence || details.adresse.ville}
+                  subtitle={formatAdresse(details.adresse)}
+                  onPress={() => openItinerary(details.adresse)}
+                  onLongPress={() => copyAdresse(details.adresse)}
+                  accessibilityHint="Ouvre l'itinéraire"
+                />
+                {details.locataire ? (
+                  <ListRow
+                    icon={Icons.phone}
+                    title={details.locataire.nom}
+                    subtitle={[
+                      "Locataire",
+                      details.locataire.telephone
+                        ? formatPhoneFr(details.locataire.telephone)
+                        : "pas de téléphone",
+                    ].join(" · ")}
+                    onPress={
+                      details.locataire.telephone
+                        ? () =>
+                            contactPhone(
+                              details.locataire!.telephone,
+                              details.locataire!.nom,
+                            )
+                        : undefined
+                    }
+                    onLongPress={
+                      details.locataire.telephone
+                        ? () => copyPhone(details.locataire!.telephone)
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <ListRow
+                    icon={Icons.person}
+                    title={
+                      details.lieuType === "parties_communes"
+                        ? "Parties communes"
+                        : "Logement vide"
+                    }
+                    subtitle="Pas de locataire"
+                  />
+                )}
+                {(() => {
+                  const g = contactOf(details);
+                  if (!g) return null;
+                  return (
+                    <>
+                      <ListRow
+                        icon={Icons.phone}
+                        title={g.nom}
+                        subtitle={[
+                          `${g.role} de la résidence`,
+                          g.telephone
+                            ? formatPhoneFr(g.telephone)
+                            : "Pas de téléphone",
+                        ].join(" · ")}
+                        onPress={
+                          g.telephone
+                            ? () => contactPhone(g.telephone, g.nom)
+                            : undefined
+                        }
+                        onLongPress={
+                          g.telephone ? () => copyPhone(g.telephone) : undefined
+                        }
+                        testID="contact-gestionnaire"
+                      />
+                      {g.mail ? (
+                        <ListRow
+                          icon={Icons.mail}
+                          title={g.mail}
+                          subtitle="E-mail · appui long pour copier"
+                          onPress={() => contactMail(g.mail, g.nom)}
+                          onLongPress={() => copyMail(g.mail)}
+                          testID="mail-gestionnaire"
+                        />
+                      ) : null}
+                    </>
+                  );
+                })()}
+                {!isOuvrier ? (
+                  <ListRow
+                    icon={Icons.account}
+                    title="Assigné à"
+                    subtitle={namesOf(details)}
+                    onPress={() => openAssign(details)}
+                    accessibilityHint="Changer l'ouvrier assigné"
+                  />
+                ) : null}
+              </ListGroup>
+              {(() => {
+                const docs = documentsDuBon(details, allReports ?? []);
+                return docs.length ? (
+                  <View style={{ gap: Spacing.one }} testID="agenda-docs-lies">
+                    <Text
+                      style={[styles.info, { color: colors.textSecondary }]}
+                    >
+                      Attestations et devis associés
+                    </Text>
+                    <DocumentsLies
+                      reports={docs}
+                      onOpen={() => setDetails(null)}
+                    />
+                  </View>
+                ) : null;
+              })()}
+              {details.dateEcheance ? (
+                <Text style={[styles.info, { color: colors.textSecondary }]}>
+                  Échéance : {formatDateLongFr(details.dateEcheance)}
+                </Text>
+              ) : null}
+              {!isOuvrier ? (
+                <Button
+                  title={
+                    details.assignedTo.length
+                      ? "Changer l'assignation"
+                      : "Assigner à un ouvrier"
+                  }
+                  icon={Icons.account}
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => openAssign(details)}
+                />
+              ) : null}
+              <BoutonsDocuments
+                woId={details.id}
+                avant={() => setDetails(null)}
+                onCommander={() => {
+                  setCommandeBon(details);
+                  setDetails(null);
+                }}
+                testID="fiche-docs"
+              />
+              <Button
+                title="Fiche du bon"
+                icon={Icons.documents}
+                variant="secondary"
+                fullWidth
+                onPress={() => {
+                  const woId = details.id;
+                  setDetails(null);
+                  router.push({ pathname: "/bon/[id]", params: { id: woId } });
+                }}
+                testID="ouvrir-fiche-bon"
+              />
+              <Button
+                title="Déplacer le rendez-vous"
+                icon={Icons.calendar}
+                variant="secondary"
+                fullWidth
+                onPress={() => openPlanning(details)}
+              />
+              <Button
+                title="Retirer du planning"
+                variant="ghost"
+                fullWidth
+                onPress={() => removeRdv(details)}
+              />
+            </View>
+          ) : null}
+        </Sheet>
+
+        {/* ---------- assigner / désassigner ---------- */}
+        <Sheet
+          visible={assigning !== null}
+          onClose={() => setAssigning(null)}
+          title={assigning ? bonLabel(assigning) : ""}
+        >
+          {assigning ? (
+            <View style={styles.sheet}>
               <Text style={[styles.info, { color: colors.textSecondary }]}>
-                Résidence absente de l'annuaire : elle sera ajoutée.
+                {assigning.objet} · {assigning.adresse.ville}
               </Text>
-            ) : null}
-            <Label> </Label>
-            <Button
-              title="Enregistrer le rendez-vous"
-              icon={Icons.check}
-              fullWidth
-              loading={saving}
-              onPress={savePlanning}
-            />
-          </ScrollView>
-        ) : null}
-      </Sheet>
+              <AssigneePicker
+                value={assignees}
+                onChange={setAssignees}
+                ouvriers={ouvriers}
+                absences={absences}
+                slot={assigning.rdv ?? null}
+              />
+              <Button
+                title="Enregistrer"
+                icon={Icons.check}
+                fullWidth
+                loading={saving}
+                onPress={saveAssign}
+              />
+            </View>
+          ) : null}
+        </Sheet>
+
+        {/* ---------- liste des bons à planifier ---------- */}
+        <Sheet
+          visible={aPlanifierOpen}
+          onClose={() => setAPlanifierOpen(false)}
+          title="Bons à planifier"
+          plein
+        >
+          <SearchField
+            value={rechAPlanifier}
+            onChangeText={setRechAPlanifier}
+            onClear={() => setRechAPlanifier("")}
+            placeholder="N°, ville, gestionnaire, locataire…"
+            testID="recherche-a-planifier"
+          />
+          <Select
+            label="Trier par"
+            value={triAPlanifier}
+            options={[
+              { value: "ville", label: "Ville, puis secteur (gestionnaire)" },
+              { value: "priorite", label: "Échéance" },
+            ]}
+            onChange={(v) => setTriAPlanifier(v as "priorite" | "ville")}
+            testID="tri-a-planifier"
+          />
+          {rechAPlanifier && aPlanifierFiltres.length === 0 ? (
+            <Text style={[styles.info, { color: colors.textSecondary }]}>
+              Aucun bon ne correspond.
+            </Text>
+          ) : null}
+          {groupesAPlanifier ? (
+            groupesAPlanifier.map((g) => (
+              <View key={g.ville} style={styles.groupeVille}>
+                <Text
+                  style={[styles.titreVille, { color: colors.text }]}
+                  accessibilityRole="header"
+                >
+                  {g.ville} ({g.total})
+                </Text>
+                {g.secteurs.map((sct) => (
+                  <View key={sct.gestionnaire} style={styles.groupeSecteur}>
+                    <Text
+                      style={[
+                        styles.titreSecteur,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {sct.gestionnaire
+                        ? `Secteur ${sct.gestionnaire}`
+                        : "Sans gestionnaire"}{" "}
+                      · {sct.bons.length}
+                    </Text>
+                    <ListGroup>{sct.bons.map(ligneAPlanifier)}</ListGroup>
+                  </View>
+                ))}
+              </View>
+            ))
+          ) : (
+            <ListGroup>{aPlanifierFiltres.map(ligneAPlanifier)}</ListGroup>
+          )}
+        </Sheet>
+
+        {/* ---------- placer / déplacer un rendez-vous ---------- */}
+        <Sheet
+          visible={planning !== null}
+          onClose={() => setPlanning(null)}
+          title={planning ? bonLabel(planning) : ""}
+        >
+          {planning && rdv ? (
+            <ScrollView
+              style={styles.sheetScroll}
+              contentContainerStyle={styles.sheet}
+            >
+              <Text style={[styles.info, { color: colors.textSecondary }]}>
+                {planning.objet} · {planning.adresse.ville}
+              </Text>
+              <RdvPicker
+                value={rdv}
+                onChange={(v) => {
+                  // Technicien changé à la main : plus de suggestion posée par-dessus
+                  if (planning && v.assignedTo !== rdv.assignedTo)
+                    suggestionPosee.current = planning.id;
+                  setRdvValue(v);
+                }}
+                ouvriers={isOuvrier ? [] : ouvriers}
+                absences={absences}
+              />
+              {suggestionAffichee ? (
+                <View style={styles.suggestion} testID="suggestion-technicien">
+                  <Icon name={Icons.person} size={20} color={colors.primary} />
+                  <Text
+                    style={[styles.suggestionTexte, { color: colors.text }]}
+                  >
+                    {suggestionAffichee}
+                  </Text>
+                </View>
+              ) : null}
+              {askGestionnaire && gestOptions.length ? (
+                <Select
+                  label="Gestionnaire de la résidence"
+                  value={gestChoisi}
+                  options={gestOptions}
+                  onChange={setGestChoisi}
+                  placeholder="Choisir dans l'annuaire"
+                  hint={
+                    planResidence
+                      ? "Pas de gestionnaire dans la fiche de la résidence : votre choix y sera enregistré."
+                      : "Résidence absente de l'annuaire : elle sera ajoutée, avec ce gestionnaire."
+                  }
+                  testID="choisir-gestionnaire"
+                />
+              ) : !planResidence &&
+                planning.residence.trim() &&
+                contacts?.length ? (
+                <Text style={[styles.info, { color: colors.textSecondary }]}>
+                  {"Résidence absente de l'annuaire : elle sera ajoutée."}
+                </Text>
+              ) : null}
+              <Label> </Label>
+              <Button
+                title="Enregistrer le rendez-vous"
+                icon={Icons.check}
+                fullWidth
+                loading={saving}
+                onPress={savePlanning}
+              />
+            </ScrollView>
+          ) : null}
+        </Sheet>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  suggestion: {
+    flexDirection: "row",
+    gap: Spacing.two,
+    alignItems: "flex-start",
+  },
+  suggestionTexte: { flex: 1, fontSize: Type.body },
   groupeVille: { gap: Spacing.two, marginTop: Spacing.two },
   groupeSecteur: { gap: Spacing.one },
   titreVille: { fontSize: Type.section, fontWeight: "800" },

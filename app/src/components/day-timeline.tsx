@@ -1,23 +1,41 @@
 /**
  * Journée sur une grille horaire : une ligne par heure, chaque rendez-vous à son heure,
  * hauteur selon la durée, bulle pleine à la couleur donnée par l'agenda (intervenant, ou
- * état : rouge non faisable, gris brouillon, rose attestation faite, vert clair devis fait, bleu de base). Rendez-vous simultanés côte à côte.
+ * état : rouge non faisable, gris brouillon, rose attestation faite, vert clair devis fait, bleu de base).
+ * Texte jamais sous 15 px : un bloc court montre moins de choses (heure + locataire) au lieu de les couper ;
+ * l'état est une pastille à icône (avec son libellé pour les lecteurs d'écran).
+ * Rendez-vous simultanés côte à côte, sans descendre sous une largeur lisible : au-delà, un bloc « +N » les liste.
  * Aujourd'hui : heure en cours surlignée, trait rouge avec l'heure exacte, rendez-vous en cours
- * encadrés et marqués « En cours », rendez-vous passés estompés ; un appui sur une heure libre propose d'y planifier un bon.
+ * encadrés, rendez-vous passés estompés ; un appui sur une heure libre propose d'y planifier un bon.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { Icon, Icons } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
+import { Sheet } from "@/components/ui/sheet";
+import { Motion, Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { formatTime } from "@/lib/format";
 import { texteSur } from "@/lib/technicien";
-import { placer, plageHeures } from "@/lib/timeline";
+import {
+  limiterColonnes,
+  minuteOuverture,
+  placer,
+  plageHeures,
+  type Paquet,
+} from "@/lib/timeline";
 
 /** Hauteur d'une heure (px) */
-const HEURE_PX = 76;
+const HEURE_PX = 80;
 const GOUTTIERE = 54;
+/** Largeur minimale d'un rendez-vous côte à côte (px) : en dessous, on regroupe en « +N » */
+const LARGEUR_MIN = 120;
+/** Hauteur d'une ligne de texte de 15 px (px) */
+const LIGNE = 20;
+/** Marge au-dessus du premier rendez-vous quand la journée s'ouvre (minutes) */
+const MARGE_OUVERTURE = 30;
 
 /** Un rendez-vous de la grille : bon planifié ou événement sans bon. */
 export type TimelineItem = {
@@ -25,10 +43,11 @@ export type TimelineItem = {
   start: number;
   end: number;
   color: string;
+  /** Ce qu'on lit en premier : locataire (ou lieu), titre d'un événement */
   title: string;
   sub: string;
   who: string;
-  /** Événement sans bon : bloc hachuré plus clair */
+  /** Événement sans bon */
   libre?: boolean;
   /** Matériel commandé pour ce rendez-vous : non faisable (rouge), à récupérer (surligné), prêt */
   materiel?: {
@@ -36,8 +55,10 @@ export type TimelineItem = {
     court: string;
     nonFaisable?: boolean;
   };
-  /** État affiché en tête de bulle (« Attestation faite », « Devis en brouillon »…), sinon celui du matériel */
+  /** État du rendez-vous (« Attestation faite », « Devis en brouillon »…), sinon celui du matériel */
   etiquette?: string;
+  /** Icône de l'état : document fait ou en brouillon */
+  icone?: "fait" | "brouillon";
   /** Sa couleur dit déjà son état : ne pas l'estomper une fois passé */
   garderVif?: boolean;
   onPress: () => void;
@@ -50,16 +71,35 @@ export type DayTimelineProps = {
   items: TimelineItem[];
   /** Appui sur une heure libre (« 14:00 ») */
   onPressHour?: (time: string) => void;
-  /** Aujourd'hui : position (px depuis le haut de la grille) du trait de l'heure actuelle */
-  onMaintenant?: (y: number) => void;
+  /**
+   * Position (px depuis le haut de la grille) où ouvrir la journée : un peu avant le premier
+   * rendez-vous ou maintenant (le plus tôt), entre 7 h et 18 h. Redonnée quand le jour change
+   * ou que ses rendez-vous arrivent.
+   */
+  onOuverture?: (y: number) => void;
 };
+
+/** Icône de la pastille d'état d'un rendez-vous, et son libellé */
+function etatDe(it: TimelineItem) {
+  if (it.etiquette)
+    return {
+      icone: it.icone === "brouillon" ? Icons.brouillon : Icons.check,
+      label: it.etiquette,
+    };
+  if (it.materiel)
+    return {
+      icone: it.materiel.nonFaisable ? Icons.warning : Icons.commander,
+      label: it.materiel.court,
+    };
+  return null;
+}
 
 export function DayTimeline({
   day,
   isToday,
   items,
   onPressHour,
-  onMaintenant,
+  onOuverture,
 }: DayTimelineProps) {
   const { colors, isGlass, scheme } = useDesign();
   const jour0 = useMemo(() => new Date(`${day}T00:00:00`).getTime(), [day]);
@@ -68,11 +108,30 @@ export function DayTimeline({
     [items],
   );
   const { debut, fin } = plageHeures(creneaux, jour0);
-  const places = useMemo(
-    () => placer(creneaux, jour0, debut),
-    [creneaux, jour0, debut],
+  const [largeur, setLargeur] = useState(0);
+  // Avant la mesure : deux colonnes, comme sur un téléphone
+  const maxColonnes = largeur
+    ? Math.max(1, Math.floor(largeur / LARGEUR_MIN))
+    : 2;
+  const { places, paquets } = useMemo(
+    () => limiterColonnes(placer(creneaux, jour0, debut), maxColonnes),
+    [creneaux, jour0, debut, maxColonnes],
   );
   const parId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
+  const [paquetOuvert, setPaquetOuvert] = useState<Paquet | null>(null);
+  /** Rendez-vous choisi dans la liste « +N » : ouvert une fois la liste fermée (deux fenêtres à la fois bloquent iOS) */
+  const [aOuvrir, setAOuvrir] = useState<TimelineItem | null>(null);
+  useEffect(() => {
+    if (paquetOuvert || !aOuvrir) return;
+    const t = setTimeout(
+      () => {
+        setAOuvrir(null);
+        aOuvrir.onPress();
+      },
+      Platform.OS === "web" ? 0 : Motion.duration.normal,
+    );
+    return () => clearTimeout(t);
+  }, [paquetOuvert, aOuvrir]);
 
   const [maintenant, setMaintenant] = useState(() => Date.now());
   useEffect(() => {
@@ -84,15 +143,27 @@ export function DayTimeline({
   const heures = Array.from({ length: fin - debut }, (_, i) => debut + i);
   const heureCourante = isToday ? new Date(maintenant).getHours() : -1;
   const px = (min: number) => (min / 60) * HEURE_PX;
-  const yMaintenant =
-    isToday && minMaintenant >= 0 && minMaintenant <= heures.length * 60
-      ? Math.round(px(minMaintenant))
-      : null;
-  useEffect(() => {
-    if (yMaintenant !== null) onMaintenant?.(yMaintenant);
-    // seulement quand le jour change : on ne suit pas chaque minute
+
+  // Où ouvrir la journée : ne bouge que si le jour ou le premier rendez-vous change
+  const premierDebut = creneaux.length
+    ? Math.min(...creneaux.map((c) => c.start))
+    : null;
+  const yOuverture = useMemo(() => {
+    const m = minuteOuverture(
+      premierDebut === null
+        ? []
+        : [{ id: "", start: premierDebut, end: premierDebut }],
+      jour0,
+      isToday ? maintenant : null,
+      MARGE_OUVERTURE,
+    );
+    return Math.max(0, Math.round(px(m - debut * 60)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, yMaintenant !== null]);
+  }, [premierDebut, jour0, isToday, debut]);
+  useEffect(() => {
+    onOuverture?.(yOuverture);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, yOuverture]);
 
   return (
     <View
@@ -153,27 +224,38 @@ export function DayTimeline({
         );
       })}
 
-      <View pointerEvents="box-none" style={[styles.zone, { left: GOUTTIERE }]}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.zone, { left: GOUTTIERE }]}
+        onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}
+      >
         {places.map((p) => {
           const it = parId.get(p.id)!;
-          const couleur = it.color;
+          const fond = it.color;
+          const texte = texteSur(fond);
           const hauteur = Math.max(px(p.dureeMin) - 3, 30);
-          const qui = it.who;
-          const horaire = `${formatTime(it.start)}–${formatTime(it.end)}`;
+          // Lignes de texte qui tiennent dans le bloc
+          const lignes = Math.max(1, Math.floor((hauteur - 10) / LIGNE));
           const enCours =
             isToday && it.start <= maintenant && maintenant < it.end;
           const passe = isToday && it.end <= maintenant;
-          // Bulle pleine à la couleur choisie par l'agenda (intervenant ou état)
-          const fond = couleur;
-          const texte = texteSur(fond);
-          const etiquette = it.etiquette ?? it.materiel?.court;
+          const etat = etatDe(it);
+          const pastille = etat ? (
+            <View
+              style={[styles.pastille, { backgroundColor: texte }]}
+              testID={`rdv-etat-${it.id}`}
+            >
+              <Icon name={etat.icone} size={13} color={fond} />
+            </View>
+          ) : null;
+          const lignesSub = Math.max(0, lignes - 2 - (it.who ? 1 : 0));
           return (
             <PressableScale
               key={p.id}
               onPress={it.onPress}
               testID={enCours ? `rdv-en-cours-${it.id}` : `rdv-${it.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${enCours ? "En ce moment, " : ""}${formatTime(it.start)} à ${formatTime(it.end)}, ${it.libre ? "événement, " : ""}${it.title}${it.sub ? `, ${it.sub}` : ""}${qui ? `, ${qui}` : ""}${it.materiel ? `, ${it.materiel.court}` : ""}${it.etiquette ? `, ${it.etiquette}` : ""}`}
+              accessibilityLabel={`${enCours ? "En ce moment, " : ""}${formatTime(it.start)} à ${formatTime(it.end)}, ${it.libre ? "événement, " : ""}${it.title}${it.sub ? `, ${it.sub}` : ""}${it.who ? `, ${it.who}` : ""}${it.etiquette ? `, ${it.etiquette}` : ""}${it.materiel ? `, ${it.materiel.court}` : ""}`}
               style={({ hovered }) => [
                 styles.rdv,
                 hovered ? { opacity: 0.85 } : null,
@@ -191,49 +273,107 @@ export function DayTimeline({
                   : null,
               ]}
             >
-              {etiquette ? (
-                <Text
-                  style={[
-                    styles.badge,
-                    { backgroundColor: texte, color: fond },
-                  ]}
-                  numberOfLines={1}
-                  testID={`rdv-materiel-${it.id}`}
-                >
-                  {etiquette}
+              {lignes <= 1 ? (
+                // Bloc court : l'heure et le locataire, rien d'autre
+                <View style={styles.ligne}>
+                  <Text
+                    style={[styles.rdvTexte, styles.flex, { color: texte }]}
+                    numberOfLines={1}
+                  >
+                    <Text style={styles.heureRdv}>{formatTime(it.start)}</Text>{" "}
+                    {it.title}
+                  </Text>
+                  {pastille}
+                </View>
+              ) : (
+                <>
+                  <View style={styles.ligne}>
+                    <Text
+                      style={[
+                        styles.rdvTexte,
+                        styles.heureRdv,
+                        styles.flex,
+                        { color: texte },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatTime(it.start)}–{formatTime(it.end)}
+                    </Text>
+                    {pastille}
+                  </View>
+                  <Text
+                    style={[styles.rdvTitre, { color: texte }]}
+                    numberOfLines={lignes >= 5 ? 2 : 1}
+                  >
+                    {it.title}
+                  </Text>
+                  {lignesSub > 0 && it.sub ? (
+                    <Text
+                      style={[styles.rdvTexte, { color: texte }]}
+                      numberOfLines={lignesSub >= 3 ? 2 : 1}
+                    >
+                      {it.sub}
+                    </Text>
+                  ) : null}
+                  {lignes >= 4 && it.who ? (
+                    <Text
+                      style={[styles.rdvTexte, styles.qui, { color: texte }]}
+                      numberOfLines={1}
+                    >
+                      {it.who}
+                    </Text>
+                  ) : null}
+                </>
+              )}
+            </PressableScale>
+          );
+        })}
+
+        {paquets.map((pq) => {
+          const hauteur = Math.max(px(pq.dureeMin) - 3, 30);
+          const liste = pq.ids.map((id) => parId.get(id)!);
+          return (
+            <PressableScale
+              key={pq.ids.join("|")}
+              onPress={() => setPaquetOuvert(pq)}
+              testID={`rdv-paquet-${pq.ids[0]}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${pq.ids.length} rendez-vous en même temps : ${liste.map((it) => `${formatTime(it.start)} ${it.title}`).join(", ")}. Voir la liste`}
+              style={({ hovered }) => [
+                styles.rdv,
+                styles.paquet,
+                {
+                  top: px(pq.debutMin) + 1,
+                  height: hauteur,
+                  left: `${(pq.colonne / pq.colonnes) * 100}%`,
+                  width: `${100 / pq.colonnes}%`,
+                  // Pas de gris plein : le gris veut dire « brouillon » dans l'agenda
+                  backgroundColor: colors.card,
+                  borderColor: colors.textSecondary,
+                },
+                hovered ? { opacity: 0.85 } : null,
+              ]}
+            >
+              {/* Couleurs des rendez-vous regroupés */}
+              <View style={styles.ligne}>
+                <Text style={[styles.plus, { color: colors.text }]}>
+                  +{pq.ids.length}
                 </Text>
-              ) : null}
-              {enCours ? (
+                <View style={styles.points}>
+                  {liste.slice(0, 4).map((it) => (
+                    <View
+                      key={it.id}
+                      style={[styles.point, { backgroundColor: it.color }]}
+                    />
+                  ))}
+                </View>
+              </View>
+              {hauteur >= 50 ? (
                 <Text
-                  style={[
-                    styles.badge,
-                    { backgroundColor: texte, color: fond },
-                  ]}
+                  style={[styles.rdvTexte, { color: colors.textSecondary }]}
                   numberOfLines={1}
                 >
-                  En cours
-                </Text>
-              ) : null}
-              <Text
-                style={[styles.rdvTitre, { color: texte }]}
-                numberOfLines={hauteur < 50 ? 1 : 2}
-              >
-                <Text style={{ fontWeight: "800" }}>{horaire}</Text> {it.title}
-              </Text>
-              {hauteur >= 50 && it.sub ? (
-                <Text
-                  style={[styles.rdvSub, { color: texte, opacity: 0.88 }]}
-                  numberOfLines={hauteur >= 90 ? 2 : 1}
-                >
-                  {it.sub}
-                </Text>
-              ) : null}
-              {hauteur >= 100 && qui ? (
-                <Text
-                  style={[styles.rdvQui, { color: texte }]}
-                  numberOfLines={1}
-                >
-                  {qui}
+                  rendez-vous
                 </Text>
               ) : null}
             </PressableScale>
@@ -268,6 +408,38 @@ export function DayTimeline({
           />
         </View>
       ) : null}
+
+      {/* Rendez-vous regroupés en « +N » : la liste, un appui ouvre le rendez-vous */}
+      <Sheet
+        visible={paquetOuvert !== null}
+        onClose={() => setPaquetOuvert(null)}
+        title={paquetOuvert ? `${paquetOuvert.ids.length} rendez-vous` : ""}
+      >
+        <ListGroup>
+          {(paquetOuvert?.ids ?? []).map((id) => {
+            const it = parId.get(id);
+            if (!it) return null;
+            const etat = etatDe(it);
+            return (
+              <ListRow
+                key={id}
+                title={`${formatTime(it.start)}–${formatTime(it.end)} · ${it.title}`}
+                subtitle={[it.sub, it.who, etat?.label]
+                  .filter(Boolean)
+                  .join(" · ")}
+                left={
+                  <View style={[styles.carre, { backgroundColor: it.color }]} />
+                }
+                onPress={() => {
+                  setAOuvrir(it);
+                  setPaquetOuvert(null);
+                }}
+                testID={`paquet-rdv-${id}`}
+              />
+            );
+          })}
+        </ListGroup>
+      </Sheet>
     </View>
   );
 }
@@ -282,7 +454,7 @@ const styles = StyleSheet.create({
   },
   heureTexte: {
     width: GOUTTIERE - 8,
-    fontSize: Type.caption,
+    fontSize: Type.small,
     fontWeight: "600",
     marginTop: -9,
     textAlign: "right",
@@ -300,14 +472,36 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderRadius: Radius.small,
     paddingHorizontal: Spacing.two,
-    paddingVertical: 4,
+    paddingVertical: 3,
     overflow: "hidden",
-    gap: 1,
     marginRight: 2,
   },
-  rdvTitre: { fontSize: Type.small, fontWeight: "700" },
-  rdvSub: { fontSize: Type.caption },
-  rdvQui: { fontSize: Type.caption, fontWeight: "800" },
+  ligne: { flexDirection: "row", alignItems: "center", gap: 4 },
+  flex: { flex: 1, minWidth: 0 },
+  rdvTexte: { fontSize: Type.small, lineHeight: LIGNE },
+  heureRdv: { fontWeight: "800", fontVariant: ["tabular-nums"] },
+  rdvTitre: { fontSize: Type.body, lineHeight: 22, fontWeight: "700" },
+  qui: { fontWeight: "800" },
+  pastille: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paquet: {
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    justifyContent: "center",
+  },
+  plus: {
+    fontSize: Type.body,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
+  points: { flexDirection: "row", gap: 3, flexShrink: 1, overflow: "hidden" },
+  point: { width: 10, height: 10, borderRadius: 5 },
+  carre: { width: 16, height: 16, borderRadius: 4 },
   maintenant: {
     position: "absolute",
     right: 0,
@@ -319,7 +513,7 @@ const styles = StyleSheet.create({
   heureMaintenant: {
     width: GOUTTIERE - 6,
     textAlign: "center",
-    fontSize: Type.caption,
+    fontSize: Type.small,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
     borderRadius: Radius.pill,
@@ -329,14 +523,4 @@ const styles = StyleSheet.create({
   pointMaintenant: { width: 12, height: 12, borderRadius: 6 },
   traitMaintenant: { flex: 1, height: 3 },
   rdvEnCours: { borderWidth: 2.5, zIndex: 1 },
-  badge: {
-    alignSelf: "flex-start",
-    fontSize: 11,
-    fontWeight: "800",
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: Radius.pill,
-    overflow: "hidden",
-    marginBottom: 2,
-  },
 });
