@@ -26,6 +26,7 @@ import {
   subscribeToSession,
   type AuthSession,
 } from "@/services/auth";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { oublierTout } from "@/services/file-envoi";
 import { oublierAppareil } from "@/services/notifications";
 import { auth } from "@/services/firebase";
@@ -91,6 +92,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await oublierAppareil();
     // La montre se déconnecte aussi (si elle est à portée, sinon dès qu'elle l'est)
     await montre.deconnecter();
+    // La signature mémorisée de l'intervenant ne reste pas sur l'appareil
+    const cles = (await AsyncStorage.getAllKeys().catch(() => [])).filter((k) =>
+      k.startsWith("spm-signature-"),
+    );
+    if (cles.length)
+      await AsyncStorage.multiRemove(cles).catch(() => undefined);
     await signOutService();
     // rien ne reste sur le téléphone : données gardées, envois en attente, session
     oublierTout();
