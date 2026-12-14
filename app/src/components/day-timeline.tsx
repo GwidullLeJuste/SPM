@@ -1,8 +1,8 @@
 /**
  * Journée sur une grille horaire : une ligne par heure, chaque rendez-vous à son heure,
  * hauteur selon la durée, bulle pleine à la couleur donnée par l'agenda (intervenant, ou
- * état : rouge non faisable, gris brouillon, hachurée quand l'attestation ou le devis est fait,
- * bleu de base).
+ * état : rouge non faisable, gris brouillon, moitié rose / moitié verte quand l'attestation /
+ * le devis est fait, bleu de base).
  * Texte jamais sous 15 px : un bloc court montre moins de choses (heure + locataire) au lieu de les couper ;
  * l'état est une pastille à icône (avec son libellé pour les lecteurs d'écran).
  * Rendez-vous simultanés côte à côte, sans descendre sous une largeur lisible : au-delà, un bloc « +N » les liste.
@@ -12,8 +12,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Hachures } from "@/components/ui/hachures";
 import { Icon, Icons } from "@/components/ui/icon";
+import { MoitieBiais } from "@/components/ui/moitie-biais";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Sheet } from "@/components/ui/sheet";
@@ -63,8 +63,8 @@ export type TimelineItem = {
   icone?: "fait" | "brouillon";
   /** Sa couleur dit déjà son état : ne pas l'estomper une fois passé */
   garderVif?: boolean;
-  /** Attestation ou devis fait : bulle hachurée, toujours à la couleur du technicien */
-  hachure?: boolean;
+  /** Attestation ou devis fait : couleur de l'état sur la moitié de la bulle (coupée en biais) */
+  moitie?: string;
   onPress: () => void;
 };
 
@@ -277,7 +277,7 @@ export function DayTimeline({
                   : null,
               ]}
             >
-              {it.hachure ? <Hachures couleur={texte} /> : null}
+              {it.moitie ? <MoitieBiais couleur={it.moitie} /> : null}
               {lignes <= 1 ? (
                 // Bloc court : l'heure et le locataire, rien d'autre
                 <View style={styles.ligne}>

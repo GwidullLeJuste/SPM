@@ -93,7 +93,13 @@ import {
 import { bonRef, locataireLabel, objetCourt, quiOuOu } from "@/lib/bonLabels";
 import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
-import { COULEUR_BASE, COULEUR_BROUILLON, texteSur } from "@/lib/technicien";
+import {
+  COULEUR_ATTESTATION,
+  COULEUR_BASE,
+  COULEUR_BROUILLON,
+  COULEUR_DEVIS,
+  texteSur,
+} from "@/lib/technicien";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { AbsenceSheet } from "@/components/absence-sheet";
 import {
@@ -474,8 +480,8 @@ export default function AgendaScreen() {
     return m;
   }, [allReports]);
   /**
-   * Couleur d'un bon dans l'agenda : celle de l'ouvrier, hachurée si l'attestation ou le
-   * devis est fait ; gris si en brouillon, rouge si non faisable.
+   * Couleur d'un bon dans l'agenda : celle de l'ouvrier, avec une moitié rose si
+   * l'attestation est faite, verte si le devis est fait, grise s'il est en brouillon ; rouge si non faisable.
    */
   const etatBon = (
     wo: WorkOrder,
@@ -484,7 +490,7 @@ export default function AgendaScreen() {
     etiquette?: string;
     icone?: TimelineItem["icone"];
     garderVif?: boolean;
-    hachure?: boolean;
+    moitie?: string;
   } => {
     const docs = docsDuBon.get(wo.id);
     if (docs?.faits.has("attestation"))
@@ -493,7 +499,7 @@ export default function AgendaScreen() {
         etiquette: "Attestation faite",
         icone: "fait",
         garderVif: true,
-        hachure: true,
+        moitie: COULEUR_ATTESTATION,
       };
     if (docs?.faits.has("devis"))
       return {
@@ -501,11 +507,12 @@ export default function AgendaScreen() {
         etiquette: "Devis fait",
         icone: "fait",
         garderVif: true,
-        hachure: true,
+        moitie: COULEUR_DEVIS,
       };
     if (docs?.brouillons.size)
       return {
-        couleur: COULEUR_BROUILLON,
+        couleur: colorOf(wo),
+        moitie: COULEUR_BROUILLON,
         etiquette: docs.brouillons.has("attestation")
           ? "Attestation en brouillon"
           : "Devis en brouillon",
