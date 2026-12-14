@@ -98,7 +98,7 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 |---|---|
 | `Screen` | `scroll?`, `edges?`, `keyboardAvoiding?`, `refreshControl?`, `padded?`, `contentStyle?` |
 | `Card` | `onPress?`, `accessibilityLabel?`, `accent?: 'primary'\|'danger'\|'success'\|'warning'` (seul `danger` dessine un liseré rouge à gauche ; les autres valeurs ne dessinent plus rien — pour un avertissement, fond `warningSoft` + icône `Icons.warning`), `accentColor?` (liseré d'une couleur libre, ex. technicien), `style?`, `index?` (apparition en cascade) |
-| `Button` | `title`, `onPress?`, `variant?: 'primary'\|'secondary'\|'danger'\|'ghost'\|'inverse'\|'inverseOutline'` (`inverse` = fond blanc `card`, texte accent, et `inverseOutline` = contour clair, texte `onPrimary` : à poser sur une carte couleur d'accent, toujours pleins même en verre), `loading?`, `disabled?`, `icon?`, `size?: 'xl'(64, texte 19 gras)\|'large'(56)\|'medium'(52)`, `fullWidth?` |
+| `Button` | `title`, `onPress?`, `variant?: 'primary'\|'secondary'\|'danger'\|'ghost'\|'inverse'\|'inverseOutline'` (`inverse` = fond blanc `card`, texte accent, et `inverseOutline` = contour clair, texte `onPrimary` : à poser sur une carte couleur d'accent, toujours pleins même en verre), `loading?`, `disabled?`, `icon?`, `size?: 'xl'(64, texte 19 gras ; en verre, un `primary` xl reste plein)\|'large'(56)\|'medium'(52)`, `fullWidth?` |
 | `Badge` | `label`, `tone?: 'neutral'\|'primary'\|'danger'\|'success'\|'warning'` |
 | `TextField` | props de `TextInput` + `label`, `error?`, `hint?`, `required?`, `secureToggle?`, `containerStyle?` |
 | `EmptyState` | `title`, `message?`, `icon?`, `actionLabel?`, `onAction?` |

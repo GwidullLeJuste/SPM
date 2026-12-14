@@ -93,13 +93,7 @@ import {
 import { bonRef, locataireLabel, objetCourt, quiOuOu } from "@/lib/bonLabels";
 import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
-import {
-  COULEUR_ATTESTATION,
-  COULEUR_BASE,
-  COULEUR_DEVIS,
-  COULEUR_BROUILLON,
-  texteSur,
-} from "@/lib/technicien";
+import { COULEUR_BASE, COULEUR_BROUILLON, texteSur } from "@/lib/technicien";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { AbsenceSheet } from "@/components/absence-sheet";
 import {
@@ -480,8 +474,8 @@ export default function AgendaScreen() {
     return m;
   }, [allReports]);
   /**
-   * Couleur d'un bon dans l'agenda : rose attestation faite, vert clair devis fait,
-   * gris attestation ou devis en brouillon, rouge non faisable, sinon celle de l'ouvrier.
+   * Couleur d'un bon dans l'agenda : celle de l'ouvrier, hachurée si l'attestation ou le
+   * devis est fait ; gris si en brouillon, rouge si non faisable.
    */
   const etatBon = (
     wo: WorkOrder,
@@ -490,21 +484,24 @@ export default function AgendaScreen() {
     etiquette?: string;
     icone?: TimelineItem["icone"];
     garderVif?: boolean;
+    hachure?: boolean;
   } => {
     const docs = docsDuBon.get(wo.id);
     if (docs?.faits.has("attestation"))
       return {
-        couleur: COULEUR_ATTESTATION,
+        couleur: colorOf(wo),
         etiquette: "Attestation faite",
         icone: "fait",
         garderVif: true,
+        hachure: true,
       };
     if (docs?.faits.has("devis"))
       return {
-        couleur: COULEUR_DEVIS,
+        couleur: colorOf(wo),
         etiquette: "Devis fait",
         icone: "fait",
         garderVif: true,
+        hachure: true,
       };
     if (docs?.brouillons.size)
       return {

@@ -135,8 +135,9 @@ export function Button({
     },
   }[variant];
   const surAccent = variant === "inverse" || variant === "inverseOutline";
-  // Style verre : boutons de couleur en teinte douce (fond léger, contour et texte de la couleur)
-  const douce = isGlass && teinte ? teinte : undefined;
+  // Style verre : boutons de couleur en teinte douce (fond léger, contour et texte de la couleur),
+  // sauf le gros bouton d'action principale (xl) qui reste plein pour se voir du premier coup d'œil
+  const douce = isGlass && teinte && !xl ? teinte : undefined;
   const useGlass = isGlass && variant !== "ghost" && !surAccent && !douce;
   const fg = douce ?? palette.fg;
 
