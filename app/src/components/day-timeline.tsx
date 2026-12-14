@@ -1,6 +1,7 @@
 /**
  * Journée sur une grille horaire : une ligne par heure, chaque rendez-vous à son heure,
- * hauteur selon la durée, couleur du technicien. Rendez-vous simultanés côte à côte.
+ * hauteur selon la durée, bulle pleine à la couleur donnée par l'agenda (intervenant, ou
+ * état : rouge non faisable, gris pas fait, rose attestation faite, vert clair devis fait, bleu de base). Rendez-vous simultanés côte à côte.
  * Aujourd'hui : heure en cours surlignée, trait rouge avec l'heure exacte, rendez-vous en cours
  * encadrés et marqués « En cours », rendez-vous passés estompés ; un appui sur une heure libre propose d'y planifier un bon.
  */
@@ -11,6 +12,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { formatTime } from "@/lib/format";
+import { texteSur } from "@/lib/technicien";
 import { placer, plageHeures } from "@/lib/timeline";
 
 /** Hauteur d'une heure (px) */
@@ -29,7 +31,15 @@ export type TimelineItem = {
   /** Événement sans bon : bloc hachuré plus clair */
   libre?: boolean;
   /** Matériel commandé pour ce rendez-vous : non faisable (rouge), à récupérer (surligné), prêt */
-  materiel?: { ton: "danger" | "warning" | "success"; court: string };
+  materiel?: {
+    ton: "danger" | "warning" | "success";
+    court: string;
+    nonFaisable?: boolean;
+  };
+  /** État affiché en tête de bulle (« Pas fait », « Attestation faite »…), sinon celui du matériel */
+  etiquette?: string;
+  /** Rendez-vous terminé (passé, fait, ou sa couleur dit déjà son état) : ne pas l'estomper */
+  garderVif?: boolean;
   onPress: () => void;
 };
 
@@ -153,13 +163,17 @@ export function DayTimeline({
           const enCours =
             isToday && it.start <= maintenant && maintenant < it.end;
           const passe = isToday && it.end <= maintenant;
+          // Bulle pleine à la couleur choisie par l'agenda (intervenant ou état)
+          const fond = couleur;
+          const texte = texteSur(fond);
+          const etiquette = it.etiquette ?? it.materiel?.court;
           return (
             <PressableScale
               key={p.id}
               onPress={it.onPress}
               testID={enCours ? `rdv-en-cours-${it.id}` : `rdv-${it.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${enCours ? "En ce moment, " : ""}${formatTime(it.start)} à ${formatTime(it.end)}, ${it.libre ? "événement, " : ""}${it.title}${it.sub ? `, ${it.sub}` : ""}${qui ? `, ${qui}` : ""}${it.materiel ? `, ${it.materiel.court}` : ""}`}
+              accessibilityLabel={`${enCours ? "En ce moment, " : ""}${formatTime(it.start)} à ${formatTime(it.end)}, ${it.libre ? "événement, " : ""}${it.title}${it.sub ? `, ${it.sub}` : ""}${qui ? `, ${qui}` : ""}${it.materiel ? `, ${it.materiel.court}` : ""}${it.etiquette ? `, ${it.etiquette}` : ""}`}
               style={({ hovered }) => [
                 styles.rdv,
                 hovered ? { opacity: 0.85 } : null,
@@ -168,89 +182,32 @@ export function DayTimeline({
                   height: hauteur,
                   left: `${(p.colonne / p.colonnes) * 100}%`,
                   width: `${100 / p.colonnes}%`,
-                  // Avec l'effet verre, le rendez-vous laisse voir le fond
-                  backgroundColor: isGlass ? colors.glass : colors.card,
-                  borderLeftColor: couleur,
+                  backgroundColor: fond,
                 },
-                it.libre
-                  ? {
-                      borderStyle: "dashed",
-                      borderWidth: 1.5,
-                      borderLeftWidth: 4,
-                      borderColor: couleur,
-                    }
-                  : null,
-                passe ? { opacity: 0.55 } : null,
-                it.materiel && it.materiel.ton !== "success"
-                  ? {
-                      borderWidth: 2,
-                      borderLeftWidth: 4,
-                      borderStyle: "solid",
-                      borderColor: colors[it.materiel.ton],
-                      borderLeftColor: couleur,
-                    }
-                  : null,
+                // Rendez-vous passé et fait : estompé
+                passe && !it.garderVif ? { opacity: 0.55 } : null,
                 enCours
-                  ? [
-                      styles.rdvEnCours,
-                      { borderColor: colors.danger, borderLeftColor: couleur },
-                    ]
+                  ? [styles.rdvEnCours, { borderColor: colors.text }]
                   : null,
               ]}
             >
-              <View
-                pointerEvents="none"
-                style={[
-                  StyleSheet.absoluteFill,
-                  it.materiel && it.materiel.ton !== "success"
-                    ? {
-                        backgroundColor: colors[`${it.materiel.ton}Soft`],
-                        opacity: 1,
-                      }
-                    : {
-                        backgroundColor: couleur,
-                        opacity: enCours ? 0.3 : 0.16,
-                      },
-                ]}
-              />
-              {it.materiel ? (
+              {etiquette ? (
                 <Text
                   style={[
-                    styles.badgeEnCours,
-                    it.materiel.ton === "success"
-                      ? {
-                          backgroundColor: colors.successSoft,
-                          color: colors.success,
-                        }
-                      : isGlass
-                        ? {
-                            ...teinteDouce(colors[it.materiel.ton], scheme),
-                            color: colors[it.materiel.ton],
-                          }
-                        : {
-                            backgroundColor: colors[it.materiel.ton],
-                            color: colors.onPrimary,
-                          },
+                    styles.badge,
+                    { backgroundColor: texte, color: fond },
                   ]}
                   numberOfLines={1}
                   testID={`rdv-materiel-${it.id}`}
                 >
-                  {it.materiel.court}
+                  {etiquette}
                 </Text>
               ) : null}
               {enCours ? (
                 <Text
                   style={[
-                    styles.badgeEnCours,
-                    isGlass
-                      ? {
-                          ...teinteDouce(colors.danger, scheme),
-                          color: colors.danger,
-                        }
-                      : {
-                          backgroundColor: colors.danger,
-                          color: colors.onPrimary,
-                        },
+                    styles.badge,
+                    { backgroundColor: texte, color: fond },
                   ]}
                   numberOfLines={1}
                 >
@@ -258,17 +215,14 @@ export function DayTimeline({
                 </Text>
               ) : null}
               <Text
-                style={[styles.rdvTitre, { color: colors.text }]}
+                style={[styles.rdvTitre, { color: texte }]}
                 numberOfLines={hauteur < 50 ? 1 : 2}
               >
-                <Text style={{ color: couleur, fontWeight: "800" }}>
-                  {horaire}
-                </Text>{" "}
-                {it.title}
+                <Text style={{ fontWeight: "800" }}>{horaire}</Text> {it.title}
               </Text>
               {hauteur >= 50 && it.sub ? (
                 <Text
-                  style={[styles.rdvSub, { color: colors.textSecondary }]}
+                  style={[styles.rdvSub, { color: texte, opacity: 0.88 }]}
                   numberOfLines={hauteur >= 90 ? 2 : 1}
                 >
                   {it.sub}
@@ -276,7 +230,7 @@ export function DayTimeline({
               ) : null}
               {hauteur >= 100 && qui ? (
                 <Text
-                  style={[styles.rdvQui, { color: couleur }]}
+                  style={[styles.rdvQui, { color: texte }]}
                   numberOfLines={1}
                 >
                   {qui}
@@ -344,7 +298,6 @@ const styles = StyleSheet.create({
   zone: { position: "absolute", top: 0, bottom: 0, right: 0 },
   rdv: {
     position: "absolute",
-    borderLeftWidth: 4,
     borderRadius: Radius.small,
     paddingHorizontal: Spacing.two,
     paddingVertical: 4,
@@ -354,7 +307,7 @@ const styles = StyleSheet.create({
   },
   rdvTitre: { fontSize: Type.small, fontWeight: "700" },
   rdvSub: { fontSize: Type.caption },
-  rdvQui: { fontSize: Type.caption, fontWeight: "700" },
+  rdvQui: { fontSize: Type.caption, fontWeight: "800" },
   maintenant: {
     position: "absolute",
     right: 0,
@@ -375,8 +328,8 @@ const styles = StyleSheet.create({
   },
   pointMaintenant: { width: 12, height: 12, borderRadius: 6 },
   traitMaintenant: { flex: 1, height: 3 },
-  rdvEnCours: { borderWidth: 2, borderLeftWidth: 4, zIndex: 1 },
-  badgeEnCours: {
+  rdvEnCours: { borderWidth: 2.5, zIndex: 1 },
+  badge: {
     alignSelf: "flex-start",
     fontSize: 11,
     fontWeight: "800",

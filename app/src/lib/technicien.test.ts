@@ -1,6 +1,7 @@
 import {
   COULEURS_TECH,
   PALETTE_TECH,
+  COULEURS_RESERVEES,
   couleurBon,
   couleurTropProche,
   ecartCouleurs,
@@ -38,13 +39,19 @@ describe("technicien", () => {
 });
 
 describe("couleurs des techniciens", () => {
-  it("propose au moins 20 couleurs, toutes différentes", () => {
-    expect(COULEURS_TECH.length).toBeGreaterThanOrEqual(20);
+  it("propose au moins 12 couleurs, toutes différentes", () => {
+    expect(COULEURS_TECH.length).toBeGreaterThanOrEqual(12);
     for (let i = 0; i < PALETTE_TECH.length; i++)
       for (let j = i + 1; j < PALETTE_TECH.length; j++)
         expect(ecartCouleurs(PALETTE_TECH[i], PALETTE_TECH[j])).toBeGreaterThan(
           15,
         );
+  });
+
+  it("ne propose aucune couleur réservée de l'agenda (rouge, gris, bleu, rose, vert clair)", () => {
+    for (const hex of PALETTE_TECH)
+      for (const r of COULEURS_RESERVEES)
+        expect(ecartCouleurs(hex, r)).toBeGreaterThanOrEqual(30);
   });
 
   it("refuse une couleur trop proche de celle d’un collègue, pas la sienne", () => {

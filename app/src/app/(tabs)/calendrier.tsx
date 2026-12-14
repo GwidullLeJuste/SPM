@@ -92,6 +92,13 @@ import {
 import { bonRef, locataireLabel, objetCourt, quiOuOu } from "@/lib/bonLabels";
 import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
+import {
+  COULEUR_ATTESTATION,
+  COULEUR_BASE,
+  COULEUR_DEVIS,
+  COULEUR_NON_FAIT,
+  texteSur,
+} from "@/lib/technicien";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { AbsenceSheet } from "@/components/absence-sheet";
 import {
@@ -331,7 +338,10 @@ export default function AgendaScreen() {
     [userList],
   );
   /** Personnes qu'on peut assigner (un technicien ne planifie que lui-même) */
-  const ouvriers = useMemo(() => (isOuvrier ? [] : equipe), [isOuvrier, equipe]);
+  const ouvriers = useMemo(
+    () => (isOuvrier ? [] : equipe),
+    [isOuvrier, equipe],
+  );
 
   /** Congés et arrêts maladie, depuis le début de la période affichée (ou aujourd'hui) */
   const debutVue = toIsoDate(start);
@@ -432,10 +442,58 @@ export default function AgendaScreen() {
 
   const colorOf = (wo: WorkOrder) =>
     isOuvrier
-      ? (user?.color ?? colors.primary)
+      ? (user?.color ?? COULEUR_BASE)
       : wo.assignedTo.length === 0
-        ? colors.textSecondary
-        : (users.get(wo.assignedTo[0])?.color ?? colors.primary);
+        ? COULEUR_BASE
+        : (users.get(wo.assignedTo[0])?.color ?? COULEUR_BASE);
+  /** Attestation / devis rédigé (hors brouillon) pour chaque bon */
+  const docsFaits = useMemo(() => {
+    const m = new Map<string, { attestation: boolean; devis: boolean }>();
+    for (const r of allReports ?? []) {
+      if (!r.workOrderId || r.status === "brouillon") continue;
+      const d = m.get(r.workOrderId) ?? { attestation: false, devis: false };
+      d[r.type] = true;
+      m.set(r.workOrderId, d);
+    }
+    return m;
+  }, [allReports]);
+  /**
+   * Couleur d'un bon dans l'agenda : rose attestation faite, vert clair devis fait,
+   * rouge non faisable, gris pas fait (rendez-vous passé), sinon celle de l'intervenant.
+   */
+  const etatBon = (
+    wo: WorkOrder,
+  ): { couleur: string; etiquette?: string; garderVif?: boolean } => {
+    const docs = docsFaits.get(wo.id);
+    if (docs?.attestation)
+      return {
+        couleur: COULEUR_ATTESTATION,
+        etiquette: "Attestation faite",
+        garderVif: true,
+      };
+    if (docs?.devis)
+      return {
+        couleur: COULEUR_DEVIS,
+        etiquette: "Devis fait",
+        garderVif: true,
+      };
+    if (materielDe("bon", wo.id)?.nonFaisable)
+      return { couleur: colors.danger, garderVif: true };
+    if (
+      wo.rdv &&
+      wo.rdv.end <= Date.now() &&
+      (wo.status === "planifie" || wo.status === "en_cours")
+    )
+      return {
+        couleur: COULEUR_NON_FAIT,
+        etiquette: "Pas fait",
+        garderVif: true,
+      };
+    return { couleur: colorOf(wo) };
+  };
+  /** Événement sans bon : rouge s'il manque du matériel, sinon bleu de base */
+  const couleurEv = (e: Evenement) =>
+    materielDe("evenement", e.id)?.nonFaisable ? colors.danger : COULEUR_BASE;
   const namesOf = (wo: WorkOrder) =>
     isOuvrier
       ? ""
@@ -620,12 +678,6 @@ export default function AgendaScreen() {
       )
       .filter(Boolean)
       .join(", ");
-  const couleurEv = (e: Evenement) =>
-    e.assignedTo.length === 0
-      ? colors.textSecondary
-      : ((e.assignedTo[0] === user?.uid
-          ? user?.color
-          : users.get(e.assignedTo[0])?.color) ?? colors.primary);
   const peutModifier = (e: Evenement) =>
     !isOuvrier || e.createdBy === user?.uid;
   const itemsDuJour = (iso: string): TimelineItem[] => [
@@ -633,7 +685,9 @@ export default function AgendaScreen() {
       id: wo.id,
       start: wo.rdv!.start,
       end: wo.rdv!.end,
-      color: colorOf(wo),
+      ...(({ couleur, ...reste }) => ({ color: couleur, ...reste }))(
+        etatBon(wo),
+      ),
       title: [bonRef(wo), quiOuOu(wo)].filter(Boolean).join(" · "),
       sub: [residenceVille(wo), objetCourt(wo.objet, 60)]
         .filter(Boolean)
@@ -822,7 +876,8 @@ export default function AgendaScreen() {
                         setDay(c.iso);
                         // La sienne d'abord, sinon la première du jour
                         setAbsOuverte(
-                          absJour.find((a) => a.uid === user?.uid) ?? absJour[0],
+                          absJour.find((a) => a.uid === user?.uid) ??
+                            absJour[0],
                         );
                       }}
                       hitSlop={8}
@@ -865,18 +920,20 @@ export default function AgendaScreen() {
                           style={[
                             styles.cellEvent,
                             {
-                              backgroundColor: colorOf(wo) + "22",
-                              color: colors.text,
-                              borderLeftColor: colorOf(wo),
+                              backgroundColor: etatBon(wo).couleur,
+                              color: texteSur(etatBon(wo).couleur),
+                              borderLeftColor: etatBon(wo).couleur,
                             },
                           ]}
                         >
                           {formatTime(wo.rdv!.start)}{" "}
-                          {materielDe("bon", wo.id)?.nonFaisable
-                            ? "Non faisable · "
-                            : materielDe("bon", wo.id)?.ton === "warning"
-                              ? "Matériel à récupérer · "
-                              : ""}
+                          {etatBon(wo).etiquette
+                            ? `${etatBon(wo).etiquette} · `
+                            : materielDe("bon", wo.id)?.nonFaisable
+                              ? "Non faisable · "
+                              : materielDe("bon", wo.id)?.ton === "warning"
+                                ? "Matériel à récupérer · "
+                                : ""}
                           {locataireLabel(wo)}
                         </Text>
                       ))}
@@ -893,7 +950,10 @@ export default function AgendaScreen() {
                       {list.slice(0, 4).map((wo) => (
                         <View
                           key={wo.id}
-                          style={[styles.dot, { backgroundColor: colorOf(wo) }]}
+                          style={[
+                            styles.dot,
+                            { backgroundColor: etatBon(wo).couleur },
+                          ]}
                         />
                       ))}
                       {evs.slice(0, Math.max(0, 4 - list.length)).map((e) => (

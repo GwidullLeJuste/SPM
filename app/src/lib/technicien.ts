@@ -2,34 +2,43 @@
 import type { AppUser } from "@/types/models";
 
 /**
- * Couleurs proposées pour les techniciens (pastilles, agenda) : assez foncées pour un texte blanc
- * et assez différentes les unes des autres.
+ * Couleurs proposées pour les techniciens (pastilles, agenda), assez différentes les unes des autres
+ * et des couleurs réservées de l'agenda (voir COULEURS_RESERVEES).
  */
 export const COULEURS_TECH = [
-  { nom: "Bleu", hex: "#1F6FEB" },
   { nom: "Marine", hex: "#0D2B6B" },
   { nom: "Ciel", hex: "#0096D6" },
   { nom: "Turquoise", hex: "#00A89D" },
-  { nom: "Sapin", hex: "#1B5E20" },
-  { nom: "Vert", hex: "#2F9E44" },
-  { nom: "Pomme", hex: "#7CB342" },
+  { nom: "Vert foncé", hex: "#1B5E20" },
   { nom: "Olive", hex: "#7A7414" },
-  { nom: "Moutarde", hex: "#E0A800" },
+  { nom: "Jaune", hex: "#F2C200" },
   { nom: "Orange", hex: "#F57C00" },
-  { nom: "Brique", hex: "#B33A12" },
-  { nom: "Rouge", hex: "#E53935" },
-  { nom: "Corail", hex: "#FF7F66" },
   { nom: "Bordeaux", hex: "#7B1035" },
-  { nom: "Framboise", hex: "#D81B60" },
-  { nom: "Rose", hex: "#F06292" },
   { nom: "Prune", hex: "#6A1B6A" },
   { nom: "Violet", hex: "#9C4DDB" },
-  { nom: "Indigo", hex: "#3F51B5" },
-  { nom: "Lavande", hex: "#9FA8DA" },
   { nom: "Brun", hex: "#6D4C41" },
-  { nom: "Taupe", hex: "#A1887F" },
-  { nom: "Ardoise", hex: "#546E7A" },
   { nom: "Noir", hex: "#222222" },
+] as const;
+
+/**
+ * Couleurs réservées de l'agenda, jamais proposées à une personne :
+ * bleu = couleur de base (événements sans bon, bon non assigné), rouge = non faisable,
+ * gris = pas fait, rose = attestation faite, vert clair = devis fait.
+ */
+export const COULEUR_BASE = "#1F6FEB";
+export const COULEUR_NON_FAIT = "#8E8E93";
+export const COULEUR_ATTESTATION = "#F06292";
+export const COULEUR_DEVIS = "#7CB342";
+/** Rouge « non faisable » (clair et sombre) : réservé lui aussi */
+export const COULEURS_RESERVEES = [
+  COULEUR_BASE,
+  COULEUR_NON_FAIT,
+  COULEUR_ATTESTATION,
+  COULEUR_DEVIS,
+  "#E53935",
+  "#C62828",
+  "#E5534B",
+  "#FF6961",
 ] as const;
 
 export const PALETTE_TECH = COULEURS_TECH.map((c) => c.hex);
@@ -104,4 +113,9 @@ export function initiales(nom: string): string {
   return (
     mots.length === 1 ? mots[0][0] : mots[0][0] + mots[mots.length - 1][0]
   ).toUpperCase();
+}
+
+/** Texte lisible sur un fond de cette couleur : noir sur fond clair (jaune…), blanc sinon. */
+export function texteSur(hex: string): "#000000" | "#FFFFFF" {
+  return lab(hex)[0] > 70 ? "#000000" : "#FFFFFF";
 }
