@@ -2,6 +2,7 @@
  * Notifications sur les téléphones de l'équipe (service de notifications d'Expo) :
  *  - bon : nouveau rendez-vous, rendez-vous déplacé ou retiré (techniciens concernés) ;
  *  - facture : nouvelle facture à traiter (bureau), remboursée ou refusée (son auteur) ;
+ *  - remboursement demandé (ou relancé) par un technicien (bureau) ;
  *  - commande de matériel : nouvelle demande (bureau), commandée, prête, récupérée ou livrée
  *    (demandeur), à aller chercher (la personne choisie), confiée à quelqu'un ;
  *  - rappel du soir, du lundi au vendredi à 18 h : attestations et devis à finir.
@@ -18,8 +19,10 @@ import {
   notifsBon,
   notifsCommande,
   notifsFacture,
+  notifsRelance,
   texteRappel,
   type CommandeNotif,
+  type RelanceNotif,
   type Notif,
 } from "./messages";
 
@@ -146,6 +149,21 @@ export const notifierFacture = onDocumentWritten(
       apres,
       avant ? [] : await bureau(),
     );
+    if (notifs.length) await envoyer(notifs);
+  },
+);
+
+export const notifierRelance = onDocumentWritten(
+  "relancesRemboursement/{uid}",
+  async (event) => {
+    const avant = event.data?.before?.exists
+      ? (event.data.before.data() as RelanceNotif)
+      : null;
+    const apres = event.data?.after?.exists
+      ? (event.data.after.data() as RelanceNotif)
+      : null;
+    if (!apres) return;
+    const notifs = notifsRelance(avant, apres, await bureau());
     if (notifs.length) await envoyer(notifs);
   },
 );

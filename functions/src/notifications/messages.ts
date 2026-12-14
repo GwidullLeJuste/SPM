@@ -127,6 +127,36 @@ export function notifsBon(
   return out;
 }
 
+/** Demande de remboursement d'un technicien (créée ou relancée) : pour le bureau. */
+export type RelanceNotif = {
+  authorId: string;
+  authorName?: string;
+  total: number;
+  nombre?: number;
+  demandeLe: number;
+};
+
+export function notifsRelance(
+  avant: RelanceNotif | null,
+  apres: RelanceNotif | null,
+  bureau: string[],
+): Notif[] {
+  if (!apres || (avant && avant.demandeLe === apres.demandeLe)) return [];
+  const uids = bureau.filter((u) => u !== apres.authorId);
+  if (!uids.length) return [];
+  const n = apres.nombre ?? 0;
+  return [
+    {
+      uids,
+      titre: avant
+        ? "Relance : remboursement demandé"
+        : "Remboursement demandé",
+      corps: `${apres.authorName?.trim() || "Technicien"} demande ${euros(apres.total)}${n ? ` (${n} facture${n > 1 ? "s" : ""})` : ""}.`,
+      url: "/documents?onglet=facture",
+    },
+  ];
+}
+
 /** Nouvelle facture (pour le bureau) ; facture remboursée ou refusée (pour son auteur). */
 export function notifsFacture(
   id: string,

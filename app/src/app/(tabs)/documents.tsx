@@ -2,10 +2,11 @@
  * Documents : bons de travaux (BT), attestations, devis et factures.
  * Attestations et devis se créent depuis un rendez-vous de l'agenda (ou, pour un devis, une fiche de l'annuaire).
  */
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
@@ -18,6 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   useAllWorkOrders,
   useExpenses,
+  useRelances,
   useReports,
   useUsers,
 } from "@/hooks/use-collection";
@@ -30,6 +32,8 @@ import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
 import { todayIso } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateExpense } from "@/services/expenses";
+import { demanderRemboursement, retirerRelance } from "@/services/relances";
+import { PastilleRemboursement } from "@/components/pastille-remboursement";
 import {
   formatDateCourteFr,
   formatDateShortFr,
@@ -67,7 +71,16 @@ export default function Documents() {
     if (user && !m.has(user.uid)) m.set(user.uid, user);
     return m;
   }, [userList, user]);
-  const [onglet, setOnglet] = useState<Onglet>("attestation");
+  const { onglet: ongletDemande } = useLocalSearchParams<{ onglet?: string }>();
+  const [onglet, setOnglet] = useState<Onglet>(
+    ongletDemande === "facture" ? "facture" : "attestation",
+  );
+  // Ouvert depuis l'accueil (remboursement demandé) : onglet des factures
+  const [ongletVu, setOngletVu] = useState(ongletDemande);
+  if (ongletDemande !== ongletVu) {
+    setOngletVu(ongletDemande);
+    if (ongletDemande === "facture") setOnglet("facture");
+  }
   const [q, setQ] = useState("");
   const [periode, setPeriode] = useState(TOUTES);
   const { data: reports } = useReports(
@@ -295,6 +308,9 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   // L'ouvrier ne voit que les siennes ; patron et secrétaires voient tout
   const { data: all } = useExpenses(gestion ? null : user?.uid, !!user);
   const dettes = useMemo(() => dettesParOuvrier(all ?? []), [all]);
+  const { data: relances } = useRelances(user?.uid, gestion);
+  const relanceDe = (uid: string | undefined) =>
+    (relances ?? []).find((r) => r.authorId === uid) ?? null;
   const list = useMemo(() => {
     const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
     return (all ?? []).filter((e) => {
@@ -344,7 +360,12 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                   key={d.authorId}
                   icon={Icons.person}
                   title={`${d.nom} · ${formatEuro(d.total)}`}
-                  subtitle={`${d.nombre} facture${d.nombre > 1 ? "s" : ""} payée${d.nombre > 1 ? "s" : ""} de sa poche${qui === d.authorId ? " · affichées" : ""}`}
+                  subtitle={`${d.nombre} facture${d.nombre > 1 ? "s" : ""} payée${d.nombre > 1 ? "s" : ""} de sa poche${relanceDe(d.authorId) ? ` · remboursement demandé le ${formatDateShortFr(relanceDe(d.authorId)!.demandeLe)}` : ""}${qui === d.authorId ? " · affichées" : ""}`}
+                  right={
+                    relanceDe(d.authorId) ? (
+                      <Badge label="Demandé" tone="danger" />
+                    ) : undefined
+                  }
                   chevron
                   separator={i < dettes.length - 1}
                   onPress={() => setQui(qui === d.authorId ? null : d.authorId)}
@@ -370,6 +391,8 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                         }),
                       ),
                     );
+                    if (qui && relanceDe(qui))
+                      await retirerRelance(qui).catch(() => undefined);
                     showToast("Remboursement enregistré");
                     setQui(null);
                   } catch {
@@ -388,7 +411,26 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
         ) : null
       ) : moi ? (
         <Card testID="on-me-doit">
-          <SectionTitle title={`On vous doit ${formatEuro(moi.total)}`} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <SectionTitle title={`On vous doit ${formatEuro(moi.total)}`} />
+            </View>
+            <PastilleRemboursement
+              relance={relanceDe(user?.uid)}
+              onPress={async () => {
+                try {
+                  await demanderRemboursement(
+                    user?.displayName ?? "Technicien",
+                    moi.total,
+                    moi.nombre,
+                  );
+                  showToast("Demande envoyée au patron et aux secrétaires");
+                } catch {
+                  showToast("La demande n'a pas pu être envoyée.");
+                }
+              }}
+            />
+          </View>
         </Card>
       ) : null}
       <SearchField

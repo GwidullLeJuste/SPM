@@ -467,7 +467,8 @@ service cloud.firestore {
       // Mise à jour :
       //  - patron / secrétaire : tout
       //  - ouvrier : les fiches qu'il a créées et toutes les fiches locataires ; sur les autres, seulement la mise à jour
-      //    automatique (gestionnaire lié, bons et documents rattachés, téléphone ajouté, champs dérivés)
+      //    automatique (gestionnaire lié, bons et documents rattachés, téléphone ajouté, code d'accès
+      //    noté sur un événement de l'agenda, champs dérivés)
       allow update: if isEditor()
                     || (isOuvrier() && resource.data.get('createdBy', '') == request.auth.uid
                         && doesNotChange(['createdBy']))
@@ -476,11 +477,25 @@ service cloud.firestore {
                         && doesNotChange(['cat', 'createdBy', 'createdAt'])
                         && isNonEmptyString(request.resource.data.nom))
                     || (isOuvrier() && onlyChanges(['sub', 'gestionnaireContactId', 'bons', 'docs', 'searchText', 'updatedAt',
-                                                    'tels', 'residenceContactId'])
+                                                    'tels', 'residenceContactId', 'codes'])
                         // téléphones : on peut en ajouter, jamais en retirer
                         && request.resource.data.get('tels', []).hasAll(resource.data.get('tels', [])));
 
       allow delete: if isEditor();
+    }
+
+    // ---------- Demandes de remboursement (une par technicien, id = son uid) ----------
+    // Le technicien demande (ou relance) ; patron et secrétaires la voient et la retirent
+    // une fois remboursé. La Cloud Function notifierRelance prévient le bureau.
+    match /relancesRemboursement/{uid} {
+      function valide(d) {
+        return d.authorId == uid && d.total is number && d.total >= 0
+            && d.demandeLe is number;
+      }
+      allow read: if isEditor() || (hasRole() && request.auth.uid == uid);
+      allow create, update: if hasRole() && request.auth.uid == uid
+                            && valide(request.resource.data);
+      allow delete: if isEditor() || (hasRole() && request.auth.uid == uid);
     }
 
     // ---------- Notes de frais (tickets de caisse) ----------

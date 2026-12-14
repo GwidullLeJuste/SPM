@@ -25,7 +25,14 @@ export const EVENEMENTS = "evenements";
 
 export type EvenementInput = Pick<
   Evenement,
-  "titre" | "lieu" | "notes" | "rdv" | "assignedTo" | "photos" | "commandeId"
+  | "titre"
+  | "lieu"
+  | "notes"
+  | "rdv"
+  | "assignedTo"
+  | "photos"
+  | "commandeId"
+  | "codeAcces"
 >;
 
 /** Photos par événement : au plus 30 */

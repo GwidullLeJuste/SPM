@@ -16,8 +16,10 @@ import {
 import { type NewPhoto, PhotoSection } from "@/components/photo-section";
 import { RdvPicker, rdvSlot, type RdvValue } from "@/components/rdv-picker";
 import { Badge } from "@/components/ui/badge";
+import { PressableScale } from "@/components/ui/pressable-scale";
+import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
-import { Icons } from "@/components/ui/icon";
+import { Icon, Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
 import { MaterielRdv } from "@/components/materiel-rdv";
 import { ActionsRdv } from "@/components/actions-rdv";
@@ -27,9 +29,12 @@ import { libelleBon } from "@/lib/commandes";
 import { toIsoDate } from "@/lib/dates";
 import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
-import { Spacing, Type } from "@/constants/theme";
+import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { DURATION_OPTIONS } from "@/lib/calendar";
+import { codesAvecNouveau, fichesPourCode } from "@/lib/acces";
+import { contactSearchText } from "@/lib/annuaire";
+import { updateContact } from "@/services/contacts";
 import { formatDateLongFr, formatDateShortFr, formatTime } from "@/lib/format";
 import { showToast } from "@/lib/toast";
 import {
@@ -42,6 +47,7 @@ import {
 } from "@/services/evenements";
 import type {
   AppUser,
+  Contact,
   Evenement,
   EvenementPhoto,
   ReportPhoto,
@@ -88,7 +94,25 @@ type Props = {
   onCommander?: (wo: WorkOrder) => void;
   /** Matériel commandé pour cet événement (non faisable, à récupérer, où il est) */
   materiel?: EtatMateriel | null;
+  /** Annuaire : le code d'accès saisi est reporté dans la fiche choisie */
+  contacts?: Contact[] | null;
 };
+
+/** Reporte le code dans la fiche de l'annuaire ; renvoie la phrase à afficher, ou null. */
+async function majCodeFiche(
+  fiche: Contact,
+  label: string,
+  code: string,
+): Promise<string | null> {
+  const codes = codesAvecNouveau(fiche.codes ?? [], label, code);
+  if (!codes) return null;
+  const maj = codes.length === (fiche.codes ?? []).length;
+  await updateContact(fiche.id, {
+    codes,
+    searchText: contactSearchText({ ...fiche, codes }),
+  });
+  return maj ? "code mis à jour dans l’annuaire" : "code ajouté à l’annuaire";
+}
 
 const duree = (ms: number): RdvValue["duration"] => {
   const min = Math.round(ms / 60_000);
@@ -113,10 +137,20 @@ export function EvenementSheet({
   preRempli,
   materiel,
   onCommander,
+  contacts,
 }: Props) {
   // SAV : le bon du retour (adresse, téléphones, documents)
   const { data: bonSav } = useWorkOrder(evenement?.workOrderId);
   const { colors } = useDesign();
+  /** Code d'accès : fiche de l'annuaire, libellé et code */
+  const [ficheId, setFicheId] = useState<string | null>(null);
+  const [rechFiche, setRechFiche] = useState("");
+  const [codeLabel, setCodeLabel] = useState("");
+  const [code, setCode] = useState("");
+  const fiche = ficheId
+    ? (contacts?.find((c) => c.id === ficheId) ?? null)
+    : null;
+  const propositions = fiche ? [] : fichesPourCode(contacts ?? [], rechFiche);
   const [titre, setTitre] = useState("");
   const [lieu, setLieu] = useState("");
   const [notes, setNotes] = useState("");
@@ -141,6 +175,10 @@ export function EvenementSheet({
     setEssai(false);
     majPhotos(evenement?.photos ?? []);
     evId.current = evenement ? evenement.id : newEvenementId();
+    setFicheId(evenement?.codeAcces?.contactId ?? null);
+    setCodeLabel(evenement?.codeAcces?.label ?? "");
+    setCode(evenement?.codeAcces?.code ?? "");
+    setRechFiche("");
     if (evenement) {
       setTitre(evenement.titre);
       setLieu(evenement.lieu ?? "");
@@ -169,6 +207,7 @@ export function EvenementSheet({
     setEssai(true);
     const slot = rdvSlot(rdv);
     if (!titre.trim() || !slot) return;
+    if (code.trim() && !fiche) return;
     setSaving(true);
     try {
       const data = {
@@ -177,6 +216,16 @@ export function EvenementSheet({
         notes: notes.trim() || undefined,
         rdv: slot,
         assignedTo: rdv.assignedTo,
+        codeAcces:
+          fiche && code.trim()
+            ? {
+                contactId: fiche.id,
+                label: codeLabel.trim() || "Code",
+                code: code.trim(),
+              }
+            : evenement?.codeAcces
+              ? null
+              : undefined,
         ...(!evenement && preRempli?.commandeId
           ? { commandeId: preRempli.commandeId }
           : {}),
@@ -192,7 +241,17 @@ export function EvenementSheet({
           { ...data, photos: jointes.length ? jointes : undefined },
           evId.current,
         );
-      showToast(evenement ? "Événement modifié" : "Événement ajouté");
+      let annuaire: string | null = null;
+      if (fiche && code.trim()) {
+        try {
+          annuaire = await majCodeFiche(fiche, codeLabel, code);
+        } catch {
+          annuaire = "Le code n'a pas pu être enregistré dans l'annuaire.";
+        }
+      }
+      showToast(
+        `${evenement ? "Événement modifié" : "Événement ajouté"}${annuaire ? ` · ${annuaire}` : ""}`,
+      );
       onSaved?.(slot.start, {
         id: evenement?.id ?? evId.current,
         assignedTo: rdv.assignedTo,
@@ -333,6 +392,29 @@ export function EvenementSheet({
                 {evenement.notes}
               </Text>
             ) : null}
+            {evenement.codeAcces ? (
+              <View
+                style={[
+                  styles.codeLu,
+                  {
+                    backgroundColor: colors.warning + "1F",
+                    borderColor: colors.warning + "66",
+                  },
+                ]}
+                testID="evenement-code-lu"
+              >
+                <Icon name={Icons.key} size={18} color={colors.text} />
+                <Text style={[styles.info, { color: colors.textSecondary }]}>
+                  {evenement.codeAcces.label}
+                </Text>
+                <Text
+                  style={[styles.codeValeur, { color: colors.text }]}
+                  selectable
+                >
+                  {evenement.codeAcces.code}
+                </Text>
+              </View>
+            ) : null}
             {photos.length ? (
               <PhotoSection
                 kind="defaut"
@@ -382,6 +464,154 @@ export function EvenementSheet({
               multiline
               testID="evenement-notes"
             />
+            <View style={styles.codeBloc} testID="evenement-code">
+              <View style={styles.codeTete}>
+                <Icon name={Icons.key} size={18} color={colors.text} />
+                <Text style={[styles.codeTitre, { color: colors.text }]}>
+                  Code d’accès (facultatif)
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.aide,
+                  styles.aideCode,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Enregistré aussi dans la fiche de l’annuaire : un code du même
+                nom y est mis à jour.
+              </Text>
+              {fiche ? (
+                <View
+                  style={[
+                    styles.ficheChoisie,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Icon
+                    name={
+                      fiche.cat === "Résidences" ? Icons.home : Icons.person
+                    }
+                    size={18}
+                    color={colors.primary}
+                  />
+                  <View style={styles.ficheTexte}>
+                    <Text
+                      style={[styles.ficheNom, { color: colors.text }]}
+                      numberOfLines={1}
+                    >
+                      {fiche.nom}
+                    </Text>
+                    {fiche.codes?.length ? (
+                      <Text
+                        style={[
+                          styles.ficheSub,
+                          { color: colors.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        Déjà :{" "}
+                        {fiche.codes
+                          .map((k) => `${k.label} ${k.code}`)
+                          .join(" · ")}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <PressableScale
+                    onPress={() => setFicheId(null)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Changer de fiche"
+                    hitSlop={8}
+                    testID="evenement-code-fiche-retirer"
+                  >
+                    <Icon
+                      name={Icons.close}
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                  </PressableScale>
+                </View>
+              ) : (
+                <>
+                  <SearchField
+                    value={rechFiche}
+                    onChangeText={setRechFiche}
+                    placeholder="Résidence ou locataire de l'annuaire"
+                    accessibilityLabel="Fiche de l'annuaire"
+                    testID="evenement-code-recherche"
+                  />
+                  {propositions.map((c) => (
+                    <PressableScale
+                      key={c.id}
+                      onPress={() => {
+                        setFicheId(c.id);
+                        setRechFiche("");
+                      }}
+                      accessibilityRole="button"
+                      style={[
+                        styles.proposition,
+                        { borderColor: colors.separator },
+                      ]}
+                      testID={`evenement-code-fiche-${c.id}`}
+                    >
+                      <Icon
+                        name={
+                          c.cat === "Résidences" ? Icons.home : Icons.person
+                        }
+                        size={18}
+                        color={colors.textSecondary}
+                      />
+                      <View style={styles.ficheTexte}>
+                        <Text
+                          style={[styles.ficheNom, { color: colors.text }]}
+                          numberOfLines={1}
+                        >
+                          {c.nom}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.ficheSub,
+                            { color: colors.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {[
+                            c.cat === "Résidences" ? "Résidence" : "Locataire",
+                            c.ville || c.adresse,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Text>
+                      </View>
+                    </PressableScale>
+                  ))}
+                </>
+              )}
+              <View style={styles.codeLigne}>
+                <TextField
+                  label="Libellé"
+                  value={codeLabel}
+                  onChangeText={setCodeLabel}
+                  placeholder="Portail, Bât A…"
+                  containerStyle={styles.codeChamp}
+                  testID="evenement-code-libelle"
+                />
+                <TextField
+                  label="Code"
+                  value={code}
+                  onChangeText={setCode}
+                  placeholder="1234A"
+                  autoCapitalize="characters"
+                  containerStyle={styles.codeChamp}
+                  error={
+                    essai && code.trim() && !fiche
+                      ? "Choisissez la fiche."
+                      : null
+                  }
+                  testID="evenement-code-valeur"
+                />
+              </View>
+            </View>
             <PhotoSection
               kind="defaut"
               title={
@@ -424,4 +654,38 @@ const styles = StyleSheet.create({
   body: { gap: Spacing.three, paddingBottom: Spacing.three },
   info: { fontSize: Type.body, lineHeight: 24 },
   aide: { fontSize: Type.small, marginTop: -Spacing.two },
+  aideCode: { marginTop: 0 },
+  codeBloc: { gap: Spacing.two },
+  codeTete: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  codeTitre: { fontSize: Type.body, fontWeight: "700" },
+  codeLigne: { flexDirection: "row", gap: Spacing.two },
+  codeChamp: { flex: 1 },
+  ficheChoisie: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Radius.medium,
+  },
+  proposition: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.medium,
+  },
+  ficheTexte: { flex: 1, minWidth: 0 },
+  ficheNom: { fontSize: Type.body, fontWeight: "600" },
+  ficheSub: { fontSize: Type.small },
+  codeLu: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.medium,
+  },
+  codeValeur: { fontSize: 22, fontWeight: "800", letterSpacing: 1 },
 });
