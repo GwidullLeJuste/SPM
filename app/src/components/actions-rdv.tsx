@@ -40,39 +40,8 @@ export function ActionsRdv({ wo }: Props) {
   const aAppeler = numerosRdv(wo);
   if (!adresse && !dest && !aAppeler.length) return null;
 
-  /** Copie le numéro puis ouvre l'appli Téléphone avec ce numéro : il reste à toucher le bouton vert */
-  const composer = (numero: string) => {
-    const tel = telLink(numero);
-    void copyText(formatPhoneFr(numero) || numero, "Numéro copié");
-    if (tel) openUrl(tel);
-  };
-  const appeler = () => {
-    if (aAppeler.length === 1) return composer(aAppeler[0].numero);
-    askChoice({
-      title: "Appeler",
-      choices: aAppeler.map((a, i) => ({
-        label: `${a.qui} · ${formatPhoneFr(a.numero) || a.numero}`,
-        icon: Icons.phone,
-        run: () => composer(a.numero),
-        testID: `appeler-choix-${i}`,
-      })),
-    });
-  };
-
-  const prevenir = async () => {
-    if (!dest) return;
-    try {
-      const entreprise = await getEntreprise();
-      const url = smsAvecTexte(
-        dest.telephone,
-        messageRendezVous(wo, entreprise),
-        Platform.OS,
-      );
-      if (url) openUrl(url);
-    } catch {
-      showToast("Le message n'a pas pu être préparé.");
-    }
-  };
+  const appeler = () => appelerRdv(aAppeler);
+  const prevenir = () => prevenirRdv(wo, dest);
 
   const actions: {
     key: string;
@@ -124,11 +93,14 @@ export function ActionsRdv({ wo }: Props) {
   );
 }
 
+/** Un numéro à appeler pour le rendez-vous, avec qui l'on appelle */
+export type NumeroRdv = { qui: string; numero: string };
+
 /** Numéros à appeler pour le rendez-vous : locataire, puis gestionnaire (ou gardien) */
-function numerosRdv(
+export function numerosRdv(
   wo: Pick<WorkOrder, "locataire" | "contactSurPlace">,
-): { qui: string; numero: string }[] {
-  const l: { qui: string; numero: string }[] = [];
+): NumeroRdv[] {
+  const l: NumeroRdv[] = [];
   const loc = wo.locataire;
   if (loc?.telephone?.trim())
     l.push({
@@ -142,6 +114,47 @@ function numerosRdv(
       numero: c.telephone.trim(),
     });
   return l;
+}
+
+/** Copie le numéro puis ouvre l'appli Téléphone avec ce numéro : il reste à toucher le bouton vert */
+export function composerNumero(numero: string): void {
+  const tel = telLink(numero);
+  void copyText(formatPhoneFr(numero) || numero, "Numéro copié");
+  if (tel) openUrl(tel);
+}
+
+/** « Appeler » : un seul numéro, il est composé ; sinon, on choisit qui appeler */
+export function appelerRdv(aAppeler: readonly NumeroRdv[]): void {
+  if (!aAppeler.length) return;
+  if (aAppeler.length === 1) return composerNumero(aAppeler[0].numero);
+  askChoice({
+    title: "Appeler",
+    choices: aAppeler.map((a, i) => ({
+      label: `${a.qui} · ${formatPhoneFr(a.numero) || a.numero}`,
+      icon: Icons.phone,
+      run: () => composerNumero(a.numero),
+      testID: `appeler-choix-${i}`,
+    })),
+  });
+}
+
+/** « Prévenir » : SMS prérempli (rendez-vous) au locataire ou au gardien, à relire avant l'envoi */
+export async function prevenirRdv(
+  wo: Parameters<typeof messageRendezVous>[0],
+  dest: ReturnType<typeof destinataireMessage>,
+): Promise<void> {
+  if (!dest) return;
+  try {
+    const entreprise = await getEntreprise();
+    const url = smsAvecTexte(
+      dest.telephone,
+      messageRendezVous(wo, entreprise),
+      Platform.OS,
+    );
+    if (url) openUrl(url);
+  } catch {
+    showToast("Le message n'a pas pu être préparé.");
+  }
 }
 
 const styles = StyleSheet.create({

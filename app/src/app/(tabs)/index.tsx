@@ -2,7 +2,8 @@
  * Accueil : boutons des choses à faire (bons non intervenus, interventions non faites,
  * attestations et devis non traités, notes de frais), puis sections repliées
  * puis « En ce moment » : l'intervention de chaque technicien d'après le planning.
- * Un technicien ne voit que ses bons et ses documents.
+ * Un technicien ne voit que ses bons et ses documents : son accueil est « Ma journée »
+ * (frise du jour, carte « maintenant » avec Je commence / Terminé, puis « À finir »).
  */
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,15 +27,24 @@ import {
 } from "@/components/urgences-sans-bon";
 import {
   useAllWorkOrders,
+  useCommandes,
+  useContacts,
+  useExpenses,
   useOpenWorkOrders,
+  useRelances,
+  useReports,
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
-import { objetCourt } from "@/lib/bonLabels";
 import { daysLate, daysUntilDue, toIsoDate } from "@/lib/dates";
-import { formatDateLongFr, formatTime } from "@/lib/format";
-import type { AppUser, WorkOrder } from "@/types/models";
+import {
+  formatDateFr,
+  formatDateLongFr,
+  formatEuro,
+  formatTime,
+} from "@/lib/format";
+import type { AppUser, Expense, Report, WorkOrder } from "@/types/models";
 import { AvatarTech } from "@/components/avatar-tech";
 import { BoutonPdf } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
@@ -45,13 +55,6 @@ import { normalizeSearch } from "@/lib/annuaire";
 import { grouper } from "@/lib/grouper";
 import { cleMois, libelleMois } from "@/lib/par-mois";
 import { enCeMoment } from "@/lib/en-ce-moment";
-import {
-  useCommandes,
-  useContacts,
-  useExpenses,
-  useRelances,
-  useReports,
-} from "@/hooks/use-collection";
 import { dettesParOuvrier } from "@/lib/factures";
 import {
   bonsAvecAttestation,
@@ -74,8 +77,8 @@ import {
 } from "@/lib/accueil";
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
-import { formatDateFr, formatEuro } from "@/lib/format";
-import type { Expense, Report } from "@/types/models";
+import { MaJournee } from "@/components/ma-journee";
+import { AFinir, LigneSecondaire } from "@/components/ma-journee-a-finir";
 
 type ListeId =
   | "bons"
@@ -300,8 +303,7 @@ function AccueilAdmin() {
     });
   };
 
-  const today = new Date();
-  const todayIso = toIsoDate(today);
+  const todayIso = toIsoDate(new Date());
 
   const users = useMemo(
     () => new Map((userList ?? []).map((u) => [u.uid, u])),
@@ -854,6 +856,212 @@ function AccueilAdmin() {
     setListe(id);
   };
 
+  const feuilleListe = (
+    <Sheet
+      visible={liste !== null}
+      onClose={() => setListe(null)}
+      title={
+        liste === "interventions" && technicien
+          ? "Mes interventions à faire"
+          : liste
+            ? LISTE_TITRE[liste]
+            : ""
+      }
+      plein
+    >
+      {liste ? contenuListe(liste) : null}
+    </Sheet>
+  );
+
+  /* ---------- Commandes de matériel ---------- */
+  /* Techniciens : leurs commandes sont dans Docs > Commandes ; ils voient le matériel récupéré */
+  const blocCommandes =
+    editeur || recupereesNonPosees.length ? (
+      <View style={styles.moment} testID="bloc-commandes">
+        <Text
+          style={[styles.momentTitre, { color: colors.text }]}
+          accessibilityRole="header"
+        >
+          Matériel à commander
+        </Text>
+        <ListGroup>
+          {(editeur
+            ? (["a_commander", "commandee", "a_recuperer"] as const)
+            : []
+          ).map((st, i) => (
+            <ListRow
+              key={st}
+              icon={
+                st === "a_commander" && nCmd.urgentes
+                  ? Icons.urgent
+                  : Icons.documents
+              }
+              iconTone={
+                st === "a_commander" && nCmd.urgentes ? "danger" : "primary"
+              }
+              title={LIBELLE_STATUT[st]}
+              subtitle={
+                st === "a_commander" && nCmd.urgentes
+                  ? `dont ${nCmd.urgentes} urgente${nCmd.urgentes > 1 ? "s" : ""}`
+                  : undefined
+              }
+              right={
+                <Badge
+                  label={String(nCmd[st])}
+                  tone={nCmd[st] ? TON_STATUT[st] : "neutral"}
+                />
+              }
+              chevron
+              separator={i < 3}
+              onPress={() =>
+                router.push({
+                  pathname: "/commandes",
+                  params: { etape: st },
+                })
+              }
+              testID={`accueil-commandes-${st}`}
+            />
+          ))}
+          <ListRow
+            icon={Icons.check}
+            iconTone="success"
+            title={LIBELLE_STATUT.recuperee}
+            subtitle={
+              recupereurs.length
+                ? recupereurs
+                    .map(
+                      ([u, n], i) =>
+                        `${n}${i ? "" : ` récupérée${n > 1 ? "s" : ""}`} par ${nomTech(u) ?? "?"}`,
+                    )
+                    .join(", ")
+                : "Matériel récupéré, pas encore posé"
+            }
+            right={
+              <Badge
+                label={String(recupereesNonPosees.length)}
+                tone={recupereesNonPosees.length ? "success" : "neutral"}
+              />
+            }
+            chevron
+            onPress={() =>
+              router.push({
+                pathname: "/commandes",
+                params: { etape: "recuperee" },
+              })
+            }
+            testID="accueil-commandes-recuperee"
+          />
+        </ListGroup>
+      </View>
+    ) : null;
+
+  /** Remboursements demandés et pas encore faits (« On vous doit… » pour le technicien) */
+  const blocRemboursements = demandesRemb.length ? (
+    <Card accent="danger" testID="accueil-remboursements">
+      <ListGroup>
+        {demandesRemb.map(({ r, d }, i) => (
+          <ListRow
+            key={r.authorId}
+            icon={Icons.envoye}
+            iconTone="danger"
+            title={
+              editeur
+                ? `${d.nom} · ${formatEuro(d.total)}`
+                : `On vous doit ${formatEuro(d.total)}`
+            }
+            subtitle={`Remboursement demandé le ${formatDateFr(r.demandeLe)} · ${d.nombre} facture${d.nombre > 1 ? "s" : ""}`}
+            chevron
+            separator={i < demandesRemb.length - 1}
+            onPress={() =>
+              router.push({
+                pathname: "/documents",
+                params: { onglet: "facture" },
+              })
+            }
+            testID={`accueil-remboursement-${r.authorId}`}
+          />
+        ))}
+      </ListGroup>
+    </Card>
+  ) : null;
+
+  // ---------- Technicien : « Ma journée » ----------
+  if (technicien && user) {
+    const nAtt = sansAttestation.length + brouillonsAtt.length;
+    return (
+      <Screen testID="accueil">
+        {error ? (
+          <Card accent="danger">
+            <Text style={{ color: colors.danger, fontSize: Type.body }}>
+              Impossible de charger les bons : {error.message}
+            </Text>
+          </Card>
+        ) : null}
+
+        <MaJournee
+          uid={user.uid}
+          bons={tousBons ?? mine}
+          reports={reports ?? []}
+          contacts={contacts ?? []}
+          now={now}
+        />
+
+        {blocRemboursements}
+
+        <AFinir
+          choses={[
+            {
+              id: "attestations",
+              titre: nAtt > 1 ? "Attestations à finir" : "Attestation à finir",
+              detail: sansAttestation.length
+                ? `dont ${sansAttestation.length} pas commencée${sansAttestation.length > 1 ? "s" : ""}`
+                : undefined,
+              nombre: nAtt,
+              action: "Faire",
+              onPress: () => ouvrirListe("attTech"),
+            },
+            {
+              id: "devis",
+              titre: "Devis à finir",
+              nombre: brouillonsDevis.length,
+              action: "Finir",
+              onPress: () => ouvrirListe("devisTech"),
+            },
+            {
+              id: "avances",
+              titre: "Factures à me faire rembourser",
+              detail: EUROS.format(
+                avances.reduce((t, e) => t + (e.montantDu ?? e.montantTTC), 0),
+              ),
+              nombre: avances.length,
+              action: "Voir",
+              onPress: () => ouvrirListe("avances"),
+            },
+          ]}
+        />
+
+        {blocCommandes}
+
+        <View style={styles.secondaires}>
+          <LigneSecondaire
+            titre={`Toutes mes interventions (${nonFaites.length})`}
+            icon={Icons.calendar}
+            onPress={() => ouvrirListe("interventions")}
+            testID="stat-interventions"
+          />
+          <LigneSecondaire
+            titre="Saisir un bon reçu"
+            icon={Icons.add}
+            onPress={() => router.push("/bon/nouveau")}
+            testID="nouveau-bon"
+          />
+        </View>
+
+        {feuilleListe}
+      </Screen>
+    );
+  }
+
   return (
     <Screen testID="accueil">
       <View style={[styles.hello, desktop && styles.helloDesktop]}>
@@ -862,7 +1070,7 @@ function AccueilAdmin() {
             {firstName ? `Bonjour ${firstName}` : "Bonjour"}
           </Text>
           <Text style={[styles.helloDate, { color: colors.textSecondary }]}>
-            {formatDateLongFr(today)}
+            {formatDateLongFr(now)}
           </Text>
         </View>
         <Button
@@ -874,34 +1082,7 @@ function AccueilAdmin() {
         />
       </View>
 
-      {demandesRemb.length ? (
-        <Card accent="danger" testID="accueil-remboursements">
-          <ListGroup>
-            {demandesRemb.map(({ r, d }, i) => (
-              <ListRow
-                key={r.authorId}
-                icon={Icons.envoye}
-                iconTone="danger"
-                title={
-                  editeur
-                    ? `${d.nom} · ${formatEuro(d.total)}`
-                    : `On vous doit ${formatEuro(d.total)}`
-                }
-                subtitle={`Remboursement demandé le ${formatDateFr(r.demandeLe)} · ${d.nombre} facture${d.nombre > 1 ? "s" : ""}`}
-                chevron
-                separator={i < demandesRemb.length - 1}
-                onPress={() =>
-                  router.push({
-                    pathname: "/documents",
-                    params: { onglet: "facture" },
-                  })
-                }
-                testID={`accueil-remboursement-${r.authorId}`}
-              />
-            ))}
-          </ListGroup>
-        </Card>
-      ) : null}
+      {blocRemboursements}
 
       {error ? (
         <Card accent="danger">
@@ -996,20 +1177,7 @@ function AccueilAdmin() {
         ) : null}
       </View>
 
-      <Sheet
-        visible={liste !== null}
-        onClose={() => setListe(null)}
-        title={
-          liste === "interventions" && technicien
-            ? "Mes interventions à faire"
-            : liste
-              ? LISTE_TITRE[liste]
-              : ""
-        }
-        plein
-      >
-        {liste ? contenuListe(liste) : null}
-      </Sheet>
+      {feuilleListe}
 
       <Sheet
         visible={urgOuvert}
@@ -1023,86 +1191,7 @@ function AccueilAdmin() {
         />
       </Sheet>
 
-      {/* ---------- Commandes de matériel ---------- */}
-      {/* Techniciens : leurs commandes sont dans Docs > Commandes ; ils voient le matériel récupéré */}
-      {editeur || recupereesNonPosees.length ? (
-        <View style={styles.moment} testID="bloc-commandes">
-          <Text
-            style={[styles.momentTitre, { color: colors.text }]}
-            accessibilityRole="header"
-          >
-            Matériel à commander
-          </Text>
-          <ListGroup>
-            {(editeur
-              ? (["a_commander", "commandee", "a_recuperer"] as const)
-              : []
-            ).map((st, i) => (
-              <ListRow
-                key={st}
-                icon={
-                  st === "a_commander" && nCmd.urgentes
-                    ? Icons.urgent
-                    : Icons.documents
-                }
-                iconTone={
-                  st === "a_commander" && nCmd.urgentes ? "danger" : "primary"
-                }
-                title={LIBELLE_STATUT[st]}
-                subtitle={
-                  st === "a_commander" && nCmd.urgentes
-                    ? `dont ${nCmd.urgentes} urgente${nCmd.urgentes > 1 ? "s" : ""}`
-                    : undefined
-                }
-                right={
-                  <Badge
-                    label={String(nCmd[st])}
-                    tone={nCmd[st] ? TON_STATUT[st] : "neutral"}
-                  />
-                }
-                chevron
-                separator={i < 3}
-                onPress={() =>
-                  router.push({
-                    pathname: "/commandes",
-                    params: { etape: st },
-                  })
-                }
-                testID={`accueil-commandes-${st}`}
-              />
-            ))}
-            <ListRow
-              icon={Icons.check}
-              iconTone="success"
-              title={LIBELLE_STATUT.recuperee}
-              subtitle={
-                recupereurs.length
-                  ? recupereurs
-                      .map(
-                        ([u, n], i) =>
-                          `${n}${i ? "" : ` récupérée${n > 1 ? "s" : ""}`} par ${nomTech(u) ?? "?"}`,
-                      )
-                      .join(", ")
-                  : "Matériel récupéré, pas encore posé"
-              }
-              right={
-                <Badge
-                  label={String(recupereesNonPosees.length)}
-                  tone={recupereesNonPosees.length ? "success" : "neutral"}
-                />
-              }
-              chevron
-              onPress={() =>
-                router.push({
-                  pathname: "/commandes",
-                  params: { etape: "recuperee" },
-                })
-              }
-              testID="accueil-commandes-recuperee"
-            />
-          </ListGroup>
-        </View>
-      ) : null}
+      {blocCommandes}
 
       {/* ---------- Patron, secrétaires : ce qu'il reste à rédiger à chaque technicien ---------- */}
       {editeur && suivi.length ? (
@@ -1294,6 +1383,7 @@ function AccueilAdmin() {
 
 const styles = StyleSheet.create({
   blocTech: { gap: Spacing.two },
+  secondaires: { gap: Spacing.one, marginTop: Spacing.two },
   blocTitre: { fontSize: Type.section, fontWeight: "800" },
   rien: { fontSize: Type.body, lineHeight: 24 },
   liste: { gap: Spacing.two },

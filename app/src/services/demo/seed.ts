@@ -747,9 +747,14 @@ export function buildSeed(): DemoState {
       };
     };
     if (status === "planifie") rdv = slotAt(r.int(0, 18));
-    // Interventions en cours : quelques-unes aujourd'hui, les autres ces derniers jours
-    else if (status === "en_cours")
-      rdv = slotAt(r.chance(0.25) ? 0 : -r.int(1, 8));
+    // Interventions en cours : seulement aujourd'hui (les plus anciennes sont terminées)
+    else if (status === "en_cours") {
+      if (r.chance(0.25)) rdv = slotAt(0);
+      else {
+        status = "termine";
+        rdv = slotAt(-r.int(1, 8));
+      }
+    }
     else if (status === "termine" || status === "facture")
       rdv = slotAt(-Math.max(1, Math.min(emisIlYa - 1, r.int(2, 14))));
     const assigned =
