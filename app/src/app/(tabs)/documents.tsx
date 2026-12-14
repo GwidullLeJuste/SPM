@@ -3,8 +3,15 @@
  * Attestations et devis se créent depuis un rendez-vous de l'agenda (ou, pour un devis, une fiche de l'annuaire).
  */
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +33,7 @@ import {
 import { filtrerBons } from "@/lib/bons-recherche";
 import { scanAuto } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
-import { useIsDesktop } from "@/hooks/use-layout-format";
+import { useIsDesktop, useLayoutFormat } from "@/hooks/use-layout-format";
 import { normalizeSearch } from "@/lib/annuaire";
 import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
 import { todayIso } from "@/lib/dates";
@@ -43,17 +50,29 @@ import { canSeePrices, isEditorRole } from "@/lib/permissions";
 import { Card } from "@/components/ui/card";
 import { BoutonPdf } from "@/components/bouton-pdf";
 import { LigneBon } from "@/components/ligne-bon";
-import { AvecBailleur } from "@/components/bulle-bailleur";
 import { AvatarTech } from "@/components/avatar-tech";
 import { StatutIcone } from "@/components/statut-icone";
-import { ActionsDocument, LIGNE_DOCUMENT } from "@/components/actions-document";
+import {
+  BarreEnvoi,
+  HAUTEUR_BARRE_ENVOI,
+} from "@/components/documents-barre-envoi";
+import { DocumentLigne, EnteteColonnes } from "@/components/documents-ligne";
+import {
+  basculer,
+  groupesDocuments,
+  nbDocuments,
+  patchEnvoi,
+  type IdGroupe,
+} from "@/lib/documents-envoi";
+import { updateReport } from "@/services/reports";
+import { Spacing } from "@/constants/theme";
 import { ETATS_BON, statutBon, statutFactureVisuel } from "@/lib/statut-visuel";
 import { exportBon } from "@/lib/export-bon";
 import { SectionTitle } from "@/components/ui/section-title";
 import { SectionRepliable } from "@/components/ui/section-repliable";
 import { cleMois, parMois } from "@/lib/par-mois";
 import { Select } from "@/components/ui/select";
-import type { Report, ReportType, WorkOrder } from "@/types/models";
+import type { Report, ReportType } from "@/types/models";
 
 type Onglet = ReportType | "facture" | "bt" | "commande";
 
@@ -117,106 +136,158 @@ export default function Documents() {
   );
   const moisEnvoyes = useMemo(() => parMois(envoyes, dateEnvoi), [envoyes]);
 
+  // Patron et secrétaires : « À envoyer » en premier (leur travail) ; technicien : ses brouillons
+  const editeur = isEditorRole(role);
+  const colonnes = useLayoutFormat() !== "mobile";
+  const groupes = groupesDocuments(editeur);
+  const brouillons = list.filter((r) => r.status === "brouillon");
+  const finalises = list.filter((r) => r.status === "finalise");
+  const contenuGroupe: Record<
+    IdGroupe,
+    { items: Report[]; total: number; tone: "warning" | "primary" | "success" }
+  > = {
+    brouillons: {
+      items: brouillons,
+      total: brouillons.length,
+      tone: "warning",
+    },
+    "a-envoyer": { items: finalises, total: finalises.length, tone: "primary" },
+    envoyes: {
+      items: envoyes.filter(
+        (r) => periode === TOUTES || cleMois(dateEnvoi(r)) === periode,
+      ),
+      total: envoyes.length,
+      tone: "success",
+    },
+  };
+
+  // Sélection de documents « À envoyer » (null = pas en mode sélection)
+  const [selection, setSelection] = useState<Set<string> | null>(null);
+  const [envoiEnCours, setEnvoiEnCours] = useState(false);
+  const aEnvoyer = contenuGroupe["a-envoyer"].items;
+  // Seuls les documents encore visibles et à envoyer comptent (recherche, envoi par quelqu'un d'autre)
+  const cochees = aEnvoyer.filter((r) => selection?.has(r.id)).map((r) => r.id);
+  const toutCoche = aEnvoyer.length > 0 && cochees.length === aEnvoyer.length;
+  // Dernière sélection connue : la confirmation (asynchrone) relit la liste à jour
+  const cocheesRef = useRef(cochees);
+  useEffect(() => {
+    cocheesRef.current = cochees;
+  });
+  // Changement d'onglet (attestations / devis) : on sort du mode sélection
+  const [ongletSelection, setOngletSelection] = useState(onglet);
+  if (onglet !== ongletSelection) {
+    setOngletSelection(onglet);
+    setSelection(null);
+  }
+
+  const marquerEnvoyes = async () => {
+    const ids = cocheesRef.current;
+    if (!ids.length || !editeur || envoiEnCours) return;
+    setEnvoiEnCours(true);
+    const patch = patchEnvoi(true);
+    const res = await Promise.allSettled(
+      ids.map((id) => updateReport(id, patch)),
+    );
+    setEnvoiEnCours(false);
+    const ratees = res.filter((x) => x.status === "rejected").length;
+    if (ratees) {
+      showToast(
+        `${nbDocuments(ratees)} n'${ratees > 1 ? "ont" : "a"} pas pu être enregistré${ratees > 1 ? "s" : ""}.`,
+      );
+      // On garde cochés ceux qui ont échoué pour réessayer
+      setSelection(new Set(ids.filter((_, i) => res[i].status === "rejected")));
+      return;
+    }
+    showToast(
+      ids.length > 1
+        ? `${nbDocuments(ids.length)} marqués comme envoyés`
+        : "Marqué comme envoyé au bailleur",
+    );
+    setSelection(null);
+  };
+  const confirmerEnvoi = () => {
+    const n = cochees.length;
+    if (!n || envoiEnCours) return;
+    confirmer(
+      `Marquer ${nbDocuments(n)} comme envoyé${n > 1 ? "s" : ""} ?`,
+      n > 1
+        ? "Ils passeront dans « Envoyés », avec la date d'aujourd'hui."
+        : "Il passera dans « Envoyés », avec la date d'aujourd'hui.",
+      () => void marquerEnvoyes(),
+    );
+  };
+
   return (
-    <Screen testID="documents">
-      <SegmentedControl
-        options={[
-          { value: "attestation", label: desktop ? "Attestations" : "Att." },
-          { value: "devis", label: "Devis" },
-          { value: "bt", label: "BT" },
-          { value: "facture", label: desktop ? "Factures" : "Fact." },
-          { value: "commande", label: desktop ? "Commandes" : "Cmd." },
-        ]}
-        value={onglet}
-        onChange={(o) => {
-          setOnglet(o);
-          setPeriode(TOUTES);
-        }}
-        testID="onglet-documents"
-      />
-      {onglet === "commande" ? (
-        <CommandesContenu />
-      ) : onglet === "bt" ? (
-        <Bons q={q} setQ={setQ} />
-      ) : onglet === "facture" ? (
-        <Factures q={q} setQ={setQ} />
-      ) : (
-        <>
-          <Button
-            title={
-              onglet === "devis" ? "Nouveau devis" : "Nouvelle attestation"
-            }
-            icon={Icons.add}
-            onPress={() =>
-              router.push({
-                pathname: "/document/nouveau",
-                params: { type: onglet },
-              })
-            }
-            testID="nouveau-document-btn"
-          />
-          <SearchField
-            value={q}
-            onChangeText={setQ}
-            placeholder="Locataire, résidence, n° de bon…"
-            onClear={() => setQ("")}
-          />
-          {!reports ? <ActivityIndicator color={colors.primary} /> : null}
-          {reports && !list.length ? (
-            <EmptyState
-              icon={Icons.documents}
-              title={onglet === "devis" ? "Aucun devis" : "Aucune attestation"}
-              message={
-                q
-                  ? "Aucun résultat pour cette recherche."
-                  : "Créez-en une depuis un rendez-vous de l’agenda."
+    <View style={styles.flex}>
+      <Screen testID="documents">
+        <SegmentedControl
+          options={[
+            { value: "attestation", label: desktop ? "Attestations" : "Att." },
+            { value: "devis", label: "Devis" },
+            { value: "bt", label: desktop ? "Bons" : "BT" },
+            { value: "facture", label: desktop ? "Factures" : "Fact." },
+            { value: "commande", label: desktop ? "Commandes" : "Cmd." },
+          ]}
+          value={onglet}
+          onChange={(o) => {
+            setOnglet(o);
+            setPeriode(TOUTES);
+          }}
+          testID="onglet-documents"
+        />
+        {onglet === "commande" ? (
+          <CommandesContenu />
+        ) : onglet === "bt" ? (
+          <Bons q={q} setQ={setQ} />
+        ) : onglet === "facture" ? (
+          <Factures q={q} setQ={setQ} />
+        ) : (
+          <>
+            <Button
+              title={
+                onglet === "devis" ? "Nouveau devis" : "Nouvelle attestation"
               }
+              icon={Icons.add}
+              onPress={() =>
+                router.push({
+                  pathname: "/document/nouveau",
+                  params: { type: onglet },
+                })
+              }
+              testID="nouveau-document-btn"
             />
-          ) : null}
-          {[
-            {
-              titre: "Brouillons",
-              items: list.filter((r) => r.status === "brouillon"),
-              id: "brouillons",
-              tone: "warning" as const,
-            },
-            {
-              titre: "À envoyer",
-              items: list.filter((r) => r.status === "finalise"),
-              id: "a-envoyer",
-              tone: "primary" as const,
-            },
-            {
-              titre: "Envoyés",
-              items: envoyes.filter(
-                (r) => periode === TOUTES || cleMois(dateEnvoi(r)) === periode,
-              ),
-              total: envoyes.length,
-              id: "envoyes",
-              tone: "success" as const,
-            },
-          ].map(
-            ({
-              titre,
-              items,
-              id,
-              tone,
-              total,
-            }: {
-              titre: string;
-              items: Report[];
-              id: string;
-              tone: "warning" | "primary" | "success";
-              total?: number;
-            }) =>
-              (total ?? items.length) ? (
-                // Repliées au départ ; une recherche ouvre tout
+            <SearchField
+              value={q}
+              onChangeText={setQ}
+              placeholder="Locataire, résidence, n° de bon…"
+              onClear={() => setQ("")}
+            />
+            {!reports ? <ActivityIndicator color={colors.primary} /> : null}
+            {reports && !list.length ? (
+              <EmptyState
+                icon={Icons.documents}
+                title={
+                  onglet === "devis" ? "Aucun devis" : "Aucune attestation"
+                }
+                message={
+                  q
+                    ? "Aucun résultat pour cette recherche."
+                    : "Créez-en une depuis un rendez-vous de l’agenda."
+                }
+              />
+            ) : null}
+            {groupes.map(({ id, titre, ouvert }) => {
+              const { items, total, tone } = contenuGroupe[id];
+              if (!total) return null;
+              const choix = id === "a-envoyer" && selection !== null;
+              return (
+                // Ouverte au départ selon le rôle ; une recherche ouvre tout
                 <SectionRepliable
-                  key={`${id}-${q ? "r" : ""}`}
+                  key={`${id}-${q ? "r" : ""}-${editeur ? "e" : ""}`}
                   title={titre}
-                  count={total ?? items.length}
+                  count={total}
                   tone={tone}
-                  initialOpen={!!q.trim()}
+                  initialOpen={ouvert || !!q.trim()}
                   resume={items
                     .slice(0, 3)
                     .map((r) => r.locataire?.nom || r.residence)
@@ -242,63 +313,106 @@ export default function Documents() {
                       testID="periode-envoyes"
                     />
                   ) : null}
+                  {id === "a-envoyer" && editeur && items.length ? (
+                    <View style={styles.outils}>
+                      {choix ? (
+                        <Button
+                          title={
+                            toutCoche
+                              ? "Tout décocher"
+                              : `Tout cocher (${items.length})`
+                          }
+                          icon={Icons.check}
+                          variant="secondary"
+                          size="medium"
+                          onPress={() =>
+                            setSelection(
+                              toutCoche
+                                ? new Set()
+                                : new Set(items.map((r) => r.id)),
+                            )
+                          }
+                          disabled={envoiEnCours}
+                          testID="tout-cocher"
+                        />
+                      ) : (
+                        <Button
+                          title="Sélectionner"
+                          icon={Icons.check}
+                          variant="secondary"
+                          size="medium"
+                          onPress={() => setSelection(new Set())}
+                          accessibilityHint="Pour marquer plusieurs documents comme envoyés"
+                          testID="selectionner"
+                        />
+                      )}
+                    </View>
+                  ) : null}
+                  {colonnes ? <EnteteColonnes selection={choix} /> : null}
                   <ListGroup>
-                    {items.map((r, i) => (
-                      <ListRow
+                    {items.map((r) => (
+                      <DocumentLigne
                         key={r.id}
-                        left={
-                          <AvecBailleur
-                            bailleur={r.bailleur}
-                            testID={`bailleur-${r.id}`}
-                            left={
-                              <AvatarTech
-                                assignedTo={
-                                  r.intervenant?.uid ? [r.intervenant.uid] : []
-                                }
-                                users={equipe}
-                                testID={`tech-${r.id}`}
-                              />
-                            }
-                          />
+                        report={r}
+                        equipe={equipe}
+                        voirPrix={canSeePrices(role)}
+                        colonnes={colonnes}
+                        selection={
+                          choix
+                            ? {
+                                coche: cochees.includes(r.id),
+                                onBasculer: () =>
+                                  setSelection((s) =>
+                                    basculer(s ?? new Set(), r.id),
+                                  ),
+                                desactive: envoiEnCours,
+                              }
+                            : undefined
                         }
-                        title={
-                          r.locataire?.nom ||
-                          r.residence ||
-                          r.adresse?.rue ||
-                          "Sans nom"
-                        }
-                        subtitle={[
-                          formatDateShortFr(r.dateIntervention),
-                          r.numeroBon ? libelleBon(r.numeroBon) : "",
-                          r.residence && r.locataire?.nom ? r.residence : "",
-                          r.type === "devis" && r.totalHT && canSeePrices(role)
-                            ? `${formatEuro(r.totalHT)} HT`
-                            : (r.intervenant?.nom ?? ""),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                        // PDF seulement pour les documents finalisés, jamais les brouillons
-                        {...LIGNE_DOCUMENT}
-                        right={
-                          <ActionsDocument
-                            report={r}
-                            testID={`statut-${r.id}`}
-                          />
-                        }
-                        separator={i < items.length - 1}
-                        onPress={() => router.push(`/document/${r.id}`)}
-                        testID={`doc-${r.id}`}
                       />
                     ))}
                   </ListGroup>
                 </SectionRepliable>
-              ) : null,
-          )}
-        </>
-      )}
-    </Screen>
+              );
+            })}
+            {selection !== null ? (
+              <View style={{ height: HAUTEUR_BARRE_ENVOI }} />
+            ) : null}
+          </>
+        )}
+      </Screen>
+      {selection !== null &&
+      editeur &&
+      onglet !== "facture" &&
+      onglet !== "bt" &&
+      onglet !== "commande" ? (
+        <BarreEnvoi
+          nombre={cochees.length}
+          occupe={envoiEnCours}
+          onMarquer={confirmerEnvoi}
+          onAnnuler={() => setSelection(null)}
+        />
+      ) : null}
+    </View>
   );
 }
+
+/** Demande de confirmation : fenêtre du navigateur sur le web, alerte du système sinon. */
+function confirmer(titre: string, message: string, ok: () => void) {
+  if (Platform.OS === "web") {
+    if (window.confirm(`${titre}\n\n${message}`)) ok();
+    return;
+  }
+  Alert.alert(titre, message, [
+    { text: "Annuler", style: "cancel" },
+    { text: "Confirmer", onPress: ok },
+  ]);
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  outils: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+});
 
 function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
@@ -545,15 +659,11 @@ function MenuPeriode<T>({
 /** Nombre de lignes affichées avant « Afficher plus » */
 const PAGE_LIGNES = 50;
 
-/** « BT 123 », sans doubler le préfixe quand le n° commence déjà par BT. */
-const libelleBon = (n: string) =>
-  !n.trim() ? "Sans n°" : /^bt\b/i.test(n.trim()) ? n.trim() : `BT ${n.trim()}`;
-
 /** Tous les bons de travaux, du plus récent au plus ancien, avec recherche. */
 function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
   const { data: bons } = useAllWorkOrders();
-  const { user, role } = useAuth();
+  const { user } = useAuth();
   const { data: users } = useUsers();
   const equipe = useMemo(() => {
     const m = new Map((users ?? []).map((u) => [u.uid, u]));
