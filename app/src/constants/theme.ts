@@ -3,7 +3,7 @@
  *
  * Style iOS (couleurs système d'Apple, listes groupées), avec ou sans l'effet verre
  * (surfaces translucides floutées sur un fond dégradé doux), en clair ou en sombre.
- * Le schéma clair / sombre se choisit dans les Paramètres (défaut : sombre). Les couleurs passent UNIQUEMENT par ces jetons.
+ * Le schéma clair / sombre suit le système. Les couleurs passent UNIQUEMENT par ces jetons.
  */
 
 import "@/global.css";
@@ -22,8 +22,6 @@ export const Colors = {
     primaryPressed: "#172C70",
     onPrimary: "#ffffff",
     primarySoft: "#DFE6F7",
-    // Taches de couleur du fond « verre » (l'accent, sauf en Marine : bleu sous l'or)
-    bgGlow: "#1F3A93",
     danger: "#C62828",
     onDanger: "#ffffff",
     dangerSoft: "#FCE8E8",
@@ -59,7 +57,6 @@ export const Colors = {
     primaryPressed: "#5B7BE0",
     onPrimary: "#0B0E14",
     primarySoft: "#1F2B52",
-    bgGlow: "#6F8CEB",
     danger: "#E5534B",
     onDanger: "#ffffff",
     dangerSoft: "#3A1719",
@@ -165,7 +162,6 @@ export const VerreColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
  * Accent clair assez foncé pour du texte blanc (contraste AA), accent sombre clair sous texte foncé.
  */
 export type FondId =
-  | "marine"
   | "bleu"
   | "sable"
   | "vert"
@@ -197,27 +193,6 @@ type Fond = {
 };
 export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
   {
-    // Par défaut : le bleu marine du logo (clé et lettres dorées)
-    // Accent doré du logo (bronze en clair pour rester lisible sous texte blanc)
-    marine: {
-      label: "Marine",
-      light: {
-        background: "#F2F4F8",
-        bgTint1: "rgba(31, 58, 147, 0.20)",
-        bgTint2: "rgba(91, 123, 224, 0.16)",
-        primary: "#8A6414",
-        primaryPressed: "#6F500F",
-        primarySoft: "#F5EBD5",
-      },
-      dark: {
-        background: "#0F1A35",
-        bgTint1: "rgba(91, 123, 224, 0.26)",
-        bgTint2: "rgba(60, 90, 190, 0.20)",
-        primary: "#E2B654",
-        primaryPressed: "#CFA142",
-        primarySoft: "#3A3322",
-      },
-    },
     bleu: {
       label: "Bleu",
       light: {
@@ -619,33 +594,6 @@ export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
     },
   };
 export const FOND_IDS = Object.keys(FONDS) as FondId[];
-
-/**
- * Fond marine en sombre : le fond, les cartes et les champs restent bleu marine
- * (au lieu du noir et des gris d'iOS). Fond « verre » un cran plus foncé.
- */
-export const SurfacesMarine: {
-  dark: Partial<ThemeColorsBase>;
-  verreDark: Partial<ThemeColorsBase>;
-} = {
-  dark: {
-    background: "#0F1A35",
-    card: "#18264A",
-    backgroundElement: "#1F2E56",
-    backgroundSelected: "#2A3B66",
-    border: "#2E3F6B",
-    separator: "rgba(160, 180, 230, 0.16)",
-    textSecondary: "#B4BCD0",
-    bgGlow: "#4C6BD6",
-    glass: "rgba(30, 44, 84, 0.66)",
-    glassStrong: "rgba(20, 31, 62, 0.82)",
-  },
-  verreDark: {
-    background: "#0A1430",
-    glass: "rgba(40, 58, 110, 0.38)",
-    glassStrong: "rgba(24, 36, 72, 0.62)",
-  },
-};
 
 /** Couleurs de marque fixes (indépendantes du thème), ex. logo. */
 export const Brand = {

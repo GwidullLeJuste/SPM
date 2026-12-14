@@ -9,7 +9,6 @@ import {
   Elevation,
   FONDS,
   IosColors,
-  SurfacesMarine,
   VerreColors,
   type ColorScheme,
 } from "@/constants/theme";
@@ -38,23 +37,8 @@ export function useDesign(): Design {
     const avecFond =
       fond === "bleu" ? base : { ...base, ...FONDS[fond][scheme] };
     // iOS : fonds et libellés système, seul l'accent du thème est gardé
-    const marine = fond === "marine" && scheme === "dark";
-    const ios = {
-      ...avecFond,
-      // Taches du fond verre : couleur d'accent, sauf en Marine (bleu sous l'or)
-      ...(fond === "marine" ? {} : { bgGlow: avecFond.primary }),
-      ...IosColors[scheme],
-      ...(marine ? SurfacesMarine.dark : {}),
-    };
-    return (
-      verre
-        ? {
-            ...ios,
-            ...VerreColors[scheme],
-            ...(marine ? SurfacesMarine.verreDark : {}),
-          }
-        : ios
-    ) as Palette;
+    const ios = { ...avecFond, ...IosColors[scheme] };
+    return (verre ? { ...ios, ...VerreColors[scheme] } : ios) as Palette;
   }, [base, fond, scheme, verre]);
   return {
     isGlass: verre,
