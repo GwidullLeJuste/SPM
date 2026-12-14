@@ -711,3 +711,6 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
     </>
   );
 }
+
+/** Page qui plante : message de l'erreur au lieu d'une page blanche */
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

@@ -1005,11 +1005,7 @@ export default function AgendaScreen() {
         day={day}
         time={heureChoisie}
         ouvriers={isOuvrier ? [] : ouvriers}
-        defaultAssigned={
-          isOuvrier && user
-            ? [user.uid]
-            : personnes
-        }
+        defaultAssigned={isOuvrier && user ? [user.uid] : personnes}
         canEdit={
           evOuvert === "nouveau" ||
           (evOuvert !== null && peutModifier(evOuvert))
@@ -1641,3 +1637,6 @@ const styles = StyleSheet.create({
   objetLong: { fontSize: Type.small, lineHeight: 20 },
   info: { fontSize: Type.small },
 });
+
+/** Page qui plante : message de l'erreur au lieu d'une page blanche */
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

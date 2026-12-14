@@ -561,3 +561,6 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
 });
+
+/** Page qui plante : message de l'erreur au lieu d'une page blanche */
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

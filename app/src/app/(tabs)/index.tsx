@@ -1351,3 +1351,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.one,
   },
 });
+
+/** Page qui plante : message de l'erreur au lieu d'une page blanche */
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";
