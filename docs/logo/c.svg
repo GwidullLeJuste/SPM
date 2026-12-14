@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E4E7EC"/><stop offset=".5" stop-color="#B9C0CB"/><stop offset="1" stop-color="#8C95A3"/></linearGradient>
-<radialGradient id="r" cx=".35" cy=".35"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#6B7380"/></radialGradient></defs>
-<rect width="1024" height="1024" fill="url(#g)"/>
-<g fill="url(#r)" stroke="#59606B" stroke-width="6"><circle cx="150" cy="150" r="42"/><circle cx="874" cy="150" r="42"/><circle cx="150" cy="874" r="42"/><circle cx="874" cy="874" r="42"/></g>
-<text x="512" y="590" text-anchor="middle" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-weight="900" font-size="290" letter-spacing="-6" fill="#fff" opacity=".7" transform="translate(4 6)">SPM</text>
-<text x="512" y="590" text-anchor="middle" font-family="Inter, 'DejaVu Sans', Arial, sans-serif" font-weight="900" font-size="290" letter-spacing="-6" fill="#1F3A93">SPM</text>
-<rect x="312" y="660" width="400" height="22" rx="11" fill="#1F3A93"/></svg>
