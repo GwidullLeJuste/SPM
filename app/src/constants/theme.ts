@@ -22,6 +22,8 @@ export const Colors = {
     primaryPressed: "#172C70",
     onPrimary: "#ffffff",
     primarySoft: "#DFE6F7",
+    // Taches de couleur du fond « verre » (l'accent, sauf en Marine : bleu sous l'or)
+    bgGlow: "#1F3A93",
     danger: "#C62828",
     onDanger: "#ffffff",
     dangerSoft: "#FCE8E8",
@@ -57,6 +59,7 @@ export const Colors = {
     primaryPressed: "#5B7BE0",
     onPrimary: "#0B0E14",
     primarySoft: "#1F2B52",
+    bgGlow: "#6F8CEB",
     danger: "#E5534B",
     onDanger: "#ffffff",
     dangerSoft: "#3A1719",
@@ -195,23 +198,24 @@ type Fond = {
 export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
   {
     // Par défaut : le bleu marine du logo (clé et lettres dorées)
+    // Accent doré du logo (bronze en clair pour rester lisible sous texte blanc)
     marine: {
       label: "Marine",
       light: {
         background: "#F2F4F8",
         bgTint1: "rgba(31, 58, 147, 0.20)",
         bgTint2: "rgba(91, 123, 224, 0.16)",
-        primary: "#1F3A93",
-        primaryPressed: "#172C70",
-        primarySoft: "#DFE6F7",
+        primary: "#8A6414",
+        primaryPressed: "#6F500F",
+        primarySoft: "#F5EBD5",
       },
       dark: {
         background: "#0F1A35",
         bgTint1: "rgba(91, 123, 224, 0.26)",
-        bgTint2: "rgba(217, 174, 74, 0.10)",
-        primary: "#7D97EE",
-        primaryPressed: "#6A86E6",
-        primarySoft: "#22325E",
+        bgTint2: "rgba(60, 90, 190, 0.20)",
+        primary: "#E2B654",
+        primaryPressed: "#CFA142",
+        primarySoft: "#3A3322",
       },
     },
     bleu: {
@@ -632,6 +636,7 @@ export const SurfacesMarine: {
     border: "#2E3F6B",
     separator: "rgba(160, 180, 230, 0.16)",
     textSecondary: "#B4BCD0",
+    bgGlow: "#4C6BD6",
     glass: "rgba(30, 44, 84, 0.66)",
     glassStrong: "rgba(20, 31, 62, 0.82)",
   },

@@ -41,6 +41,8 @@ export function useDesign(): Design {
     const marine = fond === "marine" && scheme === "dark";
     const ios = {
       ...avecFond,
+      // Taches du fond verre : couleur d'accent, sauf en Marine (bleu sous l'or)
+      ...(fond === "marine" ? {} : { bgGlow: avecFond.primary }),
       ...IosColors[scheme],
       ...(marine ? SurfacesMarine.dark : {}),
     };
