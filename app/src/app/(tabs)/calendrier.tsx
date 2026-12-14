@@ -1,6 +1,6 @@
 /**
  * Agenda : vrai calendrier (mois / semaine / jour) des rendez-vous de bons.
- * - Admin / secrétaire : tous les ouvriers (filtre par ouvrier), un ouvrier : ses rendez-vous.
+ * - Admin / secrétaire : tous les ouvriers (filtre sur une ou plusieurs personnes), un ouvrier : ses rendez-vous.
  * - Toucher un rendez-vous : fiche (adresse, locataire, itinéraire, appel, déplacer, retirer).
  * - « Ajouter un bon » : saisie d'un bon reçu par mail, avec rendez-vous ce jour-là.
  * - « À planifier » : placer un bon déjà saisi dans le calendrier.
@@ -32,7 +32,7 @@ import { Card } from "@/components/ui/card";
 import { Icon, Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
-import { Select } from "@/components/ui/select";
+import { MultiSelect, Select } from "@/components/ui/select";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Screen } from "@/components/ui/screen";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -171,7 +171,6 @@ export default function AgendaScreen() {
   const [nowY, setNowY] = useState<number | null>(null);
   const dejaDefile = useRef("");
   useEffect(() => {
-    // Seulement en vue Jour : en vue Mois, la page reste en haut sur le mois
     if (view !== "jour") return;
     if (grilleY === null || nowY === null || day !== todayIso()) return;
     const cle = `${view}|${day}`;
@@ -182,7 +181,14 @@ export default function AgendaScreen() {
       animated: true,
     });
   }, [grilleY, nowY, view, day]);
-  const [filtre, setFiltre] = useState<string | null>(null);
+  // Vue Mois : la page s'ouvre toujours en haut (pas sur l'heure du jour)
+  useEffect(() => {
+    if (view !== "mois") return;
+    dejaDefile.current = "";
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [view]);
+  /** Filtre : ouvriers choisis et/ou « non assignés » (NONE) ; vide = tout le monde */
+  const [filtres, setFiltres] = useState<string[]>([]);
   const [details, setDetails] = useState<WorkOrder | null>(null);
   /** Bon du rendez-vous pour lequel on commande du matériel */
   const [commandeBon, setCommandeBon] = useState<WorkOrder | null>(null);
@@ -217,21 +223,32 @@ export default function AgendaScreen() {
   const [assignees, setAssignees] = useState<string[]>([]);
 
   const [start, end] = rangeFor(day, view);
-  /** Filtre : un ouvrier, « non assignés » (NONE) ou tous (null) */
-  const who = isOuvrier ? (user?.uid ?? null) : filtre === NONE ? null : filtre;
+  /** Ouvriers choisis dans le filtre (sans « non assignés ») */
+  const personnes = useMemo(() => filtres.filter((f) => f !== NONE), [filtres]);
+  const nonAssignes = filtres.includes(NONE);
+  /** Une seule personne : la requête est déjà filtrée ; sinon on filtre ici */
+  const who = isOuvrier
+    ? (user?.uid ?? null)
+    : personnes.length === 1 && !nonAssignes
+      ? personnes[0]
+      : null;
   const { data: events } = useWorkOrdersForRange(start, end, who);
   const { data: evenementsBruts } = useEvenementsForRange(start, end);
-  /** Événements sans bon : ceux de la personne filtrée, ou pour toute l'équipe (liste vide) */
-  const evenements = useMemo(
-    () =>
-      filtre === NONE && !isOuvrier
-        ? []
-        : (evenementsBruts ?? []).filter(
-            (e) =>
-              !who || e.assignedTo.length === 0 || e.assignedTo.includes(who),
-          ),
-    [evenementsBruts, filtre, isOuvrier, who],
-  );
+  /** Événements sans bon : ceux des personnes filtrées, ou pour toute l'équipe (liste vide) */
+  const evenements = useMemo(() => {
+    const tous = evenementsBruts ?? [];
+    if (isOuvrier)
+      return tous.filter(
+        (e) => !who || e.assignedTo.length === 0 || e.assignedTo.includes(who),
+      );
+    if (filtres.length === 0) return tous;
+    if (personnes.length === 0) return [];
+    return tous.filter(
+      (e) =>
+        e.assignedTo.length === 0 ||
+        e.assignedTo.some((u) => personnes.includes(u)),
+    );
+  }, [evenementsBruts, filtres, personnes, isOuvrier, who]);
   const evByDay = useMemo(() => {
     const m = new Map<string, Evenement[]>();
     for (const e of evenements) {
@@ -296,12 +313,17 @@ export default function AgendaScreen() {
     const m = new Map<string, WorkOrder[]>();
     for (const wo of events ?? []) {
       if (!wo.rdv) continue;
-      if (filtre === NONE && !isOuvrier && wo.assignedTo.length > 0) continue;
+      if (!isOuvrier && filtres.length > 0) {
+        const garde =
+          (nonAssignes && wo.assignedTo.length === 0) ||
+          wo.assignedTo.some((u) => personnes.includes(u));
+        if (!garde) continue;
+      }
       const k = toIsoDate(wo.rdv.start);
       m.set(k, [...(m.get(k) ?? []), wo]);
     }
     return m;
-  }, [events, filtre, isOuvrier]);
+  }, [events, filtres, personnes, nonAssignes, isOuvrier]);
 
   const aPlanifier = useMemo(
     () =>
@@ -800,9 +822,10 @@ export default function AgendaScreen() {
       </View>
 
       {!isOuvrier && ouvriers.length > 0 ? (
-        <Select
+        <MultiSelect
           label="Planning de"
-          value={filtre ?? ALL}
+          values={filtres}
+          clearValue={ALL}
           options={[
             { value: ALL, label: "Tout le monde" },
             { value: NONE, label: "Non assignés" },
@@ -812,7 +835,7 @@ export default function AgendaScreen() {
               color: u.color,
             })),
           ]}
-          onChange={(v) => setFiltre(v === ALL ? null : v)}
+          onChange={setFiltres}
           testID="filtre-personne"
         />
       ) : null}
@@ -945,9 +968,7 @@ export default function AgendaScreen() {
         defaultAssigned={
           isOuvrier && user
             ? [user.uid]
-            : filtre && filtre !== NONE
-              ? [filtre]
-              : []
+            : personnes
         }
         canEdit={
           evOuvert === "nouveau" ||
