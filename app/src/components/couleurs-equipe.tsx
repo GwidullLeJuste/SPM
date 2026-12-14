@@ -139,8 +139,7 @@ export function MaCouleur() {
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
           Elle colore tes rendez-vous dans l&apos;agenda et tes bons. Une
           couleur barrée est trop proche de celle d&apos;un collègue. Le bleu,
-          le rouge, le gris, le rose et le vert clair sont réservés à
-          l&apos;agenda.
+          le rouge et le gris sont réservés à l&apos;agenda.
         </Text>
         <ChoixCouleur
           personne={moi}

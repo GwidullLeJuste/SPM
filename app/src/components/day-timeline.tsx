@@ -1,7 +1,8 @@
 /**
  * Journée sur une grille horaire : une ligne par heure, chaque rendez-vous à son heure,
  * hauteur selon la durée, bulle pleine à la couleur donnée par l'agenda (intervenant, ou
- * état : rouge non faisable, gris brouillon, rose attestation faite, vert clair devis fait, bleu de base).
+ * état : rouge non faisable, gris brouillon, hachurée quand l'attestation ou le devis est fait,
+ * bleu de base).
  * Texte jamais sous 15 px : un bloc court montre moins de choses (heure + locataire) au lieu de les couper ;
  * l'état est une pastille à icône (avec son libellé pour les lecteurs d'écran).
  * Rendez-vous simultanés côte à côte, sans descendre sous une largeur lisible : au-delà, un bloc « +N » les liste.
@@ -11,6 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { Hachures } from "@/components/ui/hachures";
 import { Icon, Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { PressableScale } from "@/components/ui/pressable-scale";
@@ -61,6 +63,8 @@ export type TimelineItem = {
   icone?: "fait" | "brouillon";
   /** Sa couleur dit déjà son état : ne pas l'estomper une fois passé */
   garderVif?: boolean;
+  /** Attestation ou devis fait : bulle hachurée, toujours à la couleur du technicien */
+  hachure?: boolean;
   onPress: () => void;
 };
 
@@ -273,6 +277,7 @@ export function DayTimeline({
                   : null,
               ]}
             >
+              {it.hachure ? <Hachures couleur={texte} /> : null}
               {lignes <= 1 ? (
                 // Bloc court : l'heure et le locataire, rien d'autre
                 <View style={styles.ligne}>
@@ -348,7 +353,10 @@ export function DayTimeline({
                   left: `${(pq.colonne / pq.colonnes) * 100}%`,
                   width: `${100 / pq.colonnes}%`,
                   // Pas de gris plein : le gris veut dire « brouillon » dans l'agenda
-                  backgroundColor: colors.card,
+                  backgroundColor: isGlass
+                    ? teinteDouce(colors.textSecondary, scheme, false)
+                        .backgroundColor
+                    : colors.card,
                   borderColor: colors.textSecondary,
                 },
                 hovered ? { opacity: 0.85 } : null,
