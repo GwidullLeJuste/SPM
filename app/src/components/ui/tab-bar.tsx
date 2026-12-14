@@ -25,8 +25,6 @@ import { useIsPaysage } from "@/hooks/use-layout-format";
 export type TabItem = {
   key: string;
   label: string;
-  /** Libellé utilisé sur mobile quand la barre a plus de 5 boutons */
-  shortLabel?: string;
   icon: IconName;
   focused: boolean;
   onPress: () => void;
@@ -82,8 +80,6 @@ export function TabBar({ items, onHeight }: TabBarProps) {
       >
         {items.map((item) => {
           const fg = item.focused ? colors.primary : colors.textSecondary;
-          const label =
-            items.length > 5 ? (item.shortLabel ?? item.label) : item.label;
           return (
             <PressableScale
               key={item.key}
@@ -125,14 +121,14 @@ export function TabBar({ items, onHeight }: TabBarProps) {
                   styles.label,
                   { color: fg },
                   // Libellé de plus de 8 lettres : 12 au lieu de 13, pour tenir à 5 onglets sur 390 px
-                  label.length > 8 && styles.labelLong,
+                  item.label.length > 8 && styles.labelLong,
                   item.focused && styles.bold,
                 ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}
               >
-                {label}
+                {item.label}
               </Text>
             </PressableScale>
           );

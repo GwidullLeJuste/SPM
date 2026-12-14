@@ -3,7 +3,7 @@ import {
   BottomTabBarHeightCallbackContext,
   type BottomTabBarProps,
 } from "expo-router/js-tabs";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { opsEnAttente } from "@/services/file-envoi";
 import { use, useEffect, useState } from "react";
 import {
@@ -30,6 +30,7 @@ import { useAnnuaireAuto } from "@/hooks/use-annuaire-auto";
 import { useAuth } from "@/hooks/use-auth";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Onglets : icône au trait + libellé court. */
 const TAB_ICONS: Record<string, IconName> = {
@@ -38,12 +39,6 @@ const TAB_ICONS: Record<string, IconName> = {
   calendrier: Icons.calendar,
   documents: Icons.documents,
   annuaire: Icons.directory,
-};
-
-/** Libellés courts quand la barre du bas a 6 boutons (patron) : sinon ils sont coupés sur 390 px */
-const TAB_SHORT_LABELS: Record<string, string> = {
-  "ma-journee": "Journée",
-  documents: "Docs",
 };
 
 const ROLE_LABELS = {
@@ -98,7 +93,6 @@ function tabItems({
       {
         key: route.key,
         label,
-        shortLabel: TAB_SHORT_LABELS[route.name],
         icon: TAB_ICONS[route.name] ?? Icons.home,
         focused,
         accessibilityLabel: options.tabBarAccessibilityLabel,
@@ -134,19 +128,8 @@ function AppTabBar({
   }, [format, setHeight]);
 
   if (format === "mobile") {
-    const compte: TabItem = {
-      key: "compte",
-      label: "Paramètres",
-      shortLabel: "Compte",
-      icon: Icons.reglages,
-      focused: false,
-      accessibilityLabel: "Paramètres",
-      testID: "account-button",
-      onPress: onAccount,
-    };
-    return (
-      <TabBar items={[...items, compte]} onHeight={(h) => setHeight?.(h)} />
-    );
+    // Paramètres : roue dentée en haut à droite (BoutonParametres), pas dans la barre
+    return <TabBar items={items} onHeight={(h) => setHeight?.(h)} />;
   }
 
   const compact = format === "desktop-compact";
@@ -175,6 +158,27 @@ function AppTabBar({
         )
       }
     />
+  );
+}
+
+/** Mobile : Paramètres en roue dentée en haut à droite du premier écran (plus de place dans la barre du bas). */
+function BoutonParametres({ onPress }: { onPress: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.parametres,
+        { top: insets.top + 8, right: insets.right + 12 },
+      ]}
+    >
+      <IconButton
+        icon={Icons.reglages}
+        accessibilityLabel="Paramètres"
+        testID="account-button"
+        onPress={onPress}
+      />
+    </View>
   );
 }
 
@@ -209,6 +213,7 @@ export default function TabsLayout() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const desktop = format !== "mobile";
+  const pathname = usePathname();
   const openAccount = () => setAccountOpen(true);
 
   return (
@@ -265,6 +270,10 @@ export default function TabsLayout() {
           />
           <Tabs.Screen name="annuaire" options={{ title: "Annuaire" }} />
         </Tabs>
+        {/* Mobile : la roue dentée n'est que sur le premier écran (Suivi / Ma journée), où le haut est libre */}
+        {!desktop && (pathname === "/" || pathname === "/ma-journee") ? (
+          <BoutonParametres onPress={openAccount} />
+        ) : null}
         <SettingsSheet
           visible={accountOpen}
           onClose={() => setAccountOpen(false)}
@@ -308,5 +317,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   transparent: { backgroundColor: "transparent" },
   center: { alignItems: "center" },
+  parametres: { position: "absolute" },
   accountRow: { paddingHorizontal: 8, borderRadius: 999 },
 });
