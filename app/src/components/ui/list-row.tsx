@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import type { BadgeTone } from "@/components/ui/badge";
 import { GlassSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
@@ -22,6 +22,11 @@ export type ListRowProps = {
   subtitleLines?: number;
   /** Style du sous-titre (ex. plus grand) */
   subtitleStyle?: StyleProp<TextStyle>;
+  /**
+   * Sous-titre en petit (15) : pour une simple métadonnée (date, numéro, nombre).
+   * Par défaut le sous-titre est lisible (17), car il porte souvent une info utile (adresse).
+   */
+  subtitleSmall?: boolean;
   /** Icône au trait dans une pastille ronde à gauche */
   icon?: IconName;
   /** Couleur de la pastille d'icône (défaut primary) */
@@ -56,6 +61,7 @@ export function ListRow({
   subtitle,
   subtitleLines = 2,
   subtitleStyle,
+  subtitleSmall = false,
   icon,
   iconTone = "primary",
   left,
@@ -124,6 +130,7 @@ export function ListRow({
           <Text
             style={[
               styles.subtitle,
+              subtitleSmall && styles.subtitleSmall,
               { color: colors.textSecondary },
               subtitleStyle,
             ]}
@@ -243,7 +250,11 @@ export function ListGroup({ children, style }: ListGroupProps) {
     <GlassSurface style={[styles.group, style]}>
       {items.map((child, i) => (
         <Fragment key={child.key ?? i}>
-          {i > 0 ? <ListSeparator inset={Spacing.three} /> : null}
+          {/* Pas de double trait si la ligne précédente dessine déjà le sien (`separator`) */}
+          {i > 0 &&
+          !(items[i - 1].props as { separator?: boolean }).separator ? (
+            <ListSeparator inset={Spacing.three} />
+          ) : null}
           {child}
         </Fragment>
       ))}
@@ -276,7 +287,8 @@ const styles = StyleSheet.create({
   },
   texts: { flex: 1, gap: 2 },
   title: { fontSize: Type.body, fontWeight: "600" },
-  subtitle: { fontSize: Type.small, lineHeight: 20 },
+  subtitle: { fontSize: Type.body, lineHeight: 22 },
+  subtitleSmall: { fontSize: Type.small, lineHeight: 20 },
   separator: {
     position: "absolute",
     right: 0,

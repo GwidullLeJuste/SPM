@@ -78,17 +78,21 @@ export function PressableScale({
       onPressIn={(e) => {
         setPressed(true);
         if (!reduce)
-          scale.value = withTiming(pressedScale, {
-            duration: 120,
-            easing: ease,
-          });
+          scale.set(
+            withTiming(pressedScale, {
+              duration: 120,
+              easing: ease,
+            }),
+          );
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
         setPressed(false);
-        scale.value = reduce
-          ? 1
-          : withTiming(1, { duration: Motion.duration.fast, easing: ease });
+        scale.set(
+          reduce
+            ? 1
+            : withTiming(1, { duration: Motion.duration.fast, easing: ease }),
+        );
         onPressOut?.(e);
       }}
       onHoverIn={(e) => {

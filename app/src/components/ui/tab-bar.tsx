@@ -120,6 +120,7 @@ export function TabBar({ items, onHeight }: TabBarProps) {
                 style={[
                   styles.label,
                   { color: fg },
+                  // Libellé de plus de 8 lettres : 12 au lieu de 13, pour tenir à 5 onglets sur 390 px
                   item.label.length > 8 && styles.labelLong,
                   item.focused && styles.bold,
                 ]}
@@ -253,7 +254,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 3,
     paddingVertical: 6,
-    paddingHorizontal: 2,
+    paddingHorizontal: 0,
     borderRadius: Radius.tabBar - 6,
   },
   barPaysage: { padding: 4, maxWidth: 720 },
@@ -264,8 +265,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pill: { borderRadius: Radius.tabBar - 6 },
-  label: { fontSize: 12, fontWeight: "600", letterSpacing: -0.3 },
-  labelLong: { fontSize: 11, letterSpacing: -0.4 },
+  label: { fontSize: 13, fontWeight: "600", letterSpacing: -0.2 },
+  labelLong: { fontSize: 12, letterSpacing: -0.3 },
   bold: { fontWeight: "700" },
   dot: {
     position: "absolute",

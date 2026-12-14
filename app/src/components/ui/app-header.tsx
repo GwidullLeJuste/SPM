@@ -236,7 +236,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
     maxWidth: "55%",
   },
-  largeTitleIos: { fontSize: 30, fontWeight: "700", letterSpacing: 0.3 },
+  largeTitleIos: {
+    fontSize: Type.largeTitle,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
   bottomIos: { gap: Spacing.two },
   bubble: {
     width: "100%",

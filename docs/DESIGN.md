@@ -38,9 +38,10 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 ### Autres jetons
 
 - `Elevation[scheme]` : `glass` (ombre douce des cartes), `bar` (bulle, barre d'onglets, feuilles), `accent` (halo du bouton principal). Utilisés seulement en Verre.
-- `Type` : `caption 14` (badges, onglets uniquement), `small 15` (sous-titres, aide), **`body 17` (minimum du texte courant)**, `bodyLarge 18` (champs, boutons), `section 20`, `header 22`, `title 28`.
+- `Type` : `caption 14` (badges uniquement), `small 15` (métadonnées seulement : date, numéro, aide courte), **`body 17` (minimum du texte courant, y compris une info secondaire utile comme l'adresse)**, `bodyLarge 18` (champs, boutons), `buttonXl 19` (gros bouton d'action principale), `section 20`, `header 22`, `title 28`, `largeTitle 30` (grand titre d'onglet, gras). Libellés de la barre d'onglets : 13 (12 au-delà de 8 lettres : « Ma journée », « Documents », « Paramètres »).
+- `ChiffresAlignes` (`fontVariant: ['tabular-nums']`) : à ajouter au style des heures et des nombres (badges, tuiles, horaires) pour qu'ils restent alignés.
 - `Spacing` : 2, 4, 8, 16, 24, 32, 64.
-- `Radius` : `card 22` (Verre) / `cardClassic 14`, `control 16`, `bubble 22`, `tabBar 28`, `sheet 28`, `pill`.
+- `Radius` : `card 22` / `cardIos 12` (Verre) / `cardClassic 16` (sans verre), `control 16`, `bubble 22`, `tabBar 28`, `sheet 28`, `pill`.
 - `MinTouchSize = 52` : **toute zone tactile ≥ 52 px** (gants, chantier). Les boutons ronds font 44 px visibles avec une marge tactile (`hitSlop`) jusqu'à 52.
 - `Layout` : `desktopBreakpoint 1024`, `sidebarBreakpoint 700`, `sidebarWidth 264`, `sidebarCompactWidth 88`, `desktopMaxWidth 1100`, `chromeMargin 12`, `headerButton 44`, `tabBarHeight 66`.
 - `Motion` : `bezier [.3,.7,.2,1]`, durées `fast 300` / `normal 380` / `slow 450`, `stagger 45`, `pressedScale 0.97`, `slide 12`.
@@ -52,7 +53,8 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 - En-tête en barre pleine largeur (titre large pour les onglets, « Retour » + titre centré ailleurs), icônes de liste en carrés de couleur, contrôle segmenté à pastille blanche, boutons en pilule (secondaire teinté sans bordure).
 
 **Sans verre (défaut)**
-- Fond uni `background` (#E0E2E9 en clair, plus sombre que le gris Apple ; noir en sombre), cartes `card` et champs `backgroundElement` pleins, sans bordure ni ombre (angles 12 / 10 px).
+- Style « Bleu SPM sobre » : fond uni `background` (#F2F3F6 en clair, gris très clair et net ; noir en sombre), cartes `card` blanches (#1C1C1E en sombre) et champs `backgroundElement` (#E6E8ED en clair) pleins, sans bordure ni ombre (angles 16 / 10 px). Texte secondaire `textSecondary` #55565C en clair.
+- Hiérarchie par la taille et le poids du texte, pas par des liserés de couleur : la couleur sert aux états (rouge en retard, vert fait, orange attention) et à l'action principale.
 - Barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26+).
 
 **Avec verre**
@@ -95,8 +97,8 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 | Composant | Props principales |
 |---|---|
 | `Screen` | `scroll?`, `edges?`, `keyboardAvoiding?`, `refreshControl?`, `padded?`, `contentStyle?` |
-| `Card` | `onPress?`, `accessibilityLabel?`, `accent?: 'primary'\|'danger'\|'success'\|'warning'` (liseré à gauche ; `danger` = en retard), `style?`, `index?` (apparition en cascade) |
-| `Button` | `title`, `onPress?`, `variant?: 'primary'\|'secondary'\|'danger'\|'ghost'`, `loading?`, `disabled?`, `icon?`, `size?: 'large'(56)\|'medium'(52)`, `fullWidth?` |
+| `Card` | `onPress?`, `accessibilityLabel?`, `accent?: 'primary'\|'danger'\|'success'\|'warning'` (seul `danger` dessine un liseré rouge à gauche ; les autres valeurs ne dessinent plus rien — pour un avertissement, fond `warningSoft` + icône `Icons.warning`), `accentColor?` (liseré d'une couleur libre, ex. technicien), `style?`, `index?` (apparition en cascade) |
+| `Button` | `title`, `onPress?`, `variant?: 'primary'\|'secondary'\|'danger'\|'ghost'\|'inverse'\|'inverseOutline'` (`inverse` = fond blanc `card`, texte accent, et `inverseOutline` = contour clair, texte `onPrimary` : à poser sur une carte couleur d'accent, toujours pleins même en verre), `loading?`, `disabled?`, `icon?`, `size?: 'xl'(64, texte 19 gras)\|'large'(56)\|'medium'(52)`, `fullWidth?` |
 | `Badge` | `label`, `tone?: 'neutral'\|'primary'\|'danger'\|'success'\|'warning'` |
 | `TextField` | props de `TextInput` + `label`, `error?`, `hint?`, `required?`, `secureToggle?`, `containerStyle?` |
 | `EmptyState` | `title`, `message?`, `icon?`, `actionLabel?`, `onAction?` |
@@ -110,8 +112,8 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 | `SectionTitle` | `title`, `count?`, `tone?` (`'danger'` pour « En retard »), `actionLabel?`, `onAction?` |
 | `Chip` | `label`, `selected?`, `onPress?`, `icon?`, `count?`, `tone?: 'primary'\|'danger'` (filtre bascule) |
 | `SearchField` | `value`, `onChangeText`, `placeholder?` (« Rechercher… »), `onClear?` + props de `TextInput` |
-| `ListRow` | `title`, `subtitle?`, `icon?`, `iconTone?`, `left?`, `right?`, `chevron?`, `onPress?`, `destructive?`, `separator?` |
-| `ListGroup` | `children` (des `ListRow`) : surface + séparateurs automatiques |
+| `ListRow` | `title`, `subtitle?` (17 par défaut), `subtitleSmall?` (sous-titre 15 pour une simple métadonnée), `icon?`, `iconTone?`, `left?`, `right?`, `chevron?`, `onPress?`, `destructive?`, `separator?` |
+| `ListGroup` | `children` (des `ListRow`) : surface + séparateurs automatiques (aucun en plus si la ligne a déjà `separator`) |
 | `ListSeparator` | `inset?` (pour `ItemSeparatorComponent`) |
 | `SegmentedControl` | `options: {value,label,icon?}[]`, `value`, `onChange`, `accessibilityLabel?` |
 | `Sheet` | `visible`, `onClose`, `title?`, `children` (en bas sur mobile, centrée sur ordinateur) |
@@ -123,7 +125,7 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 
 Hooks : `useAppStyle`, `useDesign`, `useTheme`, `useLayoutFormat`, `useIsDesktop`, `useChromeInsets`, `useReduceMotion`, `useKeyboardNavigation`.
 
-Conventions : « en retard » = `danger` (Card `accent="danger"`, Badge `tone="danger"`, SectionTitle `tone="danger"`) ; terminé = `success` ; à planifier = `warning`.
+Conventions : « en retard » = `danger` (Card `accent="danger"`, seul liseré de couleur, Badge `tone="danger"`, SectionTitle `tone="danger"`) ; terminé = `success` ; à planifier = `warning`.
 
 ## 6. Animations
 

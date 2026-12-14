@@ -13,7 +13,11 @@ export type CardProps = PropsWithChildren<{
   onPress?: () => void;
   /** Libellé lu par VoiceOver / TalkBack si pressable */
   accessibilityLabel?: string;
-  /** Liseré coloré à gauche (ex. 'danger' pour un bon en retard) */
+  /**
+   * État de la carte. Seul 'danger' (en retard, à rembourser…) dessine un liseré rouge à gauche :
+   * la hiérarchie passe par la taille et le poids du texte, la couleur est réservée à l'alerte.
+   * Les autres valeurs sont acceptées (compatibilité) mais n'ajoutent plus de décor.
+   */
   accent?: "primary" | "danger" | "success" | "warning";
   /** Liseré d'une couleur libre (ex. couleur du technicien assigné) ; prioritaire sur accent */
   accentColor?: string;
@@ -40,15 +44,17 @@ export function Card({
   const { colors, isGlass, isIos } = useDesign();
   const surface = useSurface({ variant: "card" });
 
+  // Liseré : couleur libre (technicien assigné) ou alerte uniquement
+  const lisere = accentColor ?? (accent === "danger" ? colors.danger : null);
   const stripe =
-    accentColor || accent ? (
+    lisere ? (
       <View
         pointerEvents="none"
         style={[
           styles.stripe,
           isIos && styles.stripeIos,
           {
-            backgroundColor: accentColor ?? colors[accent!],
+            backgroundColor: lisere,
           },
         ]}
       />
@@ -56,7 +62,7 @@ export function Card({
   const base = [
     styles.card,
     surface.style,
-    (accent || accentColor) && styles.withStripe,
+    lisere ? styles.withStripe : null,
   ];
 
   const content = onPress ? (
@@ -99,8 +105,13 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  // overflow caché : la bande suit l'arrondi de la carte au lieu de dépasser
-  withStripe: { paddingLeft: Spacing.three + 8, overflow: "hidden" },
+  // overflow caché : la bande suit l'arrondi de la carte au lieu de dépasser.
+  // Marge symétrique : un contenu centré (tuile chiffrée) reste bien au milieu.
+  withStripe: {
+    paddingLeft: Spacing.three + 8,
+    paddingRight: Spacing.three + 8,
+    overflow: "hidden",
+  },
   stripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
   // iOS : barre de couleur arrondie, comme les événements du Calendrier
   stripeIos: { left: 8, top: 12, bottom: 12, width: 4, borderRadius: 2 },

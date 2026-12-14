@@ -6,7 +6,13 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { avecAlpha, Radius, Spacing, Type } from "@/constants/theme";
+import {
+  avecAlpha,
+  ChiffresAlignes,
+  Radius,
+  Spacing,
+  Type,
+} from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export type BadgeTone =
@@ -48,7 +54,10 @@ export function Badge({ label, tone = "neutral", style }: BadgeProps) {
       accessibilityLabel={label}
     >
       <View style={[styles.dot, { backgroundColor: palette.fg }]} />
-      <Text style={[styles.text, { color: palette.fg }]} numberOfLines={1}>
+      <Text
+        style={[styles.text, ChiffresAlignes, { color: palette.fg }]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </View>

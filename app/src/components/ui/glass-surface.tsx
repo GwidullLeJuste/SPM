@@ -53,7 +53,9 @@ function defaultRadius(variant: GlassVariant, glass: boolean, ios = false) {
     case "control":
       return ios ? Radius.controlIos : glass ? Radius.control : Radius.medium;
     default:
-      return ios ? Radius.cardIos : glass ? Radius.card : Radius.cardClassic;
+      // Sans verre : cartes plus arrondies (16) ; verre : listes groupées iOS (12)
+      if (!glass) return Radius.cardClassic;
+      return ios ? Radius.cardIos : Radius.card;
   }
 }
 

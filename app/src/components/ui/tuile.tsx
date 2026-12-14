@@ -1,12 +1,13 @@
 /**
  * Action en tuile : icône au-dessus, texte court dessous ; les tuiles d'une rangée se
- * partagent la largeur et tiennent toujours sur l'écran.
+ * partagent la largeur et tiennent toujours sur l'écran. Pas de décor : fond plein accent
+ * pour l'action principale, fond doux sinon ; texte lisible (17) qui rétrécit un peu au besoin.
  */
 import { StyleSheet, Text } from "react-native";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import { ChiffresAlignes, Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 export function Tuile({
@@ -36,7 +37,12 @@ export function Tuile({
       ]}
     >
       <Icon name={icon} size={24} color={fg} />
-      <Text style={[styles.tuileTexte, { color: fg }]} numberOfLines={1}>
+      <Text
+        style={[styles.tuileTexte, ChiffresAlignes, { color: fg }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.88}
+      >
         {title}
       </Text>
     </PressableScale>
@@ -53,7 +59,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.one,
     borderRadius: Radius.large,
-    minHeight: 64,
+    minHeight: 68,
   },
-  tuileTexte: { fontSize: Type.small, fontWeight: "600" },
+  tuileTexte: { fontSize: Type.body, fontWeight: "600" },
 });
