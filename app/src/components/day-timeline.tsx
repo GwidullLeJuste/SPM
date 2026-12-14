@@ -20,7 +20,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Motion, Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { formatTime } from "@/lib/format";
-import { texteSur } from "@/lib/technicien";
+import { COULEUR_URGENCE, texteSur } from "@/lib/technicien";
 import {
   limiterColonnes,
   minuteOuverture,
@@ -65,6 +65,8 @@ export type TimelineItem = {
   garderVif?: boolean;
   /** Attestation ou devis fait : couleur de l'état sur la moitié de la bulle (coupée en biais) */
   moitie?: string;
+  /** Bon en urgence : cadre rouge et éclair, quelle que soit la couleur de la bulle */
+  urgence?: boolean;
   onPress: () => void;
 };
 
@@ -244,7 +246,7 @@ export function DayTimeline({
             isToday && it.start <= maintenant && maintenant < it.end;
           const passe = isToday && it.end <= maintenant;
           const etat = etatDe(it);
-          const pastille = etat ? (
+          const pastilleEtat = etat ? (
             <View
               style={[styles.pastille, { backgroundColor: texte }]}
               testID={`rdv-etat-${it.id}`}
@@ -252,6 +254,27 @@ export function DayTimeline({
               <Icon name={etat.icone} size={13} color={fond} />
             </View>
           ) : null;
+          const pastille =
+            it.urgence || pastilleEtat ? (
+              <View style={styles.pastilles}>
+                {it.urgence ? (
+                  <View
+                    style={[
+                      styles.pastille,
+                      { backgroundColor: COULEUR_URGENCE },
+                    ]}
+                    testID={`rdv-urgence-${it.id}`}
+                  >
+                    <Icon
+                      name={Icons.urgent}
+                      size={13}
+                      color={texteSur(COULEUR_URGENCE)}
+                    />
+                  </View>
+                ) : null}
+                {pastilleEtat}
+              </View>
+            ) : null;
           const lignesSub = Math.max(0, lignes - 2 - (it.who ? 1 : 0));
           return (
             <PressableScale
@@ -272,9 +295,11 @@ export function DayTimeline({
                 },
                 // Rendez-vous passé et fait : estompé
                 passe && !it.garderVif ? { opacity: 0.55 } : null,
-                enCours
-                  ? [styles.rdvEnCours, { borderColor: colors.text }]
-                  : null,
+                it.urgence
+                  ? [styles.rdvUrgence, { borderColor: COULEUR_URGENCE }]
+                  : enCours
+                    ? [styles.rdvEnCours, { borderColor: colors.text }]
+                    : null,
               ]}
             >
               {it.moitie ? <MoitieBiais couleur={it.moitie} /> : null}
@@ -531,4 +556,6 @@ const styles = StyleSheet.create({
   pointMaintenant: { width: 12, height: 12, borderRadius: 6 },
   traitMaintenant: { flex: 1, height: 3 },
   rdvEnCours: { borderWidth: 2.5, zIndex: 1 },
+  rdvUrgence: { borderWidth: 3, zIndex: 1 },
+  pastilles: { flexDirection: "row", gap: 3 },
 });
