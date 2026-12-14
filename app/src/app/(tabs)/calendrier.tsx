@@ -69,6 +69,7 @@ import { useChromeInsets } from "@/hooks/use-chrome-insets";
 import {
   WEEKDAYS,
   WEEKDAYS_SHORT,
+  weekDays,
   monthGrid,
   monthTitle,
   rangeFor,
@@ -876,6 +877,58 @@ export default function AgendaScreen() {
     );
   };
 
+  /** Bandeau de la semaine (vue Jour) : un appui pour aller à un jour, avec son nombre de rendez-vous */
+  const bandeauSemaine = (
+    <Card style={styles.semaine} testID="bandeau-semaine">
+      {weekDays(day).map((iso, i) => {
+        const n =
+          (byDay.get(iso)?.length ?? 0) + (evByDay.get(iso)?.length ?? 0);
+        const choisi = iso === day;
+        const auj = iso === today;
+        const couleur = choisi
+          ? colors.onPrimary
+          : auj
+            ? colors.primary
+            : colors.text;
+        return (
+          <PressableScale
+            key={iso}
+            pressedScale={0.94}
+            onPress={() => setDay(iso)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: choisi }}
+            accessibilityLabel={`${formatDateLongFr(iso)}, ${n} rendez-vous`}
+            testID={`semaine-${iso}`}
+            style={[
+              styles.semaineJour,
+              choisi && { backgroundColor: colors.primary },
+            ]}
+          >
+            <Text
+              style={[
+                styles.semaineLettre,
+                { color: choisi || auj ? couleur : colors.textSecondary },
+              ]}
+            >
+              {WEEKDAYS_SHORT[i]}
+            </Text>
+            <Text style={[styles.semaineNum, { color: couleur }]}>
+              {Number(iso.slice(8))}
+            </Text>
+            <Text
+              style={[
+                styles.semaineCompte,
+                { color: choisi ? colors.onPrimary : colors.textSecondary },
+              ]}
+            >
+              {n || "–"}
+            </Text>
+          </PressableScale>
+        );
+      })}
+    </Card>
+  );
+
   const grilleJour = (
     <View onLayout={(e) => setGrilleY(e.nativeEvent.layout.y)}>
       {bandeauAbsences(day)}
@@ -1119,6 +1172,7 @@ export default function AgendaScreen() {
               onPress={() => setDay(shift(day, view, 1))}
             />
           </View>
+          {view === "jour" ? bandeauSemaine : null}
           <View style={styles.actions}>
             <Button
               title="Aujourd'hui"
@@ -1966,6 +2020,21 @@ const styles = StyleSheet.create({
   dayText: { fontSize: Type.small, fontWeight: "600" },
   dim: { opacity: 0.5 },
   dots: { flexDirection: "row", gap: 3 },
+  semaine: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.one,
+  },
+  semaineJour: {
+    flex: 1,
+    alignItems: "center",
+    gap: 3,
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.medium,
+  },
+  semaineLettre: { fontSize: Type.caption, fontWeight: "700" },
+  semaineNum: { fontSize: Type.body, fontWeight: "700" },
+  semaineCompte: { fontSize: Type.caption, fontWeight: "600" },
   dot: { width: 6, height: 6, borderRadius: 3 },
   cellEvents: { gap: 2 },
   cellEvent: {
