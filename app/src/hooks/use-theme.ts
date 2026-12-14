@@ -1,5 +1,5 @@
 /**
- * Couleurs du schéma courant (clair / sombre suit le système).
+ * Couleurs du schéma courant (clair / sombre choisi dans les Paramètres, défaut : sombre).
  * Pour le style d'affichage (style iOS, avec ou sans verre) et les ombres : useDesign().
  */
 

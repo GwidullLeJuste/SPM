@@ -26,10 +26,10 @@ export function AppBackground({ style }: AppBackgroundProps) {
         isGlass && {
           // Fond d'écran coloré : sans lui, le verre n'aurait rien à flouter
           backgroundImage:
-            `radial-gradient(circle at 0% 0%, ${alpha(colors.primary, haut)} 0%, transparent 52%), ` +
-            `radial-gradient(circle at 100% 30%, ${alpha(colors.primary, moyen)} 0%, transparent 46%), ` +
+            `radial-gradient(circle at 0% 0%, ${alpha(colors.bgGlow, haut)} 0%, transparent 52%), ` +
+            `radial-gradient(circle at 100% 30%, ${alpha(colors.bgGlow, moyen)} 0%, transparent 46%), ` +
             `radial-gradient(circle at 15% 70%, ${colors.bgTint2} 0%, transparent 42%), ` +
-            `radial-gradient(circle at 90% 100%, ${alpha(colors.primary, fort)} 0%, transparent 50%), ` +
+            `radial-gradient(circle at 90% 100%, ${alpha(colors.bgGlow, fort)} 0%, transparent 50%), ` +
             `linear-gradient(180deg, ${colors.bgTint1} 0%, transparent 60%)`,
         },
         style,
