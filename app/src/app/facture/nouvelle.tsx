@@ -105,8 +105,10 @@ export default function NouvelleFacture() {
           lecture: s.firstPage,
           scan: s,
         });
-    } catch {
-      showToast("Le scanner n'a pas pu s'ouvrir.");
+    } catch (e) {
+      showToast(
+        `Le scanner n'a pas pu s'ouvrir${e instanceof Error && e.message ? ` (${e.message})` : ""}.`,
+      );
     }
   };
   // Appli web : une photo par page, ajoutée à la fin du PDF (déjà lu à la 1re page)
@@ -118,8 +120,10 @@ export default function NouvelleFacture() {
         setFichier({ ...fichier, uri: s.uri, scan: s });
         showToast(`Page ${s.pages?.length ?? 2} ajoutée au PDF`);
       }
-    } catch {
-      showToast("Le scanner n'a pas pu s'ouvrir.");
+    } catch (e) {
+      showToast(
+        `Le scanner n'a pas pu s'ouvrir${e instanceof Error && e.message ? ` (${e.message})` : ""}.`,
+      );
     }
   };
   // « Ajouter une facture » ouvre directement le scanner (téléphone)

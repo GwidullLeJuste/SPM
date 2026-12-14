@@ -193,6 +193,8 @@ export function ajusterCadrage(
 
     const fin = (q: Quad | null) => {
       window.removeEventListener("resize", dessiner);
+      vue.width = 0;
+      vue.height = 0;
       racine.remove();
       ok(q);
     };

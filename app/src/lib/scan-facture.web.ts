@@ -33,9 +33,9 @@ export const scanAuto = false;
 /** Une page par prise de vue : on peut ajouter des pages au PDF. */
 export const ajoutPage = true;
 
-const MAX_COTE = 1700;
+const MAX_COTE = 1400;
 /** Photo gardée pour le redressement (un peu plus grande que la page finale). */
-const MAX_PHOTO = 2200;
+const MAX_PHOTO = 1600;
 /** Image réduite pour chercher la feuille (rapide). */
 const MAX_DETECTION = 360;
 
@@ -60,6 +60,15 @@ function prendrePhoto(): Promise<File | null> {
   });
 }
 
+/**
+ * Libère tout de suite la mémoire d'un canvas : Safari sur iPhone la garde
+ * longtemps et ferme la page (écran blanc) quand il y en a trop.
+ */
+function liberer(c: HTMLCanvasElement) {
+  c.width = 0;
+  c.height = 0;
+}
+
 function canvasDe(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -69,16 +78,46 @@ function canvasDe(w: number, h: number) {
   return { c, ctx };
 }
 
+/** Image de la photo : createImageBitmap si possible, sinon une balise <img>. */
+async function decoder(
+  f: File,
+): Promise<CanvasImageSource & { width: number; height: number }> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      return await createImageBitmap(f, { imageOrientation: "from-image" });
+    } catch {
+      try {
+        return await createImageBitmap(f);
+      } catch {
+        // on essaie avec <img>
+      }
+    }
+  }
+  const url = URL.createObjectURL(f);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return Object.assign(img, {
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+    });
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 /** Photo → canvas (orientation de l'appareil respectée, taille limitée). */
 async function chargerPhoto(f: File): Promise<HTMLCanvasElement> {
-  const img = await createImageBitmap(f, { imageOrientation: "from-image" });
+  const img = await decoder(f);
+  if (!img.width || !img.height) throw new Error("photo illisible");
   const s = Math.min(1, MAX_PHOTO / Math.max(img.width, img.height));
   const { c, ctx } = canvasDe(
     Math.round(img.width * s),
     Math.round(img.height * s),
   );
   ctx.drawImage(img, 0, 0, c.width, c.height);
-  img.close();
+  if ("close" in img && typeof img.close === "function") img.close();
   return c;
 }
 
@@ -87,9 +126,10 @@ function trouverFeuille(photo: HTMLCanvasElement): Quad {
   const s = Math.min(1, MAX_DETECTION / Math.max(photo.width, photo.height));
   const w = Math.max(1, Math.round(photo.width * s));
   const h = Math.max(1, Math.round(photo.height * s));
-  const { ctx } = canvasDe(w, h);
+  const { c, ctx } = canvasDe(w, h);
   ctx.drawImage(photo, 0, 0, w, h);
   const px = ctx.getImageData(0, 0, w, h).data;
+  liberer(c);
   const gris = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++)
     gris[i] =
@@ -127,6 +167,7 @@ async function versPage(photo: HTMLCanvasElement, q: Quad): Promise<JpegPage> {
   const blob = await new Promise<Blob | null>((r) =>
     c.toBlob(r, "image/jpeg", 0.8),
   );
+  liberer(c);
   if (!blob) throw new Error("La photo n'a pas pu être convertie.");
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width, height };
 }
@@ -139,10 +180,31 @@ export async function scanFacture(
   const fichier = await prendrePhoto();
   if (!fichier) return null;
   const photo = await chargerPhoto(fichier);
-  const auto = trouverFeuille(photo);
-  const q = CADRAGE_MANUEL ? await ajusterCadrage(photo, auto) : auto;
-  if (!q) return scanFacture(ajouterA, prefixe); // « Reprendre » : nouvelle photo
-  const page = await versPage(photo, q);
+  const entiere: Quad = [
+    { x: 0, y: 0 },
+    { x: photo.width, y: 0 },
+    { x: photo.width, y: photo.height },
+    { x: 0, y: photo.height },
+  ];
+  let q: Quad | null = entiere;
+  try {
+    const auto = trouverFeuille(photo);
+    q = CADRAGE_MANUEL ? await ajusterCadrage(photo, auto) : auto;
+  } catch {
+    // détection ou écran de cadrage en échec : on garde la photo entière
+  }
+  if (!q) {
+    liberer(photo);
+    return scanFacture(ajouterA, prefixe); // « Reprendre » : nouvelle photo
+  }
+  let page: JpegPage;
+  try {
+    page = await versPage(photo, q);
+  } catch {
+    page = await versPage(photo, entiere);
+  } finally {
+    liberer(photo);
+  }
   const pages = [...(ajouterA?.pages ?? []), page];
   const pdf = pdfFromJpegs(pages);
   const uri = URL.createObjectURL(

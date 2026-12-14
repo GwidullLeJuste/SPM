@@ -101,8 +101,10 @@ export function BonAttachment({
     try {
       const s = await scanFacture(null, piece ? "urgence" : "bon");
       if (s) await handle(s.uri, s.name, s.mimeType);
-    } catch {
-      setError("Le scanner n'a pas pu s'ouvrir.");
+    } catch (e) {
+      setError(
+        `Le scanner n'a pas pu s'ouvrir${e instanceof Error && e.message ? ` (${e.message})` : ""}.`,
+      );
     }
   }
 
