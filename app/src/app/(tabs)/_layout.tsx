@@ -34,9 +34,16 @@ import { useReduceMotion } from "@/hooks/use-reduce-motion";
 /** Onglets : icône au trait + libellé court. */
 const TAB_ICONS: Record<string, IconName> = {
   index: Icons.home,
+  "ma-journee": Icons.enCours,
   calendrier: Icons.calendar,
   documents: Icons.documents,
   annuaire: Icons.directory,
+};
+
+/** Libellés courts quand la barre du bas a 6 boutons (patron) : sinon ils sont coupés sur 390 px */
+const TAB_SHORT_LABELS: Record<string, string> = {
+  "ma-journee": "Journée",
+  documents: "Docs",
 };
 
 const ROLE_LABELS = {
@@ -91,6 +98,7 @@ function tabItems({
       {
         key: route.key,
         label,
+        shortLabel: TAB_SHORT_LABELS[route.name],
         icon: TAB_ICONS[route.name] ?? Icons.home,
         focused,
         accessibilityLabel: options.tabBarAccessibilityLabel,
@@ -129,6 +137,7 @@ function AppTabBar({
     const compte: TabItem = {
       key: "compte",
       label: "Paramètres",
+      shortLabel: "Compte",
       icon: Icons.reglages,
       focused: false,
       accessibilityLabel: "Paramètres",
@@ -230,12 +239,20 @@ export default function TabsLayout() {
           }}
         >
           {/* Premier onglet, visible par tout le monde : « Ma journée » pour un technicien
-              (ses interventions du jour), « Accueil » pour le patron et les secrétaires */}
+              (ses interventions du jour), « Suivi » pour le patron et les secrétaires */}
           <Tabs.Screen
             name="index"
             options={{
-              title: role === "ouvrier" ? "Ma journée" : "Accueil",
+              title: role === "ouvrier" ? "Ma journée" : "Suivi",
               href: undefined,
+            }}
+          />
+          {/* Le patron part aussi sur les chantiers : il a en plus la « Ma journée » du technicien */}
+          <Tabs.Screen
+            name="ma-journee"
+            options={{
+              title: "Ma journée",
+              href: role === "admin" ? undefined : null,
             }}
           />
           <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
