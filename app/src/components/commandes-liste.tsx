@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
@@ -38,6 +39,7 @@ import {
   parFournisseur,
   trierCommandes,
 } from "@/lib/commandes";
+import { normalizeSearch } from "@/lib/annuaire";
 import { formatDateShortFr } from "@/lib/format";
 import type { Commande } from "@/types/models";
 
@@ -64,11 +66,35 @@ export function CommandesContenu({
     etape && FILTRES_COMMANDE.includes(etape) ? etape : "a_commander",
   );
   const [ouverte, setOuverte] = useState<Commande | "nouvelle" | null>(null);
+  const [q, setQ] = useState("");
 
   const toutes = useMemo(() => trierCommandes(data ?? []), [data]);
+  const nomDe = (id?: string | null) =>
+    (users ?? []).find((u) => u.uid === id)?.displayName ?? "";
+  // Recherche : matériel, détails, réf., fournisseur, bon, notes, personnes
+  const mots = normalizeSearch(q).split(/\s+/).filter(Boolean);
+  const trouvees = mots.length
+    ? toutes.filter((c) => {
+        const t = normalizeSearch(
+          c.materiel,
+          detailsCommande(c),
+          c.dimensions,
+          c.reference,
+          c.fournisseur?.nom,
+          c.pour,
+          c.notes,
+          nomDe(c.demandePar),
+          nomDe(c.recuperateur),
+          nomDe(c.recupereePar),
+        );
+        return mots.every((w) => t.includes(w));
+      })
+    : toutes;
   const compte = (f: FiltreCommande) =>
-    toutes.filter((c) => dansFiltre(c, f, attestees)).length;
-  const liste = toutes.filter((c) => dansFiltre(c, filtre, attestees));
+    trouvees.filter((c) => dansFiltre(c, f, attestees)).length;
+  const liste = trouvees.filter((c) => dansFiltre(c, filtre, attestees));
+  /** Mails par fournisseur : toute l'étape, quelle que soit la recherche */
+  const listeEtape = toutes.filter((c) => dansFiltre(c, filtre, attestees));
   const fournisseurs = useMemo(
     () => (contacts ?? []).filter((c) => c.cat === "Fournisseurs"),
     [contacts],
@@ -78,9 +104,6 @@ export function CommandesContenu({
     if (user && !m.has(user.uid)) m.set(user.uid, user);
     return m;
   }, [users, user]);
-  const nomDe = (id?: string | null) =>
-    (users ?? []).find((u) => u.uid === id)?.displayName ?? "";
-
   // Ouverture directe (notification, Accueil)
   useEffect(() => {
     if (!idParam) return;
@@ -93,7 +116,7 @@ export function CommandesContenu({
   }, [idParam, toutes.length]);
 
   const groupes =
-    editeur && filtre === "a_commander" ? parFournisseur(liste) : [];
+    editeur && filtre === "a_commander" ? parFournisseur(listeEtape) : [];
 
   return (
     <>
@@ -103,6 +126,12 @@ export function CommandesContenu({
         fullWidth
         onPress={() => setOuverte("nouvelle")}
         testID="nouvelle-commande"
+      />
+      <SearchField
+        value={q}
+        onChangeText={setQ}
+        placeholder="Matériel, fournisseur, bon, personne…"
+        onClear={() => setQ("")}
       />
       <Select
         label="Afficher"
@@ -202,9 +231,11 @@ export function CommandesContenu({
           <EmptyState
             title={`Aucune commande « ${LIBELLE_FILTRE[filtre].toLowerCase()} »`}
             message={
-              editeur
-                ? "Les demandes des techniciens arrivent ici."
-                : "Vos demandes de matériel s'affichent ici."
+              mots.length
+                ? "Aucun résultat pour cette recherche."
+                : editeur
+                  ? "Les demandes des techniciens arrivent ici."
+                  : "Vos demandes de matériel s'affichent ici."
             }
           />
         </View>

@@ -188,7 +188,8 @@ export default function AgendaScreen() {
   const [view, setView] = useState<View3>("jour");
   const [day, setDay] = useState(todayIso());
   // Vue Jour : la page s'ouvre un peu avant le premier rendez-vous (ou maintenant, si plus tôt),
-  // entre 7 h et 18 h : la journée de travail est à l'écran, même consultée le soir
+  // entre 7 h et 18 h : la journée de travail est à l'écran, même consultée le soir.
+  // Ensuite, changer de jour ne fait plus défiler la page.
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { top: chromeHaut } = useChromeInsets();
   const [grilleY, setGrilleY] = useState<number | null>(null);
@@ -207,6 +208,11 @@ export default function AgendaScreen() {
     if (dejaDefile.current === cle) {
       // Rendez-vous arrivés après l'ouverture : on recale, tant que la page n'a pas été touchée
       if (pageTouchee.current || yDefile.current === ouverture.y) return;
+    } else if (dejaDefile.current) {
+      // Changement de jour dans la vue Jour : la page reste où elle est
+      dejaDefile.current = cle;
+      pageTouchee.current = true;
+      return;
     } else {
       dejaDefile.current = cle;
       pageTouchee.current = false;
