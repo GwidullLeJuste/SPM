@@ -727,6 +727,8 @@ export function buildSeed(): DemoState {
         "planifie",
         "planifie",
         "en_cours",
+        "en_cours",
+        "en_cours",
         "devis_a_faire",
         "termine",
       ] as const);
@@ -745,7 +747,9 @@ export function buildSeed(): DemoState {
       };
     };
     if (status === "planifie") rdv = slotAt(r.int(0, 18));
-    else if (status === "en_cours") rdv = slotAt(-r.int(0, 6));
+    // Interventions en cours : quelques-unes aujourd'hui, les autres ces derniers jours
+    else if (status === "en_cours")
+      rdv = slotAt(r.chance(0.25) ? 0 : -r.int(1, 8));
     else if (status === "termine" || status === "facture")
       rdv = slotAt(-Math.max(1, Math.min(emisIlYa - 1, r.int(2, 14))));
     const assigned =
@@ -1125,7 +1129,9 @@ export function buildSeed(): DemoState {
       w.status === "a_regulariser"
     )
       addReport(w, "attestation", "envoye", daysSince(w), auteur);
-    else if (w.status === "en_cours")
+    // En cours : rien de rédigé pour celles du jour ; une sur trois des jours passés
+    // a déjà son attestation en brouillon
+    else if (w.status === "en_cours" && daysSince(w) > 0 && r.chance(0.33))
       addReport(w, "attestation", "brouillon", daysSince(w), auteur);
     if (w.status === "devis_a_faire")
       addReport(
