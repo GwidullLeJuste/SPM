@@ -286,7 +286,7 @@ const Journee = createWidget<PropsRdv>(
             {!p.pour
               ? "SPM"
               : duJour.length
-                ? "Aujourd'hui · " + duJour.length + " à faire"
+                ? duJour.length + " à faire aujourd'hui"
                 : "Journée terminée"}
           </Text>
           {duJour.slice(0, 2).map((r) => (
