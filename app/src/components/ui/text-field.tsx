@@ -1,4 +1,4 @@
-import { useState, type Ref } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type Ref } from "react";
 import {
   Platform,
   Pressable,
@@ -43,6 +43,8 @@ export function TextField({
   multiline,
   onFocus,
   onBlur,
+  onChangeText,
+  onLayout,
   ...rest
 }: TextFieldProps) {
   const { colors: theme } = useDesign();
@@ -50,6 +52,26 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   const secure = secureToggle ? hidden : secureTextEntry;
+  const [largeur, setLargeur] = useState(0);
+  const noeud = useRef<TextInputInstance | null>(null);
+  const brancherRef = useCallback(
+    (n: TextInputInstance | null) => {
+      noeud.current = n;
+      if (typeof ref === "function") ref(n);
+      else if (ref) (ref as { current: TextInputInstance | null }).current = n;
+    },
+    [ref],
+  );
+  // Web : une zone de texte ne grandit pas toute seule. On lui donne la
+  // hauteur de tout son texte (même rempli automatiquement), sans défilement
+  // à l'intérieur : la suite de la page descend.
+  useLayoutEffect(() => {
+    if (!multiline || Platform.OS !== "web") return;
+    const el = noeud.current as unknown as HTMLTextAreaElement | null;
+    if (!el || !el.style) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [multiline, rest.value, rest.defaultValue, largeur]);
   const borderColor = error
     ? theme.danger
     : focused
@@ -72,12 +94,35 @@ export function TextField({
       >
         {surface.layers}
         <TextInput
-          ref={ref}
+          ref={brancherRef}
           accessibilityLabel={label}
           accessibilityHint={hint}
           placeholderTextColor={theme.textSecondary}
           secureTextEntry={secure}
           multiline={multiline}
+          // iOS / Android : le champ prend la hauteur du texte, sans défiler dedans
+          scrollEnabled={multiline ? false : undefined}
+          onLayout={
+            multiline && Platform.OS === "web"
+              ? (e) => {
+                  const w = Math.round(e.nativeEvent.layout.width);
+                  if (w !== largeur) setLargeur(w);
+                  onLayout?.(e);
+                }
+              : onLayout
+          }
+          onChangeText={
+            multiline && Platform.OS === "web"
+              ? (t) => {
+                  const el = noeud.current as unknown as HTMLTextAreaElement | null;
+                  if (el?.style) {
+                    el.style.height = "auto";
+                    el.style.height = `${el.scrollHeight}px`;
+                  }
+                  onChangeText?.(t);
+                }
+              : onChangeText
+          }
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);
@@ -153,6 +198,9 @@ const styles = StyleSheet.create({
     minHeight: 110,
     textAlignVertical: "top",
     paddingTop: Spacing.three,
+    paddingBottom: Spacing.three,
+    // Web : pas de barre de défilement ni de poignée de redimensionnement
+    ...(Platform.OS === "web" ? ({ overflow: "hidden", resize: "none" } as object) : null),
   },
   toggle: {
     width: MinTouchSize,
