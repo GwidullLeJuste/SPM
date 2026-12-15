@@ -13,7 +13,7 @@
  *   GOOGLE_CLOUD_PROJECT=<id-projet> npx -y tsx scripts/bootstrap-admin.ts <email> "<Nom>"
  *   npx -y tsx scripts/bootstrap-admin.ts <email> "<Nom>" --project <id-projet>
  *   Ajouter --technicien pour un patron qui travaille sur le terrain : mêmes droits que le
- *   patron, mais affiché « Technicien » dans l'appli (ex. Ludwig).
+ *   patron, mais affiché « Technicien » dans l'appli.
  *
  * Effet :
  *   - crée le compte Firebase Auth (ou réutilise celui qui existe déjà),

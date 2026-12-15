@@ -95,7 +95,7 @@ export const ready: Promise<void> = (async () => {
   }
   // Sauvegarde d'avant les commandes de matériel : on ajoute celles d'exemple
   state.commandes ??= buildSeed().commandes;
-  // Ludwig : technicien avec les droits du patron (sauvegardes d'avant ce changement)
+  // Compte de Ludwig : mis à jour dans les sauvegardes plus anciennes
   const ludwig = state.users[DEMO_UIDS.ouvrier1];
   if (ludwig) {
     delete ludwig.droitsSecretaire;

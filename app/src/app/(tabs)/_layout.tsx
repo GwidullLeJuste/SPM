@@ -284,8 +284,8 @@ export default function TabsLayout() {
             user
               ? user.droitsSecretaire
                 ? "Technicien · droits de secrétaire"
-                : user.technicien && user.role === "admin"
-                  ? "Technicien · droits de patron"
+                : user.technicien
+                  ? "Technicien"
                   : ROLE_LABELS[user.role]
               : undefined
           }
