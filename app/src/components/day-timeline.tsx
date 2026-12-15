@@ -23,7 +23,6 @@ import { formatTime } from "@/lib/format";
 import { COULEUR_URGENCE, texteSur } from "@/lib/technicien";
 import {
   limiterColonnes,
-  minuteOuverture,
   placer,
   plageHeures,
   type Paquet,
@@ -36,8 +35,6 @@ const GOUTTIERE = 54;
 const LARGEUR_MIN = 120;
 /** Hauteur d'une ligne de texte de 15 px (px) */
 const LIGNE = 20;
-/** Marge au-dessus du premier rendez-vous quand la journée s'ouvre (minutes) */
-const MARGE_OUVERTURE = 30;
 
 /** Un rendez-vous de la grille : bon planifié ou événement sans bon. */
 export type TimelineItem = {
@@ -77,12 +74,6 @@ export type DayTimelineProps = {
   items: TimelineItem[];
   /** Appui sur une heure libre (« 14:00 ») */
   onPressHour?: (time: string) => void;
-  /**
-   * Position (px depuis le haut de la grille) où ouvrir la journée : un peu avant le premier
-   * rendez-vous ou maintenant (le plus tôt), entre 7 h et 18 h. Redonnée quand le jour change
-   * ou que ses rendez-vous arrivent.
-   */
-  onOuverture?: (y: number) => void;
 };
 
 /** Icône de la pastille d'état d'un rendez-vous, et son libellé */
@@ -105,7 +96,6 @@ export function DayTimeline({
   isToday,
   items,
   onPressHour,
-  onOuverture,
 }: DayTimelineProps) {
   const { colors, isGlass, scheme } = useDesign();
   const jour0 = useMemo(() => new Date(`${day}T00:00:00`).getTime(), [day]);
@@ -149,27 +139,6 @@ export function DayTimeline({
   const heures = Array.from({ length: fin - debut }, (_, i) => debut + i);
   const heureCourante = isToday ? new Date(maintenant).getHours() : -1;
   const px = (min: number) => (min / 60) * HEURE_PX;
-
-  // Où ouvrir la journée : ne bouge que si le jour ou le premier rendez-vous change
-  const premierDebut = creneaux.length
-    ? Math.min(...creneaux.map((c) => c.start))
-    : null;
-  const yOuverture = useMemo(() => {
-    const m = minuteOuverture(
-      premierDebut === null
-        ? []
-        : [{ id: "", start: premierDebut, end: premierDebut }],
-      jour0,
-      isToday ? maintenant : null,
-      MARGE_OUVERTURE,
-    );
-    return Math.max(0, Math.round(px(m - debut * 60)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [premierDebut, jour0, isToday, debut]);
-  useEffect(() => {
-    onOuverture?.(yOuverture);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, yOuverture]);
 
   return (
     <View
