@@ -20,6 +20,7 @@ import {
   useAllWorkOrders,
   useBpus,
   useContacts,
+  useModelesCompteRendu,
   useReport,
   useReportVersions,
   useReports,
@@ -57,7 +58,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BpuPicker } from "@/components/bpu-picker";
 import { ControlesCodes } from "@/components/controles-codes";
-import { compteRenduAuto } from "@/lib/compte-rendu-auto";
+import {
+  cleModeleCR,
+  compteRenduAuto,
+  modelePour,
+  versModeleCR,
+} from "@/lib/compte-rendu-auto";
+import { enregistrerModeleCompteRendu } from "@/services/modelesCompteRendu";
 import { PhotoSection, type NewPhoto } from "@/components/photo-section";
 import { SignatureField } from "@/components/signature-field";
 import { Etoiles } from "@/components/etoiles";
@@ -108,7 +115,12 @@ import {
   formatPhoneFr,
   lineTotalHT,
 } from "@/lib/format";
-import { canEditReport, canSeePrices, canSeeVersions } from "@/lib/permissions";
+import {
+  canEditReport,
+  canSeePrices,
+  canSeeVersions,
+  isEditorRole,
+} from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
 import { findLocataire } from "@/lib/annuaire-auto";
 import { updateContact } from "@/services/contacts";
@@ -490,16 +502,33 @@ function Editor({ report }: { report: Report }) {
     bailleurBpus[0]?.id ??
     null;
   const bpuCourant = (bpus ?? []).find((b) => b.id === bpuId) ?? null;
+  // Compte-rendu corrigé par le bureau pour ces codes BPU : il remplace le texte automatique
+  const bureau = isEditorRole(role);
+  const { data: modelesCR } = useModelesCompteRendu();
+  const modeleCR = devis
+    ? null
+    : modelePour(report.bailleur, f.lignes, modelesCR);
+  const entreeCR = {
+    lignes: f.lignes,
+    objet: f.objet,
+    etatIntervention: f.etatIntervention,
+    resteAFaire: f.resteAFaire,
+  };
   const crAuto = useMemo(
     () =>
-      compteRenduAuto({
-        lignes: f.lignes,
-        objet: f.objet,
-        etatIntervention: f.etatIntervention,
-        resteAFaire: f.resteAFaire,
-      }),
-    [f.lignes, f.objet, f.etatIntervention, f.resteAFaire],
+      compteRenduAuto(
+        {
+          lignes: f.lignes,
+          objet: f.objet,
+          etatIntervention: f.etatIntervention,
+          resteAFaire: f.resteAFaire,
+        },
+        modeleCR,
+      ),
+    [f.lignes, f.objet, f.etatIntervention, f.resteAFaire, modeleCR],
   );
+  /** Le patron ou une secrétaire a retouché le compte-rendu sur cet écran */
+  const crCorrigeParBureau = useRef(false);
   // Attestation : le compte-rendu suit les codes BPU tant qu'il n'a pas été modifié à la main
   const crAutoPrec = useRef(crAuto);
   useEffect(() => {
@@ -752,18 +781,68 @@ function Editor({ report }: { report: Report }) {
     }
   };
 
+  /**
+   * Compte-rendu retouché par le patron ou une secrétaire : il devient le texte
+   * pré-rempli pour les mêmes codes BPU chez ce bailleur. Renvoie les codes, ou null.
+   */
+  const garderModeleCR = async (): Promise<string | null> => {
+    if (devis || !bureau || !crCorrigeParBureau.current) return null;
+    const texte = f.travauxRealises.trim();
+    const cle = cleModeleCR(report.bailleur, f.lignes);
+    if (!cle || !texte || texte === crAuto.trim()) return null;
+    try {
+      await enregistrerModeleCompteRendu({
+        id: cle.id,
+        bailleur: report.bailleur,
+        codes: cle.codes,
+        texte: versModeleCR(texte, entreeCR),
+        majLe: Date.now(),
+        majPar: by.uid,
+        majParNom: by.nom,
+      });
+      crCorrigeParBureau.current = false;
+      return cle.codes.join(", ");
+    } catch {
+      return null;
+    }
+  };
+
   const valider = async () => {
     setBusy("valider");
     try {
       const valideLe = Date.now();
+      // Déjà validé une fois : c'est une nouvelle version, mise en avant partout ;
+      // l'ancienne reste dans l'historique. Déjà envoyée : à renvoyer au bailleur.
+      const avant = latest.current;
+      const dejaValide = !!(avant.valideLe || avant.revision);
+      const suite: Partial<Report> = dejaValide
+        ? {
+            revision: {
+              n: (avant.revision?.n ?? 1) + 1,
+              le: valideLe,
+              parNom: by.nom,
+            },
+            ...(avant.envoyeLe
+              ? {
+                  aRenvoyer: {
+                    motif: "Modifié après l'envoi.",
+                    le: valideLe,
+                    envoyeLe: avant.envoyeLe,
+                  },
+                }
+              : {}),
+          }
+        : {};
       await updateReport(report.id, {
         ...patchFrom(f),
+        ...suite,
         status: "finalise",
         valideLe,
       });
       const fresh = {
         ...latest.current,
         ...patchFrom(f),
+        ...suite,
         status: "finalise" as const,
         valideLe,
       };
@@ -775,7 +854,14 @@ function Editor({ report }: { report: Report }) {
           status: f.etatIntervention === "terminee" ? "termine" : "en_cours",
         }).catch(() => undefined);
       }
-      showToast(devis ? "Devis validé" : "Attestation validée");
+      const modele = await garderModeleCR();
+      showToast(
+        modele
+          ? `Attestation validée. Compte-rendu repris pour ${modele}.`
+          : devis
+            ? "Devis validé"
+            : "Attestation validée",
+      );
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } catch {
       showToast("L'attestation n'a pas pu être validée.");
@@ -1003,17 +1089,31 @@ function Editor({ report }: { report: Report }) {
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
         {f.lignes.length
           ? f.travauxRealises === crAuto
-            ? "Écrit tout seul à partir des codes BPU. Complétez les ……… si besoin."
+            ? modeleCR
+              ? `Texte corrigé par ${modeleCR.majParNom || "le bureau"} pour ces codes BPU, repris tout seul.`
+              : "Écrit tout seul à partir des codes BPU. Complétez les ……… si besoin."
             : "Modifié à la main."
           : "S'écrit tout seul dès qu'un code BPU est ajouté."}
       </Text>
+      {bureau && cleModeleCR(report.bailleur, f.lignes) ? (
+        <Text
+          style={[styles.meta, { color: colors.textSecondary }]}
+          testID="cr-modele-info"
+        >
+          Vos corrections du compte-rendu seront reprises la prochaine fois que
+          ces codes BPU seront choisis chez {report.bailleur || "ce bailleur"}.
+        </Text>
+      ) : null}
       {f.lignes.length && f.travauxRealises !== crAuto ? (
         <Button
           title="Réécrire à partir des codes"
           icon={Icons.rediger}
           variant="ghost"
           size="medium"
-          onPress={() => set({ travauxRealises: crAuto })}
+          onPress={() => {
+            crCorrigeParBureau.current = false;
+            set({ travauxRealises: crAuto });
+          }}
           testID="cr-auto"
         />
       ) : null}
@@ -1028,7 +1128,10 @@ function Editor({ report }: { report: Report }) {
         value={f.travauxRealises}
         editable={!ro}
         multiline
-        onChangeText={(t) => set({ travauxRealises: t })}
+        onChangeText={(t) => {
+          if (bureau) crCorrigeParBureau.current = true;
+          set({ travauxRealises: t });
+        }}
         testID="compte-rendu"
       />
       {devis || ro ? null : aideCR}
@@ -1613,6 +1716,26 @@ function Editor({ report }: { report: Report }) {
               ).toLocaleDateString("fr-FR")}
               . Les champs sont bloqués ; déverrouillez pour modifier.
             </Text>
+            {report.revision ? (
+              <View
+                style={[
+                  styles.revision,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+                testID="version-actuelle"
+              >
+                <Icon name={Icons.edit} color={colors.primary} size={18} />
+                <Text style={[styles.revisionTxt, { color: colors.text }]}>
+                  Version {report.revision.n}, modifiée le{" "}
+                  {new Date(report.revision.le).toLocaleDateString("fr-FR")}
+                  {report.revision.parNom
+                    ? ` par ${report.revision.parNom}`
+                    : ""}
+                  . C’est elle qui sert partout (liste, PDF, envoi) ; les
+                  anciennes restent dans l’historique.
+                </Text>
+              </View>
+            ) : null}
             {report.aRenvoyer && report.status !== "envoye" ? (
               <Text
                 style={[styles.meta, { color: colors.danger }]}
@@ -2134,6 +2257,13 @@ function Editor({ report }: { report: Report }) {
             visible={historyOpen}
             onClose={() => setHistoryOpen(false)}
             versions={versions ?? []}
+            actuelle={verrouille ? (report.revision?.n ?? 1) : null}
+            onPdf={(v) =>
+              void exportAttestation({ ...v.data, id: report.id } as Report, {
+                etabliPar: user?.displayName,
+                sansPrix: !voitPrix,
+              }).catch(() => showToast("Le PDF n'a pas pu être créé."))
+            }
           />
         ) : null}
       </Screen>
@@ -2146,13 +2276,27 @@ function History({
   visible,
   onClose,
   versions,
+  actuelle,
+  onPdf,
 }: {
   visible: boolean;
   onClose: () => void;
   versions: ReportVersion[];
+  /** N° de la version en cours si le document est validé (la plus récente validation) */
+  actuelle: number | null;
+  onPdf: (v: ReportVersion) => void;
 }) {
   const { colors } = useDesign();
   const [open, setOpen] = useState<string | null>(null);
+  // La validation la plus récente est la version en cours : en tête, mise en avant
+  const idActuelle =
+    actuelle !== null && versions[0]?.motif === "validation"
+      ? versions[0].id
+      : null;
+  const validations = versions
+    .filter((v) => v.motif === "validation")
+    .map((v) => v.id)
+    .reverse();
   return (
     <Sheet visible={visible} onClose={onClose} title="Historique des versions">
       {!versions.length ? (
@@ -2162,11 +2306,29 @@ function History({
       ) : null}
       {versions.map((v) => {
         const d = new Date(v.savedAt);
-        const shown = open === v.id;
+        const enCours = v.id === idActuelle;
+        const shown = open === v.id || (open === null && enCours);
+        const n = validations.indexOf(v.id) + 1;
+        const libelle = enCours
+          ? `Version actuelle${actuelle && actuelle > 1 ? ` (n° ${actuelle})` : ""}`
+          : v.motif === "validation"
+            ? `Ancienne version${n ? ` n° ${n}` : ""}, validée`
+            : "Ancienne version, avant modification";
         return (
           <View
             key={v.id}
-            style={[styles.version, { borderColor: colors.separator }]}
+            style={[
+              styles.version,
+              { borderColor: colors.separator },
+              enCours && [
+                styles.versionActuelle,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primary,
+                },
+              ],
+            ]}
+            testID={enCours ? "historique-actuelle" : "historique-ancienne"}
           >
             <Pressable
               onPress={() => setOpen(shown ? null : v.id)}
@@ -2181,10 +2343,13 @@ function History({
               <Text
                 style={[styles.lineTitle, styles.flex, { color: colors.text }]}
               >
-                {formatDateFr(v.savedAt)}{" "}
-                {String(d.getHours()).padStart(2, "0")}:
-                {String(d.getMinutes()).padStart(2, "0")} ·{" "}
-                {v.motif === "validation" ? "Validée" : "Avant modification"}
+                {libelle}
+                {"\n"}
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                  {formatDateFr(v.savedAt)}{" "}
+                  {String(d.getHours()).padStart(2, "0")}:
+                  {String(d.getMinutes()).padStart(2, "0")}
+                </Text>
               </Text>
               <Text style={[styles.meta, { color: colors.textSecondary }]}>
                 {v.savedByNom}
@@ -2216,6 +2381,18 @@ function History({
                   Photos : {(v.data.photos ?? []).length} · Signature :{" "}
                   {v.data.signature?.nom || "aucune"}
                 </Text>
+                <Button
+                  title={
+                    enCours
+                      ? "PDF de cette version"
+                      : "PDF de l’ancienne version"
+                  }
+                  icon={Icons.pdf}
+                  variant="ghost"
+                  size="medium"
+                  onPress={() => onPdf(v)}
+                  testID="historique-pdf"
+                />
               </View>
             ) : null}
           </View>
@@ -2329,5 +2506,19 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   versionHead: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  versionActuelle: {
+    borderWidth: 1.5,
+    borderRadius: Radius.medium,
+    paddingHorizontal: Spacing.two,
+    marginBottom: Spacing.two,
+  },
+  revision: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.two,
+    borderRadius: Radius.medium,
+    padding: Spacing.two,
+  },
+  revisionTxt: { flex: 1, fontSize: Type.small, fontWeight: "600" },
   versionBody: { gap: 2, paddingLeft: Spacing.four, paddingTop: Spacing.one },
 });

@@ -9,6 +9,7 @@ import { libelleBon, lienBon } from "@/lib/commandes";
 import { computeDateEcheance } from "@/lib/dates";
 import { computeTotals } from "@/lib/format";
 import type {
+  ReportVersion,
   Absence,
   Commande,
   Evenement,
@@ -1178,6 +1179,52 @@ export function buildSeed(): DemoState {
       r.pick([DEMO_UIDS.secretaire, DEMO_UIDS.secretaire2, DEMO_UIDS.ouvrier1]),
     );
 
+  /* ---------------- Documents modifiés par le bureau (historique) ---------------- */
+  // Une attestation de Romain et un devis déjà envoyés, corrigés ensuite par Samantha :
+  // la version 2 est celle en cours, la version 1 reste dans l'historique.
+  const reportVersions: ReportVersion[] = [];
+  const corriges = [
+    reports.find(
+      (x) =>
+        x.type === "attestation" &&
+        x.status === "envoye" &&
+        x.authorId === DEMO_UIDS.ouvrier2,
+    ),
+    reports.find((x) => x.type === "devis" && x.status === "envoye"),
+  ].filter((x): x is Report => !!x);
+  for (const rep of corriges) {
+    const { id: _id, ...avant } = JSON.parse(JSON.stringify(rep)) as Report;
+    const t1 = rep.updatedAt;
+    const t2 = Math.min(t1 + 2 * 86_400_000, now - 3 * 3_600_000);
+    const t3 = t2 + 12 * 60_000;
+    rep.travauxRealises = `${rep.travauxRealises.trim()}\nPhotos avant et après jointes, contrôle fait avec le locataire.`;
+    rep.revision = { n: 2, le: t3, parNom: userName(DEMO_UIDS.secretaire) };
+    rep.valideLe = t3;
+    rep.envoyeLe = t3 + 3_600_000;
+    rep.updatedAt = t3 + 3_600_000;
+    rep.updatedBy = DEMO_UIDS.secretaire;
+    const { id: _id2, ...apres } = JSON.parse(JSON.stringify(rep)) as Report;
+    const v = (
+      n: number,
+      data: Omit<Report, "id">,
+      motif: ReportVersion["motif"],
+      savedAt: number,
+      savedBy: string,
+    ) =>
+      reportVersions.push({
+        id: `ver-${rep.id}-${n}`,
+        reportId: rep.id,
+        data: { ...data, status: "finalise" },
+        motif,
+        savedAt,
+        savedBy,
+        savedByNom: userName(savedBy),
+      });
+    v(1, { ...avant, valideLe: t1 }, "validation", t1, rep.authorId);
+    v(2, avant, "avant_modification", t2, DEMO_UIDS.secretaire);
+    v(3, apres, "validation", t3, DEMO_UIDS.secretaire);
+  }
+
   /* ---------------- Locataires (un par bon avec locataire) ---------------- */
   workOrders.forEach((wo) => {
     if (!wo.locataire) return;
@@ -1671,6 +1718,7 @@ export function buildSeed(): DemoState {
     users: byId(users, (u) => u.uid),
     workOrders: byId(workOrders, (w) => w.id),
     reports: byId(reports, (x) => x.id),
+    reportVersions: byId(reportVersions, (v) => v.id),
     contacts: byId(contacts, (c) => c.id),
     expenses: byId(expenses, (e) => e.id),
     evenements: byId(evenements, (e) => e.id),

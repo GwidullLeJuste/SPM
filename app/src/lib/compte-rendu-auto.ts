@@ -7,7 +7,7 @@
  */
 import { normalizeSearch } from "@/lib/annuaire";
 import { lineTotalHT } from "@/lib/format";
-import type { Bpu, ReportLine } from "@/types/models";
+import type { Bpu, ModeleCompteRendu, ReportLine } from "@/types/models";
 
 type Equipement = "volet" | "fenetre" | "porte" | "autre";
 
@@ -621,12 +621,104 @@ export interface CompteRenduEntree {
   resteAFaire?: string;
 }
 
+/** « Poignée porte-fenêtre arrachée » → « poignée … » (pas les sigles : « VR », « BAL ») */
+function objetCR(o: string | undefined): string {
+  const brut = o?.trim().replace(/\.$/, "") ?? "";
+  if (!brut) return "………";
+  return /^\p{Lu}\p{Ll}/u.test(brut)
+    ? brut[0].toLowerCase() + brut.slice(1)
+    : brut;
+}
+
+function finCR(e: CompteRenduEntree, principal: Equipement): string {
+  return e.etatIntervention === "a_reprendre"
+    ? `Intervention à reprendre${e.resteAFaire?.trim() ? ` : ${e.resteAFaire.trim().replace(/\.$/, "")}` : ""}.`
+    : `${RESULTAT[principal]} Intervention terminée, sans réserve.`;
+}
+
+/** Équipement principal des lignes (volet, fenêtre, porte, sinon « autre »). */
+function equipementPrincipal(lignes: ReportLine[]): Equipement {
+  const equipements = lignes
+    .map((l) => texteDe(l)?.equipement)
+    .filter((q): q is Equipement => !!q);
+  return (
+    (["volet", "fenetre", "porte"] as const).find((q) =>
+      equipements.includes(q),
+    ) ?? "autre"
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Compte-rendu corrigé par le bureau, repris pour les mêmes codes     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Clé du modèle : bailleur + codes BPU qui écrivent du texte (sans déplacement ni heures),
+ * triés, sans doublon. null s'il n'y a aucun code, ou une ligne sans code (texte libre).
+ */
+export function cleModeleCR(
+  bailleur: string | undefined,
+  lignes: ReportLine[],
+): { id: string; codes: string[] } | null {
+  const utiles = lignes.filter((l) => {
+    const c = codeOf(l);
+    return (
+      !SANS_TEXTE.has(c) && !HEURES.includes(c) && !DEPLACEMENTS.includes(c)
+    );
+  });
+  if (!utiles.length || utiles.some((l) => !codeOf(l))) return null;
+  const codes = [...new Set(utiles.map(codeOf))].sort();
+  const b =
+    normalizeSearch(bailleur).replace(/[^a-z0-9]+/g, "-") || "sans-bailleur";
+  return {
+    id: `${b}__${codes.join("+")}`.replace(/[/.#$[\]]/g, "_"),
+    codes,
+  };
+}
+
+/** Le modèle qui correspond aux codes choisis, ou null. */
+export function modelePour(
+  bailleur: string | undefined,
+  lignes: ReportLine[],
+  modeles: readonly ModeleCompteRendu[] | null | undefined,
+): ModeleCompteRendu | null {
+  const cle = cleModeleCR(bailleur, lignes);
+  if (!cle || !modeles?.length) return null;
+  return modeles.find((m) => m.id === cle.id) ?? null;
+}
+
+/**
+ * Texte corrigé → modèle : l'objet du bon devient « {objet} » et la phrase de fin
+ * (terminée / à reprendre) « {fin} », pour resservir sur un autre bon.
+ */
+export function versModeleCR(texte: string, e: CompteRenduEntree): string {
+  let t = texte.trim();
+  const fin = finCR(e, equipementPrincipal(e.lignes));
+  if (t.endsWith(fin)) t = `${t.slice(0, -fin.length)}{fin}`;
+  const objet = objetCR(e.objet);
+  if (objet !== "………" && t.includes(objet)) t = t.split(objet).join("{objet}");
+  return t;
+}
+
+/** Modèle → texte de ce bon (objet et phrase de fin de ce bon). */
+export function depuisModeleCR(texte: string, e: CompteRenduEntree): string {
+  return texte
+    .split("{objet}")
+    .join(objetCR(e.objet))
+    .split("{fin}")
+    .join(finCR(e, equipementPrincipal(e.lignes)));
+}
+
 /**
  * Compte-rendu complet : « Intervention sur … », travaux réalisés (texte type
  * de chaque code), graissage, nettoyage, résultat. Le constat et les codes
  * sont dans leurs propres rubriques de l'attestation.
  */
-export function compteRenduAuto(e: CompteRenduEntree): string {
+export function compteRenduAuto(
+  e: CompteRenduEntree,
+  modele?: Pick<ModeleCompteRendu, "texte"> | null,
+): string {
+  if (modele) return depuisModeleCR(modele.texte, e);
   const textes = e.lignes
     .map((l) => ({ l, t: texteDe(l) }))
     .filter((x): x is { l: ReportLine; t: TexteType } => x.t !== null);
@@ -647,31 +739,15 @@ export function compteRenduAuto(e: CompteRenduEntree): string {
     }
     if (t.essai && !essais.includes(t.essai)) essais.push(t.essai);
   }
-  const equipements = textes
-    .map((x) => x.t.equipement)
-    .filter((q): q is Equipement => !!q);
-  const principal: Equipement =
-    (["volet", "fenetre", "porte"] as const).find((q) =>
-      equipements.includes(q),
-    ) ?? "autre";
-
-  const brut = e.objet?.trim().replace(/\.$/, "") ?? "";
-  // « Poignée porte-fenêtre arrachée » → « poignée … » (pas les sigles : « VR », « BAL »)
-  const objet = !brut
-    ? "………"
-    : /^\p{Lu}\p{Ll}/u.test(brut)
-      ? brut[0].toLowerCase() + brut.slice(1)
-      : brut;
+  const principal = equipementPrincipal(e.lignes);
+  const objet = objetCR(e.objet);
   const lignes = [
     ...etapes,
     ...essais,
     `Graissage complet ${GRAISSAGE[principal]}.`,
     "Nettoyage de la zone d'intervention avant le départ.",
   ];
-  const fin =
-    e.etatIntervention === "a_reprendre"
-      ? `Intervention à reprendre${e.resteAFaire?.trim() ? ` : ${e.resteAFaire.trim().replace(/\.$/, "")}` : ""}.`
-      : `${RESULTAT[principal]} Intervention terminée, sans réserve.`;
+  const fin = finCR(e, principal);
   return [
     `Intervention sur ${objet}.`,
     "",

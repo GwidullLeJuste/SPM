@@ -15,6 +15,7 @@ import type {
   Contact,
   Evenement,
   Expense,
+  ModeleCompteRendu,
   Report,
   ReportVersion,
   WorkOrder,
@@ -33,6 +34,8 @@ export interface DemoState {
   reports: Record<string, Report>;
   /** Anciennes versions des attestations (absent des sauvegardes plus anciennes) */
   reportVersions?: Record<string, ReportVersion>;
+  /** Comptes-rendus corrigés par le bureau, par codes BPU (absent des sauvegardes plus anciennes) */
+  modelesCompteRendu?: Record<string, ModeleCompteRendu>;
   contacts: Record<string, Contact>;
   expenses: Record<string, Expense>;
   /** Événements de l'agenda sans bon (absent des sauvegardes plus anciennes) */
