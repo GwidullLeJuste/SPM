@@ -25,6 +25,8 @@ export type ScanResult = {
   firstPage: string;
   /** Pages déjà scannées (pour « Ajouter une page »). */
   pages?: JpegPage[];
+  /** Images des pages en pleine taille (téléphone seulement). */
+  pageImages?: string[];
 };
 
 export const canScan = true;

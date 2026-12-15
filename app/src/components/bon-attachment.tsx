@@ -50,7 +50,12 @@ export function BonAttachment({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handle(uri: string, name: string, mimeType: string) {
+  async function handle(
+    uri: string,
+    name: string,
+    mimeType: string,
+    pageImages?: string[],
+  ) {
     setError(null);
     setBusy(piece ? "Envoi de la pièce jointe…" : "Lecture du bon…");
     try {
@@ -68,6 +73,7 @@ export function BonAttachment({
         fileName: name,
         mimeType,
         kind: "bon",
+        pageImages,
         onProgress: setBusy,
       });
       onRead(res.fields, { uri, name, mimeType, uploadPath: res.uploadPath });
@@ -100,7 +106,7 @@ export function BonAttachment({
   async function scanner() {
     try {
       const s = await scanFacture(null, piece ? "urgence" : "bon");
-      if (s) await handle(s.uri, s.name, s.mimeType);
+      if (s) await handle(s.uri, s.name, s.mimeType, s.pageImages);
     } catch {
       setError("Le scanner n'a pas pu s'ouvrir.");
     }

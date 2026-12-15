@@ -6,6 +6,11 @@ export interface ReadInput {
   uri: string;
   mimeType?: string | null;
   name?: string | null;
+  /**
+   * Pages scannées en pleine taille (scanner du téléphone). Lues à la place du PDF :
+   * le PDF rendu en image fait 595 px de large, trop petit pour un texte net.
+   */
+  pageImages?: string[];
   /** Message d'avancement en français (« Lecture de la page 1/2… ») */
   onProgress?: (message: string) => void;
 }
