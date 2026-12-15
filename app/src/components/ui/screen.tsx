@@ -1,5 +1,10 @@
+import { useNavigation } from "expo-router";
+import type { BottomTabNavigationProp } from "expo-router/js-tabs";
 import {
   use,
+  useCallback,
+  useEffect,
+  useRef,
   type PropsWithChildren,
   type ReactElement,
   type Ref,
@@ -29,6 +34,12 @@ import { Layout, MaxContentWidth, Spacing } from "@/constants/theme";
 import { useChromeInsets } from "@/hooks/use-chrome-insets";
 import { useIsDesktop, useIsPaysage } from "@/hooks/use-layout-format";
 
+/** Donne aussi le ScrollView à la référence passée par l'écran */
+function transmettreRef<T>(ref: Ref<T> | undefined, el: T | null) {
+  if (typeof ref === "function") ref(el);
+  else if (ref) ref.current = el;
+}
+
 export type ScreenProps = PropsWithChildren<{
   /** Contenu défilant (défaut true). Mettre false pour une FlatList / SectionList enfant. */
   scroll?: boolean;
@@ -52,6 +63,8 @@ export type ScreenProps = PropsWithChildren<{
  * Conteneur de page : fond du style d'affichage (dégradé doux avec l'effet verre, uni sinon),
  * largeur max (800 px sur mobile, 1100 px sur ordinateur), défilement, clavier. Réserve automatiquement la place de la bulle d'en-tête
  * flottante (en haut) et de la barre d'onglets flottante (en bas) : le contenu défile dessous.
+ * Dans un onglet, la page s'ouvre toujours en haut quand on touche l'onglet (au lieu de
+ * reprendre là où on l'avait laissée) ; retoucher l'onglet déjà ouvert remonte en haut.
  */
 export function Screen({
   children,
@@ -70,6 +83,26 @@ export function Screen({
   const paysage = useIsPaysage();
   const safe = useSafeAreaInsets();
   const backgroundProvided = use(BackgroundProvidedContext);
+  const pageRef = useRef<ScrollViewInstance | null>(null);
+  const setRef = useCallback(
+    (el: ScrollViewInstance | null) => {
+      pageRef.current = el;
+      transmettreRef(scrollRef, el);
+    },
+    [scrollRef],
+  );
+  // « tabPress » n'arrive qu'aux écrans d'onglets (Suivi, Ma journée, Agenda, Documents, Annuaire)
+  const navigation =
+    useNavigation<
+      BottomTabNavigationProp<Record<string, object | undefined>>
+    >();
+  useEffect(
+    () =>
+      navigation.addListener("tabPress", () => {
+        pageRef.current?.scrollTo({ y: 0, animated: navigation.isFocused() });
+      }),
+    [navigation],
+  );
   const inner = [
     styles.content,
     padded && styles.padded,
@@ -92,7 +125,7 @@ export function Screen({
 
   const body = scroll ? (
     <ScrollView
-      ref={scrollRef}
+      ref={setRef}
       contentContainerStyle={inner}
       keyboardShouldPersistTaps="handled"
       scrollEnabled={scrollEnabled}

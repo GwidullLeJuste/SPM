@@ -1,9 +1,4 @@
-import {
-  limiterColonnes,
-  minuteOuverture,
-  placer,
-  plageHeures,
-} from "./timeline";
+import { limiterColonnes, placer, plageHeures } from "./timeline";
 
 const j0 = new Date(2026, 11, 14, 0, 0).getTime();
 const h = (heure: number, min = 0) => j0 + (heure * 60 + min) * 60_000;
@@ -41,50 +36,6 @@ describe("timeline", () => {
     expect(
       plageHeures([{ id: "a", start: h(5, 30), end: h(23, 15) }], j0),
     ).toEqual({ debut: 5, fin: 24 });
-  });
-});
-
-describe("minuteOuverture", () => {
-  const c = (id: string, debut: number, fin: number) => ({
-    id,
-    start: h(debut),
-    end: h(fin),
-  });
-  it("sans rendez-vous ni maintenant : 7 h", () => {
-    expect(minuteOuverture([], j0, null)).toBe(7 * 60);
-  });
-  it("le soir, la journée s'ouvre sur le premier rendez-vous", () => {
-    expect(minuteOuverture([c("a", 9, 10), c("b", 8, 9)], j0, h(21))).toBe(
-      8 * 60,
-    );
-  });
-  it("le matin tôt, avant le premier rendez-vous : maintenant", () => {
-    expect(minuteOuverture([c("a", 10, 11)], j0, h(7, 30))).toBe(7 * 60 + 30);
-  });
-  it("le soir sans rendez-vous : ramené à 18 h", () => {
-    expect(minuteOuverture([], j0, h(21))).toBe(18 * 60);
-  });
-  it("la nuit avant 7 h : ramené à 7 h", () => {
-    expect(minuteOuverture([c("a", 9, 10)], j0, h(3))).toBe(7 * 60);
-  });
-  it("un rendez-vous avant 7 h reste visible", () => {
-    expect(minuteOuverture([c("a", 6, 7)], j0, null)).toBe(6 * 60);
-  });
-  it("journée vide : 7 h, même avec une marge", () => {
-    expect(minuteOuverture([], j0, null, 30)).toBe(7 * 60);
-  });
-  it("la marge s'applique avant de ramener entre 7 h et 18 h", () => {
-    expect(minuteOuverture([c("a", 9, 10)], j0, null, 30)).toBe(8 * 60 + 30);
-    expect(minuteOuverture([c("a", 7, 8)], j0, null, 30)).toBe(6 * 60 + 30);
-    expect(minuteOuverture([c("a", 6, 7)], j0, null, 30)).toBe(5 * 60 + 30);
-  });
-  it("rendez-vous commencé la veille (après minuit) : la journée s'ouvre à minuit", () => {
-    expect(
-      minuteOuverture([{ id: "n", start: h(-1), end: h(2) }], j0, null, 30),
-    ).toBe(0);
-  });
-  it("un autre jour : maintenant ignoré", () => {
-    expect(minuteOuverture([c("a", 14, 15)], j0, h(-24 + 10))).toBe(14 * 60);
   });
 });
 
