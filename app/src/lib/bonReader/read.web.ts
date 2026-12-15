@@ -89,7 +89,10 @@ function loadFrench(): Promise<void> {
 
 /** Dossier des fichiers du lecteur, aussi quand l'app est servie dans un sous-dossier. */
 function base(): string {
-  const b = (globalThis as { __B?: string }).__B ?? "/";
+  // __B : adresse de base donnée par la page ; sinon celle de l'export Expo
+  // (experiments.baseUrl, ex. « /SPM » sur GitHub Pages), sinon la racine.
+  const b =
+    (globalThis as { __B?: string }).__B ?? (process.env.EXPO_BASE_URL || "/");
   return `${b.endsWith("/") ? b : `${b}/`}ocr/`;
 }
 
