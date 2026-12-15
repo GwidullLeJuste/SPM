@@ -36,3 +36,10 @@
   la fonction `etatSauvegardes`. Rien n'est gardé sur les téléphones.
 - Reprise des données actuelles (Excel + BT du Drive) : partie G du guide ; le script
   d'import reste à écrire quand l'Excel sera disponible, en local, jamais via le dépôt.
+- Connecteur Claude (`docs/connecteur-claude.md`, partie H du guide) : fonctions `connecteur`
+  (serveur MCP + connexion OAuth) et `connecteurCouper`, « rewrites » Hosting `/mcp`,
+  `/oauth/**`, `/.well-known/oauth-*` (déployer Hosting aussi), collections fermées
+  `connecteurClients/Codes/Jetons/Essais` (règle TTL sur `supprimeLe`), paramètres
+  `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`. Les outils passent par l'Admin SDK :
+  toute nouvelle écriture doit vérifier les droits dans `functions/src/connecteur/outils.ts`
+  comme `firestore.rules`.
