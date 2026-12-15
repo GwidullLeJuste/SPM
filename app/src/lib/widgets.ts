@@ -374,7 +374,7 @@ function interventionEnCours(
   const depuis = debutDe(w);
   return {
     bonId: w.id,
-    titre: `${w.urgence ? "Urgence" : "BT"} ${w.numeroBon}`.trim(),
+    titre: bonRef(w),
     qui: quiBon(w),
     lieu: [w.residence, w.adresse?.ville].filter((x) => x?.trim()).join(" · "),
     objet: w.objet?.trim() ?? "",
