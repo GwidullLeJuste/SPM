@@ -535,3 +535,39 @@ export interface AbsenceJustificatif {
   mimeType: string;
   ajouteLe: number;
 }
+
+/* ------------------------------------------------------------------ */
+/* SAUVEGARDES (écran « Sauvegardes », fonction etatSauvegardes)        */
+/* ------------------------------------------------------------------ */
+
+/** vert = à jour ; orange = en retard ou pas encore en place ; rouge = en échec ; gris = illisible */
+export type CouleurSauvegarde = "vert" | "orange" | "rouge" | "gris";
+
+export type CleSauvegarde =
+  | "base_nuit"
+  | "base_minute"
+  | "fichiers_corbeille"
+  | "secours_base"
+  | "secours_fichiers"
+  | "bureau"
+  | "essai";
+
+export interface LigneSauvegarde {
+  cle: CleSauvegarde;
+  /** Ex. « Base de données, chaque nuit » */
+  titre: string;
+  /** Où est la copie : « Google, Belgique », « Google, Pays-Bas », « Ordinateur du bureau » */
+  lieu: string;
+  /** Dernière fois (ms), null si jamais ou inconnu */
+  le: number | null;
+  couleur: CouleurSauvegarde;
+  /** Phrase courte : « Il y a 5 h », « Disque externe non branché », « Jamais fait » */
+  detail: string;
+}
+
+export interface EtatSauvegardes {
+  verifieLe: number;
+  /** Le pire état des lignes */
+  global: CouleurSauvegarde;
+  lignes: LigneSauvegarde[];
+}

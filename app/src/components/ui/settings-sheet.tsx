@@ -26,6 +26,8 @@ export type SettingsSheetProps = {
   maCouleur?: boolean;
   /** Patron : bouton « Paramètres de l'entreprise » */
   onParametres?: () => void;
+  /** Patron : bouton « Sauvegardes » (état des copies des données) */
+  onSauvegardes?: () => void;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
 };
@@ -41,6 +43,7 @@ export function SettingsSheet({
   onCalendar,
   maCouleur,
   onParametres,
+  onSauvegardes,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond, apparence, setApparence } =
@@ -224,6 +227,17 @@ export function SettingsSheet({
           onPress={onParametres}
           fullWidth
           testID="ouvrir-parametres"
+        />
+      ) : null}
+
+      {onSauvegardes ? (
+        <Button
+          title="Sauvegardes des données"
+          icon={Icons.success}
+          variant="secondary"
+          onPress={onSauvegardes}
+          fullWidth
+          testID="ouvrir-sauvegardes"
         />
       ) : null}
 

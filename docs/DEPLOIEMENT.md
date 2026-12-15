@@ -40,8 +40,12 @@ Depuis la racine du dépôt :
 
 ## 4. Sauvegardes
 
-Mettre en place la sauvegarde quotidienne en ligne (`scripts/sauvegardes.sh`,
-voir `docs/SAUVEGARDES.md`) et faire un essai de restauration.
+1. Sauvegardes en ligne et copies de secours : `scripts/sauvegardes.sh <projet>`
+   (voir `docs/SAUVEGARDES.md`).
+2. Copie chiffrée de nuit sur l'ordinateur du bureau et le disque externe :
+   `sauvegarde-locale/README.md`.
+3. Premier essai de restauration : `scripts/essai-restauration.sh <projet>`, puis un par mois.
+4. Vérifier l'écran « Sauvegardes » de l'appli : tout en vert.
 
 ## 5. Comptes et données de départ
 

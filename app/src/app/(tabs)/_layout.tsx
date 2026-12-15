@@ -301,6 +301,14 @@ export default function TabsLayout() {
                 }
               : undefined
           }
+          onSauvegardes={
+            user?.role === "admin"
+              ? () => {
+                  setAccountOpen(false);
+                  router.push("/sauvegardes");
+                }
+              : undefined
+          }
           onSignOut={() => {
             setAccountOpen(false);
             confirmSignOut(signOut);

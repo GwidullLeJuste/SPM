@@ -1,0 +1,17 @@
+{
+  "name": "spm-sauvegarde-locale",
+  "private": true,
+  "description": "Copie chiffrée de nuit des données SPM sur l'ordinateur du bureau (et un disque externe).",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sauvegarder": "node sauvegarder.mjs",
+    "restaurer": "node restaurer.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@google-cloud/storage": "^9.1.0"
+  }
+}

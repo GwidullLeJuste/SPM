@@ -21,3 +21,4 @@ export {
 } from "./notifications";
 export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
 export { montreJeton, montreTournee, montreAction } from "./montre";
+export { etatSauvegardes } from "./sauvegardes";

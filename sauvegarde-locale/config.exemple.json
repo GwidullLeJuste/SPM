@@ -1,0 +1,9 @@
+{
+  "projet": "spm-bons",
+  "bucketFichiers": "spm-bons.firebasestorage.app",
+  "bucketBase": "spm-bons-secours-base",
+  "cleCompteService": "C:\\SPM\\prive\\copie-bureau.json",
+  "fichierMotDePasse": "C:\\SPM\\prive\\mot-de-passe-sauvegarde.txt",
+  "destinations": ["C:\\SPM\\copies", "E:\\"],
+  "garderBases": 30
+}
