@@ -3,7 +3,7 @@
  * Les sauvegardes elles-mêmes tournent seules (voir docs/SAUVEGARDES.md) : cet écran ne fait
  * que montrer si elles sont à jour. Le serveur refuse tout autre compte.
  */
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -24,8 +24,6 @@ import type {
   LigneSauvegarde,
 } from "@/types/models";
 
-type Variante = "liste" | "resume" | "lieux";
-
 function useCouleur() {
   const { colors } = useDesign();
   return (c: CouleurSauvegarde) =>
@@ -45,7 +43,7 @@ function phraseGlobale(etat: EtatSauvegardes) {
   return `${aVoir} point${aVoir > 1 ? "s" : ""} à vérifier`;
 }
 
-function Ligne({ l, sansLieu }: { l: LigneSauvegarde; sansLieu?: boolean }) {
+function Ligne({ l }: { l: LigneSauvegarde }) {
   const { colors } = useDesign();
   const couleur = useCouleur();
   return (
@@ -62,7 +60,7 @@ function Ligne({ l, sansLieu }: { l: LigneSauvegarde; sansLieu?: boolean }) {
       <View style={styles.texte}>
         <Text style={[styles.titre, { color: colors.text }]}>{l.titre}</Text>
         <Text style={[styles.detail, { color: colors.textSecondary }]}>
-          {sansLieu ? l.detail : `${l.lieu} · ${l.detail}`}
+          {`${l.lieu} · ${l.detail}`}
         </Text>
       </View>
     </View>
@@ -91,18 +89,9 @@ function Bandeau({ etat }: { etat: EtatSauvegardes }) {
   );
 }
 
-const LIEUX = [
-  { lieu: "Google, Belgique", titre: "En ligne (Belgique)" },
-  { lieu: "Google, Pays-Bas", titre: "Copie de secours (Pays-Bas)" },
-  { lieu: "Ordinateur du bureau + disque externe", titre: "Au bureau (hors Google)" },
-  { lieu: "Fait par le technicien", titre: "Contrôle" },
-];
-
 export default function SauvegardesScreen() {
   const { role } = useAuth();
   const { colors } = useDesign();
-  const { v } = useLocalSearchParams<{ v?: Variante }>();
-  const variante: Variante = v === "liste" || v === "lieux" ? v : "resume";
   const [etat, setEtat] = useState<EtatSauvegardes | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -159,18 +148,7 @@ export default function SauvegardesScreen() {
         </Card>
       ) : null}
 
-      {etat && variante === "liste" ? (
-        <>
-          <Bandeau etat={etat} />
-          <Card style={styles.carte}>
-            {etat.lignes.map((l) => (
-              <Ligne key={l.cle} l={l} />
-            ))}
-          </Card>
-        </>
-      ) : null}
-
-      {etat && variante === "resume" ? (
+      {etat ? (
         <>
           <Bandeau etat={etat} />
           {etat.lignes.some((l) => l.couleur !== "vert") ? (
@@ -199,23 +177,6 @@ export default function SauvegardesScreen() {
                 ))}
             </Card>
           ) : null}
-        </>
-      ) : null}
-
-      {etat && variante === "lieux" ? (
-        <>
-          <Bandeau etat={etat} />
-          {LIEUX.map(({ lieu, titre }) => {
-            const lignes = etat.lignes.filter((l) => l.lieu === lieu);
-            return lignes.length ? (
-              <Card key={lieu} style={styles.carte}>
-                <SectionTitle title={titre} />
-                {lignes.map((l) => (
-                  <Ligne key={l.cle} l={l} sansLieu />
-                ))}
-              </Card>
-            ) : null;
-          })}
         </>
       ) : null}
 
