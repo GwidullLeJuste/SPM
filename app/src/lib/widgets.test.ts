@@ -4,6 +4,7 @@ import {
   donneesWidgets,
   jourCourt,
   momentsTimeline,
+  resteDuJour,
   type EntreesWidgets,
 } from "./widgets";
 
@@ -203,4 +204,64 @@ it("le widget change à la fin de chaque rendez-vous", () => {
     }),
   );
   expect(momentsTimeline(d, NOW)).toEqual([NOW, h(0, 15), h(0, 17)]);
+});
+
+describe("intervention en cours", () => {
+  it("le bon commencé, depuis « Je commence », avec le rendez-vous suivant", () => {
+    const d = donneesWidgets(
+      entrees({
+        bons: [
+          bon("b1", {
+            status: "en_cours",
+            rdv: { start: h(0, 9, 30), end: h(0, 11) },
+          }),
+          bon("b2"),
+        ],
+        debuts: { b1: h(0, 9, 40) },
+      }),
+    );
+    expect(d.enCours).toMatchObject({
+      bonId: "b1",
+      qui: "M. Test Alpha",
+      depuis: h(0, 9, 40),
+      heureDebut: "09:40",
+      heureFin: "11:00",
+      ensuite: "14:00 · M. Test Alpha",
+      lien: "spmbons:///bon/b1",
+    });
+    expect(JSON.stringify(d.enCours)).not.toContain("06 00 00 00 01");
+  });
+
+  it("rien en cours, bon d'un autre, ou vue bureau", () => {
+    expect(donneesWidgets(entrees({ bons: [bon("b1")] })).enCours).toBeNull();
+    const autre = bon("b1", { status: "en_cours", assignedTo: ["T2"] });
+    expect(donneesWidgets(entrees({ bons: [autre] })).enCours).toBeNull();
+    expect(
+      donneesWidgets(entrees({ uid: "A", role: "admin", bons: [autre] }))
+        .enCours,
+    ).toBeNull();
+  });
+
+  it("oublié en cours depuis plus d'un jour : pas affiché", () => {
+    const d = donneesWidgets(
+      entrees({
+        bons: [bon("b1", { status: "en_cours" })],
+        debuts: { b1: NOW - 25 * 3600_000 },
+      }),
+    );
+    expect(d.enCours).toBeNull();
+  });
+});
+
+it("resteDuJour : nombre et prochaine du jour", () => {
+  const d = donneesWidgets(
+    entrees({
+      bons: [bon("b1"), bon("b2", { rdv: { start: h(0, 16), end: h(0, 17) } })],
+      evenements: [evt("e1")],
+    }),
+  );
+  const r = resteDuJour(d.rdvs, NOW);
+  expect(r.nombre).toBe(2);
+  expect(r.prochaine?.heure).toBe("14:00");
+  expect(resteDuJour(d.rdvs, h(0, 18)).nombre).toBe(0);
 });

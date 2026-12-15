@@ -3,18 +3,40 @@
  * Chaque mise en page est envoyée telle quelle au widget (directive « widget ») : elle ne
  * peut utiliser que ses props, son environnement et les composants SwiftUI d'Expo UI.
  */
-import { HStack, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  AccessoryWidgetBackground,
+  HStack,
+  Image,
+  Link,
+  ProgressView,
+  Spacer,
+  Text,
+  VStack,
+  ZStack,
+} from "@expo/ui/swift-ui";
+import {
+  activityBackgroundTint,
   font,
   foregroundStyle,
   frame,
   lineLimit,
+  minimumScaleFactor,
+  monospacedDigit,
   padding,
+  tint,
+  widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import {
+  createLiveActivity,
+  createWidget,
+  type LiveActivity,
+  type LiveActivityEnvironment,
+  type WidgetEnvironment,
+} from "expo-widgets";
 
 import type {
   CompteursWidget,
+  EnCoursWidget,
   MaterielWidget,
   RdvWidget,
   WidgetsDonnees,
@@ -24,6 +46,7 @@ import { momentsTimeline, WIDGETS_VIDES } from "@/lib/widgets";
 type PropsRdv = { rdvs: RdvWidget[]; pour: string; bureau: boolean };
 type PropsMateriel = { materiel: MaterielWidget[]; pour: string };
 type PropsCompteurs = { compteurs: CompteursWidget; pour: string };
+type PropsEnCours = { e: EnCoursWidget };
 
 const Prochaine = createWidget<PropsRdv>(
   "Prochaine",
@@ -62,6 +85,13 @@ const Prochaine = createWidget<PropsRdv>(
     if (!r) {
       if (f === "accessoryInline")
         return <Text>Aucune intervention prévue</Text>;
+      if (f === "accessoryCircular")
+        return (
+          <ZStack>
+            <AccessoryWidgetBackground />
+            <Image systemName="checkmark" size={20} />
+          </ZStack>
+        );
       return (
         <VStack alignment="leading" spacing={4}>
           <Text modifiers={[font({ textStyle: "headline" })]}>
@@ -82,6 +112,24 @@ const Prochaine = createWidget<PropsRdv>(
       (r.debut <= t ? "En cours · " : jour(r.debut) + " ") + r.heure;
     if (f === "accessoryInline")
       return <Text>{r.heure + " · " + (r.qui || r.titre)}</Text>;
+    if (f === "accessoryCircular")
+      return (
+        <ZStack modifiers={[widgetURL(r.lien)]}>
+          <AccessoryWidgetBackground />
+          <VStack spacing={0}>
+            <Image systemName={r.debut <= t ? "hammer.fill" : "clock"} size={11} />
+            <Text
+              modifiers={[
+                font({ size: 15, weight: "bold", design: "rounded" }),
+                monospacedDigit(),
+                minimumScaleFactor(0.6),
+              ]}
+            >
+              {r.heure}
+            </Text>
+          </VStack>
+        </ZStack>
+      );
     if (f === "accessoryRectangular")
       return (
         <VStack alignment="leading" spacing={0}>
@@ -196,6 +244,58 @@ const Journee = createWidget<PropsRdv>(
       (r) => r.fin > t && r.debut <= finJour.getTime(),
     );
     const liste = duJour.slice(0, max);
+    const f = env.widgetFamily;
+    if (f === "accessoryInline")
+      return (
+        <Text>
+          {!p.pour
+            ? "SPM"
+            : duJour.length
+              ? duJour.length +
+                " à faire · prochaine " +
+                duJour[0].heure
+              : "Journée terminée"}
+        </Text>
+      );
+    if (f === "accessoryCircular")
+      return (
+        <ZStack modifiers={[widgetURL("spmbons:///")]}>
+          <AccessoryWidgetBackground />
+          <VStack spacing={-2}>
+            <Text
+              modifiers={[
+                font({ size: 22, weight: "bold", design: "rounded" }),
+              ]}
+            >
+              {p.pour ? String(duJour.length) : "–"}
+            </Text>
+            <Text modifiers={[font({ size: 9, weight: "semibold" })]}>
+              {duJour.length > 1 ? "RESTENT" : "RESTE"}
+            </Text>
+          </VStack>
+        </ZStack>
+      );
+    if (f === "accessoryRectangular")
+      return (
+        <VStack
+          alignment="leading"
+          spacing={0}
+          modifiers={[widgetURL("spmbons:///")]}
+        >
+          <Text modifiers={[font({ textStyle: "headline" }), lineLimit(1)]}>
+            {!p.pour
+              ? "SPM"
+              : duJour.length
+                ? "Aujourd'hui · " + duJour.length + " à faire"
+                : "Journée terminée"}
+          </Text>
+          {duJour.slice(0, 2).map((r) => (
+            <Text key={r.lien + r.debut} modifiers={[lineLimit(1)]}>
+              {r.heure + " " + (r.qui || r.titre)}
+            </Text>
+          ))}
+        </VStack>
+      );
     return (
       <VStack
         alignment="leading"
@@ -285,6 +385,46 @@ const Materiel = createWidget<PropsMateriel>(
     const max = f === "systemLarge" ? 6 : f === "systemMedium" ? 3 : 2;
     const l = (p.materiel || []).slice(0, max);
     const reste = (p.materiel || []).length - l.length;
+    const n = (p.materiel || []).length;
+    if (f === "accessoryInline")
+      return (
+        <Text>
+          {n ? n + " à récupérer · " + p.materiel[0].chez : "Rien à récupérer"}
+        </Text>
+      );
+    if (f === "accessoryCircular")
+      return (
+        <ZStack modifiers={[widgetURL("spmbons:///commandes")]}>
+          <AccessoryWidgetBackground />
+          <VStack spacing={0}>
+            <Image systemName="shippingbox.fill" size={12} />
+            <Text
+              modifiers={[
+                font({ size: 18, weight: "bold", design: "rounded" }),
+              ]}
+            >
+              {String(n)}
+            </Text>
+          </VStack>
+        </ZStack>
+      );
+    if (f === "accessoryRectangular")
+      return (
+        <VStack
+          alignment="leading"
+          spacing={0}
+          modifiers={[widgetURL("spmbons:///commandes")]}
+        >
+          <Text modifiers={[font({ textStyle: "headline" }), lineLimit(1)]}>
+            {n ? "À récupérer (" + n + ")" : "Rien à récupérer"}
+          </Text>
+          {(p.materiel || []).slice(0, 2).map((m, i) => (
+            <Text key={String(i)} modifiers={[lineLimit(1)]}>
+              {m.quoi + " · " + m.chez}
+            </Text>
+          ))}
+        </VStack>
+      );
     return (
       <VStack
         alignment="leading"
@@ -364,6 +504,35 @@ const Compteurs = createWidget<PropsCompteurs>(
       [c.devis, c.libelles[2], "#D97706"],
       [c.commandes, c.libelles[3], "#DC2626"],
     ] as [number, string, string][];
+    if (env.widgetFamily === "accessoryInline")
+      return (
+        <Text>
+          {c.interventions +
+            " interv. · " +
+            c.attestations +
+            " attest. · " +
+            c.devis +
+            " devis"}
+        </Text>
+      );
+    if (env.widgetFamily === "accessoryCircular")
+      return (
+        <ZStack>
+          <AccessoryWidgetBackground />
+          <VStack spacing={-2}>
+            <Text
+              modifiers={[
+                font({ size: 20, weight: "bold", design: "rounded" }),
+              ]}
+            >
+              {String(c.attestations)}
+            </Text>
+            <Text modifiers={[font({ size: 9, weight: "semibold" })]}>
+              ATTEST.
+            </Text>
+          </VStack>
+        </ZStack>
+      );
     if (env.widgetFamily === "accessoryRectangular")
       return (
         <VStack alignment="leading" spacing={0}>
@@ -412,6 +581,155 @@ const Compteurs = createWidget<PropsCompteurs>(
   },
 );
 
+/**
+ * Intervention en cours (après « Je commence ») : écran verrouillé et Dynamic Island.
+ * Le chrono avance seul ; la barre se remplit jusqu'à la fin prévue du rendez-vous.
+ */
+const EnCours = createLiveActivity<PropsEnCours>(
+  "EnCours",
+  (p: PropsEnCours, env: LiveActivityEnvironment) => {
+    "widget";
+    const e = p.e;
+    const sombre = env.colorScheme === "dark";
+    const bleu = sombre ? "#93C5FD" : "#1E3A8A";
+    const couleur =
+      e.ton === "danger" ? "#DC2626" : e.ton === "warning" ? "#D97706" : "#16A34A";
+    const depuis = new Date(e.depuis);
+    const fin = new Date(Math.max(e.finPrevue, e.depuis + 60000));
+    const chrono = (taille: number) => (
+      <Text
+        timerInterval={{ lower: depuis, upper: new Date(e.depuis + 86400000) }}
+        countsDown={false}
+        modifiers={[
+          font({ size: taille, weight: "bold", design: "rounded" }),
+          monospacedDigit(),
+        ]}
+      />
+    );
+    return {
+      banner: (
+        <VStack
+          alignment="leading"
+          spacing={4}
+          modifiers={[
+            padding({ all: 14 }),
+            activityBackgroundTint(sombre ? "#111827" : "#FFFFFF"),
+            widgetURL(e.lien),
+          ]}
+        >
+          <HStack spacing={6}>
+            <Image systemName="hammer.fill" size={13} color={bleu} />
+            <Text
+              modifiers={[
+                font({ textStyle: "caption", weight: "bold" }),
+                foregroundStyle(bleu),
+              ]}
+            >
+              {"EN COURS · DEPUIS " + e.heureDebut}
+            </Text>
+            <Spacer />
+            {chrono(17)}
+          </HStack>
+          <Text modifiers={[font({ textStyle: "headline" }), lineLimit(1)]}>
+            {e.qui}
+          </Text>
+          <Text modifiers={[font({ textStyle: "footnote" }), lineLimit(1)]}>
+            {e.lieu + (e.objet ? " · " + e.objet : "")}
+          </Text>
+          <ProgressView
+            timerInterval={{ lower: depuis, upper: fin }}
+            countsDown={false}
+            modifiers={[tint(bleu)]}
+          />
+          <HStack>
+            <Text
+              modifiers={[
+                font({ textStyle: "caption", weight: "semibold" }),
+                foregroundStyle(e.materiel ? couleur : "#6B7280"),
+                lineLimit(1),
+              ]}
+            >
+              {e.materiel || e.titre}
+            </Text>
+            <Spacer />
+            <Text
+              modifiers={[
+                font({ textStyle: "caption" }),
+                foregroundStyle({ type: "hierarchical", style: "secondary" }),
+                lineLimit(1),
+              ]}
+            >
+              {e.ensuite ? "Ensuite " + e.ensuite : "Fin prévue " + e.heureFin}
+            </Text>
+          </HStack>
+        </VStack>
+      ),
+      compactLeading: (
+        <Image systemName="hammer.fill" size={14} color={bleu} />
+      ),
+      compactTrailing: chrono(14),
+      minimal: <Image systemName="hammer.fill" size={13} color={bleu} />,
+      expandedLeading: (
+        <VStack alignment="leading" spacing={0}>
+          <Image systemName="hammer.fill" size={16} color={bleu} />
+          <Text modifiers={[font({ textStyle: "caption2" })]}>
+            {"Depuis " + e.heureDebut}
+          </Text>
+        </VStack>
+      ),
+      expandedTrailing: chrono(20),
+      expandedCenter: (
+        <Text modifiers={[font({ textStyle: "headline" }), lineLimit(1)]}>
+          {e.qui}
+        </Text>
+      ),
+      expandedBottom: (
+        <VStack alignment="leading" spacing={2}>
+          <Text modifiers={[font({ textStyle: "footnote" }), lineLimit(1)]}>
+            {e.lieu}
+          </Text>
+          <Text
+            modifiers={[
+              font({ textStyle: "caption", weight: "semibold" }),
+              foregroundStyle(e.materiel ? couleur : "#9CA3AF"),
+              lineLimit(1),
+            ]}
+          >
+            {e.materiel || (e.ensuite ? "Ensuite " + e.ensuite : e.titre)}
+          </Text>
+        </VStack>
+      ),
+    };
+  },
+);
+
+/** Démarre, met à jour ou termine la Live Activity selon l'intervention en cours (une seule à la fois) */
+function suivreEnCours(e: EnCoursWidget | null): void {
+  let actives: LiveActivity<PropsEnCours>[] = [];
+  try {
+    actives = EnCours.getInstances();
+  } catch {
+    return; // Live Activities désactivées ou iOS trop ancien
+  }
+  const garder = e ? actives[0] : undefined;
+  actives
+    .filter((a) => a !== garder)
+    .forEach((a) => void a.end("immediate").catch(() => undefined));
+  if (!e) {
+    dernier = "";
+    return;
+  }
+  const props: PropsEnCours = { e };
+  const cle = JSON.stringify(props);
+  // Le chrono et la barre avancent seuls : rien à envoyer si rien n'a changé
+  if (garder && cle === dernier) return;
+  const perime = new Date(Math.max(e.finPrevue, Date.now()) + 2 * 3600_000);
+  if (garder) void garder.update(props, perime).catch(() => undefined);
+  else EnCours.start(props, e.lien, perime);
+  dernier = cle;
+}
+let dernier = "";
+
 /** Envoie les données aux widgets ; « Prochaine » et « Journée » avancent seuls à la fin de chaque rendez-vous. */
 export function mettreAJourWidgets(d: WidgetsDonnees): void {
   const rdv: PropsRdv = { rdvs: d.rdvs, pour: d.pour, bureau: d.bureau };
@@ -423,6 +741,11 @@ export function mettreAJourWidgets(d: WidgetsDonnees): void {
   Journee.updateTimeline(entrees);
   Materiel.updateSnapshot({ materiel: d.materiel, pour: d.pour });
   Compteurs.updateSnapshot({ compteurs: d.compteurs, pour: d.pour });
+  try {
+    suivreEnCours(d.enCours);
+  } catch {
+    // Live Activity refusée (réglages, économie d'énergie) : les widgets restent à jour
+  }
 }
 
 /** Déconnexion : plus rien de visible sur l'écran verrouillé ni dans la voiture. */
@@ -432,6 +755,11 @@ export function viderWidgets(): void {
   Journee.updateSnapshot({ rdvs: [], pour: "", bureau: false });
   Materiel.updateSnapshot({ materiel: [], pour: "" });
   Compteurs.updateSnapshot({ compteurs: d.compteurs, pour: "" });
+  try {
+    suivreEnCours(null);
+  } catch {
+    // rien
+  }
 }
 
 export const WIDGETS_DISPONIBLES = true;

@@ -1,5 +1,6 @@
 /**
- * Tient les widgets du téléphone à jour (iPhone, Android, CarPlay, Android Auto) : à chaque
+ * Tient les widgets du téléphone à jour (iPhone, Android, CarPlay, Android Auto), et
+ * l'intervention en cours (Live Activity iPhone, notification fixe Android) : à chaque
  * changement des bons, de l'agenda, des commandes ou des documents, et quand l'appli revient
  * au premier plan. Rien sur le web.
  */
@@ -7,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 
 import { useAuth } from "@/hooks/use-auth";
+import { useDebutsIntervention } from "@/hooks/use-debuts-intervention";
 import {
   useAllWorkOrders,
   useCommandes,
@@ -58,6 +60,7 @@ function Sync() {
   const { data: ouverts } = useOpenWorkOrders();
   const { data: tousBons } = useAllWorkOrders(!editeur && !!uid);
   const { data: users } = useUsers();
+  const { debuts } = useDebutsIntervention();
 
   const noms = useMemo(
     () => new Map((users ?? []).map((u) => [u.uid, u.displayName])),
@@ -81,6 +84,7 @@ function Sync() {
             tousBons: tousBons ?? [],
             nomDe: (u) => (u ? (noms.get(u) ?? "").split(/\s+/)[0] : ""),
             now: Date.now(),
+            debuts,
           }),
         );
       } catch {
@@ -100,6 +104,7 @@ function Sync() {
     tousBons,
     noms,
     now,
+    debuts,
   ]);
 
   return null;
