@@ -16,6 +16,8 @@ export interface ExtractFileInput {
   mimeType?: string | null;
   fileName?: string | null;
   kind: "bon" | "devis";
+  /** Pages du scanner du téléphone, en pleine taille (lues à la place du PDF). */
+  pageImages?: string[];
   onProgress?: (message: string) => void;
 }
 
@@ -30,7 +32,7 @@ export async function attachFile({
   localUri,
   mimeType,
   fileName,
-}: Omit<ExtractFileInput, "kind" | "onProgress">): Promise<string> {
+}: Omit<ExtractFileInput, "kind" | "onProgress" | "pageImages">): Promise<string> {
   const uid = requireUid();
   const name = safeFileName(
     fileName || localUri.split("/").pop() || "piece-jointe",
@@ -52,6 +54,7 @@ export async function extractFromFile({
   localUri,
   mimeType,
   fileName,
+  pageImages,
   onProgress,
 }: ExtractFileInput): Promise<ExtractFileResult> {
   const uid = requireUid();
@@ -68,6 +71,7 @@ export async function extractFromFile({
       uri: localUri,
       mimeType: type,
       name: fileName ?? name,
+      pageImages,
       onProgress,
     });
     fields = parseBon(ocr, fileName ?? name);

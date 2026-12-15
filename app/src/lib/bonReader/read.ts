@@ -1,7 +1,8 @@
 /**
  * Lecture d'un bon sur téléphone (iOS / Android), sans IA ni serveur :
  * chaque page du PDF est convertie en image, puis le texte est reconnu sur l'appareil
- * (ML Kit, reconnaissance de caractères hors ligne). Une photo est lue directement.
+ * (ML Kit, reconnaissance de caractères hors ligne). Une photo, ou les pages venant
+ * du scanner du téléphone, sont lues directement en pleine taille.
  * Nécessite une version compilée de l'app (EAS / dev build), pas Expo Go.
  */
 import TextRecognition from "@react-native-ml-kit/text-recognition";
@@ -34,7 +35,17 @@ async function recognize(imageUri: string, page: number): Promise<OcrLine[]> {
 export async function readDocument(input: ReadInput): Promise<OcrResult> {
   const { onProgress } = input;
   const lines: OcrLine[] = [];
-  if (isPdf(input)) {
+  const scans = (input.pageImages ?? []).slice(0, MAX_PAGES);
+  if (scans.length) {
+    for (let i = 0; i < scans.length; i++) {
+      onProgress?.(
+        scans.length > 1
+          ? `Lecture de la page ${i + 1}/${scans.length}…`
+          : "Lecture du document…",
+      );
+      lines.push(...(await recognize(scans[i], i + 1)));
+    }
+  } else if (isPdf(input)) {
     onProgress?.("Ouverture du PDF…");
     const pages = (await PdfThumbnail.generateAllPages(input.uri, 100)).slice(
       0,

@@ -15,6 +15,8 @@ export type ScanResult = {
   firstPage: string;
   /** Pages déjà scannées (appli web seulement). */
   pages?: JpegPage[];
+  /** Images des pages en pleine taille (téléphone) : lues directement, pas le PDF réduit. */
+  pageImages?: string[];
 };
 
 export const canScan = true;
@@ -31,13 +33,10 @@ export async function scanFacture(
     croppedImageQuality: 70,
   });
   if (status === "cancel" || !scannedImages?.length) return null;
-  const pages = await Promise.all(
-    scannedImages.map((u) =>
-      asDataUri(
-        u.startsWith("file:") || u.startsWith("content:") ? u : `file://${u}`,
-      ),
-    ),
+  const images = scannedImages.map((u) =>
+    u.startsWith("file:") || u.startsWith("content:") ? u : `file://${u}`,
   );
+  const pages = await Promise.all(images.map((u) => asDataUri(u)));
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}body{margin:0}img{display:block;width:100%;height:100vh;object-fit:contain;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body>${pages
     .map((p) => `<img src="${p}">`)
     .join("")}</body></html>`;
@@ -46,11 +45,11 @@ export async function scanFacture(
     width: 595,
     height: 842,
   });
-  const first = scannedImages[0];
   return {
     uri,
     mimeType: "application/pdf",
     name: `${prefixe}-${Date.now()}.pdf`,
-    firstPage: first.startsWith("file:") ? first : `file://${first}`,
+    firstPage: images[0],
+    pageImages: images,
   };
 }
