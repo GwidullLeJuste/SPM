@@ -140,6 +140,11 @@ export async function createReport(
 export async function updateReport(
   id: string,
   patch: ReportPatch,
+  /**
+   * Valeurs d'avant pour les champs du patch : un champ changé ailleurs entre-temps n'est
+   * pas écrasé, la version d'ici est gardée dans l'historique (voir lib/conflits).
+   */
+  verif?: { garde: Partial<Record<keyof ReportPatch, unknown>>; by: { uid: string; nom: string } },
 ): Promise<void> {
   // Qui a modifié : les autres appareils qui ont le document ouvert se mettent à jour
   const data: Record<string, unknown> = {
@@ -164,6 +169,9 @@ export async function updateReport(
     type: "update",
     chemin: `${REPORTS}/${id}`,
     data: stripUndefined(data),
+    ...(verif
+      ? { garde: { ...verif.garde } as Record<string, unknown>, perdu: verif.by }
+      : {}),
   });
 }
 

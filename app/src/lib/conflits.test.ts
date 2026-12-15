@@ -1,0 +1,94 @@
+import {
+  champsChanges,
+  egal,
+  fusionnerListe,
+  rebaser,
+  resoudre,
+} from "./conflits";
+
+describe("egal", () => {
+  it("ignore l'ordre des clés et les champs vides", () => {
+    expect(egal({ a: 1, b: null }, { a: 1 })).toBe(true);
+    expect(egal({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true);
+    expect(egal(undefined, null)).toBe(true);
+    expect(egal([1, 2], [2, 1])).toBe(false);
+  });
+});
+
+describe("champsChanges", () => {
+  it("liste seulement les champs modifiés", () => {
+    expect(
+      champsChanges(
+        { constat: "a", travaux: "b", lignes: [{ q: 1 }] },
+        { constat: "a", travaux: "c", lignes: [{ q: 1 }] },
+      ),
+    ).toEqual(["travaux"]);
+  });
+});
+
+describe("resoudre", () => {
+  const base = { constat: "fuite", travaux: "", photos: ["p1"] };
+
+  it("écrit un champ que personne d'autre n'a touché", () => {
+    const r = resoudre(base, { travaux: "joint changé" }, { ...base, constat: "fuite WC" });
+    expect(r).toEqual({ aEcrire: { travaux: "joint changé" }, conflits: [] });
+  });
+
+  it("pas de conflit si l'autre a mis la même chose", () => {
+    const r = resoudre(base, { constat: "fuite WC" }, { ...base, constat: "fuite WC" });
+    expect(r.conflits).toEqual([]);
+  });
+
+  it("conflit si le même champ a changé des deux côtés", () => {
+    const r = resoudre(
+      base,
+      { constat: "fuite évier", travaux: "joint" },
+      { ...base, constat: "fuite WC" },
+    );
+    expect(r).toEqual({ aEcrire: { travaux: "joint" }, conflits: ["constat"] });
+  });
+
+  it("additionne les photos ajoutées des deux côtés", () => {
+    const r = resoudre(
+      base,
+      { photos: ["p1", "p2"] },
+      { ...base, photos: ["p1", "p3"] },
+    );
+    expect(r).toEqual({ aEcrire: { photos: ["p1", "p3", "p2"] }, conflits: [] });
+  });
+});
+
+describe("fusionnerListe", () => {
+  it("garde les retraits faits ici et les ajouts faits ailleurs", () => {
+    expect(fusionnerListe(["a", "b"], ["b"], ["a", "b", "c"])).toEqual(["b", "c"]);
+  });
+  it("compare les photos par valeur", () => {
+    expect(
+      fusionnerListe([{ path: "x" }], [{ path: "x" }, { path: "y" }], [{ path: "x" }]),
+    ).toEqual([{ path: "x" }, { path: "y" }]);
+  });
+});
+
+describe("rebaser", () => {
+  it("prend les changements d'ailleurs et garde ceux d'ici", () => {
+    const base = { constat: "a", travaux: "b", objet: "c" };
+    const { fiche, conflits } = rebaser(
+      base,
+      { ...base, travaux: "ici" },
+      { ...base, constat: "bureau" },
+    );
+    expect(fiche).toEqual({ constat: "bureau", travaux: "ici", objet: "c" });
+    expect(conflits).toEqual([]);
+  });
+
+  it("signale le champ changé des deux côtés et garde la valeur d'ici", () => {
+    const base = { constat: "a", travaux: "b" };
+    const { fiche, conflits } = rebaser(
+      base,
+      { ...base, constat: "ici" },
+      { ...base, constat: "bureau", travaux: "bureau" },
+    );
+    expect(fiche).toEqual({ constat: "ici", travaux: "bureau" });
+    expect(conflits).toEqual(["constat"]);
+  });
+});

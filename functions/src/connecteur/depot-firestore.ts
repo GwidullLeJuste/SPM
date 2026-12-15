@@ -10,7 +10,7 @@ import type {
   Report,
   WorkOrder,
 } from "../partage/models";
-import type { Depot, Plage } from "./depot";
+import { ModifieEntreTemps, type Depot, type Plage } from "./depot";
 
 const lire = <T>(q: Query) =>
   q.get().then((s) => s.docs.map((d) => ({ ...(d.data() as object), id: d.id }) as T));
@@ -22,6 +22,25 @@ const FERMES = ["facture", "paye", "annule"];
 
 /** Taille max d'une photo envoyée à Claude (le résultat d'un outil est limité). */
 const LARGEUR_PHOTO = 1024;
+
+/**
+ * Écriture en transaction : si le document a changé depuis la lecture (`version` =
+ * updatedAt lu), rien n'est écrit (deux personnes en même temps : la personne revoit
+ * l'aperçu).
+ */
+async function majVerifiee(chemin: string, patch: object, version?: number): Promise<void> {
+  const db = getFirestore();
+  const ref = db.doc(chemin);
+  if (version === undefined) {
+    await ref.update(patch as Record<string, unknown>);
+    return;
+  }
+  await db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if ((s.get("updatedAt") ?? 0) !== version) throw new ModifieEntreTemps();
+    t.update(ref, patch as Record<string, unknown>);
+  });
+}
 
 export function depotFirestore(): Depot {
   const db = getFirestore();
@@ -69,8 +88,8 @@ export function depotFirestore(): Depot {
       const s = await db.doc(`workOrders/${id}`).get();
       return s.exists ? ({ ...(s.data() as object), id: s.id } as WorkOrder) : null;
     },
-    async majBon(id, patch) {
-      await db.doc(`workOrders/${id}`).update(sansUndefined(patch));
+    majBon(id, patch, version) {
+      return majVerifiee(`workOrders/${id}`, sansUndefined(patch), version);
     },
     async creerBon(data) {
       const ref = db.collection("workOrders").doc();
@@ -92,8 +111,8 @@ export function depotFirestore(): Depot {
       await ref.set(sansUndefined(data));
       return ref.id;
     },
-    async majDocument(id, patch) {
-      await db.doc(`reports/${id}`).update(sansUndefined(patch));
+    majDocument(id, patch, version) {
+      return majVerifiee(`reports/${id}`, sansUndefined(patch), version);
     },
     async photo(path) {
       const f = getStorage().bucket().file(path);

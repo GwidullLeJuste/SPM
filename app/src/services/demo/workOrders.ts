@@ -193,6 +193,7 @@ export async function setRdv(
   slot: CalendarSlot | null,
   assignedTo: string[],
   contactSurPlace?: ContactSurPlace | null,
+  _avant?: Pick<WorkOrder, "rdv" | "assignedTo">,
 ): Promise<void> {
   await mutate((s) => {
     const cur = s.workOrders[id];

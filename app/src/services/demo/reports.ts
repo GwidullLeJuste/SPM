@@ -102,6 +102,8 @@ export async function createReport(
 export async function updateReport(
   id: string,
   patch: ReportPatch,
+  // Démo : une seule personne à la fois, pas de vérification
+  _verif?: { garde: Partial<Record<keyof ReportPatch, unknown>>; by: { uid: string; nom: string } },
 ): Promise<void> {
   await mutate((s) => {
     const cur = s.reports[id];
@@ -227,3 +229,23 @@ export function subscribeReportVersions(
     cb,
   );
 }
+
+/**
+ * Démo : simule une modification faite sur un autre appareil (essais et captures du
+ * message « Modifié en même temps »). Ex. __spmModifAilleurs("rep-1", { constat: "…" }, "demo-bureau")
+ */
+(
+  globalThis as {
+    __spmModifAilleurs?: (id: string, patch: ReportPatch, uid: string) => Promise<void>;
+  }
+).__spmModifAilleurs = (id, patch, uid) =>
+  mutate((s) => {
+    const cur = s.reports[id];
+    if (cur)
+      s.reports[id] = {
+        ...cur,
+        ...stripUndefined(clone(patch)),
+        updatedAt: Date.now(),
+        updatedBy: uid,
+      } as Report;
+  });

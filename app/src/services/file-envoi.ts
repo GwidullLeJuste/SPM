@@ -4,10 +4,24 @@
  * l'application a été fermée entre-temps. Les photos attendent dans le dossier privé de
  * l'application. Sur ordinateur, les modifications partent directement (rien n'est gardé).
  */
-import { deleteDoc, doc, setDoc, updateDoc } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  runTransaction,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
 import { ref, uploadBytes } from "firebase/storage";
 import { useSyncExternalStore } from "react";
 
+import {
+  champsChanges,
+  choisir,
+  libelles,
+  resoudre,
+  sansDependants,
+} from "@/lib/conflits";
 import {
   erreurDefinitive,
   type Donnees,
@@ -58,8 +72,60 @@ function echec(op: Op) {
   );
 }
 
+/**
+ * Mise à jour vérifiée sur le serveur (transaction) : les champs changés ailleurs depuis
+ * que la personne a ouvert la fiche ne sont pas écrasés ; sa version de ces champs est
+ * gardée dans l'historique du document.
+ */
+async function executerAvecGarde(
+  op: OpDoc & { garde: Donnees },
+): Promise<void> {
+  const r = doc(db, op.chemin);
+  const garde = op.garde;
+  const champs = Object.keys(garde);
+  const conflits = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(r);
+    if (!snap.exists())
+      throw Object.assign(new Error("Document introuvable."), {
+        code: "not-found",
+      });
+    const serveur = snap.data() as Donnees;
+    const data = op.data ?? {};
+    // Champs gardés mais pas modifiés ici : rien à écrire pour eux
+    const ici = champsChanges(garde, choisir(data, champs));
+    const { aEcrire, conflits } = resoudre(garde, choisir(data, ici), serveur);
+    const reste = Object.fromEntries(
+      Object.entries(data).filter(([k]) => !champs.includes(k)),
+    );
+    tx.update(r, { ...sansDependants(reste, conflits), ...aEcrire });
+    if (conflits.length && op.perdu) {
+      const { id: _id, ...actuel } = serveur;
+      void _id;
+      tx.set(doc(collection(db, op.chemin, "versions")), {
+        reportId: r.id,
+        data: { ...actuel, ...choisir(data, conflits) },
+        motif: "conflit",
+        savedAt: Date.now(),
+        savedBy: op.perdu.uid,
+        savedByNom: op.perdu.nom,
+      });
+    }
+    return conflits;
+  });
+  if (conflits.length)
+    showToast(
+      `Modifié par quelqu'un d'autre entre-temps (${libelles(conflits)}) : sa version est gardée${
+        op.perdu ? ", la tienne est dans l'historique du document" : ""
+      }.`,
+    );
+}
+
 async function executerDoc(op: OpDoc): Promise<void> {
   const r = doc(db, op.chemin);
+  if (op.type === "update" && op.garde && Object.keys(op.garde).length) {
+    await executerAvecGarde({ ...op, garde: op.garde });
+    return;
+  }
   if (op.type === "delete") await deleteDoc(r);
   else if (op.type === "set")
     await setDoc(r, op.data ?? {}, op.merge ? { merge: true } : {});
@@ -67,10 +133,16 @@ async function executerDoc(op: OpDoc): Promise<void> {
 }
 
 /** Confie l'opération à Firestore (qui l'envoie dès que possible) ; retirée une fois reçue. */
+// Mises à jour vérifiées : une à la fois, dans l'ordre (chacune part de la précédente)
+let suiteVerifiee: Promise<unknown> = Promise.resolve();
+
 function lancerDoc(op: OpDoc) {
   if (lances.has(op.id)) return;
   lances.add(op.id);
-  executerDoc(op).then(
+  const envoi = op.garde
+    ? (suiteVerifiee = suiteVerifiee.catch(() => undefined).then(() => executerDoc(op)))
+    : executerDoc(op);
+  envoi.then(
     () => retirer(op.id),
     (e: { code?: string }) => {
       if (erreurDefinitive(e?.code)) {
@@ -148,6 +220,8 @@ export async function ecrireDoc(o: {
   chemin: string;
   data?: Donnees;
   merge?: boolean;
+  garde?: Donnees;
+  perdu?: OpDoc["perdu"];
 }): Promise<void> {
   if (!stockageDisponible) {
     await executerDoc({ ...o, id: "", cree: 0 });

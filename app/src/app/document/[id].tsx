@@ -122,6 +122,8 @@ import {
   isEditorRole,
 } from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
+import { champsChanges, choisir, rebaser } from "@/lib/conflits";
+import { ConflitSheet, type Conflit } from "@/components/conflit-sheet";
 import { findLocataire } from "@/lib/annuaire-auto";
 import { updateContact } from "@/services/contacts";
 import { ChoisirBonDocument } from "@/components/choisir-bon-document";
@@ -390,6 +392,9 @@ function Editor({ report }: { report: Report }) {
   useEffect(() => {
     latest.current = report;
   }, [report]);
+  /** La fiche telle qu'elle est sur le serveur (point de départ des modifications d'ici) */
+  const baseRef = useRef<Form>(formFrom(report));
+  const [conflit, setConflit] = useState<Conflit<Form> | null>(null);
   const [dateText, setDateText] = useState(isoToFr(report.dateIntervention));
 
   // N° de devis : donné par le compteur dès que le devis est sur le serveur, jamais tapé
@@ -425,6 +430,20 @@ function Editor({ report }: { report: Report }) {
 
   const by = { uid: uid ?? "", nom: user?.displayName ?? "" };
 
+  /**
+   * Seulement les champs changés ici, avec leur valeur d'avant : sur le serveur, un champ
+   * modifié ailleurs entre-temps n'est pas écrasé (téléphone hors ligne qui revient).
+   */
+  const modifsIci = (form: Form) => {
+    const avant = patchFrom(baseRef.current) as Record<string, unknown>;
+    const apres = patchFrom(form) as Record<string, unknown>;
+    const champs = champsChanges(avant, apres);
+    return {
+      patch: choisir(apres, champs) as ReportPatch,
+      verif: { garde: choisir(avant, champs), by },
+    };
+  };
+
   // Enregistrement automatique sur le serveur (file d'envoi si pas de réseau) ;
   // la version d'avant est gardée à la première modification
   const fRef = useRef(f);
@@ -443,7 +462,12 @@ function Editor({ report }: { report: Report }) {
         if (cur.updatedAt > cur.createdAt || cur.status !== "brouillon")
           await addReportVersion(cur, "avant_modification", by);
       }
-      await updateReport(report.id, patchFrom(fRef.current));
+      const envoye = fRef.current;
+      const { patch, verif } = modifsIci(envoye);
+      if (Object.keys(patch).length) {
+        await updateReport(report.id, patch, verif);
+        baseRef.current = envoye;
+      }
       if (!nonEnvoye.current) setSaved("ok");
     } catch {
       nonEnvoye.current = true;
@@ -470,19 +494,28 @@ function Editor({ report }: { report: Report }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Modifié sur un autre appareil (secrétaire au bureau, autre technicien) : la fiche se met
-  // à jour en direct, sauf si une modification d'ici n'est pas encore partie
+  // à jour en direct. Ce qui a été changé ici et pas encore envoyé est gardé ; si le même
+  // champ a changé des deux côtés, la personne choisit la version à garder.
   const majDistante = useRef(report.updatedAt);
   useEffect(() => {
     if (report.updatedAt === majDistante.current) return;
     majDistante.current = report.updatedAt;
-    if (!report.updatedBy || report.updatedBy === uid || nonEnvoye.current)
-      return;
-    dirty.current = false;
-    setF(formFrom(report));
-    setDateText(isoToFr(report.dateIntervention));
+    if (!report.updatedBy || report.updatedBy === uid) return;
+    const serveur = formFrom(report);
+    const ici = fRef.current;
+    const { fiche, conflits } = rebaser(baseRef.current, ici, serveur);
+    baseRef.current = serveur;
+    // Reste-t-il des modifications d'ici à envoyer ?
+    dirty.current = champsChanges(serveur, fiche).length > 0;
+    setF(fiche);
+    setDateText(isoToFr(fiche.dateIntervention));
     const qui = (users ?? []).find(
       (u) => u.uid === report.updatedBy,
     )?.displayName;
+    if (conflits.length) {
+      setConflit({ qui: qui ?? null, champs: conflits, ici, serveur });
+      return;
+    }
     showToast(
       qui ? `Mis à jour par ${qui}` : "Mis à jour depuis un autre appareil",
     );
@@ -833,12 +866,13 @@ function Editor({ report }: { report: Report }) {
               : {}),
           }
         : {};
-      await updateReport(report.id, {
-        ...patchFrom(f),
-        ...suite,
-        status: "finalise",
-        valideLe,
-      });
+      const m = modifsIci(f);
+      await updateReport(
+        report.id,
+        { ...m.patch, ...suite, status: "finalise", valideLe },
+        m.verif,
+      );
+      baseRef.current = f;
       const fresh = {
         ...latest.current,
         ...patchFrom(f),
@@ -873,7 +907,11 @@ function Editor({ report }: { report: Report }) {
   const enregistrerBrouillon = async () => {
     setBusy("brouillon");
     try {
-      await updateReport(report.id, patchFrom(f));
+      const m = modifsIci(f);
+      if (Object.keys(m.patch).length) {
+        await updateReport(report.id, m.patch, m.verif);
+        baseRef.current = f;
+      }
       versAnnuaire({ ...latest.current, ...patchFrom(f) } as Report);
       dirty.current = false;
       setSaved("ok");
@@ -2252,6 +2290,38 @@ function Editor({ report }: { report: Report }) {
             showToast("Ajouté");
           }}
         />
+        <ConflitSheet
+          conflit={conflit}
+          onGarderMienne={() => {
+            if (!conflit) return;
+            // La version de l'autre reste dans l'historique ; la mienne part au serveur
+            void addReportVersion(
+              { ...latest.current, ...patchFrom(conflit.serveur) } as Report,
+              "conflit",
+              { uid: report.updatedBy ?? "", nom: conflit.qui ?? "" },
+            ).catch(() => undefined);
+            setConflit(null);
+            dirty.current = true;
+            setF((cur) => ({ ...cur }));
+          }}
+          onPrendreSienne={() => {
+            if (!conflit) return;
+            void addReportVersion(
+              { ...latest.current, ...patchFrom(conflit.ici) } as Report,
+              "conflit",
+              by,
+            ).catch(() => undefined);
+            const pris = choisir(conflit.serveur, conflit.champs) as Partial<Form>;
+            setConflit(null);
+            setF((cur) => {
+              const next = { ...cur, ...pris };
+              dirty.current = champsChanges(baseRef.current, next).length > 0;
+              return next;
+            });
+            if (pris.dateIntervention !== undefined)
+              setDateText(isoToFr(pris.dateIntervention));
+          }}
+        />
         {showVersions ? (
           <History
             visible={historyOpen}
@@ -2313,7 +2383,9 @@ function History({
           ? `Version actuelle${actuelle && actuelle > 1 ? ` (n° ${actuelle})` : ""}`
           : v.motif === "validation"
             ? `Ancienne version${n ? ` n° ${n}` : ""}, validée`
-            : "Ancienne version, avant modification";
+            : v.motif === "conflit"
+              ? `Version de ${v.savedByNom || "quelqu'un"} non retenue (modifiée en même temps)`
+              : "Ancienne version, avant modification";
         return (
           <View
             key={v.id}

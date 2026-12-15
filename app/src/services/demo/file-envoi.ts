@@ -8,6 +8,8 @@ export async function ecrireDoc(_o: {
   chemin: string;
   data?: Donnees;
   merge?: boolean;
+  garde?: Donnees;
+  perdu?: { uid: string; nom: string };
 }): Promise<void> {}
 export async function envoyerFichierPlusTard(
   _localUri: string,

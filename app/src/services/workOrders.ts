@@ -241,8 +241,17 @@ export async function setRdv(
   slot: CalendarSlot | null,
   assignedTo: string[],
   contactSurPlace?: ContactSurPlace | null,
+  /** RDV et techniciens affichés à l'écran : s'ils ont changé ailleurs entre-temps, rien n'est écrasé */
+  avant?: Pick<WorkOrder, "rdv" | "assignedTo">,
 ): Promise<void> {
+  const garde = avant
+    ? {
+        rdv: avant.rdv ?? null,
+        assignedTo: avant.assignedTo,
+      }
+    : undefined;
   await ecrireDoc({
+    ...(garde ? { garde } : {}),
     type: "update",
     chemin: `${WORK_ORDERS}/${id}`,
     data: {

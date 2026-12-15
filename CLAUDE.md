@@ -43,3 +43,10 @@
   `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`. Les outils passent par l'Admin SDK :
   toute nouvelle écriture doit vérifier les droits dans `functions/src/connecteur/outils.ts`
   comme `firestore.rules`.
+- Modifications en même temps (`app/src/lib/conflits.ts`) : seuls les champs changés partent,
+  avec leur valeur d'avant (`garde`) ; au serveur, une **transaction** Firestore n'écrase pas
+  un champ changé ailleurs entre-temps (file hors ligne `services/file-envoi.ts`). Fiche
+  ouverte : fusion en direct, et si le même champ a changé des deux côtés, la personne
+  choisit (`components/conflit-sheet.tsx`). Version perdue gardée dans
+  `reports/{id}/versions` avec `motif: "conflit"`. Connecteur : `version` (updatedAt) donnée
+  par l'aperçu et vérifiée en transaction à l'écriture. Aucun réglage Firebase à faire.
