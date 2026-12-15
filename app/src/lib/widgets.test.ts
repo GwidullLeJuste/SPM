@@ -92,6 +92,11 @@ describe("donneesWidgets", () => {
       "BT 2026 b2",
       "Réunion d'équipe",
     ]);
+    // Numéro déjà préfixé : pas de « BT BT » sur la montre
+    const pre = donneesWidgets(
+      entrees({ bons: [bon("b1", { numeroBon: "BT 2026 143893" })] }),
+    );
+    expect(pre.rdvs[0].titre).toBe("BT 2026 143893");
     const r = d.rdvs[0];
     expect(r).toMatchObject({
       heure: "14:00",

@@ -4,5 +4,16 @@
 <dict>
 	<key>WKApplication</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>fr.spm.bons.montre</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>spmmontre</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

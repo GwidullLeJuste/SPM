@@ -48,14 +48,29 @@ struct MontreDonnees: Codable {
   let majA: Double
 }
 
-/// Ce que la complication du cadran affiche : jamais de code, de téléphone ni de nom
+/// Ce que les widgets du cadran affichent : jamais de code, de téléphone ni de nom
 struct RdvCadran: Codable {
+  let bonId: String
   let debut: Double
   let fin: Double
   let heure: String
   let titre: String
   let lieu: String
   let enCours: Bool
+}
+
+/// Matériel à récupérer, pour le widget « Matériel » (objet et fournisseur seulement)
+struct MaterielCadran: Codable {
+  let quoi: String
+  let chez: String
+}
+
+/// Fichier partagé avec les widgets (App Group) : cadran.json
+struct CadranDonnees: Codable {
+  let bureau: Bool
+  let rdvs: [RdvCadran]
+  let materiel: [MaterielCadran]
+  let majA: Double
 }
 
 enum Jours {
