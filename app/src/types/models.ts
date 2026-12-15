@@ -507,6 +507,29 @@ export interface Report {
   updatedAt: number;
   /** uid de la dernière personne qui a modifié le document (mise à jour en direct des autres appareils) */
   updatedBy?: string;
+  /**
+   * Document modifié après une première validation : n° de la version en cours (2, 3…),
+   * date et auteur. C'est toujours cette version qui sert (liste, PDF, envoi) ;
+   * les précédentes restent dans l'historique (versions/).
+   */
+  revision?: { n: number; le: number; parNom: string } | null;
+}
+
+/**
+ * Compte-rendu corrigé par le patron ou une secrétaire pour une combinaison de codes BPU
+ * (collection modelesCompteRendu, id = cleModeleCR). Repris tel quel à la place du texte
+ * automatique quand un technicien choisit les mêmes codes chez le même bailleur.
+ * « {objet} » et « {fin} » sont remplacés par l'objet du bon et la phrase de fin.
+ */
+export interface ModeleCompteRendu {
+  id: string;
+  bailleur: string;
+  /** Codes BPU, en majuscules, triés, sans doublon */
+  codes: string[];
+  texte: string;
+  majLe: number;
+  majPar: string;
+  majParNom: string;
 }
 
 /**

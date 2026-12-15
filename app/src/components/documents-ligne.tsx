@@ -50,6 +50,7 @@ function infosSecondaires(r: Report, voirPrix: boolean): string[] {
     r.intervenant?.nom ?? "",
     formatDateShortFr(r.dateIntervention),
     r.numeroBon ? libelleBon(r.numeroBon) : "",
+    r.revision ? `Modifié · v${r.revision.n}` : "",
     r.type === "devis" && r.totalHT && voirPrix
       ? `${formatEuro(r.totalHT)} HT`
       : "",

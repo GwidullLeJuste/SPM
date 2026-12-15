@@ -484,6 +484,20 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Comptes-rendus corrigés par le patron ou les secrétaires, par bailleur + codes BPU :
+    // repris en pré-remplissage quand un technicien choisit les mêmes codes.
+    match /modelesCompteRendu/{modeleId} {
+      allow read: if hasRole();
+      allow create, update: if isEditor()
+                            && request.resource.data.keys().hasOnly(
+                                 ['bailleur', 'codes', 'texte', 'majLe', 'majPar', 'majParNom'])
+                            && request.resource.data.majPar == request.auth.uid
+                            && request.resource.data.texte is string
+                            && request.resource.data.texte.size() <= 10000
+                            && request.resource.data.codes is list;
+      allow delete: if isEditor();
+    }
+
     // ---------- Bailleurs ----------
     match /bailleurs/{bailleurId} {
       allow read: if hasRole();

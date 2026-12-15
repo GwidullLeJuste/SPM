@@ -16,6 +16,7 @@ import { subscribeAbsences } from "@/services/absences";
 import { subscribeBpus } from "@/services/bpu";
 import { subscribeCommandes } from "@/services/commandes";
 import { subscribeContacts } from "@/services/contacts";
+import { subscribeModelesCompteRendu } from "@/services/modelesCompteRendu";
 import { subscribeEvenementsForRange } from "@/services/evenements";
 import { subscribeExpense, subscribeExpenses } from "@/services/expenses";
 import { subscribeRelances } from "@/services/relances";
@@ -39,6 +40,7 @@ import type {
   Contact,
   Evenement,
   Expense,
+  ModeleCompteRendu,
   RelanceRemboursement,
   Report,
   ReportType,
@@ -370,6 +372,17 @@ export function useContacts(): SubscriptionState<Contact[]> {
 }
 
 /** BPU des bailleurs (codes et prix). */
+/** Comptes-rendus corrigés par le bureau, par codes BPU (tous les comptes). */
+export function useModelesCompteRendu(): SubscriptionState<
+  ModeleCompteRendu[]
+> {
+  return useSubscription<ModeleCompteRendu[]>(
+    (ok, ko) => subscribeModelesCompteRendu(ok, ko),
+    [],
+    { cle: "modelesCR|tous" },
+  );
+}
+
 export function useBpus(): SubscriptionState<Bpu[]> {
   return useSubscription<Bpu[]>((ok, ko) => subscribeBpus(ok, ko), [], {
     cle: "bpu|tous",

@@ -2,7 +2,10 @@ import type { ReportLine } from "@/types/models";
 
 import {
   appliquerControle,
+  cleModeleCR,
   compteRenduAuto,
+  modelePour,
+  versModeleCR,
   controlesCodes,
   corrigeable,
 } from "./compte-rendu-auto";
@@ -179,5 +182,58 @@ describe("controlesCodes", () => {
     expect(
       corrigeable({ id: "x", message: "", ajouter: { code: "ZZ" } }, [], bpu),
     ).toBe(false);
+  });
+});
+
+describe("compte-rendu corrigé par le bureau (modèle)", () => {
+  it("clé : bailleur + codes triés, sans déplacement ni doublon", () => {
+    expect(
+      cleModeleCR("Erilia", [
+        L("ME5-71", 89),
+        L("SE1-4", 41),
+        L("ME2-7", 102),
+        L("ME5-71", 89),
+      ]),
+    ).toEqual({ id: "erilia__ME2-7+ME5-71", codes: ["ME2-7", "ME5-71"] });
+    expect(cleModeleCR("Erilia", [L("SE1-4", 41)])).toBeNull();
+    expect(cleModeleCR("Erilia", [L("", 10, 1, "Pièce libre")])).toBeNull();
+  });
+
+  it("le texte corrigé resert sur un autre bon avec son objet et sa fin", () => {
+    const a = {
+      lignes: [L("ME2-7", 102)],
+      objet: "Volet roulant de la chambre",
+    };
+    const corrige = compteRenduAuto(a).replace(
+      "Graissage complet",
+      "Contrôle de la sangle. Graissage complet",
+    );
+    const texte = versModeleCR(corrige, a);
+    expect(texte).toContain("{objet}");
+    expect(texte.endsWith("{fin}")).toBe(true);
+    const modele = {
+      id: "erilia__ME2-7",
+      bailleur: "Erilia",
+      codes: ["ME2-7"],
+      texte,
+      majLe: 1,
+      majPar: "u",
+      majParNom: "Samantha",
+    };
+    const b = {
+      lignes: [L("SE1-4", 41), L("ME2-7", 102)],
+      objet: "volet du séjour",
+      etatIntervention: "a_reprendre" as const,
+      resteAFaire: "commander une sangle",
+    };
+    const m = modelePour("erilia", b.lignes, [modele]);
+    expect(m).toBe(modele);
+    const t = compteRenduAuto(b, m);
+    expect(t.split("\n")[0]).toBe("Intervention sur volet du séjour.");
+    expect(t).toContain("Contrôle de la sangle.");
+    expect(t.endsWith("Intervention à reprendre : commander une sangle.")).toBe(
+      true,
+    );
+    expect(modelePour("CDC Habitat", b.lignes, [modele])).toBeNull();
   });
 });
