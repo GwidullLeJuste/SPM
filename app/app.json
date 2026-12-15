@@ -81,7 +81,8 @@
                   "systemSmall",
                   "systemMedium",
                   "accessoryRectangular",
-                  "accessoryInline"
+                  "accessoryInline",
+                  "accessoryCircular"
                 ]
               },
               "android": {
@@ -99,7 +100,10 @@
               "ios": {
                 "supportedFamilies": [
                   "systemMedium",
-                  "systemLarge"
+                  "systemLarge",
+                  "accessoryRectangular",
+                  "accessoryCircular",
+                  "accessoryInline"
                 ]
               },
               "android": {
@@ -118,7 +122,10 @@
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium",
-                  "systemLarge"
+                  "systemLarge",
+                  "accessoryRectangular",
+                  "accessoryCircular",
+                  "accessoryInline"
                 ]
               },
               "android": {
@@ -137,7 +144,9 @@
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium",
-                  "accessoryRectangular"
+                  "accessoryRectangular",
+                  "accessoryCircular",
+                  "accessoryInline"
                 ]
               },
               "android": {
