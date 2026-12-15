@@ -43,7 +43,17 @@ export interface AppUser {
    * et suivi comme les techniciens (interventions sans attestation, brouillons)
    */
   technicien?: boolean;
+  /** Apparence choisie par la personne, la même sur téléphone et ordinateur */
+  affichage?: AffichageCompte;
 }
+
+/** Apparence de l'appli liée au compte : style verre et couleur de fond */
+export type AffichageCompte = {
+  verre: boolean;
+  fond: string;
+  /** Mode clair ou sombre (absent sur les comptes enregistrés avant ce choix) */
+  apparence?: "sombre" | "clair";
+};
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
 export type LieuType = "logement_occupe" | "logement_vide" | "parties_communes";
@@ -76,6 +86,18 @@ export interface Regularisation {
   fichierPath?: string | null;
   /** Attestations dont les lignes ont été mises aux nouveaux codes */
   documents?: string[];
+}
+
+/** Trace de l'urgence d'origine quand son bon de travaux est arrivé après */
+export interface ExUrgence {
+  /** N° « URG-… » de l'urgence */
+  numero: string;
+  /** Pièce jointe de l'urgence (capture du SMS ou du mail) */
+  piecePath?: string | null;
+  /** Date de réception du bon (ms) */
+  recuLe: number;
+  par?: string;
+  parNom?: string;
 }
 
 export interface Locataire {
@@ -135,6 +157,8 @@ export interface WorkOrder {
   endroit?: string;
   /** Urgence sans bon de travaux (SMS, mail ou appel du gestionnaire) : numeroBon généré « URG-… » */
   urgence?: boolean;
+  /** Bon reçu après coup pour une urgence : l'urgence est devenue ce bon */
+  exUrgence?: ExUrgence | null;
   /** Gestionnaire de la résidence (copie au moment du rendez-vous, avec ou sans locataire) */
   contactSurPlace?: ContactSurPlace | null;
   objet: string;
@@ -181,11 +205,52 @@ export interface Evenement {
   rdv: CalendarSlot;
   /** Récupération d'une commande de matériel */
   commandeId?: string;
+  /** Retour chez le client (SAV, reste à faire) sur ce bon déjà passé */
+  workOrderId?: string;
+  sav?: boolean;
+  /** Code d'accès noté sur l'événement, reporté dans la fiche de l'annuaire (null = retiré) */
+  codeAcces?: { contactId: string; label: string; code: string } | null;
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
   createdAt: number;
   updatedAt: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* ABSENCES (congés, maladie)                                           */
+/* Collection Firestore : absences/{id} -> Absence                      */
+/* ------------------------------------------------------------------ */
+
+export type AbsenceMotif = "conges" | "maladie";
+
+/**
+ * Absence d'une personne du jour `du` au jour `au` (inclus, yyyy-mm-dd). Ses rendez-vous de
+ * la période passent au remplaçant, et on ne peut plus lui en donner pendant ce temps.
+ */
+export interface Absence {
+  id: string;
+  /** uid de la personne absente */
+  uid: string;
+  motif: AbsenceMotif;
+  du: string;
+  au: string;
+  /** uid de la personne qui reprend ses rendez-vous (null = non assignés) */
+  remplacant: string | null;
+  notes?: string;
+  /** Maladie : scan ou photo de l'arrêt de travail (lu par la personne et le bureau seulement) */
+  justificatif?: AbsenceJustificatif | null;
+  createdBy: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Fichier joint à une absence (Storage absences/{uid}/{absenceId}/…) */
+export interface AbsenceJustificatif {
+  path: string;
+  nom: string;
+  mimeType: string;
+  ajouteLe: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -434,11 +499,38 @@ export interface Report {
   status: "brouillon" | "finalise" | "envoye";
   /** Date d'envoi au bailleur (statut « envoye ») */
   envoyeLe?: number | null;
+  /** Date de validation (le document passe « finalise ») */
+  valideLe?: number | null;
+  /** Déjà envoyé, mais à renvoyer au bailleur (ex. : bon d'une urgence arrivé après) */
+  aRenvoyer?: { motif: string; le: number; envoyeLe?: number | null } | null;
   authorId: string;
   createdAt: number;
   updatedAt: number;
   /** uid de la dernière personne qui a modifié le document (mise à jour en direct des autres appareils) */
   updatedBy?: string;
+  /**
+   * Document modifié après une première validation : n° de la version en cours (2, 3…),
+   * date et auteur. C'est toujours cette version qui sert (liste, PDF, envoi) ;
+   * les précédentes restent dans l'historique (versions/).
+   */
+  revision?: { n: number; le: number; parNom: string } | null;
+}
+
+/**
+ * Compte-rendu corrigé par le patron ou une secrétaire pour une combinaison de codes BPU
+ * (collection modelesCompteRendu, id = cleModeleCR). Repris tel quel à la place du texte
+ * automatique quand un technicien choisit les mêmes codes chez le même bailleur.
+ * « {objet} » et « {fin} » sont remplacés par l'objet du bon et la phrase de fin.
+ */
+export interface ModeleCompteRendu {
+  id: string;
+  bailleur: string;
+  /** Codes BPU, en majuscules, triés, sans doublon */
+  codes: string[];
+  texte: string;
+  majLe: number;
+  majPar: string;
+  majParNom: string;
 }
 
 /**
@@ -639,6 +731,21 @@ export interface Expense {
   updatedAt: number;
 }
 
+/**
+ * Demande de remboursement d'un technicien (« On vous doit … » → pastille « Demander ») :
+ * prévient le patron et les secrétaires, et reste en haut de l'accueil tant qu'il reste
+ * une somme due. Collection relancesRemboursement/{uid} (une par technicien).
+ */
+export interface RelanceRemboursement {
+  id: string; // = authorId
+  authorId: string;
+  authorName: string;
+  /** Somme due au moment de la demande */
+  total: number;
+  nombre: number;
+  demandeLe: number;
+}
+
 /** Champs lus automatiquement sur la photo du ticket (OCR sur le téléphone, sans IA) */
 export interface ExtractedReceipt {
   fournisseur?: string;
@@ -649,4 +756,40 @@ export interface ExtractedReceipt {
   categorie?: ExpenseCategory;
   confidence?: number;
   warnings?: string[];
+}
+
+/* ------------------------------------------------------------------ */
+/* SAUVEGARDES (écran « Sauvegardes », fonction etatSauvegardes)        */
+/* ------------------------------------------------------------------ */
+
+/** vert = à jour ; orange = en retard ou pas encore en place ; rouge = en échec ; gris = illisible */
+export type CouleurSauvegarde = "vert" | "orange" | "rouge" | "gris";
+
+export type CleSauvegarde =
+  | "base_nuit"
+  | "base_minute"
+  | "fichiers_corbeille"
+  | "secours_base"
+  | "secours_fichiers"
+  | "bureau"
+  | "essai";
+
+export interface LigneSauvegarde {
+  cle: CleSauvegarde;
+  /** Ex. « Base de données, chaque nuit » */
+  titre: string;
+  /** Où est la copie : « Google, Belgique », « Google, Pays-Bas », « Ordinateur du bureau » */
+  lieu: string;
+  /** Dernière fois (ms), null si jamais ou inconnu */
+  le: number | null;
+  couleur: CouleurSauvegarde;
+  /** Phrase courte : « Il y a 5 h », « Disque externe non branché », « Jamais fait » */
+  detail: string;
+}
+
+export interface EtatSauvegardes {
+  verifieLe: number;
+  /** Le pire état des lignes */
+  global: CouleurSauvegarde;
+  lignes: LigneSauvegarde[];
 }
