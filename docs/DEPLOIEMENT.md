@@ -27,6 +27,8 @@ secret se saisit dans la console Firebase, la console Apple ou EAS, jamais ici.
    « Suivi SPM », puis les partager avec le compte de service des fonctions.
 4. IAM : donner au compte de service des fonctions le rôle « Créateur de jetons
    du compte de service » (nécessaire à la connexion de la montre).
+5. Connecteur Claude : paramètres `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`,
+   règle TTL Firestore sur `supprimeLe` ; voir `docs/connecteur-claude.md`.
 
 ## 3. Publication du serveur
 
@@ -35,7 +37,7 @@ Depuis la racine du dépôt :
 1. `node functions/scripts/partage.js` (recopie le code partagé avec l'appli),
    puis `npm --prefix functions test`.
 2. `firebase deploy --only firestore:rules,firestore:indexes,storage`
-3. `firebase deploy --only functions`
+3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude)
 4. Vérifier dans la console que les index Firestore sont tous « Activés ».
 
 ## 4. Sauvegardes

@@ -1,0 +1,175 @@
+import { parisVersMs, plusJours, jourIso } from "./dates";
+import { DEMO, depotDemo } from "./depot-demo";
+import { creerOutils, Refus } from "./outils";
+
+const NOW = Date.UTC(2026, 11, 15, 17, 0); // mardi 15/12/2026, 18:00 à Nice
+const today = jourIso(NOW);
+const demain = plusJours(today, 1);
+
+function monter(role: "ouvrier" | "secretaire" | "admin" = "ouvrier", uid: string = DEMO.ludwig) {
+  const depot = depotDemo(NOW);
+  return { depot, o: creerOutils(depot, { uid, role }, () => NOW) };
+}
+
+describe("lecture", () => {
+  it("agenda de demain, avec les rendez-vous et l'événement", async () => {
+    const { o } = monter();
+    const r = await o.agenda({ du: demain });
+    expect(r.texte).toContain("bon 1235");
+    expect(r.texte).toContain("bon 1236");
+    expect(r.texte).toContain("Récupérer commande");
+    const seul = await o.agenda({ du: demain, technicien: "romain" });
+    expect(seul.texte).toContain("bon 1236");
+    expect(seul.texte).not.toContain("bon 1235");
+  });
+  it("cherche un bon par locataire", async () => {
+    const { o } = monter();
+    expect((await o.chercher_bons({ texte: "martin" })).texte).toContain("Bon 1234");
+  });
+  it("qui_suis_je présente un technicien comme technicien", async () => {
+    const { o } = monter();
+    const r = await o.qui_suis_je();
+    expect(r.texte).toContain("Ludwig (technicien)");
+    expect(r.texte).toContain("mardi 15/12/2026");
+  });
+  it("photos du bon", async () => {
+    const { o } = monter();
+    const r = await o.photos_du_bon({ numero_bon: "1237" });
+    expect(r.images).toHaveLength(2);
+    expect(r.texte).toContain("avant");
+  });
+});
+
+describe("rendez-vous", () => {
+  it("aperçu d'abord, puis enregistre après confirmation", async () => {
+    const { o, depot } = monter();
+    const apercu = await o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00" });
+    expect(apercu.texte).toContain("APERÇU");
+    expect((await depot.bonParNumero("1234"))?.rdv).toBeNull();
+    const ok = await o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00", confirmer: true });
+    expect(ok.texte).toContain("C'est fait");
+    const b = await depot.bonParNumero("1234");
+    expect(b?.rdv?.start).toBe(parisVersMs(demain, "10:00"));
+    expect(b?.assignedTo).toEqual([DEMO.ludwig]);
+    expect(b?.status).toBe("planifie");
+    expect(b?.updatedBy).toBe(DEMO.ludwig);
+  });
+  it("signale un conflit d'horaire", async () => {
+    const { o } = monter();
+    const r = await o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "09:30" });
+    expect(r.texte).toContain("a déjà le bon 1235");
+  });
+  it("refuse un technicien absent", async () => {
+    const { o } = monter();
+    await expect(
+      o.programmer_rdv({ numero_bon: "1234", date: plusJours(today, 3), heure: "10:00", techniciens: ["Romain"] }),
+    ).rejects.toThrow(/absent/);
+  });
+  it("refuse un bon facturé, et un technicien sur un bon à régulariser", async () => {
+    const { o, depot } = monter();
+    const b = await depot.bonParNumero("1234");
+    await depot.majBon(b!.id, { status: "facture" });
+    await expect(o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "15:00" })).rejects.toBeInstanceOf(Refus);
+    await depot.majBon(b!.id, { status: "a_regulariser" });
+    await expect(o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "15:00" })).rejects.toThrow(/bureau/);
+    const bureau = creerOutils(depot, { uid: DEMO.bureau, role: "secretaire" }, () => NOW);
+    await expect(
+      bureau.programmer_rdv({ numero_bon: "1234", date: demain, heure: "15:00", techniciens: ["Ludwig"] }),
+    ).resolves.toBeTruthy();
+  });
+  it("déplace un rendez-vous et garde le technicien", async () => {
+    const { o, depot } = monter();
+    const r = await o.programmer_rdv({ numero_bon: "1236", date: plusJours(today, 2), heure: "08:00", confirmer: true });
+    expect(r.texte).toContain("Ancien RDV");
+    expect((await depot.bonParNumero("1236"))?.assignedTo).toEqual([DEMO.romain]);
+  });
+  it("retire un rendez-vous", async () => {
+    const { o, depot } = monter();
+    await o.retirer_rdv({ numero_bon: "1235", confirmer: true });
+    const b = await depot.bonParNumero("1235");
+    expect(b?.rdv).toBeNull();
+    expect(b?.status).toBe("a_planifier");
+  });
+});
+
+describe("urgence", () => {
+  it("crée une urgence comme l'appli", async () => {
+    const { o, depot } = monter();
+    const base = {
+      bailleur: "Erilia",
+      rue: "3 rue de France",
+      ville: "Nice",
+      lieu: "logement_occupe" as const,
+      locataire_nom: "Mme Dupont",
+      objet: "Fuite sous l'évier",
+      date: demain,
+      heure: "16:00",
+    };
+    expect((await o.creer_urgence(base)).texte).toContain("APERÇU");
+    await o.creer_urgence({ ...base, confirmer: true });
+    const l = await depot.bonsOuverts(50);
+    const u = l.find((w) => w.urgence);
+    expect(u?.numeroBon).toBe("URG-20261215-180000");
+    expect(u).toMatchObject({ createdBy: DEMO.ludwig, status: "planifie", delaiJours: 1, locataire: { nom: "Mme Dupont" } });
+  });
+  it("demande le locataire d'un logement occupé", async () => {
+    const { o } = monter();
+    await expect(
+      o.creer_urgence({ bailleur: "Erilia", rue: "x", ville: "Nice", lieu: "logement_occupe", objet: "y" }),
+    ).rejects.toThrow(/locataire/);
+  });
+});
+
+describe("attestation", () => {
+  it("complète le brouillon ouvert avec les prix du BPU", async () => {
+    const { o, depot } = monter();
+    const a = {
+      numero_bon: "1237",
+      constat: "Treuil du volet du séjour cassé.",
+      travaux_realises: "Remplacement du treuil, essais OK.",
+      lignes: [
+        { code: "SE1-4", quantite: 1 },
+        { code: "me5-11", quantite: 1 },
+      ],
+    };
+    const apercu = await o.rediger_attestation(a);
+    expect(apercu.texte).toContain("Total HT 155,00 €");
+    expect(apercu.texte).toContain("TTC 170,50 €");
+    await o.rediger_attestation({ ...a, confirmer: true });
+    const r = await depot.document("r1");
+    expect(r).toMatchObject({ totalHT: 155, totalTTC: 170.5, bpuId: "erilia-2027", status: "brouillon" });
+    expect(r?.photos).toHaveLength(2);
+    expect(r?.lignes[1]).toMatchObject({ code: "ME5-11", prixUnitaireHT: 115 });
+  });
+  it("crée un brouillon s'il n'y en a pas", async () => {
+    const { o, depot } = monter();
+    await o.rediger_attestation({
+      numero_bon: "1234",
+      constat: "c",
+      travaux_realises: "t",
+      lignes: [{ code: "ME2-7", quantite: 1 }],
+      confirmer: true,
+    });
+    const docs = await depot.documentsDuBon("b1");
+    expect(docs[0]).toMatchObject({ type: "attestation", authorId: DEMO.ludwig, status: "brouillon", totalHT: 100 });
+  });
+  it("refuse un code absent du BPU", async () => {
+    const { o } = monter();
+    await expect(
+      o.rediger_attestation({ numero_bon: "1234", constat: "c", travaux_realises: "t", lignes: [{ code: "XX9", quantite: 1 }] }),
+    ).rejects.toThrow(/XX9/);
+  });
+  it("ne touche pas à un document validé ni au brouillon d'un autre", async () => {
+    const { o, depot } = monter("ouvrier", DEMO.romain);
+    await expect(o.modifier_attestation({ id: "r1", constat: "x" })).rejects.toThrow(/pas à toi/);
+    await depot.majDocument("r1", { status: "finalise" });
+    const l = monter();
+    await l.depot.majDocument("r1", { status: "finalise" });
+    await expect(l.o.modifier_attestation({ id: "r1", constat: "x" })).rejects.toThrow(/validé/);
+  });
+  it("modifie les codes d'un brouillon", async () => {
+    const { o, depot } = monter();
+    await o.modifier_attestation({ id: "r1", lignes: [{ code: "ME5-12", quantite: 2 }], confirmer: true });
+    expect(await depot.document("r1")).toMatchObject({ totalHT: 150, totalTTC: 165 });
+  });
+});

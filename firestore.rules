@@ -624,6 +624,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // ---------- Connecteur Claude (codes, jetons OAuth, essais de mot de passe) ----------
+    // Lus et écrits uniquement par la Cloud Function « connecteur » (jetons hachés).
+    match /connecteurClients/{id} { allow read, write: if false; }
+    match /connecteurCodes/{id} { allow read, write: if false; }
+    match /connecteurJetons/{id} { allow read, write: if false; }
+    match /connecteurEssais/{id} { allow read, write: if false; }
+
     match /{document=**} {
       allow read, write: if false;
     }
