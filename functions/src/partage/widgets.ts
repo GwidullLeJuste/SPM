@@ -18,6 +18,7 @@ import {
   interventionsNonFaites,
   interventionsSansAttestation,
 } from "./accueil";
+import { bonRef } from "./bonLabels";
 import { cleLien, commandesParRdv, etatMateriel } from "./commandes";
 
 /** Un rendez-vous tel que les widgets l'affichent */
@@ -205,7 +206,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
         fin: w.rdv!.end,
         heure: heureCourte(w.rdv!.start),
         jour: jourCourt(w.rdv!.start, e.now),
-        titre: `${w.urgence ? "Urgence" : "BT"} ${w.numeroBon}`.trim(),
+        titre: bonRef(w),
         lieu: [w.residence, w.adresse?.ville]
           .filter((x) => x?.trim())
           .join(" · "),

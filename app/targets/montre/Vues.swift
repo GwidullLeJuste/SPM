@@ -6,16 +6,41 @@ import SwiftUI
 
 struct RacineVue: View {
   @EnvironmentObject var tournee: Tournee
+  @State private var onglet = 0
+  @State private var chemin: [RdvMontre] = []
 
   var body: some View {
-    if tournee.connecte {
-      TabView {
-        NavigationStack { TourneeVue() }
-        NavigationStack { MaterielVue() }
+    Group {
+      if tournee.connecte {
+        TabView(selection: $onglet) {
+          NavigationStack(path: $chemin) { TourneeVue() }.tag(0)
+          NavigationStack { MaterielVue() }.tag(1)
+        }
+        .tabViewStyle(.verticalPage)
+      } else {
+        ConnexionVue()
       }
-      .tabViewStyle(.verticalPage)
-    } else {
-      ConnexionVue()
+    }
+    .onOpenURL(perform: ouvrir)
+  }
+
+  /// Toucher un widget du cadran : spmmontre://rdv/<bon>, spmmontre://materiel, spmmontre://tournee
+  private func ouvrir(_ url: URL) {
+    guard url.scheme == "spmmontre", tournee.connecte else { return }
+    switch url.host {
+    case "materiel":
+      onglet = 1
+    case "rdv":
+      onglet = 0
+      let id = url.lastPathComponent
+      if let r = tournee.donnees?.rdvs.first(where: { $0.bonId == id && !id.isEmpty }) {
+        chemin = [r]
+      } else {
+        chemin = []
+      }
+    default:
+      onglet = 0
+      chemin = []
     }
   }
 }
