@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mettre Firebase en place pour l'appli SPM</h1>
 <div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
-<div class="meta">Version du 15 décembre 2026 · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 15 décembre 2026 (v3) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -63,7 +63,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <div class="box ok"><p><b>Coût attendu :</b> presque 0 €. Environ 1 à 2 € par mois avec les sauvegardes, puis 2 à 4 € quand les photos s'accumulent (détail en partie D). Plus un disque dur externe, une fois. L'alerte de budget est réglée à 10 € par mois, pour être prévenu bien avant tout problème.</p></div>
 
-<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
+<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
 
 <div class="box warn"><p><b>Trois règles de sécurité, pour tout le monde :</b></p>
 <ul>
@@ -236,6 +236,9 @@ firebase functions:secrets:set SMTP_PASSWORD   ← le mot de passe d'application
 <tr><td class="mono">MAIL_FROM</td><td>Nom et adresse affichés, ex. « SPM &lt;adresse d'envoi&gt; »</td></tr>
 <tr><td class="mono">APP_LOGIN_URL</td><td>Adresse de l'appli web, ex. <span class="mono">https://spm-bons.web.app</span></td></tr>
 <tr><td class="mono">DRIVE_ROOT_FOLDER_ID</td><td>Identifiant du Drive partagé « SPM Interventions » (lu dans son adresse)</td></tr>
+<tr><td class="mono">SPM_WEB_API_KEY</td><td>Connecteur Claude (partie H) : la clé « apiKey » de l'appli web Firebase</td></tr>
+<tr><td class="mono">CONNECTEUR_URL</td><td>Connecteur Claude : <span class="mono">https://&lt;identifiant&gt;.web.app</span></td></tr>
+<tr><td class="mono">CONNECTEUR_PAGE</td><td>Connecteur Claude : <span class="mono">B</span></td></tr>
 <tr><td class="mono">SUIVI_SHEET_ID</td><td>Identifiant de la feuille « Suivi SPM » (vide = pas de suivi)</td></tr>
 </table>
 </div></div>
@@ -254,7 +257,7 @@ firebase functions:secrets:set SMTP_PASSWORD   ← le mot de passe d'application
 <div class="cmd">node functions/scripts/partage.js && npm --prefix functions test
 firebase deploy --only firestore:rules,firestore:indexes,storage
 firebase deploy --only functions</div>
-<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les 21 fonctions sont en ligne en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
+<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (21, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
 </div></div>
 
 <div class="step"><div class="n">9</div><div>
@@ -449,6 +452,33 @@ firebase deploy --only functions</div>
 </div></div>
 
 <div class="box warn"><p><b>Données sensibles :</b> la reprise se fait sur l'ordinateur de Ludwig. Les fichiers ne passent jamais par le code de l'appli (GitHub) ni par le chat. Le programme de reprise s'écrit une fois l'Excel vu, car il dépend de ses colonnes.</p></div>
+
+<!-- ============ PARTIE H ============ -->
+<h2>Partie H · Piloter l'appli depuis Claude (connecteur)</h2>
+<p>Avec ce connecteur, on peut demander à Claude, dans le chat, de lire ou de faire des choses dans l'appli SPM, avec son propre compte SPM. Coût : <b>inclus dans le gratuit</b>.</p>
+
+<div class="step"><div class="n">1</div><div>
+<h3>Mettre en ligne le connecteur <span class="tag t-cla">Claude</span></h3>
+<ul>
+<li>Deux fonctions de plus : <span class="mono">connecteur</span> (le serveur du connecteur et la connexion) et <span class="mono">connecteurCouper</span>.</li>
+<li>Trois paramètres de plus au déploiement : <span class="mono">SPM_WEB_API_KEY</span>, <span class="mono">CONNECTEUR_URL</span>, <span class="mono">CONNECTEUR_PAGE</span> (partie B, étape 6).</li>
+<li>Le site de l'appli renvoie les adresses <span class="mono">/mcp</span>, <span class="mono">/oauth/…</span> et <span class="mono">/.well-known/oauth-…</span> vers la fonction <span class="mono">connecteur</span> : il faut donc aussi remettre en ligne le site (<span class="mono">firebase deploy --only hosting</span>).</li>
+</ul>
+</div></div>
+
+<div class="step"><div class="n">2</div><div>
+<h3>Ménage automatique des jetons <span class="tag t-cla">Claude</span></h3>
+<p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span>. Les codes et jetons périmés s'effacent alors tout seuls.</p>
+</div></div>
+
+<div class="step"><div class="n">3</div><div>
+<h3>Ajouter le connecteur dans Claude <span class="tag t-lud">Ludwig</span></h3>
+<ol>
+<li>Dans Claude : <b>Paramètres → Connecteurs → Ajouter un connecteur personnalisé</b>.</li>
+<li>Adresse : <span class="mono">https://&lt;identifiant&gt;.web.app/mcp</span></li>
+<li>Se connecter avec son <b>e-mail et mot de passe SPM</b> (pas ceux de Google). Claude n'a que les droits de ce compte SPM.</li>
+</ol>
+</div></div>
 
 </body>
 </html>
