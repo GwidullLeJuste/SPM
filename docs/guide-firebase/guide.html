@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mettre Firebase en place pour l'appli SPM</title>
+<style>
+@page { size: A4; }
+* { box-sizing: border-box; }
+body { font-family: Inter, sans-serif; font-size: 9.6pt; line-height: 1.45; color: #1d2330; margin: 0; }
+h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 4px; letter-spacing: -0.02em; }
+h2 { font-size: 14pt; margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid #1d4ed8; color: #12203d; break-after: avoid; }
+h3 { font-size: 11pt; margin: 14px 0 5px; color: #12203d; break-after: avoid; }
+p { margin: 4px 0 7px; }
+ul, ol { margin: 4px 0 8px; padding-left: 18px; }
+li { margin: 2px 0; }
+code, .mono { font-family: "JetBrains Mono", monospace; font-size: 8.4pt; background: #eef1f6; padding: 1px 4px; border-radius: 3px; }
+.sub { color: #5b6372; font-size: 10.5pt; margin-bottom: 14px; }
+.meta { color: #5b6372; font-size: 8.6pt; }
+.tag { display: inline-block; font-size: 7.6pt; font-weight: 600; padding: 1px 7px; border-radius: 10px; vertical-align: 1px; margin-right: 4px; }
+.t-sec { background: #fde7d3; color: #8a3b00; }
+.t-lud { background: #dbe7ff; color: #12379a; }
+.t-cla { background: #e3f4e6; color: #17602a; }
+.box { border-radius: 6px; padding: 8px 11px; margin: 8px 0 10px; break-inside: avoid; }
+.warn { background: #fff4e5; border-left: 4px solid #e08a00; }
+.info { background: #eef4ff; border-left: 4px solid #1d4ed8; }
+.ok { background: #ecf8ee; border-left: 4px solid #2f9e44; }
+.box p:first-child, .box ul:first-child { margin-top: 0; } .box > :last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 8.9pt; break-inside: auto; }
+th, td { text-align: left; vertical-align: top; padding: 5px 7px; border-bottom: 1px solid #dde2ea; }
+th { background: #f2f4f8; font-weight: 600; }
+tr { break-inside: avoid; }
+table { break-before: auto; }
+h3 + table, p + table { break-before: avoid; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.step { display: grid; grid-template-columns: 26px 1fr; gap: 8px; margin: 10px 0; }
+.n { width: 24px; height: 24px; border-radius: 50%; background: #1d4ed8; color: #fff; font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.n.o { background: #c25a00; } .n.g { background: #2f9e44; }
+.step h3 { margin: 0 0 3px; }
+.who { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.who div { border: 1px solid #dde2ea; border-radius: 6px; padding: 8px 10px; }
+.who b { display: block; margin-bottom: 3px; }
+.cmd { font-family: "JetBrains Mono", monospace; font-size: 8.2pt; background: #12203d; color: #e6ebf5; padding: 6px 9px; border-radius: 5px; margin: 5px 0 8px; white-space: pre-wrap; break-inside: avoid; }
+.check li { list-style: none; position: relative; }
+.check li::before { content: "☐"; position: absolute; left: -16px; }
+.pb { break-before: page; }
+.small { font-size: 8.3pt; color: #5b6372; }
+</style>
+</head>
+<body>
+
+<h1>Mettre Firebase en place pour l'appli SPM</h1>
+<div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
+<div class="meta">Version du 15 décembre 2026 · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+
+<h2>En bref</h2>
+<p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
+
+<div class="who">
+  <div><span class="tag t-sec">Secrétaire</span><b>Partie A · environ 45 min</b>Crée un nouveau compte Google pour l'appli, le projet Firebase, met la carte de l'entreprise, règle une alerte de budget et donne l'accès à Ludwig.</div>
+  <div><span class="tag t-lud">Ludwig</span><b>Partie B · une demi-journée</b>Choisit la région, active les services, tape les mots de passe lui-même, valide chaque étape, reprend les données actuelles et fait les essais.</div>
+  <div><span class="tag t-cla">Claude</span><b>Partie B et C</b>Fait le travail technique sur l'ordinateur de Ludwig : configuration, mise en ligne du serveur, règles de sécurité, sauvegardes, branchement de l'appli.</div>
+</div>
+
+<div class="box ok"><p><b>Coût attendu :</b> presque 0 €. Environ 1 à 2 € par mois avec les sauvegardes, puis 2 à 4 € quand les photos s'accumulent (détail en partie D). Plus un disque dur externe, une fois. L'alerte de budget est réglée à 10 € par mois, pour être prévenu bien avant tout problème.</p></div>
+
+<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
+
+<div class="box warn"><p><b>Trois règles de sécurité, pour tout le monde :</b></p>
+<ul>
+<li>Ne jamais envoyer un mot de passe, un code ou une clé par SMS, par mail ou dans le chat avec Claude. Le donner de vive voix ou par un gestionnaire de mots de passe.</li>
+<li>Activer la validation en deux étapes sur chaque compte Google utilisé (compte de l'appli et Ludwig).</li>
+<li>Seul le compte de l'appli voit la carte bancaire et les factures. Personne d'autre n'en a besoin.</li>
+</ul></div>
+
+<!-- ============ PARTIE A ============ -->
+<h2>Partie A · La secrétaire (un nouveau compte pour l'appli)</h2>
+
+<div class="step"><div class="n o">1</div><div>
+<h3>Créer un nouveau compte Google, rien que pour l'appli</h3>
+<p><b>Ne pas utiliser le compte Google actuel</b> (celui du fichier Excel et des BT dans le Drive). On crée un compte <b>neuf</b>, réservé à l'appli : les accès sont séparés, et les données actuelles ne risquent rien pendant la mise en place.</p>
+<ol>
+<li>Aller sur <span class="mono">accounts.google.com/signup</span> → <b>« Pour mon travail ou mon entreprise »</b>.</li>
+<li>Adresse conseillée : <span class="mono">spm.appli@gmail.com</span> (ou proche si elle est prise). Pas un compte personnel : si quelqu'un part, l'appli reste à SPM.</li>
+<li>Activer la <b>validation en deux étapes</b>, mettre le téléphone de l'entreprise en secours, noter le mot de passe <b>sur papier, au coffre</b>.</li>
+</ol>
+<table style="break-inside:avoid">
+<tr><th>Copie des PDF dans Google Drive ?</th><th>Que faire</th><th class="num">Prix</th></tr>
+<tr><td><b>Si le compte actuel est un Google Workspace</b> (mails en @nom-de-domaine)</td><td>Le Drive partagé « SPM Interventions » se crée dans ce Workspace (étape 7). Rien à acheter.</td><td class="num">0 €</td></tr>
+<tr><td><b>Sinon</b></td><td>Prendre Google Workspace Business Starter, <b>1 licence</b>, sur le nouveau compte, ou se passer de la copie dans Drive (les PDF restent dans l'appli et dans les sauvegardes).</td><td class="num">6,80 € HT / mois<br><span class="small">ou 0 €</span></td></tr>
+</table>
+<p class="small">Pourquoi : Google n'autorise le serveur à déposer des fichiers que dans un « Drive partagé », qui existe seulement avec Workspace.</p>
+</div></div>
+
+<div class="step"><div class="n o">2</div><div>
+<h3>Créer le projet Firebase</h3>
+<ol>
+<li>Aller sur <span class="mono">console.firebase.google.com</span>, connecté avec le <b>nouveau compte de l'appli</b>.</li>
+<li>Cliquer sur <b>« Créer un projet »</b> (ou « Commencer avec un projet Firebase »).</li>
+<li>Nom du projet : <b>SPM Bons</b>. Sous le nom, Firebase affiche l'<b>identifiant du projet</b> (idéalement <span class="mono">spm-bons</span> ; s'il est déjà pris, Firebase propose une variante, par exemple <span class="mono">spm-bons-1a2b3</span>). <b>Noter cet identifiant</b> pour Ludwig.</li>
+<li>Accepter les conditions. Si Firebase propose Gemini (assistant IA) : au choix, l'appli n'en a pas besoin.</li>
+<li><b>Google Analytics : désactiver.</b> L'appli ne l'utilise pas.</li>
+<li>Cliquer sur « Créer le projet » et attendre la fin.</li>
+</ol>
+</div></div>
+
+<div class="step"><div class="n o">3</div><div>
+<h3>Passer au forfait Blaze (paiement à l'usage) avec la carte de l'entreprise</h3>
+<p>Blaze est <b>obligatoire</b> : sans lui, pas de stockage des photos et PDF, pas de fonctions du serveur (mails, notifications, rappel de 18 h). Il n'y a <b>aucun abonnement</b> : on paie seulement ce qui dépasse les quotas gratuits.</p>
+<ol>
+<li>Dans la console Firebase, en bas à gauche, cliquer sur le forfait <b>« Spark »</b> puis <b>« Mettre à niveau »</b> et choisir <b>Blaze</b>.</li>
+<li>Créer un <b>compte de facturation Google Cloud</b> : pays <b>France</b>, type de compte <b>Entreprise</b>, nom <b>SPM</b>, adresse et n° de TVA de l'entreprise, puis la <b>carte de l'entreprise</b>.</li>
+<li>Google peut proposer un crédit d'essai : on peut l'accepter, cela ne change rien au reste.</li>
+<li>Google peut faire une petite vérification sur la carte (montant annulé ensuite).</li>
+</ol>
+</div></div>
+
+<div class="step"><div class="n o">4</div><div>
+<h3>Régler l'alerte de budget</h3>
+<p>Pendant le passage à Blaze, Firebase propose une <b>alerte de budget</b> : mettre <b>10 €</b> par mois.</p>
+<p>Si l'étape a été passée : console Google Cloud (<span class="mono">console.cloud.google.com</span>) → <b>Facturation</b> → <b>Budgets et alertes</b> → <b>Créer un budget</b> : projet SPM Bons, montant <b>10 €</b> par mois, alertes à <b>50 %, 90 % et 100 %</b>, envoi par mail aux administrateurs de la facturation.</p>
+<div class="box warn"><p><b>Important :</b> une alerte <b>prévient</b> par mail, elle <b>ne coupe pas</b> le service. Si un jour un mail d'alerte arrive, prévenir Ludwig tout de suite. Avec 10 € pour un coût normal de moins de 2 €, la marge est large.</p></div>
+</div></div>
+
+<div class="step"><div class="n o">5</div><div>
+<h3>Ne rien créer d'autre dans le projet</h3>
+<p>La base de données et le stockage doivent être créés <b>en Belgique</b>, et ce choix <b>ne peut plus jamais être changé</b>. Ludwig s'en occupe (partie B). Si Firebase propose de créer « Firestore » ou « Storage », <b>ne pas cliquer</b>.</p>
+</div></div>
+
+<div class="step"><div class="n o">6</div><div>
+<h3>Donner l'accès à Ludwig</h3>
+<ol>
+<li>Console Firebase → roue dentée en haut à gauche → <b>Utilisateurs et autorisations</b> → <b>Ajouter un membre</b>.</li>
+<li>Adresse : le compte Google de Ludwig (celui avec lequel il travaille).</li>
+<li>Rôle : <b>Propriétaire</b> du projet. Il en a besoin pour enregistrer les mots de passe du serveur, autoriser la connexion de la montre et mettre le serveur en ligne.</li>
+<li>Ludwig reçoit un mail d'invitation et doit l'<b>accepter</b>.</li>
+</ol>
+<p class="small">Ce rôle donne accès au projet, <b>pas</b> à la carte ni aux factures : celles-ci restent sur le compte de facturation de l'entreprise. Option : ajouter Ludwig comme « Lecteur du compte de facturation » pour qu'il voie les coûts et reçoive aussi les alertes, sans pouvoir payer ni changer la carte.</p>
+</div></div>
+
+<div class="step"><div class="n o">7</div><div>
+<h3>Si Google Workspace est choisi : le Drive partagé</h3>
+<ol>
+<li>Dans Google Drive (compte Workspace) : <b>Drives partagés</b> → <b>Nouveau</b> → nom <b>« SPM Interventions »</b>.</li>
+<li>Dans ce Drive partagé, créer une feuille Google Sheets nommée <b>« Suivi SPM »</b>.</li>
+<li>Ajouter Ludwig comme <b>Gestionnaire</b> du Drive partagé. Il y ajoutera ensuite le « robot » du serveur.</li>
+</ol>
+</div></div>
+
+<div class="step"><div class="n o">8</div><div>
+<h3>Le compte d'envoi des mails d'invitation</h3>
+<p>L'appli envoie un mail à chaque personne invitée (lien pour choisir son mot de passe). Il faut une boîte d'envoi, par défaut <b>le nouveau compte de l'appli</b> :</p>
+<ol>
+<li>Sur ce compte (validation en deux étapes déjà active) : <span class="mono">myaccount.google.com</span> → Sécurité → <b>Mots de passe des applications</b> → créer « SPM appli ».</li>
+<li>Donner ce mot de passe à Ludwig <b>de vive voix ou par un gestionnaire de mots de passe</b>. Il le tapera lui-même dans l'outil (jamais dans le chat).</li>
+</ol>
+<p class="small">Si l'option « Mots de passe des applications » n'apparaît pas sur un compte Workspace, l'administrateur Workspace doit l'autoriser.</p>
+</div></div>
+
+<div class="step"><div class="n o">9</div><div>
+<h3>Acheter un disque dur externe pour les sauvegardes</h3>
+<p>Un disque de <b>2 To</b> (environ <b>60 à 80 €</b>), branché <b>en permanence</b> sur l'ordinateur du bureau. Chaque nuit, une copie chiffrée de toutes les données y est faite (partie F).</p>
+</div></div>
+
+<div class="box info"><p><b>Faut-il un 2e hébergeur ? Non.</b> Les données sont gardées en <b>3 copies à 2 endroits</b> :</p>
+<ul>
+<li>chez Google en Belgique (l'appli) ;</li>
+<li>une copie de secours chez Google aux <b>Pays-Bas</b>, dans le même projet, automatique, impossible à effacer pendant 30 jours ;</li>
+<li>une copie <b>hors de Google</b>, chiffrée, sur l'ordinateur du bureau et le disque externe.</li>
+</ul>
+<p>Pas d'autre abonnement à prendre. Seul achat : le disque externe.</p></div>
+
+<h3>À remettre à Ludwig à la fin</h3>
+<ul class="check">
+<li>L'identifiant exact du projet (ex. <span class="mono">spm-bons</span>).</li>
+<li>La confirmation que le forfait Blaze et l'alerte de 10 € sont en place.</li>
+<li>L'invitation au projet envoyée à son adresse.</li>
+<li>L'adresse d'envoi des mails et son mot de passe d'application (en main propre).</li>
+<li>Si Workspace : l'accès au Drive partagé « SPM Interventions » et à la feuille « Suivi SPM ».</li>
+<li>Le disque dur externe.</li>
+<li>L'accès <b>en lecture</b> au fichier Excel et au dossier des BT actuels (partie F).</li>
+</ul>
+
+<div class="box info"><p><b>À prévoir aussi, hors Firebase (pour publier les applis) :</b> compte développeur Apple au nom de SPM, <b>99 $ par an</b> (il faut le numéro D-U-N-S de l'entreprise, gratuit, demandé via Apple) ; compte Google Play Console, <b>25 $ une seule fois</b>. Même principe : compte de l'appli, carte de l'entreprise, accès donné à Ludwig.</p></div>
+
+<!-- ============ PARTIE B ============ -->
+<h2 class="pb">Partie B · Ludwig (avec Claude)</h2>
+<p>Légende : <span class="tag t-lud">Ludwig</span> le fait lui-même · <span class="tag t-cla">Claude</span> peut le faire seul, Ludwig regarde et valide.</p>
+
+<div class="step"><div class="n">1</div><div>
+<h3>Préparer l'ordinateur <span class="tag t-cla">Claude</span></h3>
+<p>Ouvrir une session Claude « sur l'ordinateur » (voir partie C). Claude installe ce qu'il manque : <b>Node.js 22</b>, l'outil <b>Firebase</b> (<span class="mono">firebase-tools</span>), l'outil <b>Google Cloud</b> (<span class="mono">gcloud</span>), et récupère le code de l'appli.</p>
+</div></div>
+
+<div class="step"><div class="n">2</div><div>
+<h3>Se connecter <span class="tag t-lud">Ludwig</span></h3>
+<p>Accepter l'invitation reçue par mail. Puis, quand Claude lance ces commandes, une page Google s'ouvre : Ludwig se connecte avec <b>son</b> compte et clique « Autoriser ». Claude ne voit jamais le mot de passe.</p>
+<div class="cmd">firebase login
+gcloud auth login
+gcloud auth application-default login</div>
+</div></div>
+
+<div class="step"><div class="n">3</div><div>
+<h3>Créer la base et le stockage en Belgique <span class="tag t-lud">Ludwig</span></h3>
+<p>Dans la console Firebase, projet SPM Bons. <b>Le choix de région est définitif.</b></p>
+<ol>
+<li><b>Firestore Database</b> → Créer une base de données → édition <b>Standard</b> → emplacement <b>europe-west1 (Belgique)</b> → mode <b>production</b>.</li>
+<li><b>Storage</b> → Commencer → emplacement <b>europe-west1 (Belgique)</b> → mode <b>production</b>.</li>
+<li><b>Authentication</b> → Commencer → <b>E-mail/Mot de passe</b> → Activer (pas le « lien par e-mail »).</li>
+</ol>
+<p class="small">Pourquoi europe-west1 : les fonctions du serveur sont déjà réglées sur cette région dans le code. Tout au même endroit = plus rapide et moins cher. Claude peut aussi créer la base en ligne de commande, mais seulement après accord de Ludwig sur la région.</p>
+</div></div>
+
+<div class="step"><div class="n">4</div><div>
+<h3>Déclarer les applis et brancher l'appli sur le projet <span class="tag t-cla">Claude</span></h3>
+<ul>
+<li>Créer les applis <b>Web</b>, <b>iPhone</b> (<span class="mono">fr.spm.bons</span>) et <b>Android</b> (<span class="mono">fr.spm.bons</span>) dans le projet.</li>
+<li>Remplir le fichier <span class="mono">app/.env</span> avec les 6 valeurs <span class="mono">EXPO_PUBLIC_FIREBASE_*</span>. Ce fichier reste sur l'ordinateur, jamais dans le dépôt.</li>
+<li>Si l'identifiant du projet n'est pas <span class="mono">spm-bons</span> : corriger <span class="mono">.firebaserc</span> et l'adresse de connexion <span class="mono">APP_LOGIN_URL</span>.</li>
+</ul>
+</div></div>
+
+<div class="step"><div class="n">5</div><div>
+<h3>Enregistrer les mots de passe du serveur <span class="tag t-lud">Ludwig</span></h3>
+<p>Claude lance la commande, <b>Ludwig tape la valeur lui-même</b> dans le terminal quand elle est demandée :</p>
+<div class="cmd">firebase functions:secrets:set SMTP_USER       ← l'adresse d'envoi des mails
+firebase functions:secrets:set SMTP_PASSWORD   ← le mot de passe d'application (partie A, étape 8)</div>
+<p class="small">Ces secrets sont gardés chiffrés chez Google (Secret Manager). Quelques centimes par mois au plus.</p>
+</div></div>
+
+<div class="step"><div class="n">6</div><div>
+<h3>Régler les paramètres du serveur <span class="tag t-cla">Claude</span></h3>
+<table>
+<tr><th>Paramètre</th><th>Valeur</th></tr>
+<tr><td class="mono">SMTP_HOST</td><td><span class="mono">smtp.gmail.com</span> (par défaut)</td></tr>
+<tr><td class="mono">SMTP_PORT</td><td>465 (par défaut)</td></tr>
+<tr><td class="mono">MAIL_FROM</td><td>Nom et adresse affichés, ex. « SPM &lt;adresse d'envoi&gt; »</td></tr>
+<tr><td class="mono">APP_LOGIN_URL</td><td>Adresse de l'appli web, ex. <span class="mono">https://spm-bons.web.app</span></td></tr>
+<tr><td class="mono">DRIVE_ROOT_FOLDER_ID</td><td>Identifiant du Drive partagé « SPM Interventions » (lu dans son adresse)</td></tr>
+<tr><td class="mono">SUIVI_SHEET_ID</td><td>Identifiant de la feuille « Suivi SPM » (vide = pas de suivi)</td></tr>
+</table>
+</div></div>
+
+<div class="step"><div class="n">7</div><div>
+<h3>Donner ses droits au « robot » du serveur <span class="tag t-cla">Claude</span> + <span class="tag t-lud">Ludwig</span></h3>
+<ul>
+<li><b>Claude</b> donne au compte du serveur le rôle « Créateur de jetons du compte de service » (sans lui, la montre ne peut pas se connecter).</li>
+<li><b>Claude</b> donne à Ludwig l'adresse de ce compte (elle finit par <span class="mono">@developer.gserviceaccount.com</span>).</li>
+<li><b>Ludwig</b> l'ajoute dans le Drive partagé « SPM Interventions » comme <b>Gestionnaire de contenu</b>, et dans la feuille « Suivi SPM » comme <b>Éditeur</b>.</li>
+</ul>
+</div></div>
+
+<div class="step"><div class="n">8</div><div>
+<h3>Mettre le serveur en ligne <span class="tag t-cla">Claude</span></h3>
+<div class="cmd">node functions/scripts/partage.js && npm --prefix functions test
+firebase deploy --only firestore:rules,firestore:indexes,storage
+firebase deploy --only functions</div>
+<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les 21 fonctions sont en ligne en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
+</div></div>
+
+<div class="step"><div class="n">9</div><div>
+<h3>Activer les sauvegardes <span class="tag t-cla">Claude</span></h3>
+<div class="cmd">scripts/sauvegardes.sh &lt;identifiant-du-projet&gt;</div>
+<p>Met en place toutes les copies en ligne (Belgique et secours aux Pays-Bas), puis la copie de nuit sur l'ordinateur du bureau, puis un premier <b>essai de restauration</b>. Détail en partie F.</p>
+</div></div>
+
+<div class="step"><div class="n">10</div><div>
+<h3>Publier l'appli d'ordinateur (version web) <span class="tag t-cla">Claude</span></h3>
+<div class="cmd">cd app && npx expo export -p web && cd .. && firebase deploy --only hosting</div>
+<p>L'appli est alors à l'adresse <span class="mono">https://&lt;identifiant&gt;.web.app</span>. Elle deviendra plus tard une appli installable Windows et Mac. La démo GitHub Pages reste à part, avec des données inventées.</p>
+</div></div>
+
+<div class="step"><div class="n">11</div><div>
+<h3>Créer les comptes et les données de départ <span class="tag t-cla">Claude</span> + <span class="tag t-lud">Ludwig</span></h3>
+<ul>
+<li><b>Claude</b> crée le premier compte administrateur (celui du patron) avec le script prévu <span class="mono">functions/scripts/bootstrap-admin.ts</span>. Le script affiche un lien (valable 1 h) pour choisir le mot de passe : il est remis au patron.</li>
+<li>Depuis l'appli, le compte administrateur invite la secrétaire et les techniciens (Romain, Ludwig…) : chacun reçoit son mail.</li>
+<li>Dans l'appli : paramètres de l'entreprise, cachet, BPU, et <b>prochain n° de devis</b> (sans lui, les devis n'ont pas de numéro).</li>
+<li><b>Claude</b> importe l'Annuaire SPM depuis la copie privée sur l'ordinateur (jamais par le dépôt), d'abord en essai à blanc.</li>
+</ul>
+</div></div>
+
+<div class="step"><div class="n">12</div><div>
+<h3>Essais réels <span class="tag t-lud">Ludwig</span></h3>
+<p>Connexion, création d'un bon, photos, PDF, mode hors connexion, mail d'invitation, notification, rappel de 18 h (le lendemain), copie dans le Drive, montre. Noter ce qui ne va pas et le donner à Claude.</p>
+</div></div>
+
+<div class="box info"><p><b>Ensuite (applis iPhone, Android, montre) :</b> une fois les comptes Apple et Google Play ouverts, Claude prépare les builds avec EAS (Expo) et guide Ludwig pour les clés de notifications (Apple et Firebase), à saisir dans EAS. Les notifications passent par le service gratuit d'Expo.</p></div>
+
+<!-- ============ PARTIE C ============ -->
+<h2>Partie C · Comment faire faire le travail par Claude</h2>
+
+<h3>Façon conseillée : Claude travaille sur l'ordinateur de Ludwig</h3>
+<ol>
+<li>Dans le projet « SPM app » sur Claude, demander par exemple : <i>« Mets Firebase en place sur mon ordinateur, projet &lt;identifiant&gt;, en suivant le guide. »</i></li>
+<li>Claude ouvre une session sur l'ordinateur de Ludwig (« Remote Control »). Ludwig accepte la demande qui s'affiche.</li>
+<li>Claude utilise <b>les accès de Ludwig</b> (étape B2). Il n'y a <b>aucune clé à créer ni à transmettre</b>.</li>
+<li>Claude demande avant chaque étape qui ne se défait pas (région, mise en ligne, comptes réels) et fait un point court à chaque étape.</li>
+</ol>
+
+<table>
+<tr><th style="width:50%">Claude peut faire seul</th><th>Ludwig doit faire lui-même</th></tr>
+<tr><td>
+<ul>
+<li>Installer les outils, récupérer le code</li>
+<li>Créer les applis Web / iPhone / Android dans le projet</li>
+<li>Remplir <span class="mono">app/.env</span> et les paramètres</li>
+<li>Lancer les tests</li>
+<li>Mettre en ligne règles, index, stockage, fonctions, site web</li>
+<li>Donner les droits au compte du serveur</li>
+<li>Activer et tester les sauvegardes</li>
+<li>Créer le compte administrateur, importer l'annuaire</li>
+<li>Lire les journaux d'erreurs et corriger le code</li>
+</ul>
+</td><td>
+<ul>
+<li>Accepter l'invitation au projet</li>
+<li>Se connecter à Google (<span class="mono">firebase login</span>, <span class="mono">gcloud auth login</span>)</li>
+<li>Valider la région Belgique (base et stockage)</li>
+<li>Taper les mots de passe du serveur</li>
+<li>Ajouter le robot du serveur dans le Drive partagé</li>
+<li>Faire les essais réels</li>
+<li>Prévenir la secrétaire si une alerte de budget arrive</li>
+</ul>
+</td></tr>
+</table>
+
+<h3>Autre façon (seulement si besoin) : un compte de service pour Claude</h3>
+<p>Pour que Claude puisse mettre à jour le serveur sans l'ordinateur de Ludwig (par exemple depuis une session dans le cloud), on peut créer un compte « robot » dédié :</p>
+<ol>
+<li>Ludwig (propriétaire) : console Google Cloud → IAM → <b>Comptes de service</b> → créer <span class="mono">claude-deploiement</span>.</li>
+<li>Rôles limités au déploiement : Administrateur Firebase, Administrateur Cloud Functions, Utilisateur du compte de service, Accesseur de secrets Secret Manager.</li>
+<li>Créer une clé (fichier JSON) et l'enregistrer comme <b>secret de l'environnement Claude</b> (réglages de l'environnement), <b>jamais</b> dans le dépôt ni dans le chat.</li>
+</ol>
+<div class="box warn"><p>Une clé de compte de service est aussi sensible qu'un mot de passe. Si on la crée : une seule, et on la <b>supprime</b> quand elle ne sert plus (IAM → Comptes de service → Clés). La façon conseillée (sur l'ordinateur de Ludwig) n'en a pas besoin.</p></div>
+
+<!-- ============ PARTIE D ============ -->
+<h2>Partie D · Combien ça coûte</h2>
+<p>Hypothèse : 3 puis 4 techniciens × 10 interventions par jour, soit environ 40 bons par jour, 22 jours par mois, avec des photos et un PDF par bon.</p>
+<table>
+<tr><th>Service</th><th>Gratuit chaque mois (forfait Blaze)</th><th>Usage SPM estimé</th><th class="num">Coût</th></tr>
+<tr><td>Forfait Blaze</td><td>Pas d'abonnement</td><td>—</td><td class="num">0 €</td></tr>
+<tr><td>Base Firestore</td><td>50 000 lectures et 20 000 écritures par jour, 1 Go</td><td>Quelques milliers par jour, bien moins de 1 Go</td><td class="num">0 €</td></tr>
+<tr><td>Fonctions du serveur</td><td>2 millions d'appels par mois</td><td>Quelques milliers</td><td class="num">0 €</td></tr>
+<tr><td>Comptes (e-mail + mot de passe)</td><td>Jusqu'à 50 000 utilisateurs actifs</td><td>Moins de 10</td><td class="num">0 €</td></tr>
+<tr><td>Site de l'appli (Hosting)</td><td>10 Go stockés, 360 Mo envoyés par jour</td><td>Quelques Mo</td><td class="num">0 €</td></tr>
+<tr><td>Rappel de 18 h (Cloud Scheduler)</td><td>3 tâches programmées</td><td>1</td><td class="num">0 €</td></tr>
+<tr><td>Notifications (Expo)</td><td>Gratuit</td><td>—</td><td class="num">0 €</td></tr>
+<tr><td><b>Photos et PDF (Storage en Belgique)</b></td><td><b>Pas de gratuit en Europe</b> (le gratuit n'existe que pour des régions aux États-Unis)</td><td>Environ 3 Go de plus par mois (estimation), donc ~35 Go au bout d'un an</td><td class="num">≈ 0,02 $ par Go et par mois<br>→ 0,06 $ le 1er mois,<br>≈ 0,70 $ au bout d'un an</td></tr>
+<tr><td>Sauvegardes (Belgique + secours Pays-Bas)</td><td>En partie gratuit</td><td>Copies de la base et des fichiers</td><td class="num">≈ 0,50 à 1,50 € / mois</td></tr>
+<tr><td>Secrets, images du serveur</td><td>En partie gratuit</td><td>Petits volumes</td><td class="num">quelques centimes</td></tr>
+<tr><td colspan="3"><b>Total Firebase avec sauvegardes</b></td><td class="num"><b>≈ 1 à 2 € / mois la 1re année<br>2 à 4 € / mois ensuite</b></td></tr>
+</table>
+<p class="small">Les quotas gratuits et prix viennent des pages officielles (firebase.google.com/pricing, cloud.google.com/storage/pricing), relevées le 15/12/2026. Google facture en dollars ou en euros selon le compte ; les montants restent de l'ordre de quelques centimes.</p>
+
+<h3>Autres coûts possibles (hors Firebase)</h3>
+<table>
+<tr><th>Quoi</th><th class="num">Prix</th><th>Obligatoire ?</th></tr>
+<tr><td>Google Workspace Business Starter, 1 licence</td><td class="num">6,80 € HT / mois</td><td>Non, mais nécessaire pour la copie des PDF dans un Drive partagé</td></tr>
+<tr><td>Compte développeur Apple</td><td class="num">99 $ / an</td><td>Oui, pour publier sur iPhone et montre</td></tr>
+<tr><td>Compte Google Play</td><td class="num">25 $ une fois</td><td>Oui, pour publier sur Android</td></tr>
+<tr><td>Disque dur externe 2 To (sauvegardes)</td><td class="num">≈ 60 à 80 € une fois</td><td>Oui, pour la copie hors de Google</td></tr>
+<tr><td>SMS aux locataires (si choisi)</td><td class="num">≈ 0,05 à 0,06 € / SMS</td><td>Non, pas encore décidé (voir partie E)</td></tr>
+</table>
+
+<!-- ============ PARTIE E ============ -->
+<h2>Partie E · Ce qui reste à décider</h2>
+<table>
+<tr><th>Question</th><th>Conseil actuel</th><th>Qui décide</th></tr>
+<tr><td><b>SMS automatiques aux locataires</b> (expéditeur « SPM »)</td><td>Rester sur Firebase pour le serveur et prendre seulement un fournisseur SMS : <b>Spot-Hit</b> conseillé (≈ 0,059 €/SMS), ou OVH. SMS la veille + quand un rendez-vous est déplacé : environ 40 SMS par jour, soit <b>≈ 50 € par mois</b>. Ajouter « 1 h avant » double ce montant.</td><td>L'entreprise, avec Ludwig</td></tr>
+<tr><td>Prendre Google Workspace ?</td><td>Seulement si le compte actuel n'est pas déjà un Workspace et qu'on veut la copie des PDF dans Google Drive (6,80 € HT/mois). Sinon, rien à prendre.</td><td>L'entreprise</td></tr>
+<tr><td>Adresse d'envoi des mails d'invitation</td><td>Le compte Google de l'entreprise (ou une adresse « appli@ » dans Workspace).</td><td>L'entreprise</td></tr>
+<tr><td>Numéro du bureau dans les SMS</td><td>À mettre dans le texte : les locataires ne peuvent pas répondre à un SMS envoyé par « SPM ».</td><td>L'entreprise</td></tr>
+<tr><td>Date de bascule vers l'appli</td><td>Après la reprise des données (partie G) : à partir de ce jour, tous les nouveaux BT vont dans l'appli, l'Excel reste en archive.</td><td>L'entreprise, avec Ludwig</td></tr>
+<tr><td>Qui reçoit les alertes de budget</td><td>La secrétaire (compte de facturation) et, si possible, Ludwig.</td><td>L'entreprise</td></tr>
+</table>
+<p class="small">Pour les SMS, il faudra en plus : un compte chez le fournisseur choisi (payé avec la carte de l'entreprise), la validation de l'expéditeur « SPM » (souvent 1 à 2 jours, avec un Kbis), et une clé d'accès que Ludwig enregistre comme secret du serveur (comme à l'étape B5).</p>
+
+
+
+<!-- ============ PARTIE F ============ -->
+<h2>Partie F · Les sauvegardes : comment les données sont protégées</h2>
+<p>Ce sont des données sensibles (locataires, adresses, codes d'accès). Elles sont gardées en <b>3 copies à 2 endroits</b>, et tout se fait <b>seul, chaque nuit</b>.</p>
+<table>
+<tr><th>Copie</th><th>Où</th><th>Quand</th><th>Gardée</th></tr>
+<tr><td>Base de données</td><td>Google, Belgique</td><td>Chaque nuit</td><td>30 jours</td></tr>
+<tr><td>Base de données</td><td>Google, Belgique</td><td>Chaque dimanche</td><td>14 semaines</td></tr>
+<tr><td>Retour en arrière à la minute près</td><td>Google, Belgique</td><td>En continu</td><td>7 jours</td></tr>
+<tr><td>Photos et PDF effacés ou remplacés</td><td>Google, Belgique (corbeille)</td><td>En continu</td><td>30 jours</td></tr>
+<tr><td><b>Secours</b> : base + photos + PDF</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 6 mois, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
+<tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers toujours (toutes les versions), base 30 nuits</td></tr>
+</table>
+
+<h3>Et si ça bugge ?</h3>
+<table>
+<tr><th>Ce qui arrive</th><th>Ce qu'on fait</th></tr>
+<tr><td>Un bon modifié ou effacé par erreur, ou un bug qui abîme la base</td><td>On remet la base comme elle était à la minute choisie (7 derniers jours), ou à une nuit précise. Toujours dans une base séparée d'abord, pour vérifier.</td></tr>
+<tr><td>Une photo ou un PDF effacé ou abîmé</td><td>On reprend l'ancienne version (corbeille 30 jours, ou copie de secours, ou copie du bureau).</td></tr>
+<tr><td>Un fichier abîmé sur le disque du bureau</td><td>Chaque fichier porte un sceau : la vérification le repère. On reprend la même copie sur l'autre disque ou chez Google.</td></tr>
+<tr><td>Problème chez Google en Belgique</td><td>La copie de secours aux Pays-Bas prend le relais.</td></tr>
+<tr><td>Compte Google bloqué, Internet coupé</td><td>La copie du bureau se déchiffre dans un dossier lisible : PDF et photos tout de suite.</td></tr>
+<tr><td>Ordinateur du bureau volé ou en panne</td><td>Les copies Google sont intactes. Le disque volé ne montre rien : tout est chiffré.</td></tr>
+</table>
+
+<h3>Protection</h3>
+<ul>
+<li><b>Chiffrement</b> partout : chez Google (sur disque et pendant les transferts) et au bureau (AES-256, avec un <b>mot de passe de sauvegarde</b> noté sur papier, au coffre).</li>
+<li><b>Accès</b> : seulement le compte de l'appli et Ludwig, avec validation en deux étapes. L'ordinateur du bureau peut seulement <b>lire</b>, jamais effacer.</li>
+<li><b>Rien sur les téléphones</b> : un téléphone perdu ne laisse rien fuiter.</li>
+<li><b>Essai une fois par mois</b> : on restaure une copie pour prouver qu'elle marche.</li>
+</ul>
+
+<h3>Dans l'appli</h3>
+<p>Roue dentée → <b>« Sauvegardes des données »</b> (compte administrateur) : chaque copie en <b>vert</b> (à jour), <b>orange</b> (en retard, disque externe débranché, essai du mois à faire) ou <b>rouge</b> (en panne). Si une ligne reste orange ou rouge plus d'un jour, prévenir Ludwig.</p>
+
+<h3>Qui fait quoi</h3>
+<ul>
+<li><span class="tag t-sec">Secrétaire</span> achète le disque externe, le laisse branché, garde le mot de passe de sauvegarde au coffre.</li>
+<li><span class="tag t-cla">Claude</span> lance la mise en place en ligne, installe la copie de nuit sur l'ordinateur du bureau, fait l'essai de restauration avec Ludwig.</li>
+<li><span class="tag t-lud">Ludwig</span> choisit le mot de passe de sauvegarde, valide, regarde l'écran « Sauvegardes » de temps en temps.</li>
+</ul>
+
+<!-- ============ PARTIE G ============ -->
+<h2>Partie G · Reprendre les données actuelles (Excel + BT du Drive)</h2>
+<p>Aujourd'hui, les BT sont dans le <b>Google Drive</b> du compte actuel et suivis dans un <b>fichier Excel</b>. Ils seront recopiés dans l'appli, <b>sans rien effacer</b> de l'existant.</p>
+
+<div class="step"><div class="n o">1</div><div>
+<h3>Donner l'accès en lecture <span class="tag t-sec">Secrétaire</span></h3>
+<p>Dans le Drive actuel : clic droit sur le <b>fichier Excel</b> puis sur le <b>dossier des BT</b> → <b>Partager</b> → adresse de Ludwig → rôle <b>Lecteur</b>. Jamais « Tous les utilisateurs disposant du lien ». Rien n'est déplacé ni supprimé.</p>
+</div></div>
+
+<div class="step"><div class="n">2</div><div>
+<h3>Lire et relier <span class="tag t-cla">Claude</span></h3>
+<p>Sur l'ordinateur de Ludwig, Claude lit les colonnes de l'Excel (n° de BT, bailleur, adresse, locataire, date, état…) et chaque PDF de BT avec le <b>lecteur de bons de l'appli</b> (le même que pour un nouveau bon). Il relie chaque ligne de l'Excel à son PDF par le <b>n° de BT</b>.</p>
+</div></div>
+
+<div class="step"><div class="n">3</div><div>
+<h3>Essai à blanc et contrôle <span class="tag t-cla">Claude</span> + <span class="tag t-sec">Secrétaire</span></h3>
+<p>Rien n'est encore écrit dans l'appli. Claude donne un compte rendu : nombre de lignes, de PDF reliés, lignes sans PDF, PDF sans ligne, doublons. La secrétaire vérifie <b>10 à 20 exemples</b> et dit ce qui ne va pas.</p>
+</div></div>
+
+<div class="step"><div class="n">4</div><div>
+<h3>Reprise réelle, en une fois <span class="tag t-cla">Claude</span></h3>
+<p>De préférence un vendredi soir : les bons vont dans la base, les PDF dans le stockage, l'annuaire avec le script prévu. Les sauvegardes de la nuit les prennent aussitôt.</p>
+</div></div>
+
+<div class="step"><div class="n">5</div><div>
+<h3>Vérifier, puis basculer <span class="tag t-sec">Secrétaire</span> + <span class="tag t-lud">Ludwig</span></h3>
+<p>Les nombres doivent correspondre. La secrétaire ouvre quelques bons dans l'appli. À partir d'une <b>date fixée ensemble</b>, tous les nouveaux BT vont dans l'appli. L'Excel et le dossier du Drive restent en <b>archive, en lecture seule</b>, jamais effacés.</p>
+</div></div>
+
+<div class="box warn"><p><b>Données sensibles :</b> la reprise se fait sur l'ordinateur de Ludwig. Les fichiers ne passent jamais par le code de l'appli (GitHub) ni par le chat. Le programme de reprise s'écrit une fois l'Excel vu, car il dépend de ses colonnes.</p></div>
+
+</body>
+</html>

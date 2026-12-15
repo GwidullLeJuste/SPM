@@ -15,3 +15,24 @@
 
 - Application Expo dans `app/` (voir `app/AGENTS.md`).
 - Avant de terminer : `npx tsc --noEmit` et `npx expo lint` dans `app/`.
+
+## Firebase (serveur) — règle de Ludwig
+
+- **Toute modification liée à Firebase** (services, régions, réglages, secrets, droits,
+  sauvegardes, coûts, étapes de mise en place) : la noter ici, **mettre à jour le guide PDF**
+  et le renvoyer à Ludwig dans le fil.
+- Guide : source `docs/guide-firebase/guide.html` (aucun secret), rendu en PDF avec
+  `node docs/guide-firebase/render.js "$PWD/docs/guide-firebase/guide.html" <sortie.pdf>`
+  (Playwright), déposé dans `/mnt/project-files/guides/mise-en-place-firebase.pdf`.
+- Mise en service réelle : `docs/DEPLOIEMENT.md`. Le compte Google de l'appli est un
+  **compte neuf dédié** créé par la secrétaire (pas son compte actuel, qui garde l'Excel et
+  les BT dans Drive). Projet Firebase en forfait Blaze, base et stockage en `europe-west1`.
+- Sauvegardes (`docs/SAUVEGARDES.md`) : 3 copies à 2 endroits — Google Belgique (base chaque
+  nuit 30 j + dimanche 14 sem., retour à la minute 7 j, corbeille fichiers 30 j), secours
+  Google Pays-Bas `europe-west4` (buckets `<projet>-secours-base` et `-secours-fichiers`,
+  rétention 30 j), copie chiffrée de nuit sur l'ordinateur du bureau + disque externe
+  (`sauvegarde-locale/`). Mise en place : `scripts/sauvegardes.sh`, essai mensuel :
+  `scripts/essai-restauration.sh`. Écran « Sauvegardes » (patron, modèle « résumé ») lu par
+  la fonction `etatSauvegardes`. Rien n'est gardé sur les téléphones.
+- Reprise des données actuelles (Excel + BT du Drive) : partie G du guide ; le script
+  d'import reste à écrire quand l'Excel sera disponible, en local, jamais via le dépôt.
