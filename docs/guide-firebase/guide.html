@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mettre Firebase en place pour l'appli SPM</h1>
 <div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
-<div class="meta">Version du 15 décembre 2026 (v3) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 15 décembre 2026 (v4) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -414,6 +414,9 @@ firebase deploy --only functions</div>
 
 <h3>Dans l'appli</h3>
 <p>Roue dentée → <b>« Sauvegardes des données »</b> (compte administrateur) : chaque copie en <b>vert</b> (à jour), <b>orange</b> (en retard, disque externe débranché, essai du mois à faire) ou <b>rouge</b> (en panne). Si une ligne reste orange ou rouge plus d'un jour, prévenir Ludwig.</p>
+
+<h3>Deux personnes modifient la même fiche en même temps</h3>
+<p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Rien à régler dans Firebase.</p>
 
 <h3>Qui fait quoi</h3>
 <ul>
