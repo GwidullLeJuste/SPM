@@ -34,7 +34,6 @@ import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { MultiSelect, Select } from "@/components/ui/select";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Screen } from "@/components/ui/screen";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet } from "@/components/ui/sheet";
 import { Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
@@ -139,13 +138,6 @@ import type {
   WorkOrder,
 } from "@/types/models";
 
-type View3 = "mois" | "jour";
-
-const VIEWS = [
-  { value: "jour", label: "Jour" },
-  { value: "mois", label: "Mois" },
-] as const;
-
 function notify(title: string, message: string) {
   if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
   else Alert.alert(title, message);
@@ -186,8 +178,9 @@ export default function AgendaScreen() {
   const desktop = useIsDesktop();
   const isOuvrier = role === "ouvrier";
 
-  const [view, setView] = useState<View3>("jour");
   const [day, setDay] = useState(todayIso());
+  /** Fenêtre « Aller à une date » : mois affiché (null = fermée) */
+  const [moisVu, setMoisVu] = useState<string | null>(null);
   // Vue Jour : la page s'ouvre un peu avant le premier rendez-vous (ou maintenant, si plus tôt),
   // entre 7 h et 18 h : la journée de travail est à l'écran, même consultée le soir.
   // Ensuite, changer de jour ne fait plus défiler la page.
@@ -197,15 +190,14 @@ export default function AgendaScreen() {
   const [ouverture, setOuverture] = useState<{ day: string; y: number } | null>(
     null,
   );
-  /** Jour (vue|jour) déjà ouvert, et position où on l'a ouvert */
+  /** Jour déjà ouvert, et position où on l'a ouvert */
   const dejaDefile = useRef("");
   const yDefile = useRef<number | null>(null);
   /** L'utilisateur a touché la page : on ne la déplace plus toute seule */
   const pageTouchee = useRef(false);
   useEffect(() => {
-    if (view !== "jour") return;
     if (grilleY === null || ouverture === null || ouverture.day !== day) return;
-    const cle = `${view}|${day}`;
+    const cle = day;
     if (dejaDefile.current === cle) {
       // Rendez-vous arrivés après l'ouverture : on recale, tant que la page n'a pas été touchée
       if (pageTouchee.current || yDefile.current === ouverture.y) return;
@@ -224,13 +216,7 @@ export default function AgendaScreen() {
       y: Math.max(0, grilleY + ouverture.y - chromeHaut),
       animated: true,
     });
-  }, [grilleY, ouverture, view, day, chromeHaut]);
-  // Vue Mois : la page s'ouvre toujours en haut (pas sur l'heure du jour)
-  useEffect(() => {
-    if (view !== "mois") return;
-    dejaDefile.current = "";
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [view]);
+  }, [grilleY, ouverture, day, chromeHaut]);
   /** Filtre : ouvriers choisis et/ou « non assignés » (NONE) ; vide = tout le monde */
   const [filtres, setFiltres] = useState<string[]>([]);
   const [details, setDetails] = useState<WorkOrder | null>(null);
@@ -275,7 +261,13 @@ export default function AgendaScreen() {
   const [assigning, setAssigning] = useState<WorkOrder | null>(null);
   const [assignees, setAssignees] = useState<string[]>([]);
 
-  const [start, end] = rangeFor(day, view);
+  // Tout le mois du jour (bandeau de la semaine), et celui de la fenêtre « Aller à une date »
+  const [debutMois, finMois] = rangeFor(day, "mois");
+  const [debutVu, finVu] = moisVu
+    ? rangeFor(moisVu, "mois")
+    : [debutMois, finMois];
+  const start = Math.min(debutMois, debutVu);
+  const end = Math.max(finMois, finVu);
   /** Ouvriers choisis dans le filtre (sans « non assignés ») */
   const personnes = useMemo(() => filtres.filter((f) => f !== NONE), [filtres]);
   const nonAssignes = filtres.includes(NONE);
@@ -554,7 +546,12 @@ export default function AgendaScreen() {
             .filter(Boolean)
             .join(", ");
 
-  const title = view === "mois" ? monthTitle(day) : formatDateLongFr(day);
+  const title = formatDateLongFr(day);
+  /** Choix d'une date dans la fenêtre du mois : on y va et la fenêtre se ferme */
+  const allerA = (iso: string) => {
+    setDay(iso);
+    setMoisVu(null);
+  };
   const today = todayIso();
 
   function openPlanning(wo: WorkOrder) {
@@ -944,8 +941,24 @@ export default function AgendaScreen() {
     </View>
   );
 
-  const monthView = (
+  /** Fenêtre « Aller à une date » : le mois, avec ‹ › pour changer de mois */
+  const grilleMois = (
     <>
+      <View style={styles.nav}>
+        <IconButton
+          icon={Icons.chevronLeft}
+          accessibilityLabel="Mois précédent"
+          onPress={() => setMoisVu(shift(moisVu ?? day, "mois", -1))}
+        />
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+          {monthTitle(moisVu ?? day)}
+        </Text>
+        <IconButton
+          icon={Icons.chevronRight}
+          accessibilityLabel="Mois suivant"
+          onPress={() => setMoisVu(shift(moisVu ?? day, "mois", 1))}
+        />
+      </View>
       <Card style={styles.monthCard}>
         <View style={styles.weekRow}>
           {(desktop ? WEEKDAYS : WEEKDAYS_SHORT).map((d, i) => (
@@ -957,7 +970,7 @@ export default function AgendaScreen() {
             </Text>
           ))}
         </View>
-        {monthGrid(day).map((week) => (
+        {monthGrid(moisVu ?? day).map((week) => (
           <View key={week[0].iso} style={styles.weekRow}>
             {week.map((c) => {
               const list = byDay.get(c.iso) ?? [];
@@ -979,11 +992,7 @@ export default function AgendaScreen() {
                 <PressableScale
                   key={c.iso}
                   pressedScale={0.96}
-                  onPress={() => setDay(c.iso)}
-                  onLongPress={() => {
-                    setDay(c.iso);
-                    setView("jour");
-                  }}
+                  onPress={() => allerA(c.iso)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   accessibilityLabel={`${formatDateLongFr(c.iso)}, ${list.length + evs.length} rendez-vous`}
@@ -1025,18 +1034,9 @@ export default function AgendaScreen() {
                     </Text>
                   </View>
                   {absJour.length ? (
-                    <PressableScale
+                    // Simple repère : l'absence s'ouvre depuis le bandeau du jour
+                    <View
                       style={styles.absenceJour}
-                      onPress={() => {
-                        setDay(c.iso);
-                        // La sienne d'abord, sinon la première du jour
-                        setAbsOuverte(
-                          absJour.find((a) => a.uid === user?.uid) ??
-                            absJour[0],
-                        );
-                      }}
-                      hitSlop={8}
-                      accessibilityRole="button"
                       testID={`jour-absence-${c.iso}`}
                       accessibilityLabel={`Absent : ${nomsDe(absJour.map((a) => a.uid))}`}
                     >
@@ -1049,7 +1049,7 @@ export default function AgendaScreen() {
                         size={11}
                         color={colors.warning}
                       />
-                    </PressableScale>
+                    </View>
                   ) : null}
                   {alerteJour ? (
                     <View
@@ -1071,7 +1071,7 @@ export default function AgendaScreen() {
                         <Text
                           key={wo.id}
                           numberOfLines={1}
-                          onPress={() => setDetails(wo)}
+                          onPress={() => allerA(c.iso)}
                           style={[
                             styles.cellEvent,
                             {
@@ -1129,11 +1129,6 @@ export default function AgendaScreen() {
           </View>
         ))}
       </Card>
-      <Text style={[styles.dayTitle, { color: colors.text }]}>
-        {formatDateLongFr(day)}
-      </Text>
-      {/* Même grille horaire que l'onglet Jour */}
-      {grilleJour}
     </>
   );
 
@@ -1147,18 +1142,11 @@ export default function AgendaScreen() {
       >
         {/* ---------- barre d'outils ---------- */}
         <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
-          <SegmentedControl
-            options={VIEWS}
-            value={view}
-            onChange={setView}
-            accessibilityLabel="Vue"
-            style={desktop ? styles.views : undefined}
-          />
           <View style={styles.nav}>
             <IconButton
               icon={Icons.chevronLeft}
               accessibilityLabel="Précédent"
-              onPress={() => setDay(shift(day, view, -1))}
+              onPress={() => setDay(shift(day, "jour", -1))}
             />
             <Text
               style={[styles.title, { color: colors.text }]}
@@ -1169,10 +1157,16 @@ export default function AgendaScreen() {
             <IconButton
               icon={Icons.chevronRight}
               accessibilityLabel="Suivant"
-              onPress={() => setDay(shift(day, view, 1))}
+              onPress={() => setDay(shift(day, "jour", 1))}
+            />
+            <IconButton
+              icon={Icons.calendar}
+              accessibilityLabel="Aller à une date"
+              onPress={() => setMoisVu(day)}
+              testID="agenda-mois"
             />
           </View>
-          {view === "jour" ? bandeauSemaine : null}
+          {bandeauSemaine}
           <View style={styles.actions}>
             <Button
               title="Aujourd'hui"
@@ -1233,7 +1227,17 @@ export default function AgendaScreen() {
           </Card>
         ) : null}
 
-        {view === "mois" ? monthView : grilleJour}
+        {grilleJour}
+
+        <Sheet
+          visible={moisVu !== null}
+          onClose={() => setMoisVu(null)}
+          title="Aller à une date"
+        >
+          <View style={styles.sheet} testID="fenetre-mois">
+            {grilleMois}
+          </View>
+        </Sheet>
 
         <Sheet
           visible={choixOpen}
@@ -1959,7 +1963,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.three,
   },
-  views: { width: 300 },
   nav: {
     flexDirection: "row",
     alignItems: "center",
@@ -2046,13 +2049,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   more: { fontSize: 12, textAlign: "center" },
-  dayTitle: {
-    fontSize: Type.body,
-    fontWeight: "700",
-    textTransform: "capitalize",
-    marginTop: Spacing.two,
-    paddingHorizontal: Spacing.one,
-  },
   list: { gap: Spacing.two },
   empty: { fontSize: Type.small, paddingHorizontal: Spacing.one },
   event: {
