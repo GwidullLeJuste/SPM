@@ -38,7 +38,7 @@ export const DEMO_UIDS = {
   admin: "demo-admin",
   secretaire: "demo-secretaire",
   secretaire2: "demo-secretaire-2",
-  /** Ludwig : technicien avec les droits du patron */
+  /** Ludwig : technicien */
   ouvrier1: "demo-ouvrier-1",
   /** Romain : technicien */
   ouvrier2: "demo-ouvrier-2",
