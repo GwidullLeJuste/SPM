@@ -1,5 +1,5 @@
 /**
- * Complication du cadran de l'Apple Watch : heure et lieu de la prochaine intervention.
+ * Widgets du cadran de l'Apple Watch (prochaine intervention, ma journée, matériel, raccourci).
  * Ni code d'accès, ni téléphone, ni nom du locataire (visible par tous sur le cadran).
  * @type {import('@bacons/apple-targets/app.plugin').ConfigFunction}
  */

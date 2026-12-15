@@ -1,5 +1,5 @@
 // État de l'appli de la montre : tournée gardée sur la montre (fichier protégé), mise à
-// jour par le serveur, et copie sans code ni nom pour la complication du cadran.
+// jour par le serveur, et copie sans code ni nom pour les widgets du cadran.
 
 import Foundation
 import WatchKit
@@ -113,11 +113,19 @@ final class Tournee: ObservableObject {
     if let data = try? JSONEncoder().encode(d) {
       try? data.write(to: fichierCache, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
-    // Complication : heure, numéro et lieu seulement
-    let cadran = d.rdvs.prefix(12).map {
-      RdvCadran(debut: $0.debut, fin: $0.fin, heure: $0.heure, titre: $0.titre, lieu: $0.lieu, enCours: $0.enCours)
-    }
-    if let url = fichierCadran, let data = try? JSONEncoder().encode(Array(cadran)) {
+    // Widgets du cadran : heure, numéro, lieu et matériel seulement
+    let cadran = CadranDonnees(
+      bureau: d.bureau,
+      rdvs: d.rdvs.prefix(20).map {
+        RdvCadran(
+          bonId: $0.bonId, debut: $0.debut, fin: $0.fin, heure: $0.heure,
+          titre: $0.titre, lieu: $0.lieu, enCours: $0.enCours
+        )
+      },
+      materiel: d.materiel.prefix(12).map { MaterielCadran(quoi: $0.quoi, chez: $0.chez) },
+      majA: d.majA
+    )
+    if let url = fichierCadran, let data = try? JSONEncoder().encode(cadran) {
       try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
     WidgetCenter.shared.reloadAllTimelines()
