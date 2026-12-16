@@ -122,6 +122,12 @@ export const ready: Promise<void> = (async () => {
     ludwig.role = "admin";
     ludwig.technicien = true;
   }
+  // Samantha : droits du patron, affichée « Secrétaire »
+  const samantha = state.users[DEMO_UIDS.secretaire];
+  if (samantha && !samantha.afficheSecretaire) {
+    samantha.role = "admin";
+    samantha.afficheSecretaire = true;
+  }
   await ajouterExemples(state);
   loaded = true;
 })();

@@ -42,6 +42,11 @@ export interface AppUser {
    * et suivi comme les techniciens (interventions sans attestation, brouillons)
    */
   technicien?: boolean;
+  /**
+   * Patron (rôle admin, mêmes droits) qui travaille au bureau : affiché « Secrétaire »
+   * et sans les écrans de terrain (Samantha)
+   */
+  afficheSecretaire?: boolean;
   /** Photo de profil (adresse de users/{uid}/photo.jpg dans Storage), montrée dans les pastilles */
   photo?: string;
   /** Mot de passe temporaire donné par un patron : à remplacer à la prochaine connexion */
@@ -355,6 +360,8 @@ export interface UpdateUserRequest {
   droitsSecretaire?: boolean;
   /** Patron affiché comme technicien */
   technicien?: boolean;
+  /** Patron affiché comme secrétaire */
+  afficheSecretaire?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

@@ -9,6 +9,7 @@ rules_version = '2';
 //   commandes/{id}/photos/...    photos des commandes de matériel
 //   absences/{uid}/{id}/...      arrêts de travail (personne concernée et bureau)
 //   retours/{uid}/...            captures des signalements (auteur et patron)
+//   users/{uid}/photo.jpg        photo de profil (lue par l'équipe, changée par la personne)
 service firebase.storage {
   match /b/{bucket}/o {
 
@@ -136,6 +137,16 @@ service firebase.storage {
     }
 
     // ---------- Captures jointes aux signalements (bug, modification) ----------
+    // Photo de profil : lue par toute l'équipe (pastilles) ; envoyée, remplacée ou retirée
+    // par la personne seule ; image JPEG de 2 Mo au plus
+    match /users/{uid}/photo.jpg {
+      allow read: if hasRole();
+      allow create, update: if hasRole() && request.auth.uid == uid && signe()
+                            && request.resource.size <= 2 * 1024 * 1024
+                            && request.resource.contentType == 'image/jpeg';
+      allow delete: if hasRole() && request.auth.uid == uid;
+    }
+
     // retours/{uid}/{fichier} : image envoyée par son auteur (qui peut la renvoyer si l'envoi
     // a été coupé) ; lue par lui et par le patron
     match /retours/{uid}/{fileName} {

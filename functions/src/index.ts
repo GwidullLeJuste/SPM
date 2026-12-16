@@ -8,7 +8,14 @@ import { initializeApp } from "firebase-admin/app";
 initializeApp();
 setGlobalOptions({ region: "europe-west1" });
 
-export { inviteUser, updateUser, resendInvite } from "./users";
+export {
+  inviteUser,
+  updateUser,
+  resendInvite,
+  motDePasseTemporaire,
+  motDePasseChoisi,
+  majMonEmail,
+} from "./users";
 export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from "./drive";
 export { onWorkOrderForAnnuaire, onReportForAnnuaire } from "./annuaire";
 export { getCalendarLink, resetCalendarLink, calendarFeed } from "./calendar";

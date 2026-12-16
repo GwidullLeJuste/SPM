@@ -29,6 +29,7 @@ import { Sidebar, TabBar, type TabItem } from "@/components/ui/tab-bar";
 import { Motion } from "@/constants/theme";
 import { useAnnuaireAuto } from "@/hooks/use-annuaire-auto";
 import { useAuth } from "@/hooks/use-auth";
+import { libelleCompte } from "@/lib/format";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -41,12 +42,6 @@ const TAB_ICONS: Record<string, IconName> = {
   documents: Icons.documents,
   annuaire: Icons.directory,
 };
-
-const ROLE_LABELS = {
-  admin: "Patron",
-  ouvrier: "Technicien",
-  secretaire: "Secrétaire",
-} as const;
 
 function confirmSignOut(signOut: () => Promise<void>) {
   const run = () => {
@@ -258,7 +253,8 @@ export default function TabsLayout() {
             name="ma-journee"
             options={{
               title: "Ma journée",
-              href: role === "admin" ? undefined : null,
+              href:
+                role === "admin" && !user?.afficheSecretaire ? undefined : null,
             }}
           />
           <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
@@ -281,13 +277,19 @@ export default function TabsLayout() {
           userName={user?.displayName}
           userEmail={user?.email}
           maCouleur={user?.role !== "secretaire"}
-          roleLabel={
-            user
-              ? user.droitsSecretaire
-                ? "Technicien · droits de secrétaire"
-                : user.technicien
-                  ? "Technicien"
-                  : ROLE_LABELS[user.role]
+          roleLabel={user ? libelleCompte(user) : undefined}
+          photo={user?.photo}
+          couleur={user?.color}
+          onMonCompte={() => {
+            setAccountOpen(false);
+            router.push("/mon-compte");
+          }}
+          onEquipe={
+            user?.role === "admin"
+              ? () => {
+                  setAccountOpen(false);
+                  router.push("/equipe");
+                }
               : undefined
           }
           onCalendar={() => {
