@@ -957,7 +957,7 @@ function Editor({ report }: { report: Report }) {
     }
   };
 
-  // Brouillon d'attestation supprimé pour de bon (après confirmation)
+  // Brouillon (attestation ou devis) supprimé pour de bon, après confirmation
   const supprimerBrouillon = () => {
     const go = async () => {
       setBusy("supprimer");
@@ -975,8 +975,9 @@ function Editor({ report }: { report: Report }) {
         setBusy(null);
       }
     };
-    const texte =
-      "L'attestation et tout ce qui y a été saisi seront effacés. Impossible de revenir en arrière.";
+    const texte = devis
+      ? `Le devis${report.numeroDevis ? ` ${report.numeroDevis}` : ""} et tout ce qui y a été saisi seront effacés. Son n° ne sera pas réutilisé. Impossible de revenir en arrière.`
+      : "L'attestation et tout ce qui y a été saisi seront effacés. Impossible de revenir en arrière.";
     if (Platform.OS === "web") {
       if (window.confirm(`Supprimer le brouillon ?\n\n${texte}`)) void go();
     } else {
@@ -990,8 +991,7 @@ function Editor({ report }: { report: Report }) {
       ]);
     }
   };
-  const peutSupprimer =
-    !devis && report.status === "brouillon" && editable && !!uid;
+  const peutSupprimer = report.status === "brouillon" && editable && !!uid;
 
   const deverrouiller = async () => {
     setBusy("deverrouiller");

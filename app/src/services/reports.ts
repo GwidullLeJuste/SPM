@@ -200,7 +200,8 @@ export async function updateReport(
 }
 
 /**
- * Supprime un brouillon d'attestation (l'auteur, l'intervenant, le patron ou une secrétaire).
+ * Supprime un brouillon d'attestation ou de devis (l'auteur, l'intervenant, le patron ou une
+ * secrétaire). Le n° d'un devis supprimé n'est jamais repris.
  * Les fichiers déjà envoyés (photos, signatures) restent dans Storage.
  */
 export async function deleteReport(id: string): Promise<void> {

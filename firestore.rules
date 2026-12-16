@@ -432,11 +432,11 @@ service cloud.firestore {
                         && request.resource.data.locataire is map
                         && isNonEmptyString(request.resource.data.locataire.nom)));
 
-      // Suppression : patron / secrétaires ; l'ouvrier, seulement un brouillon d'attestation
-      // qu'il a créé ou dont il est l'intervenant (bouton « Supprimer le brouillon »)
+      // Suppression : patron / secrétaires ; l'ouvrier, seulement un brouillon (attestation ou
+      // devis) qu'il a créé ou dont il est l'intervenant (bouton « Supprimer le brouillon »).
+      // N° de devis d'un brouillon supprimé : jamais repris (trou accepté par Ludwig)
       allow delete: if isEditor()
                     || (isOuvrier()
-                        && resource.data.type == 'attestation'
                         && resource.data.status == 'brouillon'
                         && (resource.data.authorId == request.auth.uid || isIntervenant()));
     }

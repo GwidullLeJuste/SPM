@@ -16,7 +16,9 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'reports/r-old'), { type: 'attestation', authorId: 'A', constat: '' });
   await setDoc(doc(f, 'reports/r-brouillon'), { type: 'attestation', authorId: 'O', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/r-brouillon-a'), { type: 'attestation', authorId: 'A', constat: '', status: 'brouillon' });
-  await setDoc(doc(f, 'reports/d-brouillon'), { type: 'devis', authorId: 'O', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/d-brouillon'), { type: 'devis', authorId: 'O', constat: '', status: 'brouillon', numeroDevis: 'D90', numeroDevisN: 90 });
+  await setDoc(doc(f, 'reports/d-brouillon-a'), { type: 'devis', authorId: 'A', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/d-fini'), { type: 'devis', authorId: 'O', constat: '', status: 'finalise', numeroDevis: 'D91', numeroDevisN: 91 });
   await setDoc(doc(f, 'reports/d-ouv'), { type: 'devis', authorId: 'O', constat: '', numeroDevis: '' });
   await setDoc(doc(f, 'reports/d-ouv2'), { type: 'devis', authorId: 'O', constat: '' });
   await setDoc(doc(f, 'reports/d-ancien'), { type: 'devis', authorId: 'O', constat: '', numeroDevis: 'D77' });
@@ -78,7 +80,9 @@ await t('avis : champ inconnu refusé', updateDoc(doc(ouv, 'reports/r-ouv'), { a
 await t('avis retiré', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: null }), true);
 await t("ouvrier ne supprime pas le brouillon d'un autre", deleteDoc(doc(ouv, 'reports/r-brouillon-a')), false);
 await t("ouvrier ne supprime pas une attestation validée", deleteDoc(doc(ouv, 'reports/r-fin')), false);
-await t("ouvrier ne supprime pas un brouillon de devis", deleteDoc(doc(ouv, 'reports/d-brouillon')), false);
+await t("ouvrier supprime son brouillon de devis (n° non repris)", deleteDoc(doc(ouv, 'reports/d-brouillon')), true);
+await t("ouvrier ne supprime pas le brouillon de devis d'un autre", deleteDoc(doc(ouv, 'reports/d-brouillon-a')), false);
+await t("ouvrier ne supprime pas un devis validé", deleteDoc(doc(ouv, 'reports/d-fini')), false);
 await t("ouvrier supprime son brouillon d'attestation", deleteDoc(doc(ouv, 'reports/r-brouillon')), true);
 // Suite d'un devis
 await t('ouvrier : devis accepté', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'accepte' }), true);
