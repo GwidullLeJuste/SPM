@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
+import { PhotoRonde } from "@/components/avatar-tech";
 import { MaCouleur } from "@/components/couleurs-equipe";
+import { Pastille } from "@/components/ui/pastille";
+import { troisLettres } from "@/lib/technicien";
 import { Deroulant } from "@/components/ui/deroulant";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -34,6 +37,13 @@ export type SettingsSheetProps = {
   onRetours?: () => void;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
+  /** Photo de profil et couleur (en-tête de la feuille) */
+  photo?: string;
+  couleur?: string;
+  /** « Mon compte » : photo, mot de passe, adresse mail */
+  onMonCompte?: () => void;
+  /** Patron : « Équipe » (comptes, mots de passe temporaires) */
+  onEquipe?: () => void;
 };
 
 /** Feuille « Paramètres » ouverte depuis le bouton de compte de l'en-tête : style d'affichage, déconnexion. */
@@ -50,6 +60,10 @@ export function SettingsSheet({
   onSauvegardes,
   onHeures,
   onRetours,
+  photo,
+  couleur,
+  onMonCompte,
+  onEquipe,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond, apparence, setApparence } =
@@ -76,7 +90,30 @@ export function SettingsSheet({
   return (
     <Sheet visible={visible} onClose={onClose} title="Paramètres">
       {userName || userEmail ? (
-        <View style={styles.user}>
+        <Pressable
+          style={styles.compte}
+          onPress={onMonCompte}
+          disabled={!onMonCompte}
+          accessibilityRole={onMonCompte ? "button" : undefined}
+          accessibilityLabel={onMonCompte ? "Mon compte" : undefined}
+          testID="entete-compte"
+        >
+          {photo ? (
+            <PhotoRonde
+              uri={photo}
+              contour={couleur ?? colors.primary}
+              size={52}
+            />
+          ) : userName ? (
+            <Pastille couleur={couleur ?? colors.primary} size={52}>
+              {(fg) => (
+                <Text style={[styles.lettres, { color: fg }]}>
+                  {troisLettres(userName)}
+                </Text>
+              )}
+            </Pastille>
+          ) : null}
+        <View style={[styles.user, styles.ligneTexte]}>
           {userName ? (
             <Text style={[styles.name, { color: colors.text }]}>
               {userName}
@@ -93,6 +130,29 @@ export function SettingsSheet({
             </Text>
           ) : null}
         </View>
+        </Pressable>
+      ) : null}
+
+      {onMonCompte ? (
+        <Button
+          title="Mon compte"
+          icon={Icons.person}
+          variant="secondary"
+          onPress={onMonCompte}
+          fullWidth
+          testID="ouvrir-mon-compte"
+        />
+      ) : null}
+
+      {onEquipe ? (
+        <Button
+          title="Équipe"
+          icon={Icons.key}
+          variant="secondary"
+          onPress={onEquipe}
+          fullWidth
+          testID="ouvrir-equipe"
+        />
       ) : null}
 
       <View style={styles.group}>
@@ -324,6 +384,8 @@ const styles = StyleSheet.create({
   },
   miniCoeur: { width: 10, height: 10, borderRadius: 5 },
   user: { gap: 2 },
+  compte: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
+  lettres: { fontSize: 15, fontWeight: "800" },
   name: { fontSize: Type.body + 1, fontWeight: "700" },
   meta: { fontSize: Type.small, lineHeight: 20 },
   group: { gap: Spacing.two },

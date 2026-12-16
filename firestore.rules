@@ -90,7 +90,7 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
 
       // L'admin modifie tout sauf la couleur et l'apparence des autres (chacun choisit les
-      // siennes) ; un utilisateur ne modifie que sa couleur, son téléphone et son apparence
+      // siennes) ; un utilisateur ne modifie que sa couleur, son téléphone, son apparence et sa photo
       function affichageOk() {
         return !('affichage' in request.resource.data)
             || (request.resource.data.affichage is map
@@ -101,10 +101,18 @@ service cloud.firestore {
                 && request.resource.data.affichage.fond is string
                 && request.resource.data.affichage.fond.size() <= 30);
       }
+      // Photo de profil : adresse de son image dans Storage (users/{uid}/photo.jpg), ou retirée
+      function photoOk() {
+        return !('photo' in request.resource.data)
+            || (request.resource.data.photo is string
+                && request.resource.data.photo.size() <= 1000
+                && request.resource.data.photo.matches('https://.*'));
+      }
       allow update: if affichageOk()
                     && ((isAdmin() && (request.auth.uid == uid || doesNotChange(['color', 'affichage'])))
                         || (hasRole() && request.auth.uid == uid
-                            && onlyChanges(['color', 'phone', 'affichage'])));
+                            && onlyChanges(['color', 'phone', 'affichage', 'photo'])
+                            && photoOk()));
     }
 
     // Téléphones d'une personne pour les notifications : chacun gère les siens ;

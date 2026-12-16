@@ -131,6 +131,11 @@ await t("technicien enregistre son apparence", updateDoc(doc(ouv2, 'users/O2'), 
 await t("technicien enregistre son mode sombre", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: true, fond: 'marine', apparence: 'sombre' } }), true);
 await t("mode inconnu refusé", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: true, fond: 'marine', apparence: 'rose' } }), false);
 await t("apparence mal formée refusée", updateDoc(doc(ouv2, 'users/O2'), { affichage: { verre: 'oui', fond: 'bleu' } }), false);
+await t("technicien met sa photo de profil", updateDoc(doc(ouv2, 'users/O2'), { photo: 'https://firebasestorage.googleapis.com/x/users%2FO2%2Fphoto.jpg' }), true);
+await t("photo qui n'est pas une adresse web refusée", updateDoc(doc(ouv2, 'users/O2'), { photo: 'javascript:alert(1)' }), false);
+await t("technicien ne change pas la photo d'un collègue", updateDoc(doc(ouv, 'users/O2'), { photo: 'https://exemple.fr/a.jpg' }), false);
+await t("technicien ne retire pas lui-même l'obligation de changer son mot de passe", updateDoc(doc(ouv2, 'users/O2'), { mdpTemporaire: false }), false);
+await t("technicien ne change pas son adresse mail dans sa fiche", updateDoc(doc(ouv2, 'users/O2'), { email: 'autre@exemple.fr' }), false);
 await t("patron NE modifie PAS l'apparence d'un technicien", updateDoc(doc(admin, 'users/O2'), { affichage: { verre: false, fond: 'x' } }), false);
 await t("technicien lit les événements", getDocs(collection(ouv, 'evenements')), true);
 await t("technicien crée un événement à son nom", setDoc(doc(ouv, 'evenements/n1'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1 }), true);

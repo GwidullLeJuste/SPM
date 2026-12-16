@@ -72,6 +72,14 @@ await t('auteur renvoie sa capture (nouvel essai)', up(ouv, 'retours/O/r1.jpg', 
 await t('patron NE remplace PAS la capture', up(adminFrais, 'retours/O/r1.jpg', 'image/jpeg', 'A'), false);
 await t('auteur NE supprime PAS la capture', deleteObject(ref(ouv, 'retours/O/r1.jpg')), false);
 await t('patron supprime la capture', deleteObject(ref(adminFrais, 'retours/O/r1.jpg')), true);
+await t('technicien met sa photo de profil', up(ouv, 'users/O/photo.jpg', 'image/jpeg', 'O'), true);
+await t('collègue voit la photo de profil', getBytes(ref(ouv2, 'users/O/photo.jpg')), true);
+await t('collègue NE remplace PAS la photo', up(ouv2, 'users/O/photo.jpg', 'image/jpeg', 'O2'), false);
+await t('photo de profil en PNG refusée (JPEG seulement)', up(ouv, 'users/O/photo.jpg', 'image/png', 'O'), false);
+await t('photo non signée refusée', up(ouv, 'users/O/photo.jpg', 'image/jpeg'), false);
+await t('collègue NE retire PAS la photo', deleteObject(ref(ouv2, 'users/O/photo.jpg')), false);
+await t('technicien retire sa photo', deleteObject(ref(ouv, 'users/O/photo.jpg')), true);
+await t('anonyme NE lit PAS les photos', getBytes(ref(anon, 'users/O/photo.jpg')), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

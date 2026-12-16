@@ -124,3 +124,14 @@
   liés à un bon relisent le bon (fiche complète) ; autre événement : titre, lieu, notes ; bons créés avec une date de plus de 7 jours (reprise) : aucune notification ; ligne
   grise des sauvegardes = « illisible » (alerte chaque jour). Si `notifierBon` était déjà en
   ligne avec l'ancien déclencheur et que le déploiement refuse : la supprimer puis redéployer.
+- Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
+  `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
+  `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Droits de
+  patron cachés partout (`libelleCompte`, `app/src/lib/format.ts`). « Mon compte » (`app/mon-compte.tsx`) :
+  photo (`users/{uid}/photo.jpg`, 256 px JPEG, champ `photo`, montrée dans `AvatarTech` à la place
+  des 3 lettres, cercle à la couleur de la personne), mot de passe (ancien retapé), adresse mail
+  (`verifyBeforeUpdateEmail`, puis `majMonEmail` recopie l'adresse dans la fiche). « Équipe »
+  (`app/equipe.tsx`, patrons) : créer un compte, mot de passe temporaire (`motDePasseTemporaire`,
+  jamais pour soi, sessions coupées, `mdpTemporaire` → écran obligatoire, `motDePasseChoisi`),
+  renvoyer l'invitation, désactiver. Console : modèles de mails Authentication en français.
+  Partie L du guide.

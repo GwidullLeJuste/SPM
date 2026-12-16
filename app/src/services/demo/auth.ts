@@ -61,7 +61,7 @@ function uidForRole(role: Role): string {
   return role === "admin"
     ? DEMO_UIDS.admin
     : role === "secretaire"
-      ? DEMO_UIDS.secretaire
+      ? DEMO_UIDS.secretaire2
       : DEMO_UIDS.ouvrier2;
 }
 

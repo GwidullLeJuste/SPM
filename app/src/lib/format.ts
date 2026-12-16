@@ -190,6 +190,22 @@ export function roleLabel(role: Role): string {
   return ROLE_LABELS[role] ?? role;
 }
 
+/**
+ * Libellé affiché d'un compte : les droits de patron de Ludwig (« Technicien ») et de Samantha
+ * (« Secrétaire ») restent cachés.
+ */
+export function libelleCompte(u: {
+  role: Role;
+  droitsSecretaire?: boolean;
+  technicien?: boolean;
+  afficheSecretaire?: boolean;
+}): string {
+  if (u.droitsSecretaire) return "Technicien · droits de secrétaire";
+  if (u.role === "ouvrier" || u.technicien) return "Technicien";
+  if (u.role === "secretaire" || u.afficheSecretaire) return "Secrétaire";
+  return "Patron";
+}
+
 // ---------- Montants ----------
 
 /** Arrondi au centime (gère les erreurs de virgule flottante, ex. 1.005 -> 1.01). */
