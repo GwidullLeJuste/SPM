@@ -15,6 +15,8 @@
 
 - Application Expo dans `app/` (voir `app/AGENTS.md`).
 - Avant de terminer : `npx tsc --noEmit` et `npx expo lint` dans `app/`.
+- Après **chaque modification** du code (appli, fonctions, règles), lancer le skill
+  `security-review` sur les changements et corriger ce qu'il trouve avant de commiter.
 
 ## Firebase (serveur) — règle de Ludwig
 
