@@ -346,7 +346,7 @@ firebase deploy --only functions</div>
 <tr><td>Fonctions du serveur</td><td>2 millions d'appels par mois</td><td>Quelques milliers</td><td class="num">0 €</td></tr>
 <tr><td>Comptes (e-mail + mot de passe)</td><td>Jusqu'à 50 000 utilisateurs actifs</td><td>Moins de 10</td><td class="num">0 €</td></tr>
 <tr><td>Site de l'appli (Hosting)</td><td>10 Go stockés, 360 Mo envoyés par jour</td><td>Quelques Mo</td><td class="num">0 €</td></tr>
-<tr><td>Rappel de 18 h (Cloud Scheduler)</td><td>3 tâches programmées</td><td>1 (3 avec les rappels de la partie J)</td><td class="num">0 €</td></tr>
+<tr><td>Tâches programmées (Cloud Scheduler)</td><td>3 tâches programmées</td><td>4 : export de nuit de la base, rappel de 18 h, rappel du vendredi 17 h, alerte sauvegardes 8 h</td><td class="num">≈ 0,10 $ / mois</td></tr>
 <tr><td>Notifications (Expo)</td><td>Gratuit</td><td>Quelques envois par jour (partie J)</td><td class="num">0 €</td></tr>
 <tr><td><b>Photos et PDF (Storage en Belgique)</b></td><td><b>Pas de gratuit en Europe</b> (le gratuit n'existe que pour des régions aux États-Unis)</td><td>Environ 3 Go de plus par mois (estimation), donc ~35 Go au bout d'un an</td><td class="num">≈ 0,02 $ par Go et par mois<br>→ 0,06 $ le 1er mois,<br>≈ 0,70 $ au bout d'un an</td></tr>
 <tr><td>Sauvegardes (Belgique + secours Pays-Bas)</td><td>En partie gratuit</td><td>Copies de la base et des fichiers</td><td class="num">≈ 0,50 à 1,50 € / mois</td></tr>
@@ -512,7 +512,7 @@ firebase deploy --only functions</div>
 <tr><th>Quoi</th><th>Comment</th></tr>
 <tr><td>Mise en place</td><td><b>Rien à régler dans Firebase</b>, à part la mise en ligne habituelle des fonctions (<span class="mono">firebase deploy --only functions</span>, partie B). Sur chaque téléphone, il faut <b>accepter les notifications à la première connexion</b>. L'appli doit être construite avec EAS (l'identifiant du projet est déjà réglé).</td></tr>
 <tr><td>Dans Firebase</td><td>6 fonctions de plus : <span class="mono">notifierHeures</span>, <span class="mono">notifierEvenement</span>, <span class="mono">notifierAbsence</span>, <span class="mono">notifierDocument</span>, <span class="mono">rappelHeures</span> (vendredi 17 h) et <span class="mono">alerteSauvegardes</span> (8 h), en plus de celles qui existaient déjà (bons, factures, commandes, rappel de 18 h). Les agendas notent qui a fait la modification pour ne pas le prévenir lui-même.</td></tr>
-<tr><td>Coût</td><td><b>Négligeable</b> : le service d'envoi d'Expo est gratuit, et il n'y a que quelques exécutions de fonctions par jour (largement dans le gratuit). Deux tâches programmées de plus (17 h et 8 h) : au-delà des 3 gratuites, une tâche programmée coûte environ 0,10 $ par mois.</td></tr>
+<tr><td>Coût</td><td><b>Négligeable</b> : le service d'envoi d'Expo est gratuit, et il n'y a que quelques exécutions de fonctions par jour (largement dans le gratuit). Deux tâches programmées de plus (17 h et 8 h), soit 4 en tout avec l'export de nuit et le rappel de 18 h : la 4ᵉ dépasse les 3 gratuites, environ 0,10 $ par mois.</td></tr>
 </table>
 
 </body>
