@@ -3,10 +3,16 @@
  * Apple / Google : on n'y met ni nom ni téléphone de locataire, seulement la résidence,
  * la ville, l'objet et l'heure.
  */
-import type { CalendarSlot, Expense, WorkOrder } from "../shared/models";
+import type {
+  CalendarSlot,
+  Expense,
+  ThemeNotification,
+  WorkOrder,
+} from "../shared/models";
 
 export type Notif = {
   uids: string[];
+  theme: ThemeNotification;
   titre: string;
   corps: string;
   url: string;
@@ -96,6 +102,7 @@ export function notifsBon(
     if (nouveaux.length) {
       out.push({
         uids: nouveaux,
+        theme: "rdv",
         titre: "Nouveau rendez-vous",
         corps: [`${quandFr(apres.rdv.start)} · ${ou(apres)}`, objet(apres)]
           .filter(Boolean)
@@ -107,6 +114,7 @@ export function notifsBon(
     if (restes.length && avant?.rdv && !memeCreneau(avant.rdv, apres.rdv)) {
       out.push({
         uids: restes,
+        theme: "rdv",
         titre: "Rendez-vous déplacé",
         corps: `${ou(apres)} : ${quandFr(apres.rdv.start)} (au lieu de ${quandFr(avant.rdv.start)})`,
         url,
@@ -118,6 +126,7 @@ export function notifsBon(
     if (retires.length) {
       out.push({
         uids: retires,
+        theme: "rdv",
         titre: "Rendez-vous retiré",
         corps: `${ou(avant)} : ${quandFr(avant.rdv.start)} n'est plus à votre planning`,
         url,
@@ -148,6 +157,7 @@ export function notifsRelance(
   return [
     {
       uids,
+      theme: "factures",
       titre: avant
         ? "Relance : remboursement demandé"
         : "Remboursement demandé",
@@ -173,6 +183,7 @@ export function notifsFacture(
       ? [
           {
             uids,
+            theme: "factures",
             titre: "Nouvelle facture à traiter",
             corps: `${apres.authorName?.trim() || "Technicien"} · ${quoi}`,
             url,
@@ -184,6 +195,7 @@ export function notifsFacture(
     return [
       {
         uids: [apres.authorId],
+        theme: "factures",
         titre: "Facture remboursée",
         corps: `${quoi} : vous avez été remboursé.`,
         url,
@@ -194,6 +206,7 @@ export function notifsFacture(
     return [
       {
         uids: [apres.authorId],
+        theme: "factures",
         titre: "Facture refusée",
         corps: `${quoi} : voyez le bureau.`,
         url,
@@ -261,6 +274,7 @@ export function notifsCommande(
     return [
       {
         uids,
+        theme: "commandes",
         titre: `${dispo ? "Matériel à récupérer" : "Matériel à commander"}${apres.urgent ? " · urgent" : ""}`,
         corps: `${nom(apres.demandePar) || "Un technicien"} : ${quoi}${dispo ? chez : ""}`,
         url,
@@ -273,7 +287,7 @@ export function notifsCommande(
   ];
   const out: Notif[] = [];
   const ajouter = (uids: string[], titre: string, corps: string) => {
-    if (uids.length) out.push({ uids, titre, corps, url });
+    if (uids.length) out.push({ uids, theme: "commandes", titre, corps, url });
   };
   if (avant.statut !== apres.statut) {
     if (apres.statut === "commandee")

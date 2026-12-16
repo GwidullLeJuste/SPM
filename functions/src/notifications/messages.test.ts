@@ -35,6 +35,7 @@ describe("notifications", () => {
     expect(n).toEqual([
       {
         uids: ["R"],
+        theme: "rdv",
         titre: "Nouveau rendez-vous",
         corps: "lun. 14 déc. à 10:00 · Les Mimosas, Nice\nVolet roulant bloqué",
         url: "/bon/b1",
@@ -92,6 +93,7 @@ describe("notifications", () => {
     expect(notifsFacture("f1", null, f, ["A", "S", "R"])).toEqual([
       {
         uids: ["A", "S"],
+        theme: "factures",
         titre: "Nouvelle facture à traiter",
         corps: "Romain · Quincaillerie · 42,50 €",
         url: "/facture/f1",
@@ -103,7 +105,11 @@ describe("notifications", () => {
       { ...(f as object), status: "rembourse" } as never,
       ["A"],
     );
-    expect(remb[0]).toMatchObject({ uids: ["R"], titre: "Facture remboursée" });
+    expect(remb[0]).toMatchObject({
+      uids: ["R"],
+      theme: "factures",
+      titre: "Facture remboursée",
+    });
     expect(notifsFacture("f1", f, f, ["A"])).toEqual([]);
   });
 
@@ -133,6 +139,7 @@ describe("commande de matériel", () => {
     expect(n).toEqual([
       {
         uids: ["A", "S"],
+        theme: "commandes",
         titre: "Matériel à commander · urgent",
         corps: "Romain : Tablier de volet roulant (L 770 × H 2300 mm)",
         url: "/commandes?id=k1",
@@ -180,6 +187,7 @@ describe("commande de matériel", () => {
     expect(cmd).toEqual([
       {
         uids: ["T1"],
+        theme: "commandes",
         titre: "Matériel commandé",
         corps: "Tablier de volet roulant chez F1",
         url: "/commandes?id=k1",
@@ -218,6 +226,7 @@ describe("commande de matériel", () => {
     expect(n).toEqual([
       {
         uids: ["T2"],
+        theme: "commandes",
         titre: "Matériel à récupérer",
         corps: "Tablier de volet roulant chez F1",
         url: "/commandes?id=k1",
@@ -244,6 +253,7 @@ describe("commande de matériel", () => {
     expect(r).toEqual([
       {
         uids: ["T1"],
+        theme: "commandes",
         titre: "Matériel récupéré",
         corps: "Tablier de volet roulant : récupéré par Ludwig, avec Ludwig",
         url: "/commandes?id=k1",
@@ -265,6 +275,7 @@ describe("commande de matériel", () => {
     );
     expect(l[0]).toMatchObject({
       uids: ["T1"],
+      theme: "commandes",
       titre: "Matériel livré",
       corps: "Tablier de volet roulant : livré, reçu par Samantha, au bureau",
     });
@@ -281,6 +292,7 @@ describe("commande de matériel", () => {
     expect(n).toEqual([
       {
         uids: ["T1"],
+        theme: "commandes",
         titre: "Matériel avec vous",
         corps: "Tablier de volet roulant : vous l'avez avec vous",
         url: "/commandes?id=k1",
@@ -301,6 +313,7 @@ describe("notifsRelance", () => {
     expect(notifsRelance(null, r, ["A", "S", "R"])).toEqual([
       {
         uids: ["A", "S"],
+        theme: "factures",
         titre: "Remboursement demandé",
         corps: "Romain demande 45,50 € (2 factures).",
         url: "/documents?onglet=facture",

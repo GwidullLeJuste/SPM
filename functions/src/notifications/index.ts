@@ -264,6 +264,7 @@ export const rappelDuSoir = onSchedule(
       if (corps)
         notifs.push({
           uids: [uid],
+          theme: "rappels",
           titre: "Avant de finir la journée",
           corps,
           url: "/",
