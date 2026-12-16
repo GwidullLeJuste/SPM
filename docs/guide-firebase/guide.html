@@ -264,6 +264,7 @@ firebase deploy --only functions</div>
 <h3>Activer les sauvegardes <span class="tag t-cla">Claude</span></h3>
 <div class="cmd">scripts/sauvegardes.sh &lt;identifiant-du-projet&gt;</div>
 <p>Met en place toutes les copies en ligne (Belgique et secours aux Pays-Bas), puis la copie de nuit sur l'ordinateur du bureau, puis un premier <b>essai de restauration</b>. Détail en partie F.</p>
+<p>Le même script règle aussi le <b>ménage du stockage</b> : les envois temporaires (dossier <span class="mono">uploads/</span>, quand on fait lire un PDF de bon) s'effacent tout seuls après <b>7 jours</b> et ne sont pas copiés au secours.</p>
 </div></div>
 
 <div class="step"><div class="n">10</div><div>
@@ -410,6 +411,8 @@ firebase deploy --only functions</div>
 <li><b>Accès</b> : seulement le compte de l'appli et Ludwig, avec validation en deux étapes. L'ordinateur du bureau peut seulement <b>lire</b>, jamais effacer.</li>
 <li><b>Rien sur les téléphones</b> : un téléphone perdu ne laisse rien fuiter.</li>
 <li><b>Essai une fois par mois</b> : on restaure une copie pour prouver qu'elle marche.</li>
+<li><b>Compte désactivé ou rôle retiré</b> : l'accès est coupé tout de suite (la base relit la fiche de la personne à chaque demande) et la personne doit se reconnecter.</li>
+<li><b>Congés ou maladie</b> : le motif, les notes et l'arrêt de travail sont rangés à part (<span class="mono">absencesPrive</span>) ; seuls le patron, les secrétaires et la personne elle-même les voient. Les collègues voient seulement « absent ». Rien à régler dans Firebase.</li>
 </ul>
 
 <h3>Dans l'appli</h3>
@@ -472,7 +475,8 @@ firebase deploy --only functions</div>
 
 <div class="step"><div class="n">2</div><div>
 <h3>Ménage automatique des jetons <span class="tag t-cla">Claude</span></h3>
-<p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span>. Les codes et jetons périmés s'effacent alors tout seuls.</p>
+<p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurClients</span>, <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span>. Les codes et jetons périmés s'effacent alors tout seuls, et une connexion Claude inutilisée depuis 30 jours aussi.</p>
+<p>Protections déjà prévues, rien à régler : 10 nouvelles connexions Claude par heure et par adresse (100 en tout) ; 5 essais de mot de passe par quart d'heure pour une même adresse e-mail depuis un même endroit (un collègue ne peut pas bloquer le compte d'un autre).</p>
 </div></div>
 
 <div class="step"><div class="n">3</div><div>

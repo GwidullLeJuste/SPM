@@ -23,8 +23,11 @@ export interface Depot {
   /** Bons dont le RDV commence dans la plage */
   bonsDansPlage(p: Plage): Promise<WorkOrder[]>;
   evenementsDansPlage(p: Plage): Promise<Evenement[]>;
-  /** Absences qui touchent ces jours (du/au en yyyy-mm-dd) */
-  absences(du: string, au: string): Promise<Absence[]>;
+  /**
+   * Absences qui touchent ces jours (du/au en yyyy-mm-dd). Motif (congés / maladie) seulement
+   * si `avecMotif` (bureau) : c'est une donnée de santé, rangée dans absencesPrive.
+   */
+  absences(du: string, au: string, avecMotif?: boolean): Promise<Absence[]>;
   /** Bons encore ouverts (pas facturés / payés / annulés), les plus récents d'abord */
   bonsOuverts(limite: number): Promise<WorkOrder[]>;
   bonParNumero(numero: string): Promise<WorkOrder | null>;

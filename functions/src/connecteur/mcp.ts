@@ -18,8 +18,8 @@ export const INSTRUCTIONS = [
   "Les signatures, la validation et l'envoi au bailleur se font dans l'appli. Les photos s'ajoutent dans l'appli.",
 ].join("\n");
 
-const date = z.string().describe("Jour au format AAAA-MM-JJ, ex. 2026-12-16");
-const heure = z.string().describe("Heure de Nice, ex. 10:00");
+const date = z.string().max(20).describe("Jour au format AAAA-MM-JJ, ex. 2026-12-16");
+const heure = z.string().max(10).describe("Heure de Nice, ex. 10:00");
 const confirmer = z
   .boolean()
   .optional()
@@ -167,20 +167,20 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
       description:
         "Crée une urgence sans bon de travaux (appel, SMS ou mail du gestionnaire), avec ou sans rendez-vous. Sans confirmer : aperçu.",
       inputSchema: {
-        bailleur: z.string(),
-        residence: z.string().optional(),
-        rue: z.string().describe("N° et rue, bâtiment, appartement"),
-        code_postal: z.string().optional(),
-        ville: z.string(),
+        bailleur: z.string().max(200),
+        residence: z.string().max(200).optional(),
+        rue: z.string().max(300).describe("N° et rue, bâtiment, appartement"),
+        code_postal: z.string().max(10).optional(),
+        ville: z.string().max(200),
         lieu: z.enum(["logement_occupe", "logement_vide", "parties_communes"]),
-        locataire_nom: z.string().optional(),
-        locataire_telephone: z.string().optional(),
-        endroit: z.string().optional().describe("Parties communes : hall bât A, local poubelles…"),
-        objet: z.string().describe("Ce qu'il faut faire"),
+        locataire_nom: z.string().max(200).optional(),
+        locataire_telephone: z.string().max(30).optional(),
+        endroit: z.string().max(200).optional().describe("Parties communes : hall bât A, local poubelles…"),
+        objet: z.string().max(2000).describe("Ce qu'il faut faire"),
         date: date.optional().describe("RDV : jour (facultatif)"),
         heure: heure.optional(),
-        duree_minutes: z.number().int().optional(),
-        techniciens: z.array(z.string()).optional(),
+        duree_minutes: z.number().int().min(1).max(24 * 60).optional(),
+        techniciens: z.array(z.string().max(80)).max(10).optional(),
         confirmer,
       },
       annotations: ECRITURE,

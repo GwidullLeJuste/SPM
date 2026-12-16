@@ -19,11 +19,19 @@ export function subscribeAbsences(
   depuisIso: string,
   cb: (absences: Absence[]) => void,
   _onError?: ErrorCallback,
+  prive?: { uid: string; tout: boolean } | null,
 ): Unsubscribe {
+  // Comme en vrai : motif, notes et arrêt seulement pour le bureau ou ses propres absences
+  const voit = (a: Absence) => !!prive && (prive.tout || a.uid === prive.uid);
   return watch(
     (s) =>
       Object.values(s.absences ?? {})
         .filter((a) => a.au >= depuisIso)
+        .map((a) => {
+          if (voit(a)) return a;
+          const { motif: _m, notes: _n, justificatif: _j, ...reste } = a;
+          return reste;
+        })
         .sort((a, b) => a.du.localeCompare(b.du)),
     cb,
   );

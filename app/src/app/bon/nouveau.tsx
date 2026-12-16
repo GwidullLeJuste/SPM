@@ -47,7 +47,7 @@ import {
 import { useDesign } from "@/hooks/use-design";
 import { TIME_OPTIONS, parseDateFr } from "@/lib/calendar";
 import { computeDateEcheance, isIsoDate, todayIso } from "@/lib/dates";
-import { absentsSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
+import { absentsSur, libelleAbsence, periodeAbsence } from "@/lib/absences";
 import { numeroUrgence } from "@/lib/bonLabels";
 import { enregistrerBonArrive } from "@/lib/bon-arrive";
 import { askChoice } from "@/lib/choices";
@@ -375,7 +375,7 @@ export default function SaisieBonScreen() {
           ? absentsSur(absences ?? [], rdv.assignedTo, rdvSlot(rdv))
               .map(
                 ({ uid, absence: a }) =>
-                  `${uid === user?.uid ? "Vous êtes" : `${users?.find((u) => u.uid === uid)?.displayName ?? "La personne"} est`} absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+                  `${uid === user?.uid ? "Vous êtes" : `${users?.find((u) => u.uid === uid)?.displayName ?? "La personne"} est`} absent (${libelleAbsence(a).toLowerCase()} ${periodeAbsence(a)}).`,
               )
               .join(" ") || null
           : null,

@@ -45,7 +45,11 @@ pas de fichiers) : Claude les lit pour rédiger, mais il faut les ajouter dans l
 2. Déployer : `firebase deploy --only functions:connecteur,functions:connecteurCouper,firestore:rules,hosting`.
    Les « rewrites » de `firebase.json` envoient `/mcp`, `/oauth/**` et `/.well-known/oauth-*` à la fonction.
 3. Firestore > TTL : ajouter une règle de suppression sur le champ `supprimeLe` pour
-   `connecteurCodes`, `connecteurJetons` et `connecteurEssais` (ménage automatique).
+   `connecteurClients`, `connecteurCodes`, `connecteurJetons` et `connecteurEssais`
+   (ménage automatique ; un client sans jeton depuis 30 jours s'efface).
+   L'enregistrement de clients (`/oauth/register`, public) est limité à 10 par heure et par
+   adresse IP et 100 par heure en tout ; les essais de mot de passe à 5 par e-mail et par IP
+   (30 par e-mail toutes IP confondues) par quart d'heure.
 4. Dans Claude (claude.ai, ordinateur) : Paramètres > Connecteurs > Ajouter un connecteur personnalisé,
    adresse `https://<projet>.web.app/mcp`, puis « Se connecter » et taper son e-mail et mot de passe SPM.
    Le connecteur suit ensuite le compte Claude sur téléphone.

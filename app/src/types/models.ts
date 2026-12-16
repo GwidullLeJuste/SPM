@@ -218,7 +218,7 @@ export interface Evenement {
 
 /* ------------------------------------------------------------------ */
 /* ABSENCES (congés, maladie)                                           */
-/* Collection Firestore : absences/{id} -> Absence                      */
+/* Collection Firestore : absences/{id} -> Absence (+ absencesPrive/{id}) */
 /* ------------------------------------------------------------------ */
 
 export type AbsenceMotif = "conges" | "maladie";
@@ -231,7 +231,11 @@ export interface Absence {
   id: string;
   /** uid de la personne absente */
   uid: string;
-  motif: AbsenceMotif;
+  /**
+   * Motif, notes et arrêt : rangés à part (absencesPrive/{id}), lus seulement par le bureau
+   * et la personne elle-même. Absents pour les autres techniciens (« absent », sans motif).
+   */
+  motif?: AbsenceMotif;
   du: string;
   au: string;
   /** uid de la personne qui reprend ses rendez-vous (null = non assignés) */

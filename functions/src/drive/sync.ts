@@ -4,6 +4,7 @@
  * via `SyncDeps`, ce qui permet de la tester avec des faux.
  */
 import type { Readable } from 'stream';
+import { cheminDeLaNote, cheminDuBon, cheminDuDocument } from '../shared/chemins';
 import { DRIVE_LAYOUT } from '../shared/models';
 import type { Expense, Report, WorkOrder } from '../shared/models';
 import {
@@ -170,7 +171,9 @@ export async function syncWorkOrder(
   }
 
   // --- Fichier d'origine
-  const src = after.sourceFilePath;
+  // Seulement le fichier rangé sous le bon lui-même (sources/{id}/…)
+  const src = cheminDuBon(after.sourceFilePath, id) ? after.sourceFilePath : undefined;
+  if (after.sourceFilePath && !src) deps.log.warn("Fichier d'origine hors du dossier du bon : ignoré", { id });
   if (src && (!after.driveSourceFileId || after.driveSourceFilePath !== src)) {
     const stored = deps.file(src);
     const meta = await stored.metadata();
@@ -231,6 +234,10 @@ export async function syncReport(
   );
   if (before && changed.length === 0) return 'skipped';
   if (!after.pdfPath) return 'skipped'; // brouillon sans PDF
+  if (!cheminDuDocument(after.pdfPath, id)) {
+    deps.log.warn('PDF hors du dossier du document : ignoré', { id });
+    return 'skipped';
+  }
 
   const pdf = deps.file(after.pdfPath);
   const meta = await pdf.metadata();
@@ -242,7 +249,8 @@ export async function syncReport(
     !after.driveFileId ||
     before?.pdfPath !== after.pdfPath ||
     (!!meta.md5Hash && after.drivePdfMd5 !== meta.md5Hash);
-  const photoPaths = (after.photoPaths ?? []).filter((p) => typeof p === 'string' && p);
+  // Seulement les photos rangées sous le document lui-même (reports/{id}/…)
+  const photoPaths = (after.photoPaths ?? []).filter((p): p is string => cheminDuDocument(p, id));
   // Rien de nouveau côté Drive (ex. changement de statut) : on vérifie quand même
   // les photos si la liste a changé.
   if (!pdfChanged && !changed.includes('photoPaths')) return 'skipped';
@@ -377,7 +385,8 @@ export async function syncExpense(
   if (!authorName && after.authorId) authorName = (await deps.userNames([after.authorId]))[0] ?? '';
   const expense: ExpenseData = { ...after, authorName };
 
-  const photoPaths = (after.photoPaths ?? []).filter((p) => typeof p === 'string' && p);
+  // Seulement les tickets rangés sous la note elle-même (expenses/{auteur}/{id}/…)
+  const photoPaths = (after.photoPaths ?? []).filter((p): p is string => cheminDeLaNote(p, after.authorId, id));
   const oldIds = (after.driveFileIds ?? []).filter((x) => typeof x === 'string');
   const driveChanged =
     !before ||

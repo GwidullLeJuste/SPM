@@ -48,6 +48,15 @@ export function baseDe(req: Requete, fixe?: string): string {
   return `${proto}://${hote}`;
 }
 
+/**
+ * Adresse IP du client (limites d'essais). Derrière Hosting : 1re adresse de X-Forwarded-For.
+ * Elle peut être inventée par le client : les limites par IP sont doublées d'une limite globale.
+ */
+export function ipDe(req: Requete): string {
+  const xff = (req.get("x-forwarded-for") ?? "").split(",")[0].trim();
+  return (xff || req.socket?.remoteAddress || "").slice(0, 64);
+}
+
 const objet = (b: unknown): Record<string, unknown> => (b && typeof b === "object" ? (b as Record<string, unknown>) : {});
 
 export function creerAiguillage(deps: Dependances) {
@@ -72,12 +81,12 @@ export function creerAiguillage(deps: Dependances) {
         return;
       }
       if (req.method === "POST" && chemin === "/oauth/register") {
-        const r = await oauth.enregistrer(req.body);
+        const r = await oauth.enregistrer(req.body, ipDe(req));
         res.status(r.statut).json(r.corps);
         return;
       }
       if (chemin === "/oauth/authorize" && (req.method === "GET" || req.method === "POST")) {
-        const r = req.method === "GET" ? await oauth.lireDemande(req.query) : await oauth.autoriser(objet(req.body));
+        const r = req.method === "GET" ? await oauth.lireDemande(req.query) : await oauth.autoriser(objet(req.body), ipDe(req));
         if ("faute" in r) return page(400, pageErreur(r.faute));
         if ("redirection" in r) return res.redirect(302, r.redirection);
         if ("demande" in r) {

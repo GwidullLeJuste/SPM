@@ -21,8 +21,16 @@ export function stockFirestore(): StockOAuth {
       const s = await c("clients").doc(id).get();
       return s.exists ? (s.data() as Client) : null;
     },
-    async ajouterClient(id, v) {
-      await c("clients").doc(id).set(v);
+    async ajouterClient(id, v, supprimeLe) {
+      // supprimeLe : suppression automatique d'un client plus utilisé (règle TTL Firestore)
+      await c("clients").doc(id).set({ ...v, supprimeLe: new Date(supprimeLe) });
+    },
+    async prolongerClient(id, supprimeLe) {
+      // update (pas set) : un client déjà effacé n'est pas recréé à moitié
+      await c("clients")
+        .doc(id)
+        .update({ supprimeLe: new Date(supprimeLe) })
+        .catch(() => undefined);
     },
     async ajouterCode(h, v) {
       // supprimeLe : suppression automatique (règle TTL Firestore sur ce champ)
@@ -63,7 +71,8 @@ export function stockFirestore(): StockOAuth {
       const ref = c("essais").doc(cle);
       return db.runTransaction(async (t) => {
         const s = await t.get(ref);
-        const l = ((s.get("t") as number[] | undefined) ?? []).filter((x) => x > now - fenetre);
+        // 1000 dates au plus : le document reste petit même sous une rafale (le compte dépasse les limites)
+        const l = ((s.get("t") as number[] | undefined) ?? []).filter((x) => x > now - fenetre).slice(-999);
         l.push(now);
         t.set(ref, { t: l, supprimeLe: new Date(now + fenetre) });
         return l.length;

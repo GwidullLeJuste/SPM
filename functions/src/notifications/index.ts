@@ -163,7 +163,14 @@ export const notifierRelance = onDocumentWritten(
       ? (event.data.after.data() as RelanceNotif)
       : null;
     if (!apres) return;
-    const notifs = notifsRelance(avant, apres, await bureau());
+    // Nom de confiance : celui de la fiche (authorName est écrit par le téléphone)
+    const fiche = await getFirestore().doc(`users/${event.params.uid}`).get();
+    const nom = String(fiche.get("displayName") ?? "").trim();
+    const notifs = notifsRelance(
+      avant,
+      { ...apres, authorId: event.params.uid, authorName: nom || "Technicien" },
+      await bureau(),
+    );
     if (notifs.length) await envoyer(notifs);
   },
 );

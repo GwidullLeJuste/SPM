@@ -105,7 +105,7 @@ import { AbsenceSheet } from "@/components/absence-sheet";
 import {
   absencesDuJour,
   absentsSur,
-  MOTIF_LABELS,
+  libelleAbsence,
   periodeAbsence,
 } from "@/lib/absences";
 import { AccesBon } from "@/components/acces-bon";
@@ -340,7 +340,7 @@ export default function AgendaScreen() {
     return l
       .map(
         ({ uid, absence: a }) =>
-          `${nomsDe([uid])} est absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+          `${nomsDe([uid])} est absent (${libelleAbsence(a).toLowerCase()} ${periodeAbsence(a)}).`,
       )
       .join("\n");
   };
@@ -794,7 +794,7 @@ export default function AgendaScreen() {
               key={a.id}
               onPress={() => setAbsOuverte(a)}
               accessibilityRole="button"
-              accessibilityLabel={`${nomsDe([a.uid])} : ${MOTIF_LABELS[a.motif]} ${periodeAbsence(a)}`}
+              accessibilityLabel={`${nomsDe([a.uid])} : ${libelleAbsence(a)} ${periodeAbsence(a)}`}
               style={[
                 styles.absence,
                 {
@@ -814,7 +814,7 @@ export default function AgendaScreen() {
                   style={[styles.absenceTitre, { color: colors.text }]}
                   numberOfLines={1}
                 >
-                  {nomsDe([a.uid]) || "—"} · {MOTIF_LABELS[a.motif]}
+                  {nomsDe([a.uid]) || "—"} · {libelleAbsence(a)}
                 </Text>
                 <Text
                   style={[styles.absenceSub, { color: colors.textSecondary }]}

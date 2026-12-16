@@ -10,9 +10,9 @@ rules_version = '2';
 //    garde le bon : seule la suppression du bon, réservée au patron et aux
 //    secrétaires, l'efface de la base).
 // Les rôles proviennent du custom claim `role` (admin | ouvrier | secretaire),
-// posé par les Cloud Functions (inviteUser / updateUser). Un compte désactivé
-// est désactivé côté Firebase Auth par les Cloud Functions : pas de vérification
-// de users/{uid}.active ici.
+// posé par les Cloud Functions (inviteUser / updateUser). Un compte désactivé l'est
+// aussi côté Firebase Auth (jetons révoqués), mais son jeton déjà délivré reste valable
+// jusqu'à 1 h : les rôles exigent donc aussi que users/{uid}.active ne soit pas false.
 // Les Cloud Functions (Admin SDK) contournent ces règles.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -27,9 +27,20 @@ service cloud.firestore {
       return request.auth.token.role;
     }
 
-    // Utilisateur connecté avec un rôle applicatif valide
+    // Compte pas désactivé (users/{uid}.active != false) et rôle du jeton encore celui de la
+    // fiche : désactivation ou rôle retiré coupent l'accès tout de suite, sans attendre la fin
+    // du jeton (1 h). Une seule lecture de la fiche par requête (mise en cache).
+    function compteActif() {
+      let u = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(u)
+          || (get(u).data.get('active', true) != false
+              && get(u).data.get('role', request.auth.token.role) == request.auth.token.role
+              && get(u).data.get('droitsSecretaire', false) == request.auth.token.get('droitsSecretaire', false));
+    }
+
+    // Utilisateur connecté avec un rôle applicatif valide, compte actif
     function hasRole() {
-      return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'];
+      return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'] && compteActif();
     }
 
     // Mot de passe retapé il y a moins de 5 minutes (opérations sensibles : RIB, cachet)
@@ -38,17 +49,18 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && role() == 'admin';
+      return isSignedIn() && role() == 'admin' && compteActif();
     }
 
     function isOuvrier() {
-      return isSignedIn() && role() == 'ouvrier';
+      return isSignedIn() && role() == 'ouvrier' && compteActif();
     }
 
     // Secrétaire, ou technicien à qui le patron a donné les droits de secrétaire
     function isSecretaire() {
       return isSignedIn() && (role() == 'secretaire'
-        || (role() == 'ouvrier' && request.auth.token.get('droitsSecretaire', false) == true));
+        || (role() == 'ouvrier' && request.auth.token.get('droitsSecretaire', false) == true))
+        && compteActif();
     }
 
     // Admin ou ouvrier : les rôles « terrain »
@@ -78,6 +90,16 @@ service cloud.firestore {
 
     function isNonEmptyString(v) {
       return v is string && v.size() > 0;
+    }
+
+    // Champ texte facultatif d'au plus `max` caractères
+    function texteBorne(d, k, max) {
+      return !(k in d) || d[k] == null || (d[k] is string && d[k].size() <= max);
+    }
+
+    // Liste facultative d'au plus `max` éléments
+    function listeBornee(d, k, max) {
+      return !(k in d) || d[k] == null || (d[k] is list && d[k].size() <= max);
     }
 
     // ---------- Utilisateurs ----------
@@ -143,20 +165,19 @@ service cloud.firestore {
     }
 
     // ---------- Absences (congés, maladie) ----------
+    // Le motif (congés / maladie), les notes et l'arrêt de travail sont des données de santé :
+    // ils sont dans absencesPrive/{même id}, lus par le bureau et la personne seulement.
+    // L'équipe ne voit ici que « absent du … au … » et le remplaçant.
     match /absences/{absenceId} {
       function valide(d) {
         return isNonEmptyString(d.uid)
-            && d.motif in ['conges', 'maladie']
+            && !d.keys().hasAny(['motif', 'notes', 'justificatif'])
             && d.du is string && d.du.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && d.au is string && d.au.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && d.au >= d.du
-            && (d.remplacant == null || (isNonEmptyString(d.remplacant) && d.remplacant != d.uid))
-            && (!('notes' in d) || (d.notes is string && d.notes.size() <= 500))
-            && (!('justificatif' in d) || d.justificatif == null
-                || (d.justificatif is map && d.justificatif.path is string
-                    && d.justificatif.path.matches('absences/' + d.uid + '/.*')));
+            && (d.remplacant == null || (isNonEmptyString(d.remplacant) && d.remplacant != d.uid));
       }
-      // Toute l'équipe voit qui est absent (l'arrêt de travail lui-même est protégé dans Storage)
+      // Toute l'équipe voit qui est absent (pas pourquoi)
       allow read: if isStaff() || isSecretaire();
       // Chacun déclare ses absences ; patron et secrétaires, celles de tout le monde
       allow create: if (isStaff() || isSecretaire())
@@ -168,6 +189,34 @@ service cloud.firestore {
                     && doesNotChange(['createdBy', 'createdAt'])
                     && valide(request.resource.data);
       allow delete: if isEditor() || resource.data.uid == request.auth.uid;
+    }
+
+    // Motif, notes et arrêt de travail d'une absence (même id que absences/{id}).
+    // uid = la personne absente ; au = dernier jour (recopié, pour la requête du bureau).
+    match /absencesPrive/{absenceId} {
+      function absence() {
+        return /databases/$(database)/documents/absences/$(absenceId);
+      }
+      function valide(d) {
+        return d.keys().hasOnly(['uid', 'au', 'motif', 'notes', 'justificatif'])
+            && isNonEmptyString(d.uid)
+            && d.motif in ['conges', 'maladie']
+            && d.au is string && d.au.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && (!('notes' in d) || (d.notes is string && d.notes.size() <= 500))
+            && (!('justificatif' in d) || d.justificatif == null
+                || (d.justificatif is map && d.justificatif.path is string
+                    && d.justificatif.path.matches('absences/' + d.uid + '/' + absenceId + '/[^/]+')))
+            // même personne que l'absence (si elle est déjà enregistrée)
+            && (!exists(absence()) || get(absence()).data.uid == d.uid);
+      }
+      allow read: if isEditor() || (hasRole() && resource.data.uid == request.auth.uid);
+      allow create: if (isStaff() || isSecretaire())
+                    && (isEditor() || request.resource.data.uid == request.auth.uid)
+                    && valide(request.resource.data);
+      allow update: if (isEditor() || resource.data.uid == request.auth.uid)
+                    && (isEditor() || request.resource.data.uid == request.auth.uid)
+                    && valide(request.resource.data);
+      allow delete: if isEditor() || (hasRole() && resource.data.uid == request.auth.uid);
     }
 
     // ---------- Commandes de matériel (fournisseur) ----------
@@ -262,9 +311,13 @@ service cloud.firestore {
       // Validation minimale du bon à la création
       function validNewWorkOrder() {
         let d = request.resource.data;
-        return isNonEmptyString(d.numeroBon)
+        return isNonEmptyString(d.numeroBon) && d.numeroBon.size() <= 100
             && d.adresse is map
-            && isNonEmptyString(d.adresse.ville)
+            && isNonEmptyString(d.adresse.ville) && d.adresse.ville.size() <= 200
+            && texteBorne(d.adresse, 'rue', 300)
+            && texteBorne(d, 'bailleur', 200) && texteBorne(d, 'residence', 200)
+            && texteBorne(d, 'endroit', 200) && texteBorne(d, 'objet', 5000)
+            && texteBorne(d, 'notes', 5000) && listeBornee(d, 'assignedTo', 20)
             && d.lieuType in ['logement_occupe', 'logement_vide', 'parties_communes']
             && d.createdBy == request.auth.uid
             && (!('updatedBy' in d) || d.updatedBy == request.auth.uid);
@@ -350,8 +403,15 @@ service cloud.firestore {
               || numeroDuCompteur(d);
       }
 
+      // Photos : listes bornées (le serveur ne suit de toute façon que les chemins reports/{id}/…)
+      function photosOk(d) {
+        return (!('photoPaths' in d) || (d.photoPaths is list && d.photoPaths.size() <= 100))
+            && (!('photos' in d) || d.photos == null || (d.photos is list && d.photos.size() <= 100));
+      }
+
       // Création : tout le monde, auteur = soi-même, sans champs Drive, sans n° de devis
       allow create: if hasRole()
+                    && photosOk(request.resource.data)
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
                     && avisOk(request.resource.data)
@@ -380,7 +440,8 @@ service cloud.firestore {
                 && (!('texte' in a) || (a.texte is string && a.texte.size() <= 500)));
       }
 
-      allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data) && (
+      allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data)
+                    && photosOk(request.resource.data) && (
                        (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())
@@ -510,7 +571,19 @@ service cloud.firestore {
       function validNewContact() {
         let d = request.resource.data;
         return d.cat in ['Locataires', 'Résidences', 'Gestionnaires', 'Fournisseurs', 'BPU']
-            && isNonEmptyString(d.nom);
+            && isNonEmptyString(d.nom)
+            && bornes(d);
+      }
+
+      // Textes et listes bornés (généreux : une résidence garde beaucoup de bons et documents)
+      function bornes(d) {
+        return texteBorne(d, 'nom', 200) && texteBorne(d, 'sub', 500)
+            && texteBorne(d, 'adresse', 300) && texteBorne(d, 'ville', 200)
+            && texteBorne(d, 'mail', 200) && texteBorne(d, 'noteAcces', 2000)
+            && texteBorne(d, 'batiment', 200) && texteBorne(d, 'logement', 200)
+            && texteBorne(d, 'residence', 200) && texteBorne(d, 'bailleur', 200)
+            && listeBornee(d, 'tels', 50) && listeBornee(d, 'codes', 50)
+            && listeBornee(d, 'bons', 5000) && listeBornee(d, 'docs', 5000);
       }
 
       allow read: if hasRole();
@@ -524,7 +597,7 @@ service cloud.firestore {
       //  - ouvrier : les fiches qu'il a créées et toutes les fiches locataires ; sur les autres, seulement la mise à jour
       //    automatique (gestionnaire lié, bons et documents rattachés, téléphone ajouté, code d'accès
       //    noté sur un événement de l'agenda, champs dérivés)
-      allow update: if isEditor()
+      allow update: if bornes(request.resource.data) && (isEditor()
                     || (isOuvrier() && resource.data.get('createdBy', '') == request.auth.uid
                         && doesNotChange(['createdBy']))
                     // Fiches locataires : tout technicien les corrige (téléphone, adresse…)
@@ -534,7 +607,7 @@ service cloud.firestore {
                     || (isOuvrier() && onlyChanges(['sub', 'gestionnaireContactId', 'bons', 'docs', 'searchText', 'updatedAt',
                                                     'tels', 'residenceContactId', 'codes'])
                         // téléphones : on peut en ajouter, jamais en retirer
-                        && request.resource.data.get('tels', []).hasAll(resource.data.get('tels', [])));
+                        && request.resource.data.get('tels', []).hasAll(resource.data.get('tels', []))));
 
       allow delete: if isEditor();
     }
@@ -542,15 +615,28 @@ service cloud.firestore {
     // ---------- Demandes de remboursement (une par technicien, id = son uid) ----------
     // Le technicien demande (ou relance) ; patron et secrétaires la voient et la retirent
     // une fois remboursé. La Cloud Function notifierRelance prévient le bureau.
+    // Une relance au plus par heure (chaque changement de demandeLe prévient tout le bureau) ;
+    // demandeLe proche de l'heure du serveur (30 min avant à 10 min après) ; le nom ne change
+    // plus après la création (la notification reprend de toute façon le nom de users/{uid}).
     match /relancesRemboursement/{uid} {
       function valide(d) {
-        return d.authorId == uid && d.total is number && d.total >= 0
-            && d.demandeLe is number;
+        return d.keys().hasOnly(['authorId', 'authorName', 'total', 'nombre', 'demandeLe'])
+            && d.authorId == uid && d.total is number && d.total >= 0
+            && (!('nombre' in d) || (d.nombre is int && d.nombre >= 0 && d.nombre <= 10000))
+            && (!('authorName' in d) || (d.authorName is string && d.authorName.size() <= 100))
+            && d.demandeLe is number
+            && d.demandeLe >= request.time.toMillis() - 1800000
+            && d.demandeLe <= request.time.toMillis() + 600000;
       }
       allow read: if isEditor() || (hasRole() && request.auth.uid == uid);
-      allow create, update: if hasRole() && request.auth.uid == uid
-                            && valide(request.resource.data);
-      allow delete: if isEditor() || (hasRole() && request.auth.uid == uid);
+      allow create: if hasRole() && request.auth.uid == uid
+                    && valide(request.resource.data);
+      allow update: if hasRole() && request.auth.uid == uid
+                    && valide(request.resource.data)
+                    && onlyChanges(['total', 'nombre', 'demandeLe'])
+                    && resource.data.demandeLe <= request.time.toMillis() - 3600000;
+      // Retirée par le bureau une fois remboursé (sinon supprimer puis recréer relancerait sans limite)
+      allow delete: if isEditor();
     }
 
     // ---------- Notes de frais (tickets de caisse) ----------
@@ -576,7 +662,7 @@ service cloud.firestore {
       function validNewExpense() {
         let d = request.resource.data;
         return d.authorId == request.auth.uid
-            && d.photoPaths is list && d.photoPaths.size() >= 1
+            && d.photoPaths is list && d.photoPaths.size() >= 1 && d.photoPaths.size() <= 20
             && d.status == 'a_traiter'
             && !d.keys().hasAny(['rembourseLe', 'rembourseParId', 'driveFileId', 'driveFileUrl', 'driveFileIds'])
             && d.paymentMethod in ['carte_societe', 'avance_ouvrier']
@@ -601,7 +687,10 @@ service cloud.firestore {
       //  - admin : tout sauf champs Drive
       //  - secrétaire : tout sauf champs Drive
       //  - auteur : tant que la note est « à traiter », sans toucher statut / remboursement / Drive
-      allow update: if keepsAttachment() && (
+      allow update: if keepsAttachment()
+                    && (!('photoPaths' in request.resource.data)
+                        || (request.resource.data.photoPaths is list && request.resource.data.photoPaths.size() <= 20))
+                    && (
                        (isAdmin() && doesNotChange(serverFields()))
                     || (isSecretaire() && doesNotChange(serverFields()))
                     || (isOuvrier() && isOwner()

@@ -33,7 +33,7 @@ import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { DURATION_OPTIONS } from "@/lib/calendar";
 import { codesAvecNouveau, fichesPourCode } from "@/lib/acces";
-import { absentsSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
+import { absentsSur, libelleAbsence, periodeAbsence } from "@/lib/absences";
 import { contactSearchText } from "@/lib/annuaire";
 import { updateContact } from "@/services/contacts";
 import { formatDateLongFr, formatDateShortFr, formatTime } from "@/lib/format";
@@ -219,7 +219,7 @@ export function EvenementSheet({
         absents
           .map(
             ({ uid, absence: a }) =>
-              `${namesOf([uid])} est absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+              `${namesOf([uid])} est absent (${libelleAbsence(a).toLowerCase()} ${periodeAbsence(a)}).`,
           )
           .join(" "),
       );

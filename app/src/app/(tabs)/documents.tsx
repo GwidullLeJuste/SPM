@@ -44,7 +44,11 @@ import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
 import { todayIso } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateExpense } from "@/services/expenses";
-import { demanderRemboursement, retirerRelance } from "@/services/relances";
+import {
+  demanderRemboursement,
+  RELANCE_DELAI_MS,
+  retirerRelance,
+} from "@/services/relances";
 import { PastilleRemboursement } from "@/components/pastille-remboursement";
 import {
   formatDateCourteFr,
@@ -559,11 +563,17 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
             <PastilleRemboursement
               relance={relanceDe(user?.uid)}
               onPress={async () => {
+                const deja = relanceDe(user?.uid);
+                if (deja && Date.now() - deja.demandeLe < RELANCE_DELAI_MS) {
+                  showToast("Déjà demandé il y a moins d'une heure.");
+                  return;
+                }
                 try {
                   await demanderRemboursement(
                     user?.displayName ?? "Technicien",
                     moi.total,
                     moi.nombre,
+                    !!deja,
                   );
                   showToast("Demande envoyée au patron et aux secrétaires");
                 } catch {

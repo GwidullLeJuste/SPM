@@ -1,6 +1,6 @@
 /**
- * Apple Watch : jeton à usage unique pour connecter la montre au compte (voir
- * functions/src/montre). La montre ouvre ensuite sa propre session et fonctionne seule.
+ * Apple Watch : jeton de connexion (valable 1 h, pas à usage unique) pour connecter la
+ * montre au compte (voir functions/src/montre). La montre ouvre ensuite sa propre session et fonctionne seule.
  */
 import { httpsCallable } from "firebase/functions";
 

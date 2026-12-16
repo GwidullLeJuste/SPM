@@ -407,6 +407,29 @@ describe('syncReport', () => {
     expect(sheets.grid).toHaveLength(0);
   });
 
+  it("ne copie jamais un fichier rangé hors du dossier du document", async () => {
+    const storage = {
+      'reports/r4/report.pdf': { content: 'V1', md5: 'm1' },
+      'reports/r4/photos/1.jpg': { content: 'P1', contentType: 'image/jpeg' },
+      'absences/u1/a1/arret.pdf': { content: 'SECRET', contentType: 'application/pdf' },
+      'reports/r1/photos/1.jpg': { content: 'AUTRE', contentType: 'image/jpeg' },
+    };
+    const { deps, drive, workOrders } = makeDeps({ storage });
+    workOrders.set('w1', { ...baseWo, sourceFilePath: undefined });
+    const piege: ReportData = {
+      ...report,
+      pdfPath: 'reports/r4/report.pdf',
+      photoPaths: ['reports/r4/photos/1.jpg', 'absences/u1/a1/arret.pdf', 'reports/r4/../r1/photos/1.jpg', 'reports/r1/photos/1.jpg'],
+    };
+    expect(await syncReport(deps, 'r4', null, piege)).toBe('synced');
+    const contenus = [...drive.files.values()].map((f) => f.content);
+    expect(contenus).toContain('P1');
+    expect(contenus).not.toContain('SECRET');
+    expect(contenus).not.toContain('AUTRE');
+    // PDF hors du dossier : rien n'est copié
+    expect(await syncReport(deps, 'r5', null, { ...report, pdfPath: 'absences/u1/a1/arret.pdf' })).toBe('skipped');
+  });
+
   it('brouillon sans PDF : rien', async () => {
     const { deps, drive } = makeDeps();
     expect(await syncReport(deps, 'r3', null, { ...report, pdfPath: undefined })).toBe('skipped');

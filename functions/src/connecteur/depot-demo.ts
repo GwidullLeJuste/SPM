@@ -206,8 +206,12 @@ export function depotDemo(now = Date.now()): Depot {
     async evenementsDansPlage({ debut, fin }) {
       return copie(evenements.filter((e) => e.rdv.start >= debut && e.rdv.start < fin));
     },
-    async absences(du, au) {
-      return copie(absences.filter((a) => a.au >= du && a.du <= au));
+    async absences(du, au, avecMotif) {
+      return copie(
+        absences
+          .filter((a) => a.au >= du && a.du <= au)
+          .map(({ motif, notes, justificatif, ...a }) => (avecMotif ? { ...a, motif, notes, justificatif } : a)),
+      );
     },
     async bonsOuverts(limite) {
       return copie(

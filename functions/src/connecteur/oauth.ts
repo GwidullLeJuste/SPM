@@ -10,7 +10,11 @@
  *   - seuls des hachages SHA-256 des codes et jetons sont gardés ;
  *   - un jeton de rafraîchissement déjà utilisé coupe toute la connexion (vol probable) ;
  *   - compte désactivé, rôle retiré ou mot de passe changé = accès de Claude coupé ;
- *   - 5 essais de mot de passe par adresse e-mail et par quart d'heure.
+ *   - 5 essais de mot de passe par adresse e-mail et par adresse IP, par quart d'heure (un collègue
+ *     ne peut pas bloquer le compte d'un autre depuis chez lui), et 30 par adresse e-mail toutes IP
+ *     confondues (l'IP transmise peut être inventée) ;
+ *   - enregistrement de clients limité (10 par heure et par IP, 100 par heure en tout) ; un client
+ *     non utilisé s'efface après 30 jours (TTL Firestore sur supprimeLe, repoussé à chaque jeton).
  */
 import { createHash, randomBytes } from "node:crypto";
 
@@ -19,7 +23,13 @@ const DUREE_CODE = 5 * 60_000;
 export const DUREE_ACCES = 60 * 60_000;
 const DUREE_RAFRAICHISSEMENT = 30 * 86_400_000;
 const ESSAIS_MAX = 5;
+const ESSAIS_MAX_EMAIL = 30;
 const FENETRE_ESSAIS = 15 * 60_000;
+const INSCRIPTIONS_MAX_IP = 10;
+const INSCRIPTIONS_MAX = 100;
+const FENETRE_INSCRIPTIONS = 60 * 60_000;
+/** Un client sans jeton émis depuis 30 jours s'efface (TTL) */
+export const DUREE_CLIENT = 30 * 86_400_000;
 
 export const hacher = (s: string) => createHash("sha256").update(s).digest("hex");
 const aleatoire = () => randomBytes(32).toString("base64url");
@@ -46,7 +56,10 @@ export type Jeton = {
 /** Stockage (Firestore en vrai, mémoire pour les tests et la démo) */
 export interface StockOAuth {
   client(id: string): Promise<Client | null>;
-  ajouterClient(id: string, c: Client): Promise<void>;
+  /** `supprimeLe` : effacé après cette date (TTL Firestore) */
+  ajouterClient(id: string, c: Client, supprimeLe: number): Promise<void>;
+  /** Repousse l'effacement d'un client encore utilisé */
+  prolongerClient(id: string, supprimeLe: number): Promise<void>;
   ajouterCode(hash: string, c: Code): Promise<void>;
   /** Lit et efface le code d'un coup (usage unique) */
   prendreCode(hash: string): Promise<Code | null>;
@@ -161,7 +174,13 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
   }
 
   return {
-    async enregistrer(corps: unknown): Promise<{ statut: number; corps: object }> {
+    async enregistrer(corps: unknown, ip = ""): Promise<{ statut: number; corps: object }> {
+      // Adresse publique : nombre d'enregistrements limité (par IP, puis en tout)
+      const now = maintenant();
+      if ((await stock.compterEssai(`inscription-${hacher(ip)}`, FENETRE_INSCRIPTIONS, now)) > INSCRIPTIONS_MAX_IP)
+        return erreur(429, "too_many_requests", "Trop d'enregistrements. Réessayez dans une heure.");
+      if ((await stock.compterEssai("inscriptions", FENETRE_INSCRIPTIONS, now)) > INSCRIPTIONS_MAX)
+        return erreur(429, "too_many_requests", "Trop d'enregistrements. Réessayez dans une heure.");
       const c = (corps ?? {}) as Record<string, unknown>;
       const uris = Array.isArray(c.redirect_uris) ? c.redirect_uris.filter((x): x is string => typeof x === "string") : [];
       if (!uris.length || uris.length > 5 || !uris.every(retourAutorise))
@@ -170,7 +189,7 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
       if (methode !== "none") return erreur(400, "invalid_client_metadata", "token_endpoint_auth_method: none");
       const id = aleatoire();
       const nom = typeof c.client_name === "string" ? c.client_name.slice(0, 100) : "Claude";
-      await stock.ajouterClient(id, { redirectUris: uris, nom, creeLe: maintenant() });
+      await stock.ajouterClient(id, { redirectUris: uris, nom, creeLe: now }, now + DUREE_CLIENT);
       return {
         statut: 201,
         corps: {
@@ -190,6 +209,7 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
     /** POST de la page : vérifie le mot de passe et renvoie vers Claude avec un code */
     async autoriser(
       corps: Record<string, unknown>,
+      ip = "",
     ): Promise<
       | { redirection: string }
       | { faute: string }
@@ -203,14 +223,19 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
       const mdp = typeof corps.mot_de_passe === "string" ? corps.mot_de_passe : "";
       const page = (e: string) => ({ page: { champs, email, erreur: e } });
       if (!email || !mdp) return page("Saisissez votre e-mail et votre mot de passe.");
-      const cle = hacher(email);
+      // Par e-mail et IP (un collègue ne bloque pas le compte d'un autre), et par e-mail en tout
+      const cle = hacher(`${email}|${ip}`);
+      const cleEmail = hacher(email);
       const essais = await stock.compterEssai(cle, FENETRE_ESSAIS, maintenant());
-      if (essais > ESSAIS_MAX) return page("Trop d'essais. Réessayez dans un quart d'heure.");
+      const essaisEmail = await stock.compterEssai(cleEmail, FENETRE_ESSAIS, maintenant());
+      if (essais > ESSAIS_MAX || essaisEmail > ESSAIS_MAX_EMAIL)
+        return page("Trop d'essais. Réessayez dans un quart d'heure.");
       const v = await comptes.verifier(email, mdp);
       if ("erreur" in v) return page(v.erreur);
       const p = await comptes.profil(v.uid);
       if (!profilValide(p)) return page("Ce compte n'a pas accès à SPM Bons, ou il est désactivé.");
       await stock.effacerEssais(cle);
+      await stock.effacerEssais(cleEmail);
       const code = aleatoire();
       await stock.ajouterCode(hacher(code), {
         uid: v.uid,
@@ -241,6 +266,8 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
           connecteLe,
           expire: now + DUREE_RAFRAICHISSEMENT,
         });
+        // Client encore utilisé : gardé tant que son jeton de rafraîchissement peut servir
+        await stock.prolongerClient(clientId, now + DUREE_RAFRAICHISSEMENT + DUREE_CLIENT);
         return {
           statut: 200,
           corps: {
@@ -312,6 +339,9 @@ export function stockMemoire(): StockOAuth {
     },
     async ajouterClient(id, c) {
       clients.set(id, c);
+    },
+    async prolongerClient() {
+      // en mémoire : rien ne s'efface
     },
     async ajouterCode(h, c) {
       codes.set(h, c);

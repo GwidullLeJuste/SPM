@@ -44,7 +44,16 @@
   `connecteurClients/Codes/Jetons/Essais` (règle TTL sur `supprimeLe`), paramètres
   `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`. Les outils passent par l'Admin SDK :
   toute nouvelle écriture doit vérifier les droits dans `functions/src/connecteur/outils.ts`
-  comme `firestore.rules`.
+  comme `firestore.rules`. TTL `supprimeLe` aussi sur `connecteurClients` (client inutilisé
+  30 j, repoussé à chaque jeton) ; `/oauth/register` limité (10/h par IP, 100/h en tout) ;
+  mot de passe : 5 essais / 15 min par e-mail + IP, 30 par e-mail (`oauth.ts`).
+- Sécurité (16/12) : `hasRole()`/`isAdmin()`/… des règles Firestore relisent `users/{uid}`
+  (`active` != false, `role` et `droitsSecretaire` = ceux du jeton) ; `updateUser` révoque les
+  sessions sur désactivation ou changement de rôle/droits. Motif, notes et arrêt d'une absence :
+  collection `absencesPrive/{id}` (bureau + la personne ; `absences/{id}` n'a plus ni motif ni
+  notes ; données déjà en base à migrer si l'appli tournait). Chemins Storage suivis par le
+  serveur (connecteur, Drive) filtrés par `functions/src/shared/chemins.ts`. Bucket : règle de
+  cycle de vie `uploads/` effacé après 7 j (posée par `scripts/sauvegardes.sh`).
 - Modifications en même temps (`app/src/lib/conflits.ts`) : seuls les champs changés partent,
   avec leur valeur d'avant (`garde`) ; au serveur, une **transaction** Firestore n'écrase pas
   un champ changé ailleurs entre-temps (file hors ligne `services/file-envoi.ts`). Fiche

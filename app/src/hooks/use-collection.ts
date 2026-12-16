@@ -12,6 +12,7 @@ import { enLigne } from "@/lib/hors-ligne/reseau";
 import { ecrire, lire, stockageDisponible } from "@/lib/hors-ligne/stockage";
 import { opsEnAttente, surChangementFile } from "@/services/file-envoi";
 
+import { useAuth } from "@/hooks/use-auth";
 import { subscribeAbsences } from "@/services/absences";
 import { subscribeBpus } from "@/services/bpu";
 import { subscribeCommandes } from "@/services/commandes";
@@ -288,15 +289,24 @@ export function useEvenementsForRange(
   );
 }
 
-/** Congés et arrêts maladie qui ne sont pas finis avant `depuisIso` (toute l'équipe). */
+/**
+ * Congés et arrêts maladie qui ne sont pas finis avant `depuisIso` (toute l'équipe). Le motif
+ * n'est connu que du bureau, et de chacun pour ses propres absences.
+ */
 export function useAbsences(
   depuisIso: string,
   enabled = true,
 ): SubscriptionState<Absence[]> {
+  const { user, role } = useAuth();
+  const uid = user?.uid ?? "";
+  const tout = !!role && role !== "ouvrier";
   return useSubscription<Absence[]>(
-    (ok, ko) => (enabled ? subscribeAbsences(depuisIso, ok, ko) : null),
-    [depuisIso, enabled],
-    { cle: enabled ? `absences|${depuisIso}` : null },
+    (ok, ko) =>
+      enabled
+        ? subscribeAbsences(depuisIso, ok, ko, uid ? { uid, tout } : null)
+        : null,
+    [depuisIso, enabled, uid, tout],
+    { cle: enabled ? `absences|${depuisIso}|${tout ? "bureau" : uid}` : null },
   );
 }
 

@@ -7,7 +7,8 @@
 #  2. Base : sauvegarde chaque dimanche, gardée 14 semaines (maximum Google).
 #  3. Base : retour en arrière à la minute près sur 7 jours.
 #  4. Fichiers (photos, PDF, tickets, cachet) : un fichier effacé ou remplacé reste
-#     récupérable 30 jours.
+#     récupérable 30 jours. Les envois temporaires (dossier uploads/, lecture d'un PDF de
+#     bon) s'effacent d'eux-mêmes après 7 jours (règle de cycle de vie du bucket).
 #
 # Copie de secours, dans une AUTRE région d'Europe (Pays-Bas, europe-west4), dans deux
 # buckets où rien ne peut être effacé avant 30 jours (rétention) :
@@ -62,6 +63,11 @@ g firestore databases update --database='(default)' --enable-pitr
 
 echo "4/9 Fichiers effacés ou remplacés récupérables 30 jours (gs://${BUCKET})…"
 g storage buckets update "gs://${BUCKET}" --soft-delete-duration=30d
+echo "    envois temporaires (uploads/) effacés après 7 jours"
+CYCLE_UPLOADS="$(mktemp)"
+printf '%s' '{"rule":[{"action":{"type":"Delete"},"condition":{"age":7,"matchesPrefix":["uploads/"]}}]}' >"${CYCLE_UPLOADS}"
+g storage buckets update "gs://${BUCKET}" --lifecycle-file="${CYCLE_UPLOADS}"
+rm -f "${CYCLE_UPLOADS}"
 
 echo "5/9 Buckets de secours aux Pays-Bas (${REGION_SECOURS}), rétention 30 jours…"
 g services enable cloudscheduler.googleapis.com storagetransfer.googleapis.com \
@@ -115,7 +121,7 @@ else
   g transfer jobs create "gs://${BUCKET}" "gs://${SECOURS_FICHIERS}" \
     --name="transferJobs/${TACHE_FICHIERS}" \
     --description="Copie de secours quotidienne des fichiers SPM" \
-    --schedule-repeats-every=1d --overwrite-when=never
+    --schedule-repeats-every=1d --overwrite-when=never --exclude-prefixes=uploads/
 fi
 
 echo "8/9 Compte de la copie sur l'ordinateur du bureau (lecture seule)…"

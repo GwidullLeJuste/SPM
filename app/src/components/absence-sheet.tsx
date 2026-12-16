@@ -27,7 +27,7 @@ import { useDesign } from "@/hooks/use-design";
 import {
   chevauchement,
   joursAbsence,
-  MOTIF_LABELS,
+  libelleAbsence,
   periodeAbsence,
 } from "@/lib/absences";
 import { parseDateFr } from "@/lib/calendar";
@@ -341,7 +341,7 @@ export function AbsenceSheet({
           onClose();
         })
         .catch(() => showToast("L'absence n'a pas pu être supprimée."));
-    const texte = `${MOTIF_LABELS[absence.motif]} de ${namesOf([absence.uid])} ${periodeAbsence(absence)}. Les rendez-vous déjà passés au remplaçant lui restent.`;
+    const texte = `${libelleAbsence(absence)} de ${namesOf([absence.uid])} ${periodeAbsence(absence)}. Les rendez-vous déjà passés au remplaçant lui restent.`;
     if (Platform.OS === "web") {
       if (window.confirm(`Supprimer l'absence ?\n${texte}`)) go();
     } else {
@@ -355,7 +355,7 @@ export function AbsenceSheet({
   const titre = absence
     ? canEdit
       ? "Modifier l'absence"
-      : `${MOTIF_LABELS[absence.motif]} · ${namesOf([absence.uid])}`
+      : `${libelleAbsence(absence)} · ${namesOf([absence.uid])}`
     : "Congés ou maladie";
 
   return (
@@ -441,7 +441,7 @@ export function AbsenceSheet({
                   : duIso && auIso && auIso < duIso
                     ? "La fin est avant le début."
                     : doublon
-                      ? `Déjà absent ${periodeAbsence(doublon)} (${MOTIF_LABELS[doublon.motif].toLowerCase()}).`
+                      ? `Déjà absent ${periodeAbsence(doublon)} (${libelleAbsence(doublon).toLowerCase()}).`
                       : null
               }
               hint={

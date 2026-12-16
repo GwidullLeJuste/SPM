@@ -28,7 +28,8 @@ secret se saisit dans la console Firebase, la console Apple ou EAS, jamais ici.
 4. IAM : donner au compte de service des fonctions le rôle « Créateur de jetons
    du compte de service » (nécessaire à la connexion de la montre).
 5. Connecteur Claude : paramètres `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`,
-   règle TTL Firestore sur `supprimeLe` ; voir `docs/connecteur-claude.md`.
+   règle TTL Firestore sur `supprimeLe` pour `connecteurClients`, `connecteurCodes`,
+   `connecteurJetons` et `connecteurEssais` ; voir `docs/connecteur-claude.md`.
 
 ## 3. Publication du serveur
 
@@ -43,7 +44,10 @@ Depuis la racine du dépôt :
 ## 4. Sauvegardes
 
 1. Sauvegardes en ligne et copies de secours : `scripts/sauvegardes.sh <projet>`
-   (voir `docs/SAUVEGARDES.md`).
+   (voir `docs/SAUVEGARDES.md`). Le script pose aussi la règle de cycle de vie du
+   bucket des fichiers : les envois temporaires `uploads/` (lecture d'un PDF de bon)
+   sont effacés après 7 jours, et ne sont pas copiés dans le bucket de secours.
+   Vérifier : `gcloud storage buckets describe gs://<bucket> --format="default(lifecycle_config)"`.
 2. Copie chiffrée de nuit sur l'ordinateur du bureau et le disque externe :
    `sauvegarde-locale/README.md`.
 3. Premier essai de restauration : `scripts/essai-restauration.sh <projet>`, puis un par mois.
