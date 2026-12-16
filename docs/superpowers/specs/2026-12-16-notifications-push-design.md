@@ -60,9 +60,13 @@ Toucher une notification ouvre `data.url`.
 
 ## Envoi (`envoyer`)
 
-Inchangé : aux personnes actives, par le service d'Expo ; ni nom ni téléphone de locataire.
-Agenda : jamais le lieu (souvent une adresse) ; un retour SAV (`sav` ou `workOrderId`, dont le
-titre peut contenir le nom du locataire) est seulement « Retour SAV ».
+Aux personnes actives, par le service d'Expo. Notifications explicites : locataire, téléphone,
+adresse, n° de bon, objet — choix de Ludwig 16/12 (l'ancienne règle « ni nom ni téléphone de
+locataire » est retirée). Titre = l'action et la date (« Nouveau rendez-vous · jeu. 17 déc. à
+09:00 ») ; texte = la fiche du bon (`ficheBon`) : « BT … · bailleur (· URGENT) », locataire ·
+téléphone, « Sur place : … », adresse complète — résidence, CP ville, objet entier. Documents,
+retours SAV (`sav` ou `workOrderId`) et commandes liés à un bon relisent ce bon ; autre
+événement : titre, lieu et première ligne des notes.
 
 ## Nouveaux cas
 

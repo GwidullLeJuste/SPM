@@ -92,10 +92,12 @@
   (déclencheurs). Thèmes `ThemeNotification`. Nouvelles fonctions `notifierHeures`,
   `notifierEvenement`, `notifierAbsence`, `notifierDocument`, `rappelHeures` (ven. 17 h),
   `alerteSauvegardes` (8 h). `Evenement.updatedBy` écrit par l'appli et vérifié par
-  `firestore.rules` (ne jamais prévenir l'auteur). Jamais de nom de locataire dans le texte.
+  `firestore.rules` (ne jamais prévenir l'auteur). Notifications explicites : locataire,
+  téléphone, adresse, n° de bon, objet — choix de Ludwig 16/12 (`ficheBon`, libellés de
+  `app/src/lib/bonLabels.ts` copiés dans `functions/src/partage`) ; action et date dans le titre.
   Partie K du guide. Aucun réglage Firebase (juste déployer les fonctions).
   Déclencheurs bons, documents, agenda, absences, heures en `onDocumentWrittenWithAuthContext`
-  (`acteurDe` : compte `app_user`, sinon `updatedBy` changé) ; agenda sans lieu, SAV = « Retour
-  SAV » ; bons créés avec une date de plus de 7 jours (reprise) : aucune notification ; ligne
+  (`acteurDe` : compte `app_user`, sinon `updatedBy` changé) ; document, retour SAV et commande
+  liés à un bon relisent le bon (fiche complète) ; autre événement : titre, lieu, notes ; bons créés avec une date de plus de 7 jours (reprise) : aucune notification ; ligne
   grise des sauvegardes = « illisible » (alerte chaque jour). Si `notifierBon` était déjà en
   ligne avec l'ancien déclencheur et que le déploiement refuse : la supprimer puis redéployer.

@@ -14,6 +14,9 @@
  *  - rappel du vendredi à 17 h : heures de la semaine pas encore signées ;
  *  - sauvegardes, chaque matin à 8 h : rouge chaque jour, orange le lundi seulement.
  * Les jetons des téléphones sont dans users/{uid}/appareils (écrits par l'application).
+ * Notifications explicites : locataire, téléphone, adresse, n° de bon, objet — choix de
+ * Ludwig 16/12 (voir ficheBon) ; un document, un retour SAV ou une commande lié à un bon
+ * relit ce bon.
  * Personne n'est prévenu de sa propre modification : les fonctions « …WithAuthContext »
  * disent quel compte de l'appli a écrit (acteurDe).
  */
@@ -134,6 +137,13 @@ export async function envoyer(notifs: Notif[]): Promise<number> {
     }
   }
   return messages.length;
+}
+
+/** Bon lié (document, retour SAV, commande) ; null s'il n'existe plus. */
+async function lireBon(id?: string | null): Promise<WorkOrder | null> {
+  if (!id) return null;
+  const snap = await getFirestore().collection("workOrders").doc(id).get();
+  return snap.exists ? (snap.data() as WorkOrder) : null;
 }
 
 /** Comptes actifs de l'équipe. */
@@ -300,6 +310,7 @@ export const notifierCommande = onDocumentWritten(
       apres,
       avant ? [] : await bureau(),
       noms,
+      await lireBon(apres.workOrderId),
     );
     if (notifs.length) await envoyer(notifs);
   },
@@ -428,6 +439,7 @@ export const notifierEvenement = onDocumentWrittenWithAuthContext(
       equipe,
       Date.now(),
       acteur(event, avant, apres),
+      await lireBon((apres ?? avant)?.workOrderId),
     );
     if (notifs.length) await envoyer(notifs);
   },
@@ -465,6 +477,7 @@ export const notifierDocument = onDocumentWrittenWithAuthContext(
         ? await bureau()
         : [],
       acteur(event, avant, apres),
+      await lireBon(apres.workOrderId),
     );
     if (notifs.length) await envoyer(notifs);
   },

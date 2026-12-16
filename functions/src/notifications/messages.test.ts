@@ -16,20 +16,66 @@ import {
   acteurDe,
   niveauSauvegardes,
   alerterSauvegardes,
+  ficheBon,
 } from "./messages";
 
 const t = (j: number, h: number, m = 0) => Date.UTC(2026, 11, j, h - 1, m); // heure de Paris
 const now = t(14, 8);
 const bon = (o: object) =>
   ({
+    numeroBon: "2026130400",
+    bailleur: "Erilia",
     residence: "Les Mimosas",
-    adresse: { rue: "1 rue X", ville: "Nice" },
+    adresse: { rue: "1 rue X, Bât B, Apt 12", codePostal: "06000", ville: "Nice" },
+    lieuType: "logement_occupe",
+    locataire: { nom: "Mme Dupont", telephone: "06 12 34 56 78" },
     objet: "Volet roulant bloqué",
     status: "planifie",
     rdv: { start: t(14, 10), end: t(14, 11) },
     assignedTo: ["R"],
     ...o,
   }) as never;
+
+/** Fiche complète du bon de test (choix de Ludwig 16/12 : notifications explicites) */
+const FICHE = [
+  "BT 2026130400 · Erilia",
+  "Mme Dupont · 06 12 34 56 78",
+  "1 rue X, Bât B, Apt 12 — Les Mimosas, 06000 Nice",
+  "Volet roulant bloqué",
+].join("\n");
+
+describe("fiche d'un bon", () => {
+  it("n°, bailleur, locataire et téléphone, adresse complète, objet entier", () => {
+    expect(ficheBon(bon({})).join("\n")).toBe(FICHE);
+  });
+  it("urgence, contact sur place, endroit ; objet jamais coupé", () => {
+    const long = "Fuite sous l'évier de la cuisine, ".repeat(5).trim();
+    expect(
+      ficheBon(
+        bon({
+          numeroBon: "URG-20261214-0930",
+          urgence: true,
+          lieuType: "parties_communes",
+          locataire: null,
+          endroit: "Hall bât A",
+          contactSurPlace: { nom: "M. Gardien", role: "Gestionnaire", telephone: "04 93 00 00 00" },
+          objet: long,
+        }),
+      ),
+    ).toEqual([
+      "URG-20261214-0930 · Erilia · URGENT",
+      "Parties communes",
+      "Sur place : M. Gardien · 04 93 00 00 00",
+      "1 rue X, Bât B, Apt 12, Hall bât A — Les Mimosas, 06000 Nice",
+      long,
+    ]);
+  });
+  it("parties vides sautées", () => {
+    expect(
+      ficheBon({ residence: "Les Mimosas", adresse: { rue: "", ville: "Nice" }, objet: "" }),
+    ).toEqual(["Locataire non renseigné", "Les Mimosas, Nice"]);
+  });
+});
 
 describe("notifications", () => {
   it("date de Paris", () => {
@@ -48,8 +94,8 @@ describe("notifications", () => {
       {
         uids: ["R"],
         theme: "rdv",
-        titre: "Nouveau rendez-vous",
-        corps: "lun. 14 déc. à 10:00 · Les Mimosas, Nice\nVolet roulant bloqué",
+        titre: "Nouveau rendez-vous · lun. 14 déc. à 10:00",
+        corps: FICHE,
         url: "/bon/b1",
       },
     ]);
@@ -63,33 +109,29 @@ describe("notifications", () => {
       now,
     );
     expect(n).toHaveLength(1);
-    expect(n[0].titre).toBe("Rendez-vous déplacé");
-    expect(n[0].corps).toBe(
-      "Les Mimosas, Nice : lun. 14 déc. à 14:00 (au lieu de lun. 14 déc. à 10:00)",
+    expect(n[0].titre).toBe(
+      "Rendez-vous déplacé · lun. 14 déc. à 14:00 (au lieu de lun. 14 déc. à 10:00)",
     );
+    expect(n[0].corps).toBe(FICHE);
   });
 
   it("retiré du planning ; rien pour un rendez-vous passé ou sans changement", () => {
-    expect(
-      notifsBon(
-        "b1",
-        bon({}),
-        bon({ rdv: null, assignedTo: [], updatedBy: "S" }),
-        now,
-      )[0].titre,
-    ).toBe("Rendez-vous retiré");
+    const retire = notifsBon(
+      "b1",
+      bon({}),
+      bon({ rdv: null, assignedTo: [], updatedBy: "S" }),
+      now,
+    )[0];
+    expect(retire.titre).toBe("Rendez-vous retiré · lun. 14 déc. à 10:00");
+    expect(retire.corps).toBe(FICHE);
     expect(notifsBon("b1", bon({}), bon({ objet: "autre" }), now)).toEqual([]);
     expect(notifsBon("b1", bon({ rdv: null }), bon({}), t(15, 8))).toEqual([]);
   });
 
-  it("pas de nom ni de téléphone de locataire", () => {
-    const n = notifsBon(
-      "b1",
-      null,
-      bon({ locataire: { nom: "Mme X", telephone: "0600000000" } }),
-      now,
-    );
-    expect(JSON.stringify(n)).not.toMatch(/Mme X|0600000000/);
+  it("explicite : nom et téléphone du locataire, adresse, n° de bon, objet", () => {
+    const [n] = notifsBon("b1", null, bon({}), now);
+    for (const x of ["Mme Dupont", "06 12 34 56 78", "1 rue X", "06000 Nice", "BT 2026130400", "Erilia", "Volet roulant bloqué"])
+      expect(n.corps).toContain(x);
   });
 
   it("bon repris (créé avec une date de plus de 7 jours) : rien", () => {
@@ -156,6 +198,15 @@ describe("commande de matériel", () => {
     details: { largeur: "770", hauteur: "2300" },
     demandePar: "T1",
   };
+  it("commande liée à un bon : n° du bon, résidence et ville", () => {
+    const n = notifsCommande("k1", null, c, ["A"], { T1: "Romain" }, bon({}));
+    expect(n[0].corps).toBe(
+      "Romain : Tablier de volet roulant (L 770 × H 2300 mm)\nBT 2026130400 · Les Mimosas, Nice",
+    );
+    const pour = notifsCommande("k1", null, { ...c, pour: "BT 99 · Les Pins · M. Y" }, ["A"], {});
+    expect(pour[0].corps).toBe("Un technicien : Tablier de volet roulant (L 770 × H 2300 mm)\nBT 99 · Les Pins · M. Y");
+  });
+
   it("prévient le bureau à la création, sauf le demandeur", () => {
     const n = notifsCommande("k1", null, c, ["A", "S", "T1"], { T1: "Romain" });
     expect(n).toEqual([
@@ -441,8 +492,8 @@ describe("agenda", () => {
       {
         uids: ["S", "R", "L"],
         theme: "agenda",
-        titre: "Nouvel événement",
-        corps: "mar. 15 déc. à 09:00 · Réunion d'équipe",
+        titre: "Nouvel événement · mar. 15 déc. à 09:00",
+        corps: "Réunion d'équipe\nBureau",
         url: "/calendrier",
       },
     ]);
@@ -472,8 +523,8 @@ describe("agenda", () => {
       {
         uids: ["R", "L"],
         theme: "agenda",
-        titre: "Événement déplacé",
-        corps: "Réunion d'équipe : mar. 15 déc. à 14:00 (au lieu de mar. 15 déc. à 09:00)",
+        titre: "Événement déplacé · mar. 15 déc. à 14:00 (au lieu de mar. 15 déc. à 09:00)",
+        corps: "Réunion d'équipe\nBureau",
         url: "/calendrier",
       },
     ]);
@@ -488,19 +539,19 @@ describe("agenda", () => {
       now,
     );
     expect(n.map((x) => [x.titre, x.uids])).toEqual([
-      ["Nouvel événement", ["L"]],
-      ["Événement retiré", ["R"]],
+      ["Nouvel événement · mar. 15 déc. à 09:00", ["L"]],
+      ["Événement retiré · mar. 15 déc. à 09:00", ["R"]],
     ]);
-    expect(n[1].corps).toBe(
-      "Réunion d'équipe : mar. 15 déc. à 09:00 n'est plus à votre planning",
-    );
+    expect(n[1].corps).toBe("Réunion d'équipe\nBureau");
     const sup = notifsEvenement("e1", evt({ assignedTo: ["R"] }), null, equipe, now);
-    expect(sup.map((x) => [x.titre, x.uids])).toEqual([["Événement retiré", ["R"]]]);
+    expect(sup.map((x) => [x.titre, x.uids])).toEqual([
+      ["Événement retiré · mar. 15 déc. à 09:00", ["R"]],
+    ]);
     // supprimé par la personne elle-même : rien
     expect(notifsEvenement("e1", evt({ assignedTo: ["R"] }), null, equipe, now, "R")).toEqual([]);
   });
 
-  it("SAV : ni nom de locataire ni adresse, seulement « Retour SAV »", () => {
+  it("SAV : « Retour SAV » et la fiche complète du bon", () => {
     const sav = evt({
       titre: "SAV · BT 4521 · Mme Dupont",
       lieu: "12 rue des Lilas, 06000 Nice",
@@ -508,13 +559,14 @@ describe("agenda", () => {
       workOrderId: "b1",
       assignedTo: ["R"],
     });
-    const nouveau = notifsEvenement("e1", null, sav, equipe, now, "S");
+    const leBon = bon({});
+    const nouveau = notifsEvenement("e1", null, sav, equipe, now, "S", leBon);
     expect(nouveau).toEqual([
       {
         uids: ["R"],
         theme: "agenda",
-        titre: "Nouvel événement",
-        corps: "mar. 15 déc. à 09:00 · Retour SAV",
+        titre: "Retour SAV · mar. 15 déc. à 09:00",
+        corps: FICHE,
         url: "/calendrier",
       },
     ]);
@@ -525,32 +577,37 @@ describe("agenda", () => {
       equipe,
       now,
       "S",
+      leBon,
     );
-    const retire = notifsEvenement("e1", sav, null, equipe, now, "S");
-    const lie = notifsEvenement(
-      "e1",
-      null,
-      evt({ titre: "Chez M. Martin", lieu: "3 av. Foch", workOrderId: "b2", assignedTo: ["R"] }),
-      equipe,
-      now,
+    expect(deplace[0].titre).toBe(
+      "Retour SAV déplacé · mar. 15 déc. à 14:00 (au lieu de mar. 15 déc. à 09:00)",
     );
-    const tout = JSON.stringify([nouveau, deplace, retire, lie]);
-    expect(tout).not.toMatch(/Dupont|Lilas|4521|Martin|Foch/);
-    expect(deplace[0].corps).toMatch(/^Retour SAV : /);
-    expect(retire[0].corps).toMatch(/^Retour SAV : /);
-    expect(lie[0].corps).toBe("mar. 15 déc. à 09:00 · Retour SAV");
+    expect(deplace[0].corps).toBe(FICHE);
+    const retire = notifsEvenement("e1", sav, null, equipe, now, "S", leBon);
+    expect(retire[0].titre).toBe("Retour SAV retiré · mar. 15 déc. à 09:00");
+    // bon introuvable : le titre et le lieu de l'événement
+    expect(notifsEvenement("e1", null, sav, equipe, now, "S")[0].corps).toBe(
+      "SAV · BT 4521 · Mme Dupont\n12 rue des Lilas, 06000 Nice",
+    );
   });
 
-  it("le lieu (qui peut être une adresse) n'est jamais envoyé ; titre d'une récupération gardé", () => {
+  it("autre événement : titre, lieu et première ligne des notes", () => {
     const n = notifsEvenement(
       "e1",
       null,
-      evt({ titre: "Récupérer commande – Point P", lieu: "Point P, 5 rue du Port", commandeId: "c1" }),
+      evt({
+        titre: "Récupérer commande – Point P",
+        lieu: "Point P, 5 rue du Port",
+        notes: "Demander Karim\nCode portail 1234",
+        commandeId: "c1",
+      }),
       equipe,
       now,
       "A",
     );
-    expect(n[0].corps).toBe("mar. 15 déc. à 09:00 · Récupérer commande – Point P");
+    expect(n[0].corps).toBe(
+      "Récupérer commande – Point P\nPoint P, 5 rue du Port\nDemander Karim",
+    );
   });
 
   it("événement passé ou sans changement utile : rien", () => {
@@ -611,8 +668,12 @@ describe("absences", () => {
 describe("bons : urgence et bon confié", () => {
   const b = (o: object) =>
     ({
+      numeroBon: "4521",
+      bailleur: "Erilia",
       residence: "Les Mimosas",
-      adresse: { ville: "Nice" },
+      adresse: { rue: "3 av. Foch", ville: "Nice" },
+      lieuType: "logement_occupe",
+      locataire: { nom: "M. Martin", telephone: "0611223344" },
       objet: "Fuite",
       status: "a_planifier",
       rdv: null,
@@ -629,7 +690,7 @@ describe("bons : urgence et bon confié", () => {
         uids: ["A", "T"],
         theme: "documents",
         titre: "Nouvelle urgence",
-        corps: "Les Mimosas, Nice\nFuite",
+        corps: "BT 4521 · Erilia · URGENT\nM. Martin · 0611223344\n3 av. Foch — Les Mimosas, Nice\nFuite",
         url: "/bon/b1",
       },
     ]);
@@ -644,8 +705,8 @@ describe("bons : urgence et bon confié", () => {
       {
         uids: ["L"],
         theme: "rdv",
-        titre: "Bon confié",
-        corps: "Les Mimosas, Nice (rendez-vous à fixer)\nFuite",
+        titre: "Bon confié · rendez-vous à fixer",
+        corps: "BT 4521 · Erilia\nM. Martin · 0611223344\n3 av. Foch — Les Mimosas, Nice\nFuite",
         url: "/bon/b1",
       },
     ]);
@@ -686,8 +747,11 @@ describe("documents", () => {
   const d = (o: object) =>
     ({
       type: "attestation",
+      numeroBon: "4521",
+      bailleur: "Erilia",
       residence: "Les Mimosas",
-      adresse: { ville: "Nice" },
+      adresse: { rue: "3 av. Foch", ville: "Nice" },
+      lieuType: "logement_occupe",
       objet: "Fuite",
       locataire: { nom: "Mme X", telephone: "0600000000" },
       status: "brouillon",
@@ -698,19 +762,19 @@ describe("documents", () => {
 
   it("validé : le bureau sauf l'auteur, travaux à reprendre", () => {
     expect(
-      notifsDocument("d1", d({}), d({ status: "finalise", etatIntervention: "a_reprendre", updatedBy: "R" }), bureau, "R"),
+      notifsDocument("d1", d({}), d({ status: "finalise", etatIntervention: "a_reprendre", resteAFaire: "changer le joint", updatedBy: "R" }), bureau, "R"),
     ).toEqual([
       {
         uids: ["A", "S"],
         theme: "documents",
         titre: "Attestation à envoyer · travaux à reprendre",
-        corps: "Les Mimosas, Nice\nFuite",
+        corps: "BT 4521 · Erilia\nMme X · 0600000000\n3 av. Foch — Les Mimosas, Nice\nFuite\nReste à faire : changer le joint",
         url: "/document/d1",
       },
     ]);
     const devis = notifsDocument("d1", d({ type: "devis" }), d({ type: "devis", status: "finalise", updatedBy: "S" }), bureau, "S");
     expect(devis[0]).toMatchObject({ uids: ["A"], titre: "Devis à envoyer" });
-    expect(JSON.stringify(devis)).not.toMatch(/Mme X|0600000000/);
+    expect(devis[0].corps).toContain("Mme X · 0600000000");
   });
 
   it("envoyé : l'auteur", () => {
@@ -721,7 +785,7 @@ describe("documents", () => {
         uids: ["R"],
         theme: "documents",
         titre: "Attestation envoyée au bailleur",
-        corps: "Les Mimosas, Nice\nFuite",
+        corps: "BT 4521 · Erilia\nMme X · 0600000000\n3 av. Foch — Les Mimosas, Nice\nFuite",
         url: "/document/d1",
       },
     ]);
@@ -738,6 +802,20 @@ describe("documents", () => {
       titre: "Devis accepté",
     });
     expect(notifsDocument("d1", dv({}), dv({ suiteDevis: "refuse" }), bureau)[0].titre).toBe("Devis refusé");
+  });
+
+  it("document lié à un bon : la fiche du bon (à jour), sinon ce que dit le document", () => {
+    const dv = (o: object) => d({ type: "devis", status: "envoye", workOrderId: "b1", ...o });
+    const [n] = notifsDocument("d1", dv({}), dv({ suiteDevis: "accepte" }), bureau, "S", bon({}));
+    expect(n).toEqual({
+      uids: ["R"],
+      theme: "documents",
+      titre: "Devis accepté",
+      corps: FICHE,
+      url: "/document/d1",
+    });
+    const sansBon = notifsDocument("d1", dv({ workOrderId: null }), dv({ workOrderId: null, suiteDevis: "accepte" }), bureau);
+    expect(sansBon[0].corps).toBe("BT 4521 · Erilia\nMme X · 0600000000\n3 av. Foch — Les Mimosas, Nice\nFuite");
     expect(notifsDocument("d1", dv({ suiteDevis: "accepte" }), dv({ suiteDevis: "travaux_faits" }), bureau)).toEqual([]);
   });
 
