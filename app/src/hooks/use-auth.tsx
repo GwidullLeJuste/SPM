@@ -53,6 +53,17 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Attend la promesse, mais pas plus de `ms` millisecondes (erreurs ignorées). */
+function auPlus(ms: number, p: Promise<unknown>): Promise<void> {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    p.catch(() => undefined).finally(() => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,9 +100,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signOut = useCallback(async () => {
     setError(null);
-    await oublierAppareil();
+    // Sans réseau, le serveur ne répond pas : on n'attend pas plus de 3 s
+    // (sinon le bouton « Se déconnecter » semble bloqué)
+    await auPlus(3000, oublierAppareil());
     // La montre se déconnecte aussi (si elle est à portée, sinon dès qu'elle l'est)
-    await montre.deconnecter();
+    await auPlus(3000, montre.deconnecter());
     // La signature mémorisée de l'intervenant ne reste pas sur l'appareil
     const cles = (await AsyncStorage.getAllKeys().catch(() => [])).filter((k) =>
       k.startsWith("spm-signature-"),
