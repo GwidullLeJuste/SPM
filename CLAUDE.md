@@ -86,7 +86,8 @@
   modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien
   (fonction `ouvrierDuBon` de `firestore.rules`, `canEditReport(…, bon)` côté appli), sans
   changer `authorId` ni `workOrderId`. Intervenant enregistré dès la création ; bouton
-  « C'est moi qui interviens ». Règle `allow delete` de
+  « C'est moi qui interviens ». Le technicien choisit l'intervenant parmi lui-même et les
+  techniciens prévus sur le bon (liste aussi dans la carte de signature). Règle `allow delete` de
   `reports` dans `firestore.rules` (testée dans `tests/rules`). Photos déjà envoyées gardées
   dans Storage. Guide partie F.
 - Signalements (16/12) : écran « Signaler ou proposer » (`app/src/app/retours.tsx`, ouvert depuis les

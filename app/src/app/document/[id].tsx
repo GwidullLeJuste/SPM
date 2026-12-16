@@ -352,7 +352,8 @@ function Editor({ report }: { report: Report }) {
   const voitPrix = canSeePrices(role);
   const devis = report.type === "devis";
   const { data: bpus } = useBpus();
-  const { data: users } = useUsers(role !== "ouvrier");
+  // Toute l'équipe (le technicien choisit l'intervenant parmi ceux prévus sur le bon)
+  const { data: users } = useUsers();
   const { data: commandes } = useCommandes(user?.uid, role !== "ouvrier");
   const { data: contacts } = useContacts();
   const { data: versions } = useReportVersions(report.id, showVersions);
@@ -608,13 +609,46 @@ function Editor({ report }: { report: Report }) {
       set({ travauxRealises: crAuto });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [crAuto]);
-  const intervenants = useMemo(
-    () =>
-      (users ?? [])
-        .filter((u) => u.active && u.role !== "secretaire")
-        .sort((a, b) => a.displayName.localeCompare(b.displayName))
-        .map((u) => ({ value: u.uid, label: u.displayName, color: u.color })),
-    [users],
+  // Patron et secrétaires : toute l'équipe ; technicien : lui-même et les techniciens prévus
+  // sur le bon (deux techniciens sur la même intervention), plus l'intervenant déjà choisi
+  const intervenantActuel = f.intervenant?.uid ?? null;
+  const intervenants = useMemo(() => {
+    const permis =
+      role === "ouvrier"
+        ? new Set<string>(
+            [uid, intervenantActuel, ...(bonDirect?.assignedTo ?? [])].filter(
+              (x): x is string => !!x,
+            ),
+          )
+        : null;
+    return (users ?? [])
+      .filter((u) => u.active && u.role !== "secretaire")
+      .filter((u) => !permis || permis.has(u.uid))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+      .map((u) => ({ value: u.uid, label: u.displayName, color: u.color }));
+  }, [users, role, uid, intervenantActuel, bonDirect]);
+  const choisirIntervenant = (v: string) => {
+    const u = (users ?? []).find((x) => x.uid === v);
+    if (!u) return;
+    set({
+      intervenant: {
+        uid: u.uid,
+        nom: u.displayName,
+        image: f.intervenant?.uid === u.uid ? f.intervenant.image : null,
+        signedAt: null,
+      },
+    });
+  };
+  /** Liste « Intervenant » (en-tête, et carte de signature tant qu'il n'est pas choisi) */
+  const selectIntervenant = (testID: string) => (
+    <Select
+      label="Intervenant"
+      value={f.intervenant?.uid ?? null}
+      options={intervenants}
+      placeholder="Qui a fait l'intervention ?"
+      onChange={choisirIntervenant}
+      testID={testID}
+    />
   );
 
   const sigForm = {
@@ -1613,9 +1647,14 @@ function Editor({ report }: { report: Report }) {
         testID="signer-intervenant"
       />
       {!f.intervenant ? (
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          Choisissez d&apos;abord l&apos;intervenant.
-        </Text>
+        !ro && intervenants.length ? (
+          // Le bouton « Choisir l'intervenant » du bas amène ici : on choisit sur place
+          selectIntervenant("choisir-intervenant-signature")
+        ) : (
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>
+            Choisissez d&apos;abord l&apos;intervenant.
+          </Text>
+        )
       ) : null}
     </Card>,
   );
@@ -2111,35 +2150,16 @@ function Editor({ report }: { report: Report }) {
               </>
             ) : null}
             {!devis && intervenants.length && !ro ? (
-              <Select
-                label="Intervenant"
-                value={f.intervenant?.uid ?? null}
-                options={intervenants}
-                placeholder="Qui a fait l'intervention ?"
-                onChange={(v) => {
-                  const u = (users ?? []).find((x) => x.uid === v);
-                  if (u)
-                    set({
-                      intervenant: {
-                        uid: u.uid,
-                        nom: u.displayName,
-                        image:
-                          f.intervenant?.uid === u.uid
-                            ? f.intervenant.image
-                            : null,
-                        signedAt: null,
-                      },
-                    });
-                }}
-                testID="choisir-intervenant"
-              />
-            ) : f.intervenant && !devis ? (
+              selectIntervenant("choisir-intervenant")
+            ) : !devis && (f.intervenant || !ro) ? (
               <>
-                <Text style={[styles.meta, { color: colors.text }]}>
-                  Intervenant : {f.intervenant.nom}
-                </Text>
-                {/* Collègue prévu sur le bon qui finit l'attestation commencée par un autre */}
-                {!ro && user && f.intervenant.uid !== user.uid ? (
+                {f.intervenant ? (
+                  <Text style={[styles.meta, { color: colors.text }]}>
+                    Intervenant : {f.intervenant.nom}
+                  </Text>
+                ) : null}
+                {/* Liste de l'équipe pas encore chargée (hors ligne) : se mettre soi-même */}
+                {!ro && user && f.intervenant?.uid !== user.uid ? (
                   <Button
                     title="C'est moi qui interviens"
                     icon={Icons.person}
