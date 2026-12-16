@@ -664,6 +664,7 @@ export default function BonScreen() {
           workOrderId: wo.id,
           // Le bon lui-même, même pas encore planifié
           planning: lienBon(wo),
+          residence: wo.residence,
           reference: referenceBon(wo),
           pour: [libelleBon(wo.numeroBon), wo.residence]
             .filter(Boolean)

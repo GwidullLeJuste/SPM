@@ -1031,6 +1031,7 @@ function Editor({ report }: { report: Report }) {
     reportId: report.id,
     // Le bon du document, même pas encore planifié : rien à chercher
     planning: bon ? lienBon(bon) : null,
+    residence: bon?.residence ?? report.residence,
     reference: referenceBon(
       bon ?? { residence: report.residence, locataire: report.locataire },
     ),
