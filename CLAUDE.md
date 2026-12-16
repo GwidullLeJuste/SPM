@@ -46,6 +46,14 @@
   la fonction `etatSauvegardes`. Rien n'est gardé sur les téléphones.
 - Reprise des données actuelles (Excel + BT du Drive) : partie G du guide ; le script
   d'import reste à écrire quand l'Excel sera disponible, en local, jamais via le dépôt.
+- Reprise des attestations Kizeo Forms (16/12) : PDF joints dans le **Gmail de la secrétaire** →
+  libellé « Attestations Kizeo » + Google Takeout (.mbox), lu en local. Choix de Ludwig : **les deux**,
+  attestation refaite avec `attestationHtml` (mise en page de l'appli, essai réussi) + PDF Kizeo
+  d'origine gardé en archive dans Storage ; finalisée, vraie date, rattachée au bon par
+  `idDuBon`. Reprise de l'agenda FamilyWall : lien iCal (réglages de l'agenda du cercle →
+  « Générer iCal ») → `evenements` (id tiré de l'UID iCal, personne attribuée si présente dans
+  l'export, à vérifier) ; appliquer d'abord aux événements la règle « plus de 7 jours = pas de
+  notification ». Partie G des deux guides (secrétaire : étapes 13 à 17).
 - Connecteur Claude (`docs/connecteur-claude.md`, partie H du guide) : fonctions `connecteur`
   (serveur MCP + connexion OAuth) et `connecteurCouper`, « rewrites » Hosting `/mcp`,
   `/oauth/**`, `/.well-known/oauth-*` (déployer Hosting aussi), collections fermées
