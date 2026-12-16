@@ -127,17 +127,23 @@ service cloud.firestore {
             && d.assignedTo is list
             && (!('photos' in d) || (d.photos is list && d.photos.size() <= 30));
       }
+      // Dernier auteur : soi-même s'il est renseigné (pour ne pas le prévenir de sa propre modification)
+      function acteurOk() {
+        return !('updatedBy' in request.resource.data) || request.resource.data.updatedBy == request.auth.uid;
+      }
       // Toute l'équipe voit le planning
       allow read: if isStaff() || isSecretaire();
       // Chacun peut ajouter un événement, à son nom
       allow create: if (isStaff() || isSecretaire())
                     && request.resource.data.createdBy == request.auth.uid
+                    && acteurOk()
                     && valide(request.resource.data);
       // Patron et secrétaires modifient tout ; un technicien, ses propres événements
       allow update: if (((isEditor() || resource.data.createdBy == request.auth.uid) && (isStaff() || isSecretaire()))
                         // Congés / maladie : les rendez-vous de l'absent passent au remplaçant
-                        || ((isStaff() || isSecretaire()) && onlyChanges(['assignedTo', 'updatedAt'])))
+                        || ((isStaff() || isSecretaire()) && onlyChanges(['assignedTo', 'updatedAt', 'updatedBy'])))
                     && doesNotChange(['createdBy', 'createdAt'])
+                    && (!changedKeys().hasAny(['updatedBy']) || acteurOk())
                     && valide(request.resource.data);
       allow delete: if (isEditor() || resource.data.createdBy == request.auth.uid) && (isStaff() || isSecretaire());
     }

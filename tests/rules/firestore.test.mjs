@@ -112,6 +112,10 @@ await t("apparence mal formée refusée", updateDoc(doc(ouv2, 'users/O2'), { aff
 await t("patron NE modifie PAS l'apparence d'un technicien", updateDoc(doc(admin, 'users/O2'), { affichage: { verre: false, fond: 'x' } }), false);
 await t("technicien lit les événements", getDocs(collection(ouv, 'evenements')), true);
 await t("technicien crée un événement à son nom", setDoc(doc(ouv, 'evenements/n1'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1 }), true);
+await t("événement créé avec updatedBy = soi", setDoc(doc(ouv, 'evenements/n5'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1, updatedBy: 'O' }), true);
+await t("événement créé avec updatedBy d'un autre refusé", setDoc(doc(ouv, 'evenements/n6'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1, updatedBy: 'S' }), false);
+await t("événement modifié avec updatedBy = soi", updateDoc(doc(ouv, 'evenements/e-ouv'), { titre: 'Garage 4', updatedBy: 'O' }), true);
+await t("événement modifié avec updatedBy d'un autre refusé", updateDoc(doc(ouv, 'evenements/e-ouv'), { titre: 'Garage 5', updatedBy: 'S' }), false);
 await t("technicien ne crée pas au nom d'un autre", setDoc(doc(ouv, 'evenements/n2'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'S', createdAt: 1, updatedAt: 1 }), false);
 await t("événement sans titre refusé", setDoc(doc(sec, 'evenements/n3'), { titre: '', rdv: { start: 1, end: 2 }, assignedTo: [], createdBy: 'S' }), false);
 await t("fin avant début refusée", setDoc(doc(sec, 'evenements/n4'), { titre: 'x', rdv: { start: 5, end: 2 }, assignedTo: [], createdBy: 'S' }), false);
