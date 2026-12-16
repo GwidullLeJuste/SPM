@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mettre Firebase en place pour l'appli SPM</h1>
 <div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
-<div class="meta">Version du 15 décembre 2026 (v4) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v5) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -497,6 +497,26 @@ firebase deploy --only functions</div>
 <tr><td>Dans Firebase</td><td>Collection <span class="mono">heures</span> (une semaine par document), un index (<span class="mono">uid</span> + <span class="mono">lundi</span>), règles de sécurité de la base et du stockage, 2 fonctions. Tout part avec la mise en ligne habituelle (partie B, étape « Mettre le serveur en ligne ») : <b>rien à régler à la main</b>. Coût : quelques centimes au plus.</td></tr>
 </table>
 <div class="box"><p><b>Réglé avec le comptable :</b> il garde son modèle Excel tel quel, avec la colonne « heures au-delà de 35 h » (formule du modèle, non modifiée). Le fichier fait par l'appli est ce même modèle, seules les cases sont remplies : toutes ses formules redonnent les mêmes résultats à l'ouverture. Le récapitulatif de chaque mois coupe les semaines au 1er et au dernier jour du mois, comme le modèle. Dans l'appli, le salarié voit les heures au-delà de 39 h (son horaire).</p></div>
+
+<!-- ============ PARTIE J ============ -->
+<h2>Partie J · Signaler un bug ou proposer une modification (et l'agent du matin)</h2>
+<p>Dans les <b>Paramètres</b> de l'appli, chacun a un bouton <b>« Signaler un bug ou proposer une modification »</b> : un texte, une capture d'écran si besoin ; le modèle du téléphone et la version de l'appli sont joints tout seuls.</p>
+<table>
+<tr><th>Quoi</th><th>Comment</th></tr>
+<tr><td>Qui voit quoi</td><td>Chacun voit <b>ses propres messages</b> et leur état (envoyé, lu, fait, pas retenu) avec la réponse. <b>Seul le patron</b> voit tous les messages, répond, les classe ou les efface. Les secrétaires ne voient pas ceux des autres.</td></tr>
+<tr><td>Notifications</td><td>Nouveau message → le patron. Message fait, pas retenu ou réponse ajoutée → la personne qui l'a envoyé.</td></tr>
+<tr><td>Dans Firebase</td><td>Collection <span class="mono">retours</span>, captures dans le stockage <span class="mono">retours/&lt;personne&gt;/…</span>, règles de sécurité de la base et du stockage, 1 fonction (<span class="mono">notifierRetour</span>), 3 outils de plus dans le connecteur (partie H). Tout part avec la mise en ligne habituelle : <b>rien à régler à la main</b>. Copié avec le reste dans les <b>sauvegardes</b>. Coût : négligeable.</td></tr>
+</table>
+
+<h3>L'agent du matin <span class="tag t-cla">Claude</span></h3>
+<p>Chaque jour à <b>7 h</b>, une session Claude démarre seule sur le code de l'appli et lit les nouveaux messages grâce au <b>connecteur</b> (partie H), avec le compte du patron.</p>
+<ul>
+<li><b>Bug ordinaire :</b> il cherche la cause, corrige, vérifie tout (tests, relecture du code, sécurité, conflits avec la version en cours) et prépare une <b>demande de fusion</b> avec un <b>petit rapport PDF</b> (le bug, ce qui a été fait, les vérifications, la sécurité). <b>Il ne met rien en ligne lui-même</b> : Ludwig relit et valide.</li>
+<li><b>Demande de modification, ou bug qui touche à la sécurité, aux droits ou aux données :</b> il ne touche pas au code ; il prépare une proposition (variantes avec captures si c'est visuel) et <b>demande l'avis de Ludwig</b>.</li>
+<li>Ludwig est prévenu par une <b>notification sur son téléphone</b> et par un <b>message dans le fil</b> de la session du jour ; il répond dans ce fil.</li>
+<li>Quand une correction est fusionnée, l'agent marque le message « fait » le lendemain : la personne reçoit une notification.</li>
+</ul>
+<div class="box warn"><p><b>Pour que l'agent marche :</b> Firebase et le connecteur doivent être en service (parties B et H), et le connecteur doit être <b>ajouté dans Claude avec le compte du patron</b>. Avant cela, la session du matin s'arrête tout de suite, sans notification. La nouvelle version de l'appli sur les téléphones reste à publier par Ludwig.</p></div>
 
 </body>
 </html>

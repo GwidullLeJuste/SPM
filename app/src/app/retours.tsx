@@ -151,7 +151,6 @@ export default function RetoursScreen() {
   );
   const [essai, setEssai] = useState(false);
   const [envoi, setEnvoi] = useState(false);
-  const [formOuvert, setFormOuvert] = useState(false);
 
   const [liste, setListe] = useState<Retour[]>([]);
   const [filtre, setFiltre] = useState<"ouverts" | "traites">("ouverts");
@@ -209,7 +208,6 @@ export default function RetoursScreen() {
       setTexte("");
       setPhoto(null);
       setEssai(false);
-      setFormOuvert(false);
       showToast("Merci ! Votre message est envoyé au patron.");
     } catch {
       showToast("L'envoi a échoué. Réessayez dans un moment.");
@@ -307,70 +305,28 @@ export default function RetoursScreen() {
     </>
   );
 
-  const variante =
-    typeof localStorage !== "undefined" &&
-    localStorage.getItem("variante") === "B"
-      ? "B"
-      : "A";
-
   return (
     <Screen keyboardAvoiding testID="retours">
       <Stack.Screen options={{ title: "Signaler ou proposer" }} />
 
-      {variante === "A" ? (
-        <Card style={styles.carte}>
-          <SectionTitle title="Nouveau message" />
-          <SegmentedControl
-            options={[
-              { value: "bug", label: "Bug", icon: Icons.bug },
-              {
-                value: "modification",
-                label: "Modification",
-                icon: Icons.idee,
-              },
-            ]}
-            value={type}
-            onChange={setType}
-            accessibilityLabel="Type de message"
-            testID="type-retour"
-          />
-          {formulaire}
-        </Card>
-      ) : (
-        <View style={styles.tuiles}>
-          {(["bug", "modification"] as const).map((t) => (
-            <Card
-              key={t}
-              onPress={() => {
-                setType(t);
-                setFormOuvert(true);
-              }}
-              accessibilityLabel={TYPES_RETOUR[t].label}
-              style={styles.tuile}
-              testID={`tuile-${t}`}
-            >
-              <Icon
-                name={t === "bug" ? Icons.bug : Icons.idee}
-                size={28}
-                color={colors.primary}
-              />
-              <Text style={[styles.tuileTitre, { color: colors.text }]}>
-                {t === "bug" ? "Signaler un bug" : "Proposer une modification"}
-              </Text>
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                {TYPES_RETOUR[t].aide}
-              </Text>
-            </Card>
-          ))}
-        </View>
-      )}
-      <Sheet
-        visible={variante === "B" && formOuvert}
-        onClose={() => setFormOuvert(false)}
-        title={type === "bug" ? "Signaler un bug" : "Proposer une modification"}
-      >
-        <View style={styles.carte}>{formulaire}</View>
-      </Sheet>
+      <Card style={styles.carte}>
+        <SectionTitle title="Nouveau message" />
+        <SegmentedControl
+          options={[
+            { value: "bug", label: "Bug", icon: Icons.bug },
+            {
+              value: "modification",
+              label: "Modification",
+              icon: Icons.idee,
+            },
+          ]}
+          value={type}
+          onChange={setType}
+          accessibilityLabel="Type de message"
+          testID="type-retour"
+        />
+        {formulaire}
+      </Card>
 
       <SectionTitle
         title={patron ? "Messages reçus" : "Mes messages"}
@@ -499,8 +455,5 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   reponse: { borderRadius: Radius.medium, padding: Spacing.three, gap: 2 },
-  tuiles: { flexDirection: "row", gap: Spacing.three },
-  tuile: { flex: 1, gap: Spacing.two },
-  tuileTitre: { fontSize: Type.body, fontWeight: "700" },
   boutons: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
 });

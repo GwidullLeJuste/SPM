@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport de correction</title>
+<!-- Modèle : copier, remplacer chaque {{…}}, garder 2 pages au plus. Aucun secret, aucune donnée personnelle
+     (pas de nom de locataire, de téléphone, d'adresse : « un locataire », « un bon »). -->
+<style>
+body { font-family: Inter, sans-serif; font-size: 9.6pt; line-height: 1.45; color: #1d2330; margin: 0; }
+h1 { font-size: 18pt; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 12pt; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #1d4ed8; color: #12203d; break-after: avoid; }
+p { margin: 4px 0 7px; } ul { margin: 4px 0 8px; padding-left: 18px; } li { margin: 2px 0; }
+code { font-family: "JetBrains Mono", monospace; font-size: 8.4pt; background: #eef1f6; padding: 1px 4px; border-radius: 3px; }
+.meta { color: #5b6372; font-size: 8.8pt; margin-bottom: 10px; }
+.box { border-radius: 6px; padding: 8px 11px; margin: 8px 0 10px; break-inside: avoid; }
+.ok { background: #ecf8ee; border-left: 4px solid #2f9e44; } .warn { background: #fff4e5; border-left: 4px solid #e08a00; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 8.9pt; }
+th, td { text-align: left; vertical-align: top; padding: 5px 7px; border-bottom: 1px solid #dde2ea; }
+th { background: #f2f4f8; font-weight: 600; } tr { break-inside: avoid; }
+.r { color: #2f9e44; font-weight: 600; } .x { color: #c92a2a; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>{{Titre court du bug}}</h1>
+<div class="meta">Signalement {{id}} · envoyé le {{date}} par {{prénom}} · rapport du {{date du jour}} · demande de fusion n° {{n}}</div>
+
+<div class="box {{ok|warn}}"><p><b>En une phrase :</b> {{ce qui n'allait pas et ce qui est corrigé}}. <b>À faire par Ludwig :</b> {{relire et fusionner / point à décider}}.</p></div>
+
+<h2>Le bug</h2>
+<ul>
+<li><b>Ce que la personne a vu :</b> {{…}}</li>
+<li><b>Reproduit :</b> {{oui, comment / non, pourquoi}}</li>
+<li><b>Cause :</b> {{explication simple, fichier:ligne}}</li>
+</ul>
+
+<h2>Ce qui a été fait</h2>
+<ul>
+<li>{{changement 1 — fichier}}</li>
+<li>{{test ajouté qui échouait avant la correction et passe après}}</li>
+</ul>
+
+<h2>Vérifications</h2>
+<table>
+<tr><th>Contrôle</th><th>Résultat</th></tr>
+<tr><td>Types (appli, serveur)</td><td class="r">{{OK}}</td></tr>
+<tr><td>Lint (appli)</td><td>{{OK / erreurs déjà présentes avant}}</td></tr>
+<tr><td>Tests (appli, serveur)</td><td>{{n réussis / n}}</td></tr>
+<tr><td>Règles Firebase (émulateur)</td><td>{{n réussis / n, ou « non touchées »}}</td></tr>
+<tr><td>Relecture du code (code-review)</td><td>{{rien trouvé / ce qui a été corrigé}}</td></tr>
+<tr><td>Conflits avec <code>main</code></td><td>{{aucun / résolus}}</td></tr>
+<tr><td>Essai dans la démo (capture)</td><td>{{fait / sans objet}}</td></tr>
+</table>
+
+<h2>Sécurité</h2>
+<p>{{Ce qui a été regardé et pourquoi c'est sans risque, assez en détail :}}</p>
+<ul>
+<li><b>Droits :</b> {{qui peut lire / écrire quoi avant et après ; firestore.rules, storage.rules, functions/src/connecteur/outils.ts touchés ou non}}</li>
+<li><b>Données :</b> {{aucune donnée modifiée ou effacée / lesquelles ; compatibilité avec les documents existants}}</li>
+<li><b>Entrées :</b> {{ce que l'utilisateur peut taper ou envoyer, et comment c'est vérifié}}</li>
+<li><b>Secrets et dépendances :</b> {{aucun secret ajouté ; paquets ajoutés ou mis à jour}}</li>
+<li><b>Hors ligne / deux personnes en même temps :</b> {{effet sur la file d'envoi et les conflits}}</li>
+</ul>
+
+<h2>Risques restants</h2>
+<p>{{rien de connu / ce qu'il faut surveiller après la mise en ligne}}</p>
+</body>
+</html>

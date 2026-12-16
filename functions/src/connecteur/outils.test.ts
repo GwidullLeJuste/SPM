@@ -197,3 +197,32 @@ describe("modifié en même temps dans l'appli", () => {
     expect(ok.texte).toContain("C'est fait");
   });
 });
+
+describe("signalements", () => {
+  it("réservés au patron", async () => {
+    const { o } = monter("secretaire", DEMO.bureau);
+    await expect(o.signalements({})).rejects.toThrow(Refus);
+    await expect(o.traiter_signalement({ id: "sig1", statut: "fait", confirmer: true })).rejects.toThrow(Refus);
+  });
+  it("le patron liste ceux à regarder, voit le détail et la capture", async () => {
+    const { o } = monter("admin");
+    const l = await o.signalements({});
+    expect(l.texte).toContain("[sig1] BUG");
+    expect(l.texte).not.toContain("sig2");
+    expect((await o.signalements({ tous: true })).texte).toContain("sig2");
+    const d = await o.voir_signalement({ id: "sig1" });
+    expect(d.texte).toContain("iPhone 15");
+    expect(d.images).toHaveLength(1);
+  });
+  it("aperçu puis classement avec réponse", async () => {
+    const { o, depot } = monter("admin");
+    const ap = await o.traiter_signalement({ id: "sig1", statut: "fait", reponse: "Corrigé" });
+    expect(ap.texte).toContain("APERÇU");
+    expect((await depot.signalement("sig1"))?.statut).toBe("nouveau");
+    await o.traiter_signalement({ id: "sig1", statut: "fait", reponse: "Corrigé", confirmer: true });
+    const r = await depot.signalement("sig1");
+    expect(r?.statut).toBe("fait");
+    expect(r?.reponse).toBe("Corrigé");
+    expect(r?.traiteLe).toBe(NOW);
+  });
+});

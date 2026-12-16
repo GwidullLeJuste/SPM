@@ -69,3 +69,16 @@
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire
   seulement). Index existants suffisants. **Reprise de l'Excel : mettre `createdAt` à la
   vraie date du BT**, sinon tout paraît récent pendant un an.
+- Signalements (16/12) : écran « Signaler ou proposer » (`app/src/app/retours.tsx`, ouvert depuis les
+  Paramètres). Collection `retours/{id}` (type bug|modification, texte ≤ 3000, statut
+  nouveau|vu|fait|refuse, réponse ≤ 1000, contexte appareil) : tout le monde crée les siens et ne lit
+  que les siens ; **le patron seul** lit tout, répond, classe, efface. Capture facultative dans Storage
+  `retours/{uid}/…` (image, auteur et patron). Fonction `notifierRetour` : nouveau → patron ; fait,
+  pas retenu ou réponse → auteur. Connecteur : outils `signalements`, `voir_signalement`,
+  `traiter_signalement` (patron seul). Aucun réglage Firebase à faire. Partie J du guide.
+- Agent quotidien (16/12) : tâche programmée chaque jour à 7 h (Paris), nouvelle session par jour,
+  consignes dans `docs/agent-quotidien/README.md`. Bugs ordinaires → branche + demande de fusion +
+  rapport PDF (`docs/agent-quotidien/modele-rapport.html`, `rendre-pdf.js`, dans `rapports/`) ; il ne
+  fusionne jamais. Bugs sensibles et modifications → proposition, avis de Ludwig (notification +
+  message dans le fil). Il passe par le connecteur Claude (compte patron) : rien ne se passe tant
+  que Firebase et le connecteur ne sont pas en service.
