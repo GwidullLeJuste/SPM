@@ -17,15 +17,17 @@ Toucher une notification ouvre `data.url`.
 
 - Nouveaux cas : **heures, agenda, bons et documents, sauvegardes** (toutes les options
   recommandées). Sauvegardes : **patron et secrétaires**.
-- **Réglages par thème** pour chaque personne, et « silence le soir et le week-end ».
-- **Historique dans l'appli** : une cloche avec une pastille, et la liste des 30 derniers jours.
+- **Seulement les notifications push sur le téléphone** (16/12, après avoir vu les maquettes) :
+  pas de cloche, pas de liste, pas d'écran de réglages dans l'appli. Les réglages par thème et
+  l'historique, d'abord acceptés, sont retirés ; les maquettes restent dans
+  `captures/notifications/` au cas où.
 - Le **patron marqué « technicien »** reçoit aussi les rappels des techniciens.
 
 ## Approches envisagées
 
 1. **Tout côté serveur, dans le module existant** (retenue) : chaque cas est une fonction
    pure dans `messages.ts` (testée), déclenchée par un `onDocumentWritten` ou un `onSchedule`.
-   `envoyer()` écrit l'historique, lit les préférences et envoie. Cela marche aussi pour les
+   `envoyer()` envoie. Cela marche aussi pour les
    écritures du connecteur Claude et de la montre, et une seule logique sert à tout le monde.
 2. Notifications envoyées depuis le téléphone qui fait la modification : envoi plus rapide,
    mais rien ne part pour les écritures du serveur (connecteur, montre), une personne
@@ -48,24 +50,14 @@ Toucher une notification ouvre `data.url`.
 
 ## Données
 
-- `users/{uid}.notifications` (facultatif) : `{ coupes: Theme[]; silence: boolean }`.
-  La personne le modifie elle-même (ajouté à la liste des champs qu'elle peut changer dans
-  `firestore.rules`). Par défaut, rien n'est coupé et le silence est désactivé.
-- `users/{uid}/notifications/{id}` (historique) : `{ theme, titre, corps, url, creeLe: number,
-  lu: boolean, supprimeLe: Timestamp }`. Seul le serveur crée ; la personne lit, passe `lu`
-  à vrai et peut supprimer. Effacement automatique après 30 jours par la règle TTL Firestore
-  sur `supprimeLe` (groupe de collections `notifications`), un réglage Firebase à faire :
-  guide et `DEPLOIEMENT.md`.
+- Chaque notification porte un thème (tableau ci-dessus), qui sert au regroupement dans le
+  code et à de futurs réglages ; rien n'est enregistré.
 - Evenement reçoit `updatedBy` (uid de la dernière personne qui l'a modifié), comme les bons,
   pour ne pas prévenir celui qui fait la modification.
 
 ## Envoi (`envoyer`)
 
-Pour chaque destinataire actif : écrire l'historique (toujours, même si le thème est coupé),
-puis envoyer au téléphone sauf si le thème est coupé, ou si le silence est activé et qu'on est
-entre 20 h et 7 h, ou le samedi ou le dimanche (heure de Paris). Le compteur de l'icône de
-l'appli (`badge`) donne le nombre de notifications non lues. Comme aujourd'hui, ni nom ni
-téléphone de locataire dans le texte.
+Inchangé : aux personnes actives, par le service d'Expo ; ni nom ni téléphone de locataire.
 
 ## Nouveaux cas
 
@@ -90,20 +82,9 @@ téléphone de locataire dans le texte.
 - **Patron-technicien** : `rappelDuSoir` et le rappel du vendredi prennent aussi les comptes
   `admin` avec `technicien: true`.
 
-## Écrans (visuels : variantes avec captures, Ludwig choisit)
-
-- Cloche à côté de la roue dentée (mobile) et dans la barre latérale (ordinateur), avec une
-  pastille donnant le nombre de non lues.
-- Écran `/notifications` : liste des 30 derniers jours, regroupée par jour, non lues en
-  évidence ; toucher une ligne la marque lue et ouvre l'écran ; « Tout marquer comme lu ».
-- Réglages : écran ou section « Notifications » ouvert depuis Paramètres (la feuille
-  de chaque personne) et depuis la liste, avec un interrupteur par thème (seuls les thèmes de
-  son rôle) et « Silence le soir et le week-end ».
-- Mode démo : historique d'exemple en mémoire, réglages enregistrés localement.
-
 ## Hors sujet
 
-Notifications sur ordinateur (navigateur), sons personnalisés, canaux Android par thème,
+Écrans dans l'appli (cloche, liste, réglages, silence), Notifications sur ordinateur (navigateur), sons personnalisés, canaux Android par thème,
 notification locale pour les modifications refusées hors ligne.
 
 ## Laissé au constructeur

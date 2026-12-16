@@ -42,8 +42,6 @@ export interface AppUser {
    * et suivi comme les techniciens (interventions sans attestation, brouillons)
    */
   technicien?: boolean;
-  /** Réglages des notifications (absent = tout reçu) */
-  notifications?: PreferencesNotifications;
 }
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
@@ -578,12 +576,10 @@ export interface EtatSauvegardes {
 
 /* ------------------------------------------------------------------ */
 /* NOTIFICATIONS                                                        */
-/* users/{uid}.notifications -> PreferencesNotifications                */
-/* users/{uid}/notifications/{id} -> NotificationRecue (écrit par le    */
-/* serveur ; la personne lit, marque lue, supprime ; effacée à 30 j)    */
+/* Thème de chaque notification push (functions/src/notifications)    */
 /* ------------------------------------------------------------------ */
 
-/** Thèmes de notification, chacun peut être coupé par la personne */
+/** Thème d'une notification push (regroupement ; pas de réglage dans l'appli) */
 export type ThemeNotification =
   | "rdv"
   | "agenda"
@@ -604,23 +600,3 @@ export const THEMES_NOTIFICATION: ThemeNotification[] = [
   "rappels",
   "sauvegardes",
 ];
-
-/** Réglages des notifications d'une personne (absent = tout reçu, pas de silence) */
-export type PreferencesNotifications = {
-  /** Thèmes qui ne sonnent plus sur le téléphone (ils restent dans la liste de l'appli) */
-  coupes: ThemeNotification[];
-  /** Pas de notification sur le téléphone de 20 h à 7 h ni le week-end (heure de Paris) */
-  silence: boolean;
-};
-
-/** Notification reçue, gardée 30 jours dans la liste de l'appli */
-export interface NotificationRecue {
-  id: string;
-  theme: ThemeNotification;
-  titre: string;
-  corps: string;
-  /** Écran à ouvrir (chemin de l'appli, commence par « / ») */
-  url: string;
-  creeLe: number;
-  lu: boolean;
-}
