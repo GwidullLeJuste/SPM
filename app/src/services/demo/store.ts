@@ -53,7 +53,12 @@ export interface DemoState {
   /** chemin « Storage » -> URI locale (file://, blob:, data:) */
   files: Record<string, string>;
   /** Paramètres modifiés dans la démo (coordonnées, journal) */
-  parametres?: { entreprise?: Entreprise; journal?: JournalParametres[] };
+  parametres?: {
+    entreprise?: Entreprise;
+    journal?: JournalParametres[];
+    /** Coordonnées tapées avant le 16/12 effacées (elles pouvaient être les vraies) */
+    fictives?: boolean;
+  };
   /** Prochain numéro de devis (absent des sauvegardes plus anciennes) */
   compteurs?: { devis?: number };
   /** uid de l'utilisateur connecté (démo) */
@@ -98,6 +103,12 @@ export const ready: Promise<void> = (async () => {
     }
   } catch {
     // stockage illisible : on garde les données d'exemple
+  }
+  // Coordonnées (RIB…) tapées dans la démo avant le 16/12 : effacées une fois, la démo
+  // repart des coordonnées inventées
+  if (!state.parametres?.fictives) {
+    state.parametres = { fictives: true };
+    persist();
   }
   // Sauvegarde d'avant les commandes de matériel : on ajoute celles d'exemple
   state.commandes ??= buildSeed().commandes;
