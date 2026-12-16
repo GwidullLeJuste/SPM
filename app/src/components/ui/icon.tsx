@@ -71,6 +71,7 @@ export const Icons = {
   search: { ios: "magnifyingglass", android: "search", web: "search" },
   close: { ios: "xmark", android: "close", web: "close" },
   edit: { ios: "pencil", android: "edit", web: "edit" },
+  delete: { ios: "trash", android: "delete", web: "delete" },
   check: { ios: "checkmark", android: "check", web: "check" },
   account: {
     ios: "person.crop.circle",
@@ -97,6 +98,11 @@ export const Icons = {
     ios: "arrow.triangle.turn.up.right.diamond",
     android: "directions",
     web: "directions",
+  },
+  residence: {
+    ios: "building.2",
+    android: "apartment",
+    web: "apartment",
   },
   location: {
     ios: "mappin.and.ellipse",

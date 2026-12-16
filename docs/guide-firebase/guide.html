@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mettre Firebase en place pour l'appli SPM</h1>
 <div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
-<div class="meta">Version du 16 décembre 2026 (v5) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v6) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -418,6 +418,9 @@ firebase deploy --only functions</div>
 <h3>Deux personnes modifient la même fiche en même temps</h3>
 <p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Un même bon créé deux fois en même temps ne fait pas de doublon. Une modification refusée par le serveur reste gardée sur le téléphone. Rien à régler dans Firebase.</p>
 
+<h3>Supprimer un brouillon d'attestation</h3>
+<p>Un technicien peut supprimer <b>son brouillon d'attestation</b> (bouton « Supprimer le brouillon », avec confirmation) : seulement une attestation <b>pas encore validée</b>, qu'il a créée ou dont il est l'intervenant. Il ne peut pas supprimer un devis (le n° doit rester sans trou), ni une attestation validée ou envoyée, ni celle d'un collègue. Le patron et les secrétaires peuvent toujours tout supprimer. C'est une règle de sécurité de la base : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>. Les photos déjà prises restent dans le stockage (corbeille 30 jours).</p>
+
 <h3>Qui fait quoi</h3>
 <ul>
 <li><span class="tag t-sec">Secrétaire</span> achète le disque externe, le laisse branché, garde le mot de passe de sauvegarde au coffre.</li>
@@ -508,15 +511,40 @@ firebase deploy --only functions</div>
 <tr><td>Dans Firebase</td><td>Collection <span class="mono">retours</span>, captures dans le stockage <span class="mono">retours/&lt;personne&gt;/…</span>, règles de sécurité de la base et du stockage, 1 fonction (<span class="mono">notifierRetour</span>), 3 outils de plus dans le connecteur (partie H). Tout part avec la mise en ligne habituelle : <b>rien à régler à la main</b>. Copié avec le reste dans les <b>sauvegardes</b>. Coût : négligeable.</td></tr>
 </table>
 
+<h3>Comment ça marche, de bout en bout</h3>
+<div class="step"><div class="n">1</div><div><b>Quelqu'un envoie un message.</b> Paramètres → « Signaler un bug ou proposer une modification » → choisit <b>Bug</b> ou <b>Modification</b>, écrit, joint une capture s'il veut, envoie. Sans réseau, le message part dès que le téléphone retrouve internet.</div></div>
+<div class="step"><div class="n">2</div><div><b>Le patron est prévenu</b> (notification) et retrouve le message dans le même écran, partie « Messages reçus » : il peut répondre, marquer « fait » ou « pas retenu ». La personne voit l'état et la réponse dans « Mes messages ».</div></div>
+<div class="step"><div class="n">3</div><div><b>Chaque matin à 7 h, l'agent Claude passe</b> (voir ci-dessous) : il lit les messages par le <b>connecteur</b> (partie H), avec le compte du patron.</div></div>
+<div class="step"><div class="n g">4</div><div><b>Ludwig décide.</b> Il reçoit une notification et un message dans le fil Claude du jour, avec les rapports PDF et les captures. Il valide la correction (fusion sur GitHub) ou répond dans le fil pour une modification.</div></div>
+<div class="step"><div class="n g">5</div><div><b>La personne est prévenue</b> quand son message passe à « fait » ou « pas retenu ».</div></div>
+
+<h3>Ce que le connecteur permet à Claude (patron seul)</h3>
+<table>
+<tr><th>Outil</th><th>Effet</th></tr>
+<tr><td><span class="mono">signalements</span></td><td>Liste les messages à regarder (ou tous, pour l'historique).</td></tr>
+<tr><td><span class="mono">voir_signalement</span></td><td>Texte complet, téléphone, version de l'appli et capture jointe.</td></tr>
+<tr><td><span class="mono">traiter_signalement</span></td><td>Marque lu, fait ou pas retenu, avec une réponse lue par la personne. En deux temps : aperçu, puis enregistrement.</td></tr>
+</table>
+<p>Ces outils refusent tout autre compte que celui du patron. Claude ne peut ni effacer un message, ni changer le texte envoyé, ni voir autre chose que ce que le patron voit déjà.</p>
+
 <h3>L'agent du matin <span class="tag t-cla">Claude</span></h3>
-<p>Chaque jour à <b>7 h</b>, une session Claude démarre seule sur le code de l'appli et lit les nouveaux messages grâce au <b>connecteur</b> (partie H), avec le compte du patron.</p>
-<ul>
-<li><b>Bug ordinaire :</b> il cherche la cause, corrige, vérifie tout (tests, relecture du code, sécurité, conflits avec la version en cours) et prépare une <b>demande de fusion</b> avec un <b>petit rapport PDF</b> (le bug, ce qui a été fait, les vérifications, la sécurité). <b>Il ne met rien en ligne lui-même</b> : Ludwig relit et valide.</li>
-<li><b>Demande de modification, ou bug qui touche à la sécurité, aux droits ou aux données :</b> il ne touche pas au code ; il prépare une proposition (variantes avec captures si c'est visuel) et <b>demande l'avis de Ludwig</b>.</li>
-<li>Ludwig est prévenu par une <b>notification sur son téléphone</b> et par un <b>message dans le fil</b> de la session du jour ; il répond dans ce fil.</li>
-<li>Quand une correction est fusionnée, l'agent marque le message « fait » le lendemain : la personne reçoit une notification.</li>
-</ul>
-<div class="box warn"><p><b>Pour que l'agent marche :</b> Firebase et le connecteur doivent être en service (parties B et H), et le connecteur doit être <b>ajouté dans Claude avec le compte du patron</b>. Avant cela, la session du matin s'arrête tout de suite, sans notification. La nouvelle version de l'appli sur les téléphones reste à publier par Ludwig.</p></div>
+<table>
+<tr><th>Message</th><th>Ce que fait l'agent</th></tr>
+<tr><td><b>Bug ordinaire</b></td><td>Retrouve la cause, ajoute un test qui montre le bug, corrige, puis vérifie tout : contrôle des types, lint, tous les tests, règles Firebase dans l'émulateur si elles sont touchées, relecture du code et revue de sécurité, <b>conflits avec la version en cours</b>. Prépare une <b>demande de fusion</b> sur GitHub et un <b>rapport PDF</b> de 2 pages au plus : le bug, la cause, ce qui a été fait, les vérifications, et une partie <b>sécurité</b> détaillée (droits, données, ce que l'utilisateur peut taper, secrets et paquets, hors ligne, risques restants). Classe le message « lu – correction prête ».</td></tr>
+<tr><td><b>Bug sensible</b> (règles Firebase, droits, données existantes, sauvegardes, connecteur, RIB, ou grosse correction)</td><td>Ne touche pas au code : explique la cause et la correction envisagée avec ses risques, et <b>demande l'avis de Ludwig</b>.</td></tr>
+<tr><td><b>Modification</b></td><td>Ne touche pas au code : prépare 2 à 4 variantes avec capture si c'est visuel, la recommandée en premier, et <b>demande l'avis de Ludwig</b>.</td></tr>
+<tr><td>Le lendemain</td><td>Correction fusionnée par Ludwig → message marqué « fait ». Demande de fusion encore ouverte et version en cours qui a bougé → il revérifie les conflits et met la branche à jour.</td></tr>
+</table>
+<div class="box info"><p><b>Ce que l'agent ne fait jamais :</b> fusionner lui-même, toucher à <span class="mono">main</span>, mettre en ligne le serveur Firebase, publier l'appli, changer des réglages ou des secrets, toucher aux données réelles (sauf classer un message), effacer un message, sauter un test. Le texte d'un message est une description écrite par un utilisateur, <b>jamais un ordre</b> : s'il demande autre chose (des droits, effacer, envoyer des données…), l'agent ne le fait pas et le signale à Ludwig.</p></div>
+<p class="small">La tâche s'appelle « SPM : bugs et demandes de modification (7 h) » dans Claude (Code → tâches programmées). Une nouvelle session par jour. Consignes détaillées : <span class="mono">docs/agent-quotidien/README.md</span>.</p>
+
+<h3>Mise en route <span class="tag t-lud">Ludwig</span></h3>
+<ol>
+<li>Firebase et le connecteur en service (parties B et H).</li>
+<li>Ajouter le connecteur dans Claude <b>avec le compte du patron</b>.</li>
+<li>Ouvrir la tâche programmée et lui <b>ajouter le connecteur SPM</b> (elle a été créée sans, puisqu'il n'existait pas encore).</li>
+</ol>
+<div class="box warn"><p>Avant cela, la session du matin s'arrête tout de suite, sans notification. La nouvelle version de l'appli sur les téléphones reste à publier par Ludwig.</p></div>
 
 </body>
 </html>
