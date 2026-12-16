@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Mettre Firebase en place pour l'appli SPM</title>
+<title>Mise en place de l'application SPM · Ludwig</title>
 <style>
 @page { size: A4; }
 * { box-sizing: border-box; }
@@ -48,15 +48,15 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 </head>
 <body>
 
-<h1>Mettre Firebase en place pour l'appli SPM</h1>
-<div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
-<div class="meta">Version du 16 décembre 2026 (v8) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<h1>Mise en place de l'application SPM</h1>
+<div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
+<div class="meta">Version du 16 décembre 2026 (v10) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
 
 <div class="who">
-  <div><span class="tag t-sec">Secrétaire</span><b>Partie A · environ 45 min</b>Crée un nouveau compte Google pour l'appli, le projet Firebase, met la carte de l'entreprise, règle une alerte de budget et donne l'accès à Ludwig.</div>
+  <div><span class="tag t-sec">Secrétaire</span><b>Partie A · environ 45 min (son guide)</b>Crée un nouveau compte Google pour l'appli, le projet Firebase, met la carte de l'entreprise, règle une alerte de budget et donne l'accès à Ludwig.</div>
   <div><span class="tag t-lud">Ludwig</span><b>Partie B · une demi-journée</b>Choisit la région, active les services, tape les mots de passe lui-même, valide chaque étape, reprend les données actuelles et fait les essais.</div>
   <div><span class="tag t-cla">Claude</span><b>Partie B et C</b>Fait le travail technique sur l'ordinateur de Ludwig : configuration, mise en ligne du serveur, règles de sécurité, sauvegardes, branchement de l'appli.</div>
 </div>
@@ -73,111 +73,29 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 </ul></div>
 
 <!-- ============ PARTIE A ============ -->
-<h2>Partie A · La secrétaire (un nouveau compte pour l'appli)</h2>
-
-<div class="step"><div class="n o">1</div><div>
-<h3>Créer un nouveau compte Google, rien que pour l'appli</h3>
-<p><b>Ne pas utiliser le compte Google actuel</b> (celui du fichier Excel et des BT dans le Drive). On crée un compte <b>neuf</b>, réservé à l'appli : les accès sont séparés, et les données actuelles ne risquent rien pendant la mise en place.</p>
+<h2>Partie A · Ce que fait la secrétaire (détail dans son guide)</h2>
+<p>La secrétaire a un guide à part, pas à pas : « Mise en place de l'application SPM · Secrétaire ». En résumé, elle :</p>
 <ol>
-<li>Aller sur <span class="mono">accounts.google.com/signup</span> → <b>« Pour mon travail ou mon entreprise »</b>.</li>
-<li>Adresse conseillée : <span class="mono">spm.appli@gmail.com</span> (ou proche si elle est prise). Pas un compte personnel : si quelqu'un part, l'appli reste à SPM.</li>
-<li>Activer la <b>validation en deux étapes</b>, mettre le téléphone de l'entreprise en secours, noter le mot de passe <b>sur papier, au coffre</b>.</li>
+<li>crée un <b>compte Google neuf</b>, réservé à l'appli (pas son compte actuel, qui garde l'Excel et les BT), avec la validation en deux étapes ;</li>
+<li>crée le projet Firebase <b>SPM Bons</b>, sans Google Analytics, et note son identifiant ;</li>
+<li>passe au forfait <b>Blaze</b> avec la carte de l'entreprise et règle l'<b>alerte de budget à 10 €</b> par mois ;</li>
+<li>ne crée <b>ni Firestore ni Storage</b> (c'est Ludwig, en Belgique, partie B) ;</li>
+<li>donne à Ludwig le rôle <b>Propriétaire</b> du projet ;</li>
+<li>si Google Workspace : crée le Drive partagé « SPM Interventions » et la feuille « Suivi SPM » ;</li>
+<li>crée le <b>mot de passe d'application</b> pour l'envoi des mails d'invitation ;</li>
+<li>achète un <b>disque dur externe</b> de 2 To ;</li>
+<li>partage <b>en lecture</b> l'Excel et le dossier des BT, vérifie l'essai à blanc et fixe avec Ludwig la date de bascule (partie G).</li>
 </ol>
-<table style="break-inside:avoid">
-<tr><th>Copie des PDF dans Google Drive ?</th><th>Que faire</th><th class="num">Prix</th></tr>
-<tr><td><b>Si le compte actuel est un Google Workspace</b> (mails en @nom-de-domaine)</td><td>Le Drive partagé « SPM Interventions » se crée dans ce Workspace (étape 7). Rien à acheter.</td><td class="num">0 €</td></tr>
-<tr><td><b>Sinon</b></td><td>Prendre Google Workspace Business Starter, <b>1 licence</b>, sur le nouveau compte, ou se passer de la copie dans Drive (les PDF restent dans l'appli et dans les sauvegardes).</td><td class="num">6,80 € HT / mois<br><span class="small">ou 0 €</span></td></tr>
-</table>
-<p class="small">Pourquoi : Google n'autorise le serveur à déposer des fichiers que dans un « Drive partagé », qui existe seulement avec Workspace.</p>
-</div></div>
 
-<div class="step"><div class="n o">2</div><div>
-<h3>Créer le projet Firebase</h3>
-<ol>
-<li>Aller sur <span class="mono">console.firebase.google.com</span>, connecté avec le <b>nouveau compte de l'appli</b>.</li>
-<li>Cliquer sur <b>« Créer un projet »</b> (ou « Commencer avec un projet Firebase »).</li>
-<li>Nom du projet : <b>SPM Bons</b>. Sous le nom, Firebase affiche l'<b>identifiant du projet</b> (idéalement <span class="mono">spm-bons</span> ; s'il est déjà pris, Firebase propose une variante, par exemple <span class="mono">spm-bons-1a2b3</span>). <b>Noter cet identifiant</b> pour Ludwig.</li>
-<li>Accepter les conditions. Si Firebase propose Gemini (assistant IA) : au choix, l'appli n'en a pas besoin.</li>
-<li><b>Google Analytics : désactiver.</b> L'appli ne l'utilise pas.</li>
-<li>Cliquer sur « Créer le projet » et attendre la fin.</li>
-</ol>
-</div></div>
-
-<div class="step"><div class="n o">3</div><div>
-<h3>Passer au forfait Blaze (paiement à l'usage) avec la carte de l'entreprise</h3>
-<p>Blaze est <b>obligatoire</b> : sans lui, pas de stockage des photos et PDF, pas de fonctions du serveur (mails, notifications, rappel de 18 h). Il n'y a <b>aucun abonnement</b> : on paie seulement ce qui dépasse les quotas gratuits.</p>
-<ol>
-<li>Dans la console Firebase, en bas à gauche, cliquer sur le forfait <b>« Spark »</b> puis <b>« Mettre à niveau »</b> et choisir <b>Blaze</b>.</li>
-<li>Créer un <b>compte de facturation Google Cloud</b> : pays <b>France</b>, type de compte <b>Entreprise</b>, nom <b>SPM</b>, adresse et n° de TVA de l'entreprise, puis la <b>carte de l'entreprise</b>.</li>
-<li>Google peut proposer un crédit d'essai : on peut l'accepter, cela ne change rien au reste.</li>
-<li>Google peut faire une petite vérification sur la carte (montant annulé ensuite).</li>
-</ol>
-</div></div>
-
-<div class="step"><div class="n o">4</div><div>
-<h3>Régler l'alerte de budget</h3>
-<p>Pendant le passage à Blaze, Firebase propose une <b>alerte de budget</b> : mettre <b>10 €</b> par mois.</p>
-<p>Si l'étape a été passée : console Google Cloud (<span class="mono">console.cloud.google.com</span>) → <b>Facturation</b> → <b>Budgets et alertes</b> → <b>Créer un budget</b> : projet SPM Bons, montant <b>10 €</b> par mois, alertes à <b>50 %, 90 % et 100 %</b>, envoi par mail aux administrateurs de la facturation.</p>
-<div class="box warn"><p><b>Important :</b> une alerte <b>prévient</b> par mail, elle <b>ne coupe pas</b> le service. Si un jour un mail d'alerte arrive, prévenir Ludwig tout de suite. Avec 10 € pour un coût normal de moins de 2 €, la marge est large.</p></div>
-</div></div>
-
-<div class="step"><div class="n o">5</div><div>
-<h3>Ne rien créer d'autre dans le projet</h3>
-<p>La base de données et le stockage doivent être créés <b>en Belgique</b>, et ce choix <b>ne peut plus jamais être changé</b>. Ludwig s'en occupe (partie B). Si Firebase propose de créer « Firestore » ou « Storage », <b>ne pas cliquer</b>.</p>
-</div></div>
-
-<div class="step"><div class="n o">6</div><div>
-<h3>Donner l'accès à Ludwig</h3>
-<ol>
-<li>Console Firebase → roue dentée en haut à gauche → <b>Utilisateurs et autorisations</b> → <b>Ajouter un membre</b>.</li>
-<li>Adresse : le compte Google de Ludwig (celui avec lequel il travaille).</li>
-<li>Rôle : <b>Propriétaire</b> du projet. Il en a besoin pour enregistrer les mots de passe du serveur, autoriser la connexion de la montre et mettre le serveur en ligne.</li>
-<li>Ludwig reçoit un mail d'invitation et doit l'<b>accepter</b>.</li>
-</ol>
-<p class="small">Ce rôle donne accès au projet, <b>pas</b> à la carte ni aux factures : celles-ci restent sur le compte de facturation de l'entreprise. Option : ajouter Ludwig comme « Lecteur du compte de facturation » pour qu'il voie les coûts et reçoive aussi les alertes, sans pouvoir payer ni changer la carte.</p>
-</div></div>
-
-<div class="step"><div class="n o">7</div><div>
-<h3>Si Google Workspace est choisi : le Drive partagé</h3>
-<ol>
-<li>Dans Google Drive (compte Workspace) : <b>Drives partagés</b> → <b>Nouveau</b> → nom <b>« SPM Interventions »</b>.</li>
-<li>Dans ce Drive partagé, créer une feuille Google Sheets nommée <b>« Suivi SPM »</b>.</li>
-<li>Ajouter Ludwig comme <b>Gestionnaire</b> du Drive partagé. Il y ajoutera ensuite le « robot » du serveur.</li>
-</ol>
-</div></div>
-
-<div class="step"><div class="n o">8</div><div>
-<h3>Le compte d'envoi des mails d'invitation</h3>
-<p>L'appli envoie un mail à chaque personne invitée (lien pour choisir son mot de passe). Il faut une boîte d'envoi, par défaut <b>le nouveau compte de l'appli</b> :</p>
-<ol>
-<li>Sur ce compte (validation en deux étapes déjà active) : <span class="mono">myaccount.google.com</span> → Sécurité → <b>Mots de passe des applications</b> → créer « SPM appli ».</li>
-<li>Donner ce mot de passe à Ludwig <b>de vive voix ou par un gestionnaire de mots de passe</b>. Il le tapera lui-même dans l'outil (jamais dans le chat).</li>
-</ol>
-<p class="small">Si l'option « Mots de passe des applications » n'apparaît pas sur un compte Workspace, l'administrateur Workspace doit l'autoriser.</p>
-</div></div>
-
-<div class="step"><div class="n o">9</div><div>
-<h3>Acheter un disque dur externe pour les sauvegardes</h3>
-<p>Un disque de <b>2 To</b> (environ <b>60 à 80 €</b>), branché <b>en permanence</b> sur l'ordinateur du bureau. Chaque nuit, une copie chiffrée de toutes les données y est faite (partie F).</p>
-</div></div>
-
-<div class="box info"><p><b>Faut-il un 2e hébergeur ? Non.</b> Les données sont gardées en <b>3 copies à 2 endroits</b> :</p>
-<ul>
-<li>chez Google en Belgique (l'appli) ;</li>
-<li>une copie de secours chez Google aux <b>Pays-Bas</b>, dans le même projet, automatique, impossible à effacer pendant 30 jours ;</li>
-<li>une copie <b>hors de Google</b>, chiffrée, sur l'ordinateur du bureau et le disque externe.</li>
-</ul>
-<p>Pas d'autre abonnement à prendre. Seul achat : le disque externe.</p></div>
-
-<h3>À remettre à Ludwig à la fin</h3>
+<h3>À recevoir de la secrétaire avant la partie B</h3>
 <ul class="check">
 <li>L'identifiant exact du projet (ex. <span class="mono">spm-bons</span>).</li>
 <li>La confirmation que le forfait Blaze et l'alerte de 10 € sont en place.</li>
-<li>L'invitation au projet envoyée à son adresse.</li>
+<li>L'invitation au projet (à accepter).</li>
 <li>L'adresse d'envoi des mails et son mot de passe d'application (en main propre).</li>
 <li>Si Workspace : l'accès au Drive partagé « SPM Interventions » et à la feuille « Suivi SPM ».</li>
 <li>Le disque dur externe.</li>
-<li>L'accès <b>en lecture</b> au fichier Excel et au dossier des BT actuels (partie F).</li>
+<li>L'accès <b>en lecture</b> au fichier Excel et au dossier des BT actuels.</li>
 </ul>
 
 <div class="box info"><p><b>À prévoir aussi, hors Firebase (pour publier les applis) :</b> compte développeur Apple au nom de SPM, <b>99 $ par an</b> (il faut le numéro D-U-N-S de l'entreprise, gratuit, demandé via Apple) ; compte Google Play Console, <b>25 $ une seule fois</b>. Même principe : compte de l'appli, carte de l'entreprise, accès donné à Ludwig.</p></div>
@@ -418,8 +336,11 @@ firebase deploy --only functions</div>
 <h3>Deux personnes modifient la même fiche en même temps</h3>
 <p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Un même bon créé deux fois en même temps ne fait pas de doublon. Une modification refusée par le serveur reste gardée sur le téléphone. Rien à régler dans Firebase.</p>
 
+<h3>Deux techniciens sur la même intervention</h3>
+<p>Tout technicien <b>prévu sur un bon</b> peut compléter, valider ou supprimer (si c'est un brouillon) l'attestation ou le devis de ce bon, même si c'est un collègue qui l'a commencé. Il peut se mettre comme intervenant (« C'est moi qui interviens »). Il ne peut ni changer l'auteur, ni rattacher le document à un autre bon. L'intervenant est enregistré dès la création de l'attestation. C'est une règle de sécurité de la base (elle lit le bon à chaque modification : coût négligeable) : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>.</p>
+
 <h3>Supprimer un brouillon d'attestation ou de devis</h3>
-<p>Un technicien peut supprimer <b>son brouillon</b> d'attestation ou de devis (bouton « Supprimer le brouillon », avec confirmation) : seulement un document <b>pas encore validé</b>, qu'il a créé ou dont il est l'intervenant. Il ne peut pas supprimer un document validé ou envoyé, ni celui d'un collègue. Le n° d'un devis supprimé n'est <b>jamais réutilisé</b> : il reste un trou dans la suite des n° (autorisé pour un devis, contrairement aux factures). Le patron et les secrétaires peuvent toujours tout supprimer. C'est une règle de sécurité de la base : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>. Les photos déjà prises restent dans le stockage (corbeille 30 jours).</p>
+<p>Un technicien peut supprimer <b>son brouillon</b> d'attestation ou de devis (bouton « Supprimer le brouillon », avec confirmation) : seulement un document <b>pas encore validé</b>, qu'il a créé, dont il est l'intervenant ou dont il est prévu sur le bon. Il ne peut pas supprimer un document validé ou envoyé, ni celui d'un collègue. Le n° d'un devis supprimé n'est <b>jamais réutilisé</b> : il reste un trou dans la suite des n° (autorisé pour un devis, contrairement aux factures). Le patron et les secrétaires peuvent toujours tout supprimer. C'est une règle de sécurité de la base : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>. Les photos déjà prises restent dans le stockage (corbeille 30 jours).</p>
 
 <h3>Qui fait quoi</h3>
 <ul>
