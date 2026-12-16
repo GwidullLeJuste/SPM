@@ -14,7 +14,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type ScrollViewInstance,
 } from "react-native";
 
 import { BonPicker } from "@/components/bon-picker";
@@ -64,7 +63,6 @@ import { CommandeFlux } from "@/components/commande-flux";
 import { documentsDuBon } from "@/lib/liens";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
-import { useChromeInsets } from "@/hooks/use-chrome-insets";
 import {
   WEEKDAYS,
   WEEKDAYS_SHORT,
@@ -181,42 +179,6 @@ export default function AgendaScreen() {
   const [day, setDay] = useState(todayIso());
   /** Fenêtre « Aller à une date » : mois affiché (null = fermée) */
   const [moisVu, setMoisVu] = useState<string | null>(null);
-  // Vue Jour : la page s'ouvre un peu avant le premier rendez-vous (ou maintenant, si plus tôt),
-  // entre 7 h et 18 h : la journée de travail est à l'écran, même consultée le soir.
-  // Ensuite, changer de jour ne fait plus défiler la page.
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const { top: chromeHaut } = useChromeInsets();
-  const [grilleY, setGrilleY] = useState<number | null>(null);
-  const [ouverture, setOuverture] = useState<{ day: string; y: number } | null>(
-    null,
-  );
-  /** Jour déjà ouvert, et position où on l'a ouvert */
-  const dejaDefile = useRef("");
-  const yDefile = useRef<number | null>(null);
-  /** L'utilisateur a touché la page : on ne la déplace plus toute seule */
-  const pageTouchee = useRef(false);
-  useEffect(() => {
-    if (grilleY === null || ouverture === null || ouverture.day !== day) return;
-    const cle = day;
-    if (dejaDefile.current === cle) {
-      // Rendez-vous arrivés après l'ouverture : on recale, tant que la page n'a pas été touchée
-      if (pageTouchee.current || yDefile.current === ouverture.y) return;
-    } else if (dejaDefile.current) {
-      // Changement de jour dans la vue Jour : la page reste où elle est
-      dejaDefile.current = cle;
-      pageTouchee.current = true;
-      return;
-    } else {
-      dejaDefile.current = cle;
-      pageTouchee.current = false;
-    }
-    yDefile.current = ouverture.y;
-    scrollRef.current?.scrollTo({
-      // sous la bulle d'en-tête, qui flotte au-dessus du contenu
-      y: Math.max(0, grilleY + ouverture.y - chromeHaut),
-      animated: true,
-    });
-  }, [grilleY, ouverture, day, chromeHaut]);
   /** Filtre : ouvriers choisis et/ou « non assignés » (NONE) ; vide = tout le monde */
   const [filtres, setFiltres] = useState<string[]>([]);
   const [details, setDetails] = useState<WorkOrder | null>(null);
@@ -934,7 +896,7 @@ export default function AgendaScreen() {
   );
 
   const grilleJour = (
-    <View onLayout={(e) => setGrilleY(e.nativeEvent.layout.y)}>
+    <View>
       {bandeauAbsences(day)}
       <Card style={styles.grilleCard}>
         <DayTimeline
@@ -942,7 +904,6 @@ export default function AgendaScreen() {
           isToday={day === today}
           items={itemsDuJour(day)}
           onPressHour={(time) => addEvenement(time)}
-          onOuverture={(y) => setOuverture({ day, y })}
         />
       </Card>
     </View>
@@ -1140,13 +1101,8 @@ export default function AgendaScreen() {
   );
 
   return (
-    <Screen testID="agenda" scrollRef={scrollRef}>
-      {/* Tout appui (ou glissé) sur la page arrête le recalage automatique de la journée */}
-      <View
-        onTouchStart={() => {
-          pageTouchee.current = true;
-        }}
-      >
+    <Screen testID="agenda">
+      <View>
         {/* ---------- barre d'outils ---------- */}
         <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
           <View style={styles.nav}>

@@ -16,10 +16,16 @@ import {
   paddingAll,
   width,
 } from "@expo/ui/jetpack-compose/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import {
+  createCustomNotification,
+  createWidget,
+  type CustomNotificationEnvironment,
+  type WidgetEnvironment,
+} from "expo-widgets";
 
 import type {
   CompteursWidget,
+  EnCoursWidget,
   MaterielWidget,
   RdvWidget,
   WidgetsDonnees,
@@ -29,6 +35,7 @@ import { WIDGETS_VIDES } from "@/lib/widgets";
 type PropsRdv = { rdvs: RdvWidget[]; pour: string; bureau: boolean };
 type PropsMateriel = { materiel: MaterielWidget[]; pour: string };
 type PropsCompteurs = { compteurs: CompteursWidget; pour: string };
+type PropsEnCours = { e: EnCoursWidget };
 
 const Prochaine = createWidget<PropsRdv>(
   "Prochaine",
@@ -322,6 +329,104 @@ const Compteurs = createWidget<PropsCompteurs>(
   },
 );
 
+/**
+ * Intervention en cours (après « Je commence ») : notification fixe, visible sur l'écran
+ * verrouillé d'Android (Android n'a plus de widgets d'écran verrouillé sur téléphone).
+ */
+const EnCours = createCustomNotification<PropsEnCours>(
+  "EnCours",
+  (p: PropsEnCours, env: CustomNotificationEnvironment) => {
+    "widget";
+    const e = p.e;
+    const sombre = env.colorScheme === "dark";
+    const texte = sombre ? "#F9FAFB" : "#111827";
+    const gris = sombre ? "#9CA3AF" : "#6B7280";
+    const bleu = sombre ? "#93C5FD" : "#1E3A8A";
+    const couleur =
+      e.ton === "danger" ? "#DC2626" : e.ton === "warning" ? "#D97706" : "#16A34A";
+    return {
+      collapsed: (
+        <Column modifiers={[fillMaxWidth()]}>
+          <Text color={bleu} style={{ fontSize: 12, fontWeight: "bold" }}>
+            {"EN COURS · DEPUIS " + e.heureDebut + " · FIN PRÉVUE " + e.heureFin}
+          </Text>
+          <Text
+            color={texte}
+            maxLines={1}
+            style={{ fontSize: 15, fontWeight: "bold" }}
+          >
+            {e.qui + " · " + e.lieu}
+          </Text>
+        </Column>
+      ),
+      expanded: (
+        <Column modifiers={[fillMaxWidth()]}>
+          <Text color={bleu} style={{ fontSize: 12, fontWeight: "bold" }}>
+            {"EN COURS · DEPUIS " + e.heureDebut}
+          </Text>
+          <Text
+            color={texte}
+            maxLines={1}
+            style={{ fontSize: 16, fontWeight: "bold" }}
+          >
+            {e.qui}
+          </Text>
+          <Text color={texte} maxLines={1} style={{ fontSize: 13 }}>
+            {e.lieu}
+          </Text>
+          {e.objet ? (
+            <Text color={gris} maxLines={1} style={{ fontSize: 12 }}>
+              {e.objet}
+            </Text>
+          ) : null}
+          <Spacer modifiers={[height(4)]} />
+          <Text
+            color={e.materiel ? couleur : gris}
+            maxLines={1}
+            style={{ fontSize: 12, fontWeight: e.materiel ? "bold" : "normal" }}
+          >
+            {e.materiel || e.titre}
+          </Text>
+          <Text color={gris} maxLines={1} style={{ fontSize: 12 }}>
+            {"Fin prévue " +
+              e.heureFin +
+              (e.ensuite ? " · Ensuite " + e.ensuite : "")}
+          </Text>
+        </Column>
+      ),
+    };
+  },
+);
+
+const ID_EN_COURS = "spm-en-cours";
+let dernier = "";
+
+/** Affiche, met à jour ou retire la notification de l'intervention en cours */
+function suivreEnCours(e: EnCoursWidget | null): void {
+  if (!e) {
+    if (dernier) void EnCours.cancelAll().catch(() => undefined);
+    dernier = "";
+    return;
+  }
+  const cle = JSON.stringify(e);
+  if (cle === dernier) return;
+  dernier = cle;
+  EnCours.post(
+    { e },
+    {
+      id: ID_EN_COURS,
+      ongoing: true,
+      title: "En cours · " + e.qui,
+      text: e.lieu + " · depuis " + e.heureDebut,
+      url: e.lien,
+      color: "#1E3A8A",
+    },
+  ).catch(() => {
+    // Notifications refusées : on réessaiera au prochain changement
+    dernier = "";
+  });
+}
+
 /** Envoie les données aux widgets (Android : l'appli les remet à jour à chaque changement). */
 export function mettreAJourWidgets(d: WidgetsDonnees): void {
   const rdv: PropsRdv = { rdvs: d.rdvs, pour: d.pour, bureau: d.bureau };
@@ -329,6 +434,7 @@ export function mettreAJourWidgets(d: WidgetsDonnees): void {
   Journee.updateSnapshot(rdv);
   Materiel.updateSnapshot({ materiel: d.materiel, pour: d.pour });
   Compteurs.updateSnapshot({ compteurs: d.compteurs, pour: d.pour });
+  suivreEnCours(d.enCours);
 }
 
 /** Déconnexion : plus rien de visible sur l'écran d'accueil ni dans la voiture. */
@@ -337,6 +443,8 @@ export function viderWidgets(): void {
   Journee.updateSnapshot({ rdvs: [], pour: "", bureau: false });
   Materiel.updateSnapshot({ materiel: [], pour: "" });
   Compteurs.updateSnapshot({ compteurs: WIDGETS_VIDES.compteurs, pour: "" });
+  dernier = "x";
+  suivreEnCours(null);
 }
 
 export const WIDGETS_DISPONIBLES = true;

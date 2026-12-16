@@ -69,6 +69,29 @@ export type CompteursWidget = {
   libelles: [string, string, string, string];
 };
 
+/** L'intervention que le technicien a commencée (« Je commence ») : Live Activity iPhone, notification fixe Android */
+export type EnCoursWidget = {
+  bonId: string;
+  /** « BT 2026 128027 » */
+  titre: string;
+  qui: string;
+  lieu: string;
+  objet: string;
+  /** Heure de « Je commence » (sinon début du rendez-vous) */
+  depuis: number;
+  /** Fin prévue du rendez-vous */
+  finPrevue: number;
+  /** « 08:30 » */
+  heureDebut: string;
+  /** « 10:00 » */
+  heureFin: string;
+  materiel: string;
+  ton: RdvWidget["ton"];
+  /** Rendez-vous suivant du jour : « 14:00 · Mme Martin » ; vide s'il n'y en a pas */
+  ensuite: string;
+  lien: string;
+};
+
 export type WidgetsDonnees = {
   /** Rendez-vous à venir (7 jours), triés : le widget prend le premier pas encore fini */
   rdvs: RdvWidget[];
@@ -78,6 +101,8 @@ export type WidgetsDonnees = {
   pour: string;
   /** Vue bureau (patron, secrétaires sans rendez-vous à eux) */
   bureau: boolean;
+  /** Intervention commencée par moi (jamais en vue bureau) */
+  enCours: EnCoursWidget | null;
   majA: number;
 };
 
@@ -93,6 +118,7 @@ export const WIDGETS_VIDES: WidgetsDonnees = {
   },
   pour: "",
   bureau: false,
+  enCours: null,
   majA: 0,
 };
 
@@ -159,6 +185,8 @@ export type EntreesWidgets = {
   tousBons: readonly WorkOrder[];
   nomDe: (uid: string | null | undefined) => string;
   now: number;
+  /** Heures de « Je commence » notées sur l'appareil, par bon */
+  debuts?: Readonly<Record<string, number>>;
 };
 
 /** Calcule ce que les widgets affichent. */
@@ -308,8 +336,68 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
     compteurs,
     pour: e.prenom,
     bureau,
+    enCours: bureau ? null : interventionEnCours(e, rdvs),
     majA: e.now,
   };
+}
+
+/** Le bon « en cours » à moi (le plus récemment commencé), avec le rendez-vous suivant du jour */
+function interventionEnCours(
+  e: EntreesWidgets,
+  rdvs: readonly RdvWidget[],
+): EnCoursWidget | null {
+  const debutDe = (w: WorkOrder) => e.debuts?.[w.id] ?? w.rdv?.start ?? 0;
+  const w = e.bons
+    .filter(
+      (b) =>
+        b.status === "en_cours" &&
+        b.assignedTo.includes(e.uid) &&
+        b.rdv &&
+        // Oublié « en cours » depuis plus de 24 h : ne pas l'afficher sur l'écran verrouillé
+        e.now - debutDe(b) < 86_400_000,
+    )
+    .sort((a, b) => debutDe(b) - debutDe(a))[0];
+  if (!w || !w.rdv) return null;
+  const m = etatMateriel(
+    commandesParRdv(e.commandes).get(cleLien({ type: "bon", id: w.id })),
+    (u) => e.nomDe(u),
+  );
+  const finJour = new Date(e.now);
+  finJour.setHours(23, 59, 59, 999);
+  const suivant = rdvs.find(
+    (r) =>
+      r.bonId !== w.id &&
+      r.debut >= w.rdv!.start &&
+      r.debut > e.now &&
+      r.debut <= finJour.getTime(),
+  );
+  const depuis = debutDe(w);
+  return {
+    bonId: w.id,
+    titre: bonRef(w),
+    qui: quiBon(w),
+    lieu: [w.residence, w.adresse?.ville].filter((x) => x?.trim()).join(" · "),
+    objet: w.objet?.trim() ?? "",
+    depuis,
+    finPrevue: w.rdv.end,
+    heureDebut: heureCourte(depuis),
+    heureFin: heureCourte(w.rdv.end),
+    materiel: m?.court ?? "",
+    ton: m?.ton ?? "",
+    ensuite: suivant ? `${suivant.heure} · ${suivant.qui || suivant.titre}` : "",
+    lien: `spmbons:///bon/${encodeURIComponent(w.id)}`,
+  };
+}
+
+/** Ce qui reste aujourd'hui, pour l'écran verrouillé : nombre et prochaine heure */
+export function resteDuJour(
+  rdvs: readonly RdvWidget[],
+  t: number,
+): { nombre: number; prochaine: RdvWidget | null } {
+  const finJour = new Date(t);
+  finJour.setHours(23, 59, 59, 999);
+  const l = rdvs.filter((r) => r.fin > t && r.debut <= finJour.getTime());
+  return { nombre: l.length, prochaine: l[0] ?? null };
 }
 
 /**

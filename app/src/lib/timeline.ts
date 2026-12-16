@@ -90,42 +90,6 @@ export function placer(
   return out;
 }
 
-/** Heures entre lesquelles la journée s'ouvre quand rien ne force une autre heure. */
-export const OUVERTURE_MIN = 7 * 60;
-export const OUVERTURE_MAX = 18 * 60;
-
-/**
- * Heure (en minutes depuis minuit) où la journée s'ouvre à l'écran : `marge` minutes avant
- * le plus tôt entre le premier rendez-vous et maintenant (seulement aujourd'hui), ramenée
- * entre 7 h et 18 h. Un rendez-vous avant 7 h reste visible (avec sa marge au-dessus).
- * Un rendez-vous commencé la veille compte comme minuit.
- */
-export function minuteOuverture(
-  creneaux: readonly Creneau[],
-  jour0: number,
-  maintenant: number | null,
-  marge = 0,
-): number {
-  const premier = creneaux.length
-    ? Math.max(
-        0,
-        Math.min(...creneaux.map((c) => minutesDuJour(c.start, jour0))),
-      )
-    : null;
-  const ici = maintenant === null ? null : minutesDuJour(maintenant, jour0);
-  const candidats = [
-    premier,
-    ici !== null && ici >= 0 && ici < 24 * 60 ? ici : null,
-  ]
-    .filter((m): m is number => m !== null)
-    .map((m) => m - marge);
-  const plusTot = candidats.length ? Math.min(...candidats) : OUVERTURE_MIN;
-  const borne = Math.min(OUVERTURE_MAX, Math.max(OUVERTURE_MIN, plusTot));
-  return premier !== null
-    ? Math.max(0, Math.min(borne, premier - marge))
-    : borne;
-}
-
 /** Rendez-vous qui ne tiennent plus côte à côte : regroupés dans un bloc « +N ». */
 export type Paquet = {
   ids: string[];
