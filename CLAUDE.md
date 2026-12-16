@@ -69,3 +69,10 @@
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire
   seulement). Index existants suffisants. **Reprise de l'Excel : mettre `createdAt` à la
   vraie date du BT**, sinon tout paraît récent pendant un an.
+- Notifications push (16/12) : **push seulement**, pas d'écran dans l'appli (choix de Ludwig).
+  Module `functions/src/notifications` : `messages.ts` (fonctions pures, testées) et `index.ts`
+  (déclencheurs). Thèmes `ThemeNotification`. Nouvelles fonctions `notifierHeures`,
+  `notifierEvenement`, `notifierAbsence`, `notifierDocument`, `rappelHeures` (ven. 17 h),
+  `alerteSauvegardes` (8 h). `Evenement.updatedBy` écrit par l'appli et vérifié par
+  `firestore.rules` (ne jamais prévenir l'auteur). Jamais de nom de locataire dans le texte.
+  Partie J du guide. Aucun réglage Firebase (juste déployer les fonctions).
