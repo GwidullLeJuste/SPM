@@ -128,9 +128,13 @@ await t("secrétaire supprime un événement", deleteDoc(doc(sec, 'evenements/e-
 await t("non connecté ne lit pas les événements", getDocs(collection(env.unauthenticatedContext().firestore(), 'evenements')), false);
 await t("technicien passe l'événement d'un absent à son remplaçant", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O2'], updatedAt: 9 }), true);
 await t("technicien ne change pas le titre en réassignant", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O'], titre: 'x' }), false);
+await t("réassignation par un technicien avec updatedBy = soi", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O'], updatedAt: 10, updatedBy: 'O' }), true);
+await t("réassignation par un technicien avec updatedBy d'un autre refusée", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O2'], updatedAt: 11, updatedBy: 'S' }), false);
 const abs = (uid, by, extra = {}) => ({ uid, motif: 'conges', du: '2026-12-22', au: '2027-01-02', remplacant: 'O2', createdBy: by, createdAt: 1, updatedAt: 1, ...extra });
 await t("technicien pose ses congés", setDoc(doc(ouv, 'absences/a1'), abs('O', 'O')), true);
 await t("technicien ne pose pas les congés d'un autre", setDoc(doc(ouv, 'absences/a2'), abs('O2', 'O')), false);
+await t("technicien ne pose pas ses congés au nom d'un autre (createdBy)", setDoc(doc(ouv, 'absences/a2b'), abs('O', 'S')), false);
+await t("secrétaire ne saisit pas une absence au nom d'un autre (createdBy)", setDoc(doc(sec, 'absences/a2c'), abs('O2', 'O')), false);
 await t("secrétaire pose un arrêt maladie pour un technicien", setDoc(doc(sec, 'absences/a3'), abs('O2', 'S', { motif: 'maladie', remplacant: 'O' })), true);
 await t("motif inconnu refusé", setDoc(doc(ouv, 'absences/a4'), abs('O', 'O', { motif: 'vacances' })), false);
 await t("fin avant début refusée (absence)", setDoc(doc(ouv, 'absences/a5'), abs('O', 'O', { du: '2027-01-05', au: '2027-01-02' })), false);
