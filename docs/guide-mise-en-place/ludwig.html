@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 16 décembre 2026 (v10) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v11) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -63,7 +63,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <div class="box ok"><p><b>Coût attendu :</b> presque 0 €. Environ 1 à 2 € par mois avec les sauvegardes, puis 2 à 4 € quand les photos s'accumulent (détail en partie D). Plus un disque dur externe, une fois. L'alerte de budget est réglée à 10 € par mois, pour être prévenu bien avant tout problème.</p></div>
 
-<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → heures de travail (partie I, rien à régler) → notifications (partie K, rien à régler) → signalements (partie J) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
+<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel, des BT, des attestations Kizeo et de l'agenda FamilyWall (partie G) → connecteur Claude si voulu (partie H) → heures de travail (partie I, rien à régler) → notifications (partie K, rien à régler) → signalements (partie J) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
 
 <div class="box warn"><p><b>Trois règles de sécurité, pour tout le monde :</b></p>
 <ul>
@@ -84,7 +84,8 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 <li>si Google Workspace : crée le Drive partagé « SPM Interventions » et la feuille « Suivi SPM » ;</li>
 <li>crée le <b>mot de passe d'application</b> pour l'envoi des mails d'invitation ;</li>
 <li>achète un <b>disque dur externe</b> de 2 To ;</li>
-<li>partage <b>en lecture</b> l'Excel et le dossier des BT, vérifie l'essai à blanc et fixe avec Ludwig la date de bascule (partie G).</li>
+<li>partage <b>en lecture</b> l'Excel et le dossier des BT, vérifie l'essai à blanc et fixe avec Ludwig la date de bascule (partie G) ;</li>
+<li>exporte de son Gmail les <b>attestations Kizeo</b> (libellé + Google Takeout) et génère le <b>lien iCal de FamilyWall</b> (partie G).</li>
 </ol>
 
 <h3>À recevoir de la secrétaire avant la partie B</h3>
@@ -96,6 +97,8 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 <li>Si Workspace : l'accès au Drive partagé « SPM Interventions » et à la feuille « Suivi SPM ».</li>
 <li>Le disque dur externe.</li>
 <li>L'accès <b>en lecture</b> au fichier Excel et au dossier des BT actuels.</li>
+<li>Le fichier <span class="mono">.mbox</span> des attestations Kizeo (clé USB ou partage à sa seule adresse).</li>
+<li>Le lien iCal de l'agenda FamilyWall (en privé).</li>
 </ul>
 
 <div class="box info"><p><b>À prévoir aussi, hors Firebase (pour publier les applis) :</b> compte développeur Apple au nom de SPM, <b>99 $ par an</b> (il faut le numéro D-U-N-S de l'entreprise, gratuit, demandé via Apple) ; compte Google Play Console, <b>25 $ une seule fois</b>. Même principe : compte de l'appli, carte de l'entreprise, accès donné à Ludwig.</p></div>
@@ -292,6 +295,7 @@ firebase deploy --only functions</div>
 <tr><td>Adresse d'envoi des mails d'invitation</td><td>Le compte Google de l'entreprise (ou une adresse « appli@ » dans Workspace).</td><td>L'entreprise</td></tr>
 <tr><td>Numéro du bureau dans les SMS</td><td>À mettre dans le texte : les locataires ne peuvent pas répondre à un SMS envoyé par « SPM ».</td><td>L'entreprise</td></tr>
 <tr><td>Date de bascule vers l'appli</td><td>Après la reprise des données (partie G) : à partir de ce jour, tous les nouveaux BT vont dans l'appli, l'Excel reste en archive.</td><td>L'entreprise, avec Ludwig</td></tr>
+<tr><td>Jusqu'où remonter pour les attestations Kizeo et l'agenda FamilyWall</td><td>Tout reprendre si l'export le permet (les anciens vont dans les archives et ne ralentissent pas l'appli).</td><td>L'entreprise, avec Ludwig</td></tr>
 <tr><td>Qui reçoit les alertes de budget</td><td>La secrétaire (compte de facturation) et, si possible, Ludwig.</td><td>L'entreprise</td></tr>
 </table>
 <p class="small">Pour les SMS, il faudra en plus : un compte chez le fournisseur choisi (payé avec la carte de l'entreprise), la validation de l'expéditeur « SPM » (souvent 1 à 2 jours, avec un Kbis), et une clé d'accès que Ludwig enregistre comme secret du serveur (comme à l'étape B5).</p>
@@ -350,7 +354,7 @@ firebase deploy --only functions</div>
 </ul>
 
 <!-- ============ PARTIE G ============ -->
-<h2>Partie G · Reprendre les données actuelles (Excel + BT du Drive)</h2>
+<h2>Partie G · Reprendre les données actuelles (Excel, BT, attestations Kizeo, agenda FamilyWall)</h2>
 <p>Aujourd'hui, les BT sont dans le <b>Google Drive</b> du compte actuel et suivis dans un <b>fichier Excel</b>. Ils seront recopiés dans l'appli, <b>sans rien effacer</b> de l'existant.</p>
 
 <div class="step"><div class="n o">1</div><div>
@@ -381,6 +385,25 @@ firebase deploy --only functions</div>
 </div></div>
 
 <div class="box warn"><p><b>Données sensibles :</b> la reprise se fait sur l'ordinateur de Ludwig. Les fichiers ne passent jamais par le code de l'appli (GitHub) ni par le chat. Le programme de reprise s'écrit une fois l'Excel vu, car il dépend de ses colonnes.</p></div>
+
+<h3>Les attestations Kizeo Forms (Gmail de la secrétaire) <span class="tag t-sec">Secrétaire</span> + <span class="tag t-cla">Claude</span></h3>
+<p>Les attestations sont faites aujourd'hui avec <b>Kizeo Forms</b> et arrivent en PDF joint dans la <b>boîte Gmail de la secrétaire</b>.</p>
+<ol>
+<li><b>Secrétaire</b> (étapes 13 à 15 de son guide) : recherche Gmail sur l'expéditeur Kizeo avec pièce jointe (+ messages envoyés), libellé « Attestations Kizeo », export de ce seul libellé avec <b>Google Takeout</b> → un fichier <span class="mono">.mbox</span>, remis à Ludwig sur clé USB ou partagé avec sa seule adresse.</li>
+<li><b>Claude</b>, sur l'ordinateur de Ludwig : sort les PDF du <span class="mono">.mbox</span> et lit chaque attestation. Le formulaire Kizeo est toujours le même : bailleur (case « Oui »), n° de BT, résidence / logement, terminée ou en attente, locataire et téléphone, compte rendu (découpé en objet, « Constat : », « Travaux réalisés : »), codes BPU (x quantité), dimensions, défaut d'origine, date, photos avant / après (classées selon leur place sous les titres), signatures locataire / gestionnaire / technicien, tampon.</li>
+<li><b>Choix de Ludwig (16/12) : on garde les deux.</b> Chaque attestation est <b>refaite dans la mise en page de l'appli</b> (essai réussi sur le BT ERILIA 2026 145175 avec le code de l'appli), et le <b>PDF Kizeo d'origine est gardé en archive</b> dans le stockage, à côté. Attestation « finalisée », non modifiable, avec sa vraie date (<span class="mono">createdAt</span> = date Kizeo), rattachée au bon par son n° (<span class="mono">bt-&lt;bailleur&gt;-&lt;n°&gt;</span>) quand il existe. Aucune notification (date de plus de 7 jours).</li>
+<li>Nom Kizeo du technicien (ex. PAULARD Ludwig) → compte de l'appli : petite table de correspondance. Le BT scanné joint à Kizeo va avec le bon, pas dans l'attestation.</li>
+<li>Essai à blanc d'abord : nombre d'attestations, période, reliées ou non à un bon, photos non classées ; la secrétaire vérifie 10 à 20 exemples.</li>
+</ol>
+<p class="small">Si les mails ne contiennent qu'un lien (pas de PDF), on passe par l'export de Kizeo Forms (Excel des réponses + PDF), si l'abonnement est encore actif.</p>
+
+<h3>L'agenda FamilyWall <span class="tag t-sec">Secrétaire</span> + <span class="tag t-cla">Claude</span></h3>
+<ol>
+<li><b>Secrétaire</b> (étape 17 de son guide) : FamilyWall → Agenda → réglages → agenda du cercle → <b>Générer iCal</b>, après avoir créé 2 ou 3 rendez-vous de test attribués à des personnes différentes. Le lien est remis en privé : quiconque l'a voit tout l'agenda.</li>
+<li><b>Claude</b> : lit le lien (format iCal), vérifie s'il garde la <b>personne attribuée</b> et jusqu'où remontent les <b>rendez-vous passés</b>. Chaque rendez-vous devient un <b>événement</b> de l'agenda (titre, lieu, notes, créneau ; un événement par date pour ceux qui se répètent), chez la bonne personne (table nom FamilyWall → compte), sinon visible par tous. Rattaché au bon si son n° de BT est dans le titre.</li>
+<li>Identifiant tiré de celui de FamilyWall (relancer ne crée pas de doublon), vraie date de création. <b>Aucune notification</b> : la règle « plus de 7 jours » des bons sera aussi appliquée aux événements de l'agenda avant l'import.</li>
+<li>Si le lien n'a pas l'attribution ou pas assez d'historique : synchronisation Google Agenda (FamilyWall Premium) puis export .ics de Google, ou question au support FamilyWall.</li>
+</ol>
 
 <!-- ============ PARTIE H ============ -->
 <h2>Partie H · Piloter l'appli depuis Claude (connecteur)</h2>
