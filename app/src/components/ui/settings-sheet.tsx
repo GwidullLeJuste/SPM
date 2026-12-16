@@ -28,6 +28,8 @@ export type SettingsSheetProps = {
   onParametres?: () => void;
   /** Patron : bouton « Sauvegardes » (état des copies des données) */
   onSauvegardes?: () => void;
+  /** Heures de travail : « Mes heures » (technicien) ou « Heures des salariés » (bureau) */
+  onHeures?: { titre: string; ouvrir: () => void };
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
 };
@@ -44,6 +46,7 @@ export function SettingsSheet({
   maCouleur,
   onParametres,
   onSauvegardes,
+  onHeures,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond, apparence, setApparence } =
@@ -227,6 +230,17 @@ export function SettingsSheet({
           onPress={onParametres}
           fullWidth
           testID="ouvrir-parametres"
+        />
+      ) : null}
+
+      {onHeures ? (
+        <Button
+          title={onHeures.titre}
+          icon={Icons.calendar}
+          variant="secondary"
+          onPress={onHeures.ouvrir}
+          fullWidth
+          testID="ouvrir-heures"
         />
       ) : null}
 

@@ -102,6 +102,7 @@ import {
 } from "@/lib/technicien";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { AbsenceSheet } from "@/components/absence-sheet";
+import { jourFerie, jourSemaine } from "@/lib/heures";
 import {
   absencesDuJour,
   absentsSur,
@@ -779,6 +780,41 @@ export default function AgendaScreen() {
     })),
   ];
 
+  /** Jour férié ou samedi / dimanche : on ne travaille pas d'habitude */
+  const bandeauRepos = (iso: string) => {
+    const ferie = jourFerie(iso);
+    const js = jourSemaine(iso);
+    if (!ferie && js < 6) return null;
+    return (
+      <View
+        style={[
+          styles.absence,
+          styles.repos,
+          {
+            backgroundColor: colors.textSecondary + "1F",
+            borderLeftColor: colors.textSecondary,
+          },
+        ]}
+        testID="jour-non-travaille"
+        accessible
+        accessibilityLabel={`${ferie ?? (js === 6 ? "Samedi" : "Dimanche")} : jour non travaillé`}
+      >
+        <Icon name={Icons.calendar} size={20} color={colors.textSecondary} />
+        <View style={styles.absenceTexte}>
+          <Text
+            style={[styles.absenceTitre, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            {ferie ? `Férié · ${ferie}` : js === 6 ? "Samedi" : "Dimanche"}
+          </Text>
+          <Text style={[styles.absenceSub, { color: colors.textSecondary }]}>
+            Jour non travaillé d&apos;habitude
+          </Text>
+        </View>
+      </View>
+    );
+  };
+
   /** Bandeau des absents du jour : touché, il ouvre l'absence */
   const bandeauAbsences = (iso: string) => {
     const l = absencesVues(iso);
@@ -867,6 +903,10 @@ export default function AgendaScreen() {
             testID={`semaine-${iso}`}
             style={[
               styles.semaineJour,
+              !choisi &&
+                (jourFerie(iso) || i >= 5) && {
+                  backgroundColor: colors.textSecondary + "14",
+                },
               choisi && { backgroundColor: colors.primary },
             ]}
           >
@@ -897,6 +937,7 @@ export default function AgendaScreen() {
 
   const grilleJour = (
     <View>
+      {bandeauRepos(day)}
       {bandeauAbsences(day)}
       <Card style={styles.grilleCard}>
         <DayTimeline
@@ -946,6 +987,8 @@ export default function AgendaScreen() {
               const selected = c.iso === day;
               const isToday = c.iso === today;
               const absJour = absencesVues(c.iso);
+              const ferie = jourFerie(c.iso);
+              const nonTravaille = !!ferie || jourSemaine(c.iso) >= 6;
               // Pire état du matériel du jour : rouge (non faisable) avant orange (à récupérer)
               const etats = [
                 ...list.map((wo) => materielDe("bon", wo.id)),
@@ -963,10 +1006,13 @@ export default function AgendaScreen() {
                   onPress={() => allerA(c.iso)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`${formatDateLongFr(c.iso)}, ${list.length + evs.length} rendez-vous`}
+                  accessibilityLabel={`${formatDateLongFr(c.iso)}${ferie ? ` (férié : ${ferie})` : ""}, ${list.length + evs.length} rendez-vous`}
                   style={({ hovered }) => [
                     styles.cell,
                     desktop && styles.cellDesktop,
+                    nonTravaille && {
+                      backgroundColor: colors.textSecondary + "14",
+                    },
                     (selected || hovered) && {
                       backgroundColor: selected
                         ? colors.primarySoft
@@ -1001,6 +1047,15 @@ export default function AgendaScreen() {
                       {c.day}
                     </Text>
                   </View>
+                  {ferie ? (
+                    <Text
+                      style={[styles.ferie, { color: colors.textSecondary }]}
+                      numberOfLines={1}
+                      testID={`jour-ferie-${c.iso}`}
+                    >
+                      {desktop ? ferie : "Férié"}
+                    </Text>
+                  ) : null}
                   {absJour.length ? (
                     // Simple repère : l'absence s'ouvre depuis le bandeau du jour
                     <View
@@ -1918,6 +1973,8 @@ const styles = StyleSheet.create({
   absenceTitre: { fontSize: Type.body, fontWeight: "700" },
   absenceSub: { fontSize: Type.small },
   absenceJour: { position: "absolute", top: 3, left: 3 },
+  repos: { marginBottom: Spacing.two },
+  ferie: { fontSize: 10, fontWeight: "700" },
   dotEv: { backgroundColor: "transparent", borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
   pile: { gap: Spacing.two },

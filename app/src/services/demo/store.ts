@@ -20,6 +20,7 @@ import type {
   ReportVersion,
   WorkOrder,
   RelanceRemboursement,
+  SemaineHeures,
 } from "@/types/models";
 
 import { buildSeed, DEMO_UIDS } from "./seed";
@@ -42,6 +43,8 @@ export interface DemoState {
   evenements?: Record<string, Evenement>;
   /** Congés et arrêts maladie (absent des sauvegardes plus anciennes) */
   absences?: Record<string, Absence>;
+  /** Heures de travail des techniciens, par semaine (absent des sauvegardes plus anciennes) */
+  heures?: Record<string, SemaineHeures>;
   /** Commandes de matériel (absent des sauvegardes plus anciennes) */
   commandes?: Record<string, Commande>;
   /** Demandes de remboursement des techniciens (absent des sauvegardes plus anciennes) */

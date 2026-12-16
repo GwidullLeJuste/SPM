@@ -33,6 +33,7 @@ import {
   useOpenWorkOrders,
   useRelances,
   useReports,
+  useSemainesHeures,
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
@@ -75,6 +76,13 @@ import {
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
 import { MaJournee } from "@/components/ma-journee";
+import {
+  ajouterJours,
+  aujourdhuiIso,
+  lundiDe,
+  noteSesHeures,
+  semainesASigner,
+} from "@/lib/heures";
 import { AFinir, LigneSecondaire } from "@/components/ma-journee-a-finir";
 
 type ListeId =
@@ -236,6 +244,18 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   }, [relances, expenses]);
   const { data: contacts } = useContacts();
   const { data: commandes } = useCommandes(user?.uid, editeur);
+  // Technicien (pas le patron) : semaines d'heures à signer
+  const remplitHeures = technicien && noteSesHeures(user);
+  const [aujourdhui] = useState(() => aujourdhuiIso());
+  const { data: mesSemaines } = useSemainesHeures(
+    user?.uid ?? null,
+    ajouterJours(lundiDe(aujourdhui), -28),
+    lundiDe(aujourdhui),
+    remplitHeures && !!user,
+  );
+  const aSigner = remplitHeures
+    ? semainesASigner(mesSemaines ?? [], aujourdhui)
+    : [];
   const nCmd = compterCommandes(commandes ?? []);
   /** Matériel récupéré pas encore posé (l'attestation du bon lié n'est pas faite) */
   const recupereesNonPosees = useMemo(() => {
@@ -1032,6 +1052,16 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
               onPress: () => ouvrirListe("devisTech"),
             },
             {
+              id: "heures",
+              titre:
+                aSigner.length > 1
+                  ? "Semaines d'heures à signer"
+                  : "Semaine d'heures à signer",
+              nombre: aSigner.length,
+              action: "Signer",
+              onPress: () => router.push("/heures"),
+            },
+            {
               id: "avances",
               titre: "Factures à me faire rembourser",
               detail: EUROS.format(
@@ -1053,6 +1083,14 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
             onPress={() => ouvrirListe("interventions")}
             testID="stat-interventions"
           />
+          {remplitHeures ? (
+            <LigneSecondaire
+              titre="Mes heures"
+              icon={Icons.calendar}
+              onPress={() => router.push("/heures")}
+              testID="mes-heures"
+            />
+          ) : null}
           <LigneSecondaire
             titre="Saisir un bon reçu"
             icon={Icons.add}

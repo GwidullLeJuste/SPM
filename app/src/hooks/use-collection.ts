@@ -19,6 +19,7 @@ import { subscribeContacts } from "@/services/contacts";
 import { subscribeModelesCompteRendu } from "@/services/modelesCompteRendu";
 import { subscribeEvenementsForRange } from "@/services/evenements";
 import { subscribeExpense, subscribeExpenses } from "@/services/expenses";
+import { subscribeSemaines } from "@/services/heures";
 import { subscribeRelances } from "@/services/relances";
 import {
   subscribeReport,
@@ -46,6 +47,7 @@ import type {
   ReportType,
   ReportVersion,
   WorkOrder,
+  SemaineHeures,
 } from "@/types/models";
 
 /**
@@ -297,6 +299,20 @@ export function useAbsences(
     (ok, ko) => (enabled ? subscribeAbsences(depuisIso, ok, ko) : null),
     [depuisIso, enabled],
     { cle: enabled ? `absences|${depuisIso}` : null },
+  );
+}
+
+/** Semaines d'heures dont le lundi est entre `du` et `au` : d'un technicien, ou de tous (bureau). */
+export function useSemainesHeures(
+  uid: string | null,
+  du: string,
+  au: string,
+  enabled = true,
+): SubscriptionState<SemaineHeures[]> {
+  return useSubscription<SemaineHeures[]>(
+    (ok, ko) => (enabled ? subscribeSemaines(uid, du, au, ok, ko) : null),
+    [uid, du, au, enabled],
+    { cle: enabled ? `heures|${uid ?? "tous"}|${du}|${au}` : null },
   );
 }
 

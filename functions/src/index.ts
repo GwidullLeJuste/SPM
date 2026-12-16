@@ -23,3 +23,4 @@ export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
 export { montreJeton, montreTournee, montreAction } from "./montre";
 export { etatSauvegardes } from "./sauvegardes";
 export { connecteur, connecteurCouper } from "./connecteur";
+export { decompteHeures, decompteHeuresAbsence } from "./heures";

@@ -53,7 +53,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 <div class="meta">Version du 15 décembre 2026 (v4) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
-<p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
+<p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
 
 <div class="who">
   <div><span class="tag t-sec">Secrétaire</span><b>Partie A · environ 45 min</b>Crée un nouveau compte Google pour l'appli, le projet Firebase, met la carte de l'entreprise, règle une alerte de budget et donne l'accès à Ludwig.</div>
@@ -63,7 +63,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <div class="box ok"><p><b>Coût attendu :</b> presque 0 €. Environ 1 à 2 € par mois avec les sauvegardes, puis 2 à 4 € quand les photos s'accumulent (détail en partie D). Plus un disque dur externe, une fois. L'alerte de budget est réglée à 10 € par mois, pour être prévenu bien avant tout problème.</p></div>
 
-<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
+<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → heures de travail (partie I, rien à régler) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
 
 <div class="box warn"><p><b>Trois règles de sécurité, pour tout le monde :</b></p>
 <ul>
@@ -257,7 +257,7 @@ firebase functions:secrets:set SMTP_PASSWORD   ← le mot de passe d'application
 <div class="cmd">node functions/scripts/partage.js && npm --prefix functions test
 firebase deploy --only firestore:rules,firestore:indexes,storage
 firebase deploy --only functions</div>
-<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (21, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
+<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (24, dont <span class="mono">decompteHeures</span> et <span class="mono">decompteHeuresAbsence</span> pour le fichier Excel des heures, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
 </div></div>
 
 <div class="step"><div class="n">9</div><div>
@@ -389,7 +389,7 @@ firebase deploy --only functions</div>
 <tr><td>Base de données</td><td>Google, Belgique</td><td>Chaque dimanche</td><td>14 semaines</td></tr>
 <tr><td>Retour en arrière à la minute près</td><td>Google, Belgique</td><td>En continu</td><td>7 jours</td></tr>
 <tr><td>Photos et PDF effacés ou remplacés</td><td>Google, Belgique (corbeille)</td><td>En continu</td><td>30 jours</td></tr>
-<tr><td><b>Secours</b> : base + photos + PDF</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 6 mois, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
+<tr><td><b>Secours</b> : base + photos + PDF + Excel des heures</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 6 mois, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
 <tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers toujours (toutes les versions), base 30 nuits</td></tr>
 </table>
 
@@ -397,7 +397,7 @@ firebase deploy --only functions</div>
 <table>
 <tr><th>Ce qui arrive</th><th>Ce qu'on fait</th></tr>
 <tr><td>Un bon modifié ou effacé par erreur, ou un bug qui abîme la base</td><td>On remet la base comme elle était à la minute choisie (7 derniers jours), ou à une nuit précise. Toujours dans une base séparée d'abord, pour vérifier.</td></tr>
-<tr><td>Une photo ou un PDF effacé ou abîmé</td><td>On reprend l'ancienne version (corbeille 30 jours, ou copie de secours, ou copie du bureau).</td></tr>
+<tr><td>Une photo, un PDF ou un fichier Excel des heures effacé ou abîmé</td><td>On reprend l'ancienne version (corbeille 30 jours, ou copie de secours, ou copie du bureau).</td></tr>
 <tr><td>Un fichier abîmé sur le disque du bureau</td><td>Chaque fichier porte un sceau : la vérification le repère. On reprend la même copie sur l'autre disque ou chez Google.</td></tr>
 <tr><td>Problème chez Google en Belgique</td><td>La copie de secours aux Pays-Bas prend le relais.</td></tr>
 <tr><td>Compte Google bloqué, Internet coupé</td><td>La copie du bureau se déchiffre dans un dossier lisible : PDF et photos tout de suite.</td></tr>
@@ -483,6 +483,20 @@ firebase deploy --only functions</div>
 <li>Se connecter avec son <b>e-mail et mot de passe SPM</b> (pas ceux de Google). Claude n'a que les droits de ce compte SPM.</li>
 </ol>
 </div></div>
+
+<!-- ============ PARTIE I ============ -->
+<h2>Partie I · Les heures de travail (décompte pour le comptable)</h2>
+<p>Le fichier Excel « Feuille de décompte mensuel de la durée du travail » que la secrétaire envoyait au comptable est maintenant <b>rempli par l'appli</b>, un fichier par salarié.</p>
+<table>
+<tr><th>Quoi</th><th>Comment</th></tr>
+<tr><td>Qui note ses heures</td><td>Les techniciens (et le patron qui travaille sur le terrain), dans <b>Mes heures</b>. Horaire normal de <b>39 h</b> déjà proposé : lundi et mercredi 8 h–12 h / 14 h–18 h, mardi et jeudi 7 h 30–12 h / 12 h 30–17 h 30, vendredi 8 h–12 h. Option <b>« Pas de pause »</b>. Congés et maladie repris tout seuls du planning des absences ; samedis, dimanches et <b>jours fériés</b> marqués « non travaillés » (on peut quand même y noter des heures).</td></tr>
+<tr><td>Signature</td><td>Chaque fin de semaine (à partir du vendredi), le technicien <b>signe la semaine</b> au doigt. Signée, elle ne bouge plus ; le bureau peut la <b>valider</b> ou la <b>rouvrir</b> pour correction.</td></tr>
+<tr><td>Qui voit quoi</td><td>Chaque technicien ne voit <b>que ses heures</b>. Le patron et les secrétaires voient tout (« Heures des salariés »). Un technicien qui a les droits de secrétaire ne voit pas les heures des autres.</td></tr>
+<tr><td>Le fichier Excel</td><td>Le <b>modèle du comptable, sans rien changer à sa présentation</b> : seules les cases sont remplies. Un onglet par mois, d'octobre à septembre. Le serveur le <b>refait tout seul à chaque changement</b> et le range dans le stockage : <span class="mono">heures/&lt;salarié&gt;/decompte-2026-2027.xlsx</span>. Il est donc copié avec les autres fichiers dans les <b>sauvegardes</b> (secours Pays-Bas et copie du bureau).</td></tr>
+<tr><td>Export</td><td>Dans « Heures des salariés » : <b>Excel</b> de l'année ou <b>PDF</b> du mois, pour chaque salarié.</td></tr>
+<tr><td>Dans Firebase</td><td>Collection <span class="mono">heures</span> (une semaine par document), un index (<span class="mono">uid</span> + <span class="mono">lundi</span>), règles de sécurité de la base et du stockage, 2 fonctions. Tout part avec la mise en ligne habituelle (partie B, étape « Mettre le serveur en ligne ») : <b>rien à régler à la main</b>. Coût : quelques centimes au plus.</td></tr>
+</table>
+<div class="box warn"><p><b>À demander au comptable :</b> le modèle Excel calcule les « heures au-delà de 35 h » par semaine (formule du modèle, non modifiée), alors que l'entreprise est à 39 h. L'appli, elle, montre les heures au-delà de 39 h. Lui demander s'il veut garder la colonne à 35 h (heures de 35 à 39 h comprises) ou un modèle à 39 h.</p></div>
 
 </body>
 </html>

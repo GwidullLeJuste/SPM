@@ -1,6 +1,6 @@
 /**
  * Copie dans functions/src/partage/ le code pur de l'appli dont le serveur a besoin
- * (données de l'Apple Watch : rendez-vous, matériel, codes d'accès).
+ * (données de l'Apple Watch : rendez-vous, matériel, codes d'accès ; décompte Excel des heures).
  * Une seule source : app/src. Le test partage.test.ts échoue si la copie est périmée.
  *
  *   node scripts/partage.js      (depuis functions/)
@@ -10,7 +10,7 @@ const path = require("node:path");
 
 const APP = path.resolve(__dirname, "../../app/src");
 const DEST = path.resolve(__dirname, "../src/partage");
-const POINT_DE_DEPART = ["lib/montre.ts"];
+const POINT_DE_DEPART = ["lib/montre.ts", "lib/heures-excel.ts"];
 const ENTETE =
   "// Copie générée depuis app/src par functions/scripts/partage.js : ne pas modifier ici.\n";
 

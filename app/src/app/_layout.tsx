@@ -158,6 +158,7 @@ function RootNavigator() {
             options={{ title: "Commandes de matériel" }}
           />
           <Stack.Screen name="y-aller" options={{ headerShown: false }} />
+          <Stack.Screen name="heures" options={{ title: "Heures" }} />
           <Stack.Screen
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}

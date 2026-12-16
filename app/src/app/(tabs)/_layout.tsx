@@ -3,6 +3,7 @@ import {
   BottomTabBarHeightCallbackContext,
   type BottomTabBarProps,
 } from "expo-router/js-tabs";
+import { noteSesHeures } from "@/lib/heures";
 import { router, usePathname } from "expo-router";
 import { opsEnAttente } from "@/services/file-envoi";
 import { use, useEffect, useState } from "react";
@@ -298,6 +299,22 @@ export default function TabsLayout() {
               ? () => {
                   setAccountOpen(false);
                   router.push("/parametres");
+                }
+              : undefined
+          }
+          onHeures={
+            user && (noteSesHeures(user) || user.role !== "ouvrier")
+              ? {
+                  titre:
+                    user.role === "ouvrier"
+                      ? "Mes heures"
+                      : user.role === "admin" && user.technicien
+                        ? "Heures"
+                        : "Heures des salariés",
+                  ouvrir: () => {
+                    setAccountOpen(false);
+                    router.push("/heures");
+                  },
                 }
               : undefined
           }

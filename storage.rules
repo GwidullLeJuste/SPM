@@ -101,6 +101,14 @@ service firebase.storage {
       allow create, update: if hasRole() && (request.auth.uid == uid || isEditor()) && isValidFile();
     }
 
+    // ---------- Décompte Excel des heures ----------
+    // heures/{uid}/decompte-AAAA-AAAA.xlsx : écrit par le serveur seul (decompteHeures) ;
+    // lu par le technicien lui-même, le patron et les secrétaires
+    match /heures/{uid}/{fileName} {
+      allow read: if hasRole() && (request.auth.uid == uid || role() in ['admin', 'secretaire']);
+      allow write: if false;
+    }
+
     // ---------- Photos des commandes de matériel ----------
     match /commandes/{commandeId}/photos/{fileName} {
       allow read: if hasRole();

@@ -254,6 +254,47 @@ export interface AbsenceJustificatif {
 }
 
 /* ------------------------------------------------------------------ */
+/* HEURES DE TRAVAIL (décompte mensuel pour le comptable)               */
+/* Collection Firestore : heures/{uid}_{lundi} -> SemaineHeures         */
+/* ------------------------------------------------------------------ */
+
+/** Plage travaillée d'un jour, heures « hh:mm » (ex. 08:00 → 12:00) */
+export interface PlageHoraire {
+  debut: string;
+  fin: string;
+}
+
+/** Un jour de la semaine : plages travaillées (3 au plus), ou absence */
+export interface JourHeures {
+  plages: PlageHoraire[];
+  absence?: AbsenceMotif | null;
+}
+
+/** brouillon : le technicien remplit ; signee : il a signé la semaine ; validee : vue par le bureau */
+export type StatutSemaine = "brouillon" | "signee" | "validee";
+
+/**
+ * Heures d'un technicien pour une semaine (lundi → dimanche). Seuls lui, le patron et les
+ * secrétaires la lisent. Signée, elle ne bouge plus (le bureau peut la rouvrir).
+ */
+export interface SemaineHeures {
+  id: string;
+  uid: string;
+  /** Lundi de la semaine (yyyy-mm-dd) */
+  lundi: string;
+  /** yyyy-mm-dd -> jour (les jours absents ne sont pas remplis) */
+  jours: Record<string, JourHeures>;
+  statut: StatutSemaine;
+  /** Signature du technicien (image SVG en data URI) */
+  signature?: string | null;
+  signeLe?: number | null;
+  validePar?: string | null;
+  valideLe?: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/* ------------------------------------------------------------------ */
 /* COMMANDES DE MATÉRIEL (chez un fournisseur)                          */
 /* Collection Firestore : commandes/{id} -> Commande                    */
 /* Storage : commandes/{id}/photos/{horodatage}.jpg                     */

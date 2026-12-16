@@ -170,6 +170,47 @@ service cloud.firestore {
       allow delete: if isEditor() || resource.data.uid == request.auth.uid;
     }
 
+    // ---------- Heures de travail (décompte mensuel) ----------
+    // heures/{uid}_{lundi} : une semaine d'un technicien. Il ne voit que les siennes ; le
+    // patron et les secrétaires voient tout (pas les techniciens qui ont les droits de
+    // secrétaire). Signée, la semaine ne bouge plus ; le bureau peut la valider ou la rouvrir.
+    // Le fichier Excel (Storage heures/{uid}/…) est refait par le serveur (decompteHeures).
+    match /heures/{semaineId} {
+      function bureau() {
+        return isAdmin() || (isSignedIn() && role() == 'secretaire');
+      }
+      function valide(d) {
+        return d.keys().hasOnly(['uid', 'lundi', 'jours', 'statut', 'signature', 'signeLe',
+                                 'validePar', 'valideLe', 'createdAt', 'updatedAt'])
+            && isNonEmptyString(d.uid)
+            && d.lundi is string && d.lundi.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && semaineId == d.uid + '_' + d.lundi
+            && d.jours is map && d.jours.size() <= 7
+            && d.statut in ['brouillon', 'signee', 'validee']
+            && (!('signature' in d) || d.signature == null
+                || (d.signature is string && d.signature.size() <= 200000))
+            && (d.statut == 'brouillon' || (d.signature is string && d.signeLe is number));
+      }
+      allow read: if isSignedIn() && (bureau() || resource.data.uid == request.auth.uid);
+      // Le technicien (ou le patron qui travaille sur le terrain) remplit et signe sa semaine
+      // tant qu'elle n'est pas signée
+      allow create: if (isOuvrier() || isAdmin())
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.statut in ['brouillon', 'signee']
+                    && valide(request.resource.data);
+      allow update: if ((isOuvrier() || isAdmin())
+                        && resource.data.uid == request.auth.uid
+                        && resource.data.statut == 'brouillon'
+                        && request.resource.data.statut in ['brouillon', 'signee']
+                        && doesNotChange(['uid', 'lundi', 'createdAt', 'validePar', 'valideLe'])
+                        && valide(request.resource.data))
+                    // Le bureau valide ou rouvre, sans toucher aux heures
+                    || (bureau()
+                        && onlyChanges(['statut', 'validePar', 'valideLe', 'updatedAt'])
+                        && valide(request.resource.data));
+      allow delete: if false;
+    }
+
     // ---------- Commandes de matériel (fournisseur) ----------
     // À commander → commandée → à récupérer → récupérée. Le technicien demande ; le patron
     // et les secrétaires commandent, choisissent qui va la chercher ; celui-ci la marque récupérée.

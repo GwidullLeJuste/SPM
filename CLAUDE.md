@@ -53,6 +53,15 @@
   Nouveau bon avec n° : id `bt-<bailleur>-<n°>` (`idDuBon`), créé en transaction seulement
   s'il n'existe pas (pas de doublon). Modification refusée par le serveur : gardée sur le
   téléphone (`file-refusee`), montrée à la réouverture du document (renvoyer / effacer).
+- Heures de travail (16/12) : collection `heures/{uid}_{lundi}` (une semaine, `jours`, `statut`
+  brouillon|signee|validee, `signature`), index `uid`+`lundi`. Lecture : le salarié lui-même,
+  patron et secrétaires (pas les techniciens avec droits de secrétaire). Écriture : le technicien
+  (ou le patron-technicien) tant que la semaine n'est pas signée ; le bureau valide / rouvre.
+  Fichier Excel = **modèle du comptable inchangé** (`app/src/lib/heures-modele.ts`), seules les
+  cases sont remplies (`lib/heures-excel.ts`, copié dans `functions/src/partage`). Fonctions
+  `decompteHeures` / `decompteHeuresAbsence` : refont `heures/{uid}/decompte-AAAA-AAAA.xlsx` dans
+  Storage (écrit par le serveur seul), donc sauvegardé avec les fichiers. Partie I du guide.
+  Jours fériés (France) calculés dans `lib/heures.ts` (aussi dans l'agenda).
 - Volume (16/12) : l'appli ne charge en direct que 12 mois de bons et de documents
   (`createdAt >= debutEnDirect()`, `app/src/lib/archives.ts`) + les bons encore ouverts ;
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire

@@ -15,6 +15,7 @@ const up = (s, path, ct, by) => uploadBytes(ref(s, path), data, { contentType: c
 await env.withSecurityRulesDisabled(async (c) => {
   await uploadBytes(ref(c.storage(), 'reports/r1/attestation.pdf'), data, { contentType: 'application/pdf', customMetadata: { uploadedBy: 'O' } });
   await uploadBytes(ref(c.storage(), 'expenses/O/e-ok/1.jpg'), data, { contentType: 'image/jpeg' });
+  await uploadBytes(ref(c.storage(), 'heures/O/decompte-2026-2027.xlsx'), data, { contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   await uploadBytes(ref(c.storage(), 'expenses/O/e-new/1.jpg'), data, { contentType: 'image/jpeg' });
   await setDoc(doc(c.firestore(), 'expenses/e-ok'), { authorId: 'O', status: 'valide' });
   await setDoc(doc(c.firestore(), 'expenses/e-new'), { authorId: 'O', status: 'a_traiter' });
@@ -55,6 +56,10 @@ await t('PDF refusé dans les photos de commande', up(ouv, 'commandes/k1/photos/
 await t('équipe voit la photo d’événement', getBytes(ref(sec, 'evenements/ev1/photos/1.jpg')), true);
 await t('anonyme ne voit pas la photo d’événement', getBytes(ref(anon, 'evenements/ev1/photos/1.jpg')), false);
 await t('chemin inconnu refusé', up(adminFrais, 'autre/x.jpg', 'image/jpeg', 'A'), false);
+await t('technicien lit son décompte Excel', getBytes(ref(ouv, 'heures/O/decompte-2026-2027.xlsx')), true);
+await t('collègue NE lit PAS le décompte Excel', getBytes(ref(ouv2, 'heures/O/decompte-2026-2027.xlsx')), false);
+await t('secrétaire lit le décompte Excel', getBytes(ref(sec, 'heures/O/decompte-2026-2027.xlsx')), true);
+await t('personne n’écrit le décompte (serveur seul)', up(ouv, 'heures/O/decompte-2026-2027.xlsx', 'application/pdf', 'O'), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

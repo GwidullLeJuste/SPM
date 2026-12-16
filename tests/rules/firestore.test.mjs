@@ -242,6 +242,27 @@ await t('ancien n° (tapé avant) gardé tel quel', updateDoc(doc(ouv, 'reports/
 await t('devis numéroté encore modifiable (constat)', updateDoc(doc(ouv, 'reports/d-ouv'), { constat: 'c' }), true);
 await t('attestation NE reçoit PAS de n° de devis', numeroter(sec, 'r-old', 502, { uid: 'S' }), false);
 
+// Heures de travail : chacun les siennes ; patron et secrétaires tout ; signée = figée
+const sem = (uid, p) => ({ uid, lundi: '2026-12-14', jours: { '2026-12-14': { plages: [{ debut: '08:00', fin: '12:00' }] } }, statut: 'brouillon', createdAt: 1, updatedAt: 1, ...p });
+await t('technicien note ses heures', setDoc(doc(ouv, 'heures/O_2026-12-14'), sem('O')), true);
+await t('technicien NE note PAS les heures d’un autre', setDoc(doc(ouv, 'heures/O2_2026-12-14'), sem('O2')), false);
+await t('id de semaine faux refusé', setDoc(doc(ouv, 'heures/O_2026-12-15'), sem('O')), false);
+await t('collègue NE lit PAS les heures', getDoc(doc(ouv2, 'heures/O_2026-12-14')), false);
+await t('collègue NE liste PAS toutes les heures', getDocs(collection(ouv2, 'heures')), false);
+await t('technicien liste ses heures', getDocs(query(collection(ouv, 'heures'), where('uid', '==', 'O'))), true);
+await t('technicien avec droits de secrétaire NE lit PAS les heures des autres', getDoc(doc(techBureau, 'heures/O_2026-12-14')), false);
+await t('secrétaire lit les heures', getDoc(doc(sec, 'heures/O_2026-12-14')), true);
+await t('patron liste les heures', getDocs(collection(admin, 'heures')), true);
+await t('patron-technicien note ses heures', setDoc(doc(admin, 'heures/A_2026-12-14'), sem('A')), true);
+await t('secrétaire NE remplit PAS d’heures', setDoc(doc(sec, 'heures/S_2026-12-14'), sem('S')), false);
+await t('signer sans signature refusé', updateDoc(doc(ouv, 'heures/O_2026-12-14'), { statut: 'signee' }), false);
+await t('technicien signe sa semaine', updateDoc(doc(ouv, 'heures/O_2026-12-14'), { statut: 'signee', signature: 'data:image/svg+xml;base64,AA', signeLe: 5, updatedAt: 5 }), true);
+await t('semaine signée NE change PLUS', updateDoc(doc(ouv, 'heures/O_2026-12-14'), { jours: {}, updatedAt: 6 }), false);
+await t('secrétaire NE change PAS les heures', updateDoc(doc(sec, 'heures/O_2026-12-14'), { jours: {} }), false);
+await t('secrétaire valide la semaine', updateDoc(doc(sec, 'heures/O_2026-12-14'), { statut: 'validee', validePar: 'S', valideLe: 7, updatedAt: 7 }), true);
+await t('patron rouvre la semaine', updateDoc(doc(admin, 'heures/O_2026-12-14'), { statut: 'brouillon', validePar: null, valideLe: null, updatedAt: 8 }), true);
+await t('personne NE supprime une semaine', deleteDoc(doc(admin, 'heures/O_2026-12-14')), false);
+
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);
