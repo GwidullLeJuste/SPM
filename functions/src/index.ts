@@ -17,6 +17,7 @@ export {
   notifierCommande,
   notifierFacture,
   notifierRelance,
+  notifierRetour,
   rappelDuSoir,
 } from "./notifications";
 export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";

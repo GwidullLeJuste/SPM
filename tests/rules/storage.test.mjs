@@ -60,6 +60,18 @@ await t('technicien lit son décompte Excel', getBytes(ref(ouv, 'heures/O/decomp
 await t('collègue NE lit PAS le décompte Excel', getBytes(ref(ouv2, 'heures/O/decompte-2026-2027.xlsx')), false);
 await t('secrétaire lit le décompte Excel', getBytes(ref(sec, 'heures/O/decompte-2026-2027.xlsx')), true);
 await t('personne n’écrit le décompte (serveur seul)', up(ouv, 'heures/O/decompte-2026-2027.xlsx', 'application/pdf', 'O'), false);
+// Captures des signalements (bug, modification)
+await t('technicien joint une capture à son signalement', up(ouv, 'retours/O/r1.jpg', 'image/jpeg', 'O'), true);
+await t('technicien relit sa capture', getBytes(ref(ouv, 'retours/O/r1.jpg')), true);
+await t('patron lit la capture', getBytes(ref(adminFrais, 'retours/O/r1.jpg')), true);
+await t('secrétaire NE lit PAS la capture', getBytes(ref(sec, 'retours/O/r1.jpg')), false);
+await t('collègue NE lit PAS la capture', getBytes(ref(ouv2, 'retours/O/r1.jpg')), false);
+await t('collègue NE dépose PAS chez un autre', up(ouv2, 'retours/O/r2.jpg', 'image/jpeg', 'O2'), false);
+await t('PDF refusé comme capture', up(ouv, 'retours/O/r3.pdf', 'application/pdf', 'O'), false);
+await t('auteur renvoie sa capture (nouvel essai)', up(ouv, 'retours/O/r1.jpg', 'image/jpeg', 'O'), true);
+await t('patron NE remplace PAS la capture', up(adminFrais, 'retours/O/r1.jpg', 'image/jpeg', 'A'), false);
+await t('auteur NE supprime PAS la capture', deleteObject(ref(ouv, 'retours/O/r1.jpg')), false);
+await t('patron supprime la capture', deleteObject(ref(adminFrais, 'retours/O/r1.jpg')), true);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

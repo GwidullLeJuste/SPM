@@ -594,6 +594,43 @@ service cloud.firestore {
       allow delete: if isEditor() || (hasRole() && request.auth.uid == uid);
     }
 
+    // ---------- Signalements : bug ou modification souhaitée (Paramètres) ----------
+    // retours/{id} : toute l'équipe envoie, chacun relit les siens et leur état ; le patron
+    // seul les lit tous, répond, les classe (vu, fait, pas retenu) ou les efface.
+    // La Cloud Function notifierRetour prévient le patron, puis l'auteur quand c'est traité.
+    match /retours/{retourId} {
+      function contexteOk(c) {
+        return c is map && c.keys().hasOnly(['plateforme', 'appareil', 'version'])
+            && c.plateforme is string && c.plateforme.size() <= 60
+            && c.appareil is string && c.appareil.size() <= 80
+            && c.version is string && c.version.size() <= 20;
+      }
+      function valide(d) {
+        return d.keys().hasOnly(['type', 'texte', 'photo', 'auteurUid', 'auteurNom', 'createdAt',
+                                 'statut', 'reponse', 'traiteLe', 'contexte'])
+            && d.type in ['bug', 'modification']
+            && isNonEmptyString(d.texte) && d.texte.size() <= 3000
+            && d.auteurUid is string && d.auteurNom is string && d.auteurNom.size() <= 100
+            && d.createdAt is number
+            && d.statut in ['nouveau', 'vu', 'fait', 'refuse']
+            && (!('photo' in d) || d.photo == null
+                || (d.photo is string && d.photo.matches('retours/' + d.auteurUid + '/[^/]+')))
+            && (!('reponse' in d) || d.reponse == null || (d.reponse is string && d.reponse.size() <= 1000))
+            && (!('traiteLe' in d) || d.traiteLe == null || d.traiteLe is number)
+            && contexteOk(d.contexte);
+      }
+      allow read: if isAdmin() || (hasRole() && resource.data.auteurUid == request.auth.uid);
+      allow create: if hasRole()
+                    && request.resource.data.auteurUid == request.auth.uid
+                    && request.resource.data.statut == 'nouveau'
+                    && !('reponse' in request.resource.data)
+                    && !('traiteLe' in request.resource.data)
+                    && valide(request.resource.data);
+      allow update: if isAdmin() && valide(request.resource.data)
+                    && onlyChanges(['statut', 'reponse', 'traiteLe']);
+      allow delete: if isAdmin();
+    }
+
     // ---------- Notes de frais (tickets de caisse) ----------
     match /expenses/{expenseId} {
       // Champs Drive : écrits uniquement par les Cloud Functions

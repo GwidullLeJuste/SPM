@@ -30,6 +30,8 @@ export type SettingsSheetProps = {
   onSauvegardes?: () => void;
   /** Heures de travail : « Mes heures » (technicien) ou « Heures des salariés » (bureau) */
   onHeures?: { titre: string; ouvrir: () => void };
+  /** « Signaler un bug ou proposer une modification » */
+  onRetours?: () => void;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
 };
@@ -47,6 +49,7 @@ export function SettingsSheet({
   onParametres,
   onSauvegardes,
   onHeures,
+  onRetours,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond, apparence, setApparence } =
@@ -283,6 +286,17 @@ export function SettingsSheet({
           variant="secondary"
           onPress={onCalendar}
           fullWidth
+        />
+      ) : null}
+
+      {onRetours ? (
+        <Button
+          title="Signaler un bug ou proposer une modification"
+          icon={Icons.bug}
+          variant="secondary"
+          onPress={onRetours}
+          fullWidth
+          testID="ouvrir-retours"
         />
       ) : null}
 

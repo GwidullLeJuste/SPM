@@ -263,6 +263,29 @@ await t('secrétaire valide la semaine', updateDoc(doc(sec, 'heures/O_2026-12-14
 await t('patron rouvre la semaine', updateDoc(doc(admin, 'heures/O_2026-12-14'), { statut: 'brouillon', validePar: null, valideLe: null, updatedAt: 8 }), true);
 await t('personne NE supprime une semaine', deleteDoc(doc(admin, 'heures/O_2026-12-14')), false);
 
+// Signalements (bug, modification)
+const retour = (p) => ({ type: 'bug', texte: 'Le PDF ne s’ouvre pas', photo: null, auteurUid: 'O', auteurNom: 'Tech', createdAt: 1, statut: 'nouveau', contexte: { plateforme: 'ios 18', appareil: 'iPhone', version: '1.0.0' }, ...p });
+await t('technicien envoie un signalement', setDoc(doc(ouv, 'retours/rt1'), retour()), true);
+await t('secrétaire envoie un signalement', setDoc(doc(sec, 'retours/rt2'), retour({ auteurUid: 'S', type: 'modification' })), true);
+await t('signalement au nom d’un autre refusé', setDoc(doc(ouv2, 'retours/rt3'), retour()), false);
+await t('signalement déjà « fait » refusé', setDoc(doc(ouv, 'retours/rt4'), retour({ statut: 'fait' })), false);
+await t('signalement avec réponse refusé', setDoc(doc(ouv, 'retours/rt5'), retour({ reponse: 'ok' })), false);
+await t('signalement vide refusé', setDoc(doc(ouv, 'retours/rt6'), retour({ texte: '' })), false);
+await t('signalement trop long refusé', setDoc(doc(ouv, 'retours/rt7'), retour({ texte: 'x'.repeat(3001) })), false);
+await t('capture d’un autre refusée', setDoc(doc(ouv, 'retours/rt8'), retour({ photo: 'retours/O2/a.jpg' })), false);
+await t('capture à soi acceptée', setDoc(doc(ouv, 'retours/rt9'), retour({ photo: 'retours/O/rt9.jpg' })), true);
+await t('champ inconnu refusé', setDoc(doc(ouv, 'retours/rt10'), retour({ priorite: 1 })), false);
+await t('technicien relit son signalement', getDoc(doc(ouv, 'retours/rt1')), true);
+await t('technicien liste ses signalements', getDocs(query(collection(ouv, 'retours'), where('auteurUid', '==', 'O'))), true);
+await t('collègue NE lit PAS le signalement', getDoc(doc(ouv2, 'retours/rt1')), false);
+await t('secrétaire NE lit PAS le signalement d’un autre', getDoc(doc(sec, 'retours/rt1')), false);
+await t('patron lit tous les signalements', getDocs(collection(admin, 'retours')), true);
+await t('auteur NE change PAS l’état', updateDoc(doc(ouv, 'retours/rt1'), { statut: 'fait' }), false);
+await t('auteur NE modifie PAS son texte', updateDoc(doc(ouv, 'retours/rt1'), { texte: 'autre' }), false);
+await t('patron répond et classe', updateDoc(doc(admin, 'retours/rt1'), { statut: 'fait', reponse: 'Corrigé', traiteLe: 2 }), true);
+await t('patron NE réécrit PAS le texte', updateDoc(doc(admin, 'retours/rt1'), { texte: 'autre' }), false);
+await t('auteur NE supprime PAS', deleteDoc(doc(ouv, 'retours/rt1')), false);
+await t('patron supprime', deleteDoc(doc(admin, 'retours/rt1')), true);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

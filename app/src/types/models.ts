@@ -787,6 +787,28 @@ export interface RelanceRemboursement {
   demandeLe: number;
 }
 
+/** Signalement envoyé depuis les Paramètres : bug ou modification souhaitée (retours/{id}). */
+export type TypeRetour = "bug" | "modification";
+/** nouveau → vu (le patron l'a lu) → fait ou refusé (avec une réponse facultative) */
+export type StatutRetour = "nouveau" | "vu" | "fait" | "refuse";
+
+export interface Retour {
+  id: string;
+  type: TypeRetour;
+  texte: string;
+  /** Capture d'écran ou photo facultative (Storage retours/{auteurUid}/…) */
+  photo?: string | null;
+  auteurUid: string;
+  auteurNom: string;
+  createdAt: number;
+  statut: StatutRetour;
+  /** Réponse du patron, lue par l'auteur */
+  reponse?: string | null;
+  traiteLe?: number | null;
+  /** Ajouté par l'appli : téléphone, système, version */
+  contexte: { plateforme: string; appareil: string; version: string };
+}
+
 /** Champs lus automatiquement sur la photo du ticket (OCR sur le téléphone, sans IA) */
 export interface ExtractedReceipt {
   fournisseur?: string;
