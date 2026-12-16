@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 
+import { ChoixRdv } from "@/components/choix-rdv";
 import { type NewPhoto, PhotoSection } from "@/components/photo-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,6 @@ import {
   actionSuivante,
   detailsCommande,
   etapeSuivante,
-  cleLien,
   fournisseursPour,
   ouEstMateriel,
   phraseOu,
@@ -181,7 +181,7 @@ export function CommandeSheet({
   const [fMail, setFMail] = useState("");
   const [notes, setNotes] = useState("");
   const [lien, setLien] = useState<PlanningLien | null>(null);
-  /** Rendez-vous déjà connu (bon du document) : la liste ne s'ouvre que sur « Changer » */
+  /** Rendez-vous déjà choisi : la recherche ne s'ouvre que sur « Changer » */
   const [changerRdv, setChangerRdv] = useState(false);
   /** Disponibilité : « commander » (par défaut), chez un fournisseur, au bureau, chez une personne */
   const [dispo, setDispo] = useState<"commander" | CommandeDispo>("commander");
@@ -312,7 +312,7 @@ export function CommandeSheet({
   const sansRdv = !commande && !lien;
   // Référence (locataire et résidence, ou l'endroit) : obligatoire pour une nouvelle demande
   const sansReference = !commande && !reference.trim();
-  const choisirRdv = (l: PlanningLien | null) => {
+  const choisirRdv = (l: PlanningLien) => {
     // La référence suit le rendez-vous tant qu'elle n'a pas été modifiée à la main
     if (!reference.trim() || reference === lien?.reference)
       setReference(l?.reference ?? "");
@@ -726,46 +726,14 @@ export function CommandeSheet({
                 Pour : {contexte.pour}
               </Text>
             ) : null}
-            {contexte?.planning && !changerRdv ? (
-              <View style={styles.rdvFixe}>
-                <Text
-                  style={[styles.info, styles.rdvTexte, { color: colors.text }]}
-                  testID="commande-rdv-fixe"
-                >
-                  Rendez-vous : {(lien ?? contexte.planning).libelle}
-                </Text>
-                <Button
-                  title="Changer"
-                  variant="ghost"
-                  size="medium"
-                  onPress={() => setChangerRdv(true)}
-                  testID="commande-rdv-changer"
-                />
-              </View>
-            ) : (
-              <Select
-                label="Rendez-vous du planning"
-                value={lien ? cleLien(lien) : null}
-                options={(lien &&
-                !rdvs.some((r) => cleLien(r) === cleLien(lien))
-                  ? [lien, ...rdvs]
-                  : rdvs
-                ).map((r) => ({ value: cleLien(r), label: r.libelle }))}
-                onChange={(v) =>
-                  choisirRdv(
-                    rdvs.find((r) => cleLien(r) === v) ??
-                      (lien && cleLien(lien) === v ? lien : null),
-                  )
-                }
-                placeholder="Choisir le rendez-vous"
-                hint={
-                  essai && sansRdv
-                    ? "Obligatoire : la commande est pour quel rendez-vous ?"
-                    : "Le bon ou l'événement du planning pour lequel on commande."
-                }
-                testID="commande-rdv"
-              />
-            )}
+            <ChoixRdv
+              value={lien}
+              options={rdvs}
+              onChange={choisirRdv}
+              ouvert={changerRdv}
+              onOuvrir={setChangerRdv}
+              erreur={essai && sansRdv}
+            />
             <Select
               label="Type de matériel"
               value={m.id}
@@ -1055,8 +1023,6 @@ const styles = StyleSheet.create({
   ligne: { flexDirection: "row", gap: Spacing.two, flexWrap: "wrap" },
   titre: { fontSize: Type.section, fontWeight: "700" },
   info: { fontSize: Type.body, lineHeight: 24 },
-  rdvFixe: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
-  rdvTexte: { flex: 1 },
   label: { fontSize: Type.body, fontWeight: "600" },
   groupe: { gap: Spacing.two },
   rappel: {
