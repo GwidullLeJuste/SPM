@@ -17,6 +17,7 @@ import { MoitieBiais } from "@/components/ui/moitie-biais";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Sheet } from "@/components/ui/sheet";
+import { MAX_BULLES_FLOUES, verreRdv } from "@/components/ui/verre-rdv";
 import { Motion, Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { formatTime } from "@/lib/format";
@@ -206,8 +207,16 @@ export function DayTimeline({
       >
         {places.map((p) => {
           const it = parId.get(p.id)!;
-          const fond = it.color;
-          const texte = texteSur(fond);
+          // Verre : teinte de la couleur, flou derrière (sauf journée trop chargée)
+          const verre = isGlass
+            ? verreRdv(it.color, {
+                scheme,
+                colors,
+                flou: places.length <= MAX_BULLES_FLOUES,
+              })
+            : null;
+          const fond = verre?.vu ?? it.color;
+          const texte = verre?.texte ?? texteSur(fond);
           const hauteur = Math.max(px(p.dureeMin) - 3, 30);
           // Lignes de texte qui tiennent dans le bloc
           const lignes = Math.max(1, Math.floor((hauteur - 10) / LIGNE));
@@ -260,8 +269,8 @@ export function DayTimeline({
                   height: hauteur,
                   left: `${(p.colonne / p.colonnes) * 100}%`,
                   width: `${100 / p.colonnes}%`,
-                  backgroundColor: fond,
                 },
+                verre?.style ?? { backgroundColor: fond },
                 // Rendez-vous passé et fait : estompé
                 passe && !it.garderVif ? { opacity: 0.55 } : null,
                 it.urgence
@@ -271,7 +280,12 @@ export function DayTimeline({
                     : null,
               ]}
             >
-              {it.moitie ? <MoitieBiais couleur={it.moitie} /> : null}
+              {verre?.calques}
+              {it.moitie ? (
+                <MoitieBiais
+                  couleur={verre ? verre.moitie(it.moitie) : it.moitie}
+                />
+              ) : null}
               {lignes <= 1 ? (
                 // Bloc court : l'heure et le locataire, rien d'autre
                 <View style={styles.ligne}>
