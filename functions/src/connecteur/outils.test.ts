@@ -1,5 +1,6 @@
 import { parisVersMs, plusJours, jourIso } from "./dates";
 import { DEMO, depotDemo } from "./depot-demo";
+import { ModifieEntreTemps } from "./depot";
 import { creerOutils, Refus } from "./outils";
 
 const NOW = Date.UTC(2026, 11, 15, 17, 0); // mardi 15/12/2026, 18:00 à Nice
@@ -171,5 +172,28 @@ describe("attestation", () => {
     const { o, depot } = monter();
     await o.modifier_attestation({ id: "r1", lignes: [{ code: "ME5-12", quantite: 2 }], confirmer: true });
     expect(await depot.document("r1")).toMatchObject({ totalHT: 150, totalTTC: 165 });
+  });
+});
+
+describe("modifié en même temps dans l'appli", () => {
+  it("refuse d'écrire si le bon a changé depuis l'aperçu", async () => {
+    const { depot, o } = monter("secretaire", DEMO.bureau);
+    const apercu = await o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00", techniciens: ["Romain"] });
+    const version = Number(/version (\d+)/.exec(apercu.texte)?.[1]);
+    expect(Number.isFinite(version)).toBe(true);
+    const b = await depot.bonParNumero("1234");
+    await depot.majBon(b!.id, { notes: "changé au bureau", updatedAt: version + 1 });
+    await expect(
+      o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00", techniciens: ["Romain"], confirmer: true, version }),
+    ).rejects.toBeInstanceOf(ModifieEntreTemps);
+    const ok = await o.programmer_rdv({
+      numero_bon: "1234",
+      date: demain,
+      heure: "10:00",
+      techniciens: ["Romain"],
+      confirmer: true,
+      version: version + 1,
+    });
+    expect(ok.texte).toContain("C'est fait");
   });
 });

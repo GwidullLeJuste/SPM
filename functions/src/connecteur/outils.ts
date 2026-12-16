@@ -28,7 +28,7 @@ import {
   parisVersMs,
   plusJours,
 } from "./dates";
-import type { Depot, Photo } from "./depot";
+import { ModifieEntreTemps, type Depot, type Photo } from "./depot";
 
 export type Moi = { uid: string; role: RoleMontre };
 export type Resultat = { texte: string; images?: Photo[] };
@@ -57,6 +57,15 @@ const LIEUX: Record<LieuType, string> = {
   logement_vide: "logement vide",
   parties_communes: "parties communes",
 };
+
+/** Version de la fiche lue (updatedAt), donnée dans l'aperçu et vérifiée à l'écriture. */
+function verifierVersion(lu: { updatedAt?: number }, attendue?: number): number {
+  const v = lu.updatedAt ?? 0;
+  if (attendue !== undefined && attendue !== v) throw new ModifieEntreTemps();
+  return v;
+}
+const ligneVersion = (lu: { updatedAt?: number }) =>
+  `(version ${lu.updatedAt ?? 0} : à renvoyer avec confirmer = true)`;
 
 const APERCU =
   "APERÇU : rien n'est encore enregistré. Montre ceci à la personne et demande-lui de valider. " +
@@ -376,6 +385,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       duree_minutes?: number;
       techniciens?: string[];
       confirmer?: boolean;
+      version?: number;
     }): Promise<Resultat> {
       const w = await bonExige(a.numero_bon);
       peutPlanifier(w);
@@ -391,32 +401,28 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       const avert = await verifierCreneau(slot, uids, w.id);
       const avant = w.rdv ? `Ancien RDV : ${creneauLisible(w.rdv)} avec ${await noms(w.assignedTo)}.\n` : "";
       const resume = `${avant}${w.rdv ? "Nouveau" : "RDV"} : ${creneauLisible(slot)} avec ${await noms(uids)}.\nBon ${w.numeroBon} · ${w.adresse.rue}, ${w.adresse.ville} · ${w.locataire?.nom ?? w.endroit ?? ""} · ${w.objet}`;
-      if (!a.confirmer) return { texte: [APERCU, resume, ...avert].join("\n") };
-      await depot.majBon(w.id, {
-        rdv: slot,
-        assignedTo: uids,
-        status: "planifie",
-        updatedAt: maintenant(),
-        updatedBy: moi.uid,
-      });
+      if (!a.confirmer) return { texte: [APERCU, resume, ...avert, ligneVersion(w)].join("\n") };
+      await depot.majBon(
+        w.id,
+        { rdv: slot, assignedTo: uids, status: "planifie", updatedAt: maintenant(), updatedBy: moi.uid },
+        verifierVersion(w, a.version),
+      );
       return {
         texte: `C'est fait. ${resume}\nLe technicien reçoit la notification de l'appli comme d'habitude.${avert.length ? "\n" + avert.join("\n") : ""}`,
       };
     },
 
-    async retirer_rdv(a: { numero_bon: string; confirmer?: boolean }): Promise<Resultat> {
+    async retirer_rdv(a: { numero_bon: string; confirmer?: boolean; version?: number }): Promise<Resultat> {
       const w = await bonExige(a.numero_bon);
       peutPlanifier(w);
       if (!w.rdv) throw new Refus(`Le bon ${w.numeroBon} n'a pas de rendez-vous.`);
       const resume = `Retirer le RDV du ${creneauLisible(w.rdv)} (bon ${w.numeroBon}, ${w.adresse.rue}). Le bon repasse « à planifier ».`;
-      if (!a.confirmer) return { texte: `${APERCU}\n${resume}` };
-      await depot.majBon(w.id, {
-        rdv: null,
-        assignedTo: [],
-        status: "a_planifier",
-        updatedAt: maintenant(),
-        updatedBy: moi.uid,
-      });
+      if (!a.confirmer) return { texte: `${APERCU}\n${resume}\n${ligneVersion(w)}` };
+      await depot.majBon(
+        w.id,
+        { rdv: null, assignedTo: [], status: "a_planifier", updatedAt: maintenant(), updatedBy: moi.uid },
+        verifierVersion(w, a.version),
+      );
       return { texte: `C'est fait. ${resume}` };
     },
 
@@ -498,6 +504,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       a_reprendre?: string;
       intervenant?: string;
       confirmer?: boolean;
+      version?: number;
     }): Promise<Resultat> {
       const w = await bonExige(a.numero_bon);
       const docs = (await depot.documentsDuBon(w.id)).filter((r) => r.type === "attestation");
@@ -546,9 +553,10 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       ]
         .filter(Boolean)
         .join("\n");
-      if (!a.confirmer) return { texte: `${APERCU}\n${apercu}` };
+      if (!a.confirmer)
+        return { texte: `${APERCU}\n${apercu}${existant ? `\n${ligneVersion(existant)}` : ""}` };
       if (existant) {
-        await depot.majDocument(existant.id, champs);
+        await depot.majDocument(existant.id, champs, verifierVersion(existant, a.version));
       } else {
         const doc: Omit<Report, "id"> = {
           type: "attestation",
@@ -591,6 +599,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       defauts_constates?: string;
       a_reprendre?: string | null;
       confirmer?: boolean;
+      version?: number;
     }): Promise<Resultat> {
       const r = await depot.document(a.id);
       if (!r || r.type !== "attestation") throw new Refus("Attestation introuvable (id). Regarde voir_bon pour avoir l'id.");
@@ -612,8 +621,12 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       if (!Object.keys(patch).length) throw new Refus("Rien à changer : dis ce qu'il faut modifier.");
       const apres = { ...r, ...patch };
       const texte = await documentLisible(apres);
-      if (!a.confirmer) return { texte: `${APERCU}\nAprès modification :\n${texte}` };
-      await depot.majDocument(r.id, { ...patch, updatedAt: maintenant(), updatedBy: moi.uid });
+      if (!a.confirmer) return { texte: `${APERCU}\nAprès modification :\n${texte}\n${ligneVersion(r)}` };
+      await depot.majDocument(
+        r.id,
+        { ...patch, updatedAt: maintenant(), updatedBy: moi.uid },
+        verifierVersion(r, a.version),
+      );
       return { texte: `C'est fait.\n${texte}` };
     },
   };

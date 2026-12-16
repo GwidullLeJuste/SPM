@@ -29,13 +29,24 @@ export interface Depot {
   bonsOuverts(limite: number): Promise<WorkOrder[]>;
   bonParNumero(numero: string): Promise<WorkOrder | null>;
   bon(id: string): Promise<WorkOrder | null>;
-  majBon(id: string, patch: Partial<WorkOrder>): Promise<void>;
+  /**
+   * `version` : updatedAt lu juste avant ; si le bon a changé entre-temps (appli), rien
+   * n'est écrit et l'erreur ModifieEntreTemps est levée.
+   */
+  majBon(id: string, patch: Partial<WorkOrder>, version?: number): Promise<void>;
   creerBon(data: Omit<WorkOrder, "id">): Promise<string>;
   bpus(): Promise<Bpu[]>;
   documentsDuBon(workOrderId: string): Promise<Report[]>;
   document(id: string): Promise<Report | null>;
   creerDocument(data: Omit<Report, "id">): Promise<string>;
-  majDocument(id: string, patch: Partial<Report>): Promise<void>;
+  majDocument(id: string, patch: Partial<Report>, version?: number): Promise<void>;
   /** Photo du stockage (chemin Storage), réduite pour Claude ; null si introuvable */
   photo(path: string): Promise<{ mimeType: string; base64: string } | null>;
+}
+
+/** Modifié dans l'appli entre la lecture et l'écriture : rien n'a été écrit. */
+export class ModifieEntreTemps extends Error {
+  constructor() {
+    super("Modifié dans l'appli entre-temps : rien n'a été enregistré. Refais l'aperçu et redemande l'accord.");
+  }
 }

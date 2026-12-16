@@ -23,6 +23,8 @@ import { computeDateEcheance, OPEN_STATUSES } from "@/lib/dates";
 import type { CalendarSlot, ContactSurPlace, WorkOrder } from "@/types/models";
 
 import { auth, db } from "./firebase";
+import { idDuBon } from "@/lib/conflits";
+
 import { ecrireDoc } from "./file-envoi";
 
 export const WORK_ORDERS = "workOrders";
@@ -177,7 +179,11 @@ export function subscribeWorkOrdersForRange(
 export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
   const uid = requireUid();
   const now = Date.now();
-  const ref = doc(collection(db, WORK_ORDERS));
+  // Bon avec n° : son id vient du bailleur et du n°, deux personnes qui créent le même bon
+  // en même temps tombent sur la même fiche (la 2e création n'écrase rien)
+  const ref = input.urgence
+    ? doc(collection(db, WORK_ORDERS))
+    : doc(db, WORK_ORDERS, idDuBon(input.bailleur, input.numeroBon));
   const data: Omit<WorkOrder, "id"> = {
     ...input,
     numeroBon: input.numeroBon.trim(),
@@ -198,6 +204,7 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
     type: "set",
     chemin: `${WORK_ORDERS}/${ref.id}`,
     data: stripUndefined(data),
+    nouveau: true,
   });
   return ref.id;
 }
@@ -241,8 +248,17 @@ export async function setRdv(
   slot: CalendarSlot | null,
   assignedTo: string[],
   contactSurPlace?: ContactSurPlace | null,
+  /** RDV et techniciens affichés à l'écran : s'ils ont changé ailleurs entre-temps, rien n'est écrasé */
+  avant?: Pick<WorkOrder, "rdv" | "assignedTo">,
 ): Promise<void> {
+  const garde = avant
+    ? {
+        rdv: avant.rdv ?? null,
+        assignedTo: avant.assignedTo,
+      }
+    : undefined;
   await ecrireDoc({
+    ...(garde ? { garde } : {}),
     type: "update",
     chemin: `${WORK_ORDERS}/${id}`,
     data: {

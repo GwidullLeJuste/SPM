@@ -11,7 +11,7 @@ import type {
   WorkOrder,
 } from "../partage/models";
 import { jourIso, parisVersMs, plusJours } from "./dates";
-import type { Depot } from "./depot";
+import { ModifieEntreTemps, type Depot } from "./depot";
 
 export const DEMO = {
   ludwig: "demo-ludwig",
@@ -223,8 +223,9 @@ export function depotDemo(now = Date.now()): Depot {
     async bon(i) {
       return copie(bons.find((b) => b.id === i) ?? null);
     },
-    async majBon(i, patch) {
+    async majBon(i, patch, version) {
       const b = bons.find((x) => x.id === i);
+      if (b && version !== undefined && (b.updatedAt ?? 0) !== version) throw new ModifieEntreTemps();
       if (b) Object.assign(b, copie(patch));
     },
     async creerBon(data) {
@@ -246,8 +247,9 @@ export function depotDemo(now = Date.now()): Depot {
       reports.push({ ...copie(data), id: i });
       return i;
     },
-    async majDocument(i, patch) {
+    async majDocument(i, patch, version) {
       const r = reports.find((x) => x.id === i);
+      if (r && version !== undefined && (r.updatedAt ?? 0) !== version) throw new ModifieEntreTemps();
       if (r) Object.assign(r, copie(patch));
     },
     async photo(path) {
