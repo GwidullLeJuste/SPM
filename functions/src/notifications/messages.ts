@@ -3,10 +3,24 @@
  * Apple / Google : on n'y met ni nom ni téléphone de locataire, seulement la résidence,
  * la ville, l'objet et l'heure.
  */
-import type { CalendarSlot, Expense, WorkOrder } from "../shared/models";
+import type {
+  CalendarSlot,
+  EtatSauvegardes,
+  Expense,
+  ThemeNotification,
+  WorkOrder,
+} from "../shared/models";
+import { ajouterJours, titreSemaine } from "../partage/heures";
+import type {
+  Absence,
+  Evenement,
+  Report,
+  SemaineHeures,
+} from "../partage/models";
 
 export type Notif = {
   uids: string[];
+  theme: ThemeNotification;
   titre: string;
   corps: string;
   url: string;
@@ -21,6 +35,9 @@ type Bon = Pick<
   | "assignedTo"
   | "updatedBy"
   | "status"
+  | "urgence"
+  | "createdBy"
+  | "createdAt"
 >;
 type Facture = Pick<
   Expense,
@@ -58,7 +75,14 @@ export function euros(v: number): string {
   return `${(Math.round((v ?? 0) * 100) / 100).toFixed(2).replace(".", ",")} €`;
 }
 
-function ou(b: Bon): string {
+/** Ce qui situe un bon ou un document (jamais le locataire) */
+type Lieu = {
+  residence?: string;
+  adresse?: { ville?: string } | null;
+  objet?: string;
+};
+
+function ou(b: Lieu): string {
   return (
     [b.residence?.trim(), b.adresse?.ville?.trim()]
       .filter(Boolean)
@@ -66,10 +90,38 @@ function ou(b: Bon): string {
   );
 }
 
-function objet(b: Bon): string {
+function objet(b: Lieu): string {
   const o = b.objet?.trim() ?? "";
   return o.length > 80 ? `${o.slice(0, 79)}…` : o;
 }
+
+/**
+ * Qui a fait la modification : le compte de l'appli qui a écrit (contexte de l'évènement
+ * Firestore) ; sinon (écriture du serveur, du connecteur…) le `updatedBy` du document s'il
+ * change dans cette écriture (un ancien `updatedBy` resté en place ne compte pas), ou
+ * l'auteur d'un nouveau document. Personne si on ne sait pas.
+ */
+export function acteurDe(
+  auth: { authType?: string; authId?: string },
+  avant: { updatedBy?: string; createdBy?: string } | null,
+  apres: { updatedBy?: string; createdBy?: string } | null,
+): string | undefined {
+  if (auth.authType === "app_user" && auth.authId) return auth.authId;
+  if (!apres) return undefined;
+  if (apres.updatedBy && apres.updatedBy !== avant?.updatedBy)
+    return apres.updatedBy;
+  if (!avant && apres.createdBy) return apres.createdBy;
+  return undefined;
+}
+
+const SEPT_JOURS = 7 * 86_400_000;
+
+/**
+ * Bon créé avec une date de plus de 7 jours : c'est un bon repris (Excel), qui garde la date
+ * du BT. Il ne prévient personne.
+ */
+const bonRepris = (avant: Bon | null, apres: Bon, now: number) =>
+  !avant && typeof apres.createdAt === "number" && apres.createdAt < now - SEPT_JOURS;
 
 const memeCreneau = (
   a: CalendarSlot | null | undefined,
@@ -82,9 +134,10 @@ export function notifsBon(
   avant: Bon | null,
   apres: Bon | null,
   now: number,
+  acteur?: string,
 ): Notif[] {
+  if (apres && bonRepris(avant, apres, now)) return [];
   const url = `/bon/${id}`;
-  const acteur = apres?.updatedBy;
   const sauf = (uids: string[]) => uids.filter((u) => u && u !== acteur);
   const avantUids = avant?.rdv ? (avant.assignedTo ?? []) : [];
   const apresUids =
@@ -96,6 +149,7 @@ export function notifsBon(
     if (nouveaux.length) {
       out.push({
         uids: nouveaux,
+        theme: "rdv",
         titre: "Nouveau rendez-vous",
         corps: [`${quandFr(apres.rdv.start)} · ${ou(apres)}`, objet(apres)]
           .filter(Boolean)
@@ -107,6 +161,7 @@ export function notifsBon(
     if (restes.length && avant?.rdv && !memeCreneau(avant.rdv, apres.rdv)) {
       out.push({
         uids: restes,
+        theme: "rdv",
         titre: "Rendez-vous déplacé",
         corps: `${ou(apres)} : ${quandFr(apres.rdv.start)} (au lieu de ${quandFr(avant.rdv.start)})`,
         url,
@@ -118,6 +173,7 @@ export function notifsBon(
     if (retires.length) {
       out.push({
         uids: retires,
+        theme: "rdv",
         titre: "Rendez-vous retiré",
         corps: `${ou(avant)} : ${quandFr(avant.rdv.start)} n'est plus à votre planning`,
         url,
@@ -148,6 +204,7 @@ export function notifsRelance(
   return [
     {
       uids,
+      theme: "factures",
       titre: avant
         ? "Relance : remboursement demandé"
         : "Remboursement demandé",
@@ -173,6 +230,7 @@ export function notifsFacture(
       ? [
           {
             uids,
+            theme: "factures",
             titre: "Nouvelle facture à traiter",
             corps: `${apres.authorName?.trim() || "Technicien"} · ${quoi}`,
             url,
@@ -184,6 +242,7 @@ export function notifsFacture(
     return [
       {
         uids: [apres.authorId],
+        theme: "factures",
         titre: "Facture remboursée",
         corps: `${quoi} : vous avez été remboursé.`,
         url,
@@ -194,6 +253,7 @@ export function notifsFacture(
     return [
       {
         uids: [apres.authorId],
+        theme: "factures",
         titre: "Facture refusée",
         corps: `${quoi} : voyez le bureau.`,
         url,
@@ -261,6 +321,7 @@ export function notifsCommande(
     return [
       {
         uids,
+        theme: "commandes",
         titre: `${dispo ? "Matériel à récupérer" : "Matériel à commander"}${apres.urgent ? " · urgent" : ""}`,
         corps: `${nom(apres.demandePar) || "Un technicien"} : ${quoi}${dispo ? chez : ""}`,
         url,
@@ -273,7 +334,7 @@ export function notifsCommande(
   ];
   const out: Notif[] = [];
   const ajouter = (uids: string[], titre: string, corps: string) => {
-    if (uids.length) out.push({ uids, titre, corps, url });
+    if (uids.length) out.push({ uids, theme: "commandes", titre, corps, url });
   };
   if (avant.statut !== apres.statut) {
     if (apres.statut === "commandee")
@@ -341,6 +402,364 @@ export function texteRappel(r: {
   return `Il vous reste ${liste}.`;
 }
 
+/* ------------------------------------------------------------------ */
+/* Heures, agenda, absences, suivi des bons, documents, sauvegardes     */
+/* ------------------------------------------------------------------ */
+
+/** Retire les vides, les doublons et la personne qui vient d'agir. */
+const sansActeur = (uids: (string | null | undefined)[], acteur?: string | null) => [
+  ...new Set(uids.filter((u): u is string => !!u && u !== acteur)),
+];
+
+export type SemaineNotif = Pick<
+  SemaineHeures,
+  "uid" | "lundi" | "statut" | "validePar"
+>;
+
+/**
+ * Heures de la semaine : signée (le bureau, sauf le technicien lui-même), validée ou
+ * rouverte par le bureau (le technicien). `nom` : nom du technicien, pour le bureau.
+ */
+export function notifsHeures(
+  id: string,
+  avant: SemaineNotif | null,
+  apres: SemaineNotif | null,
+  bureau: string[],
+  nom = "",
+  acteur?: string,
+): Notif[] {
+  if (!apres) return [];
+  const de = avant?.statut ?? "brouillon";
+  if (de === apres.statut) return [];
+  const semaine = titreSemaine(apres.lundi);
+  const url = "/heures";
+  const une = (uids: string[], titre: string, corps: string): Notif[] => {
+    const pour = sansActeur(uids, acteur);
+    return pour.length ? [{ uids: pour, theme: "heures", titre, corps, url }] : [];
+  };
+  if (apres.statut === "signee")
+    return une(
+      sansActeur(bureau, apres.uid),
+      "Heures signées",
+      `${nom.trim() || "Un technicien"} a signé ses heures (${semaine}).`,
+    );
+  if (apres.statut === "validee")
+    return une(
+      sansActeur([apres.uid], apres.validePar),
+      "Heures validées",
+      `Votre semaine du ${semaine} a été validée.`,
+    );
+  return une(
+    [apres.uid],
+    "Heures à corriger",
+    `Le bureau a rouvert votre semaine du ${semaine} : corrigez-la puis signez-la de nouveau.`,
+  );
+}
+
+export type EvtNotif = Pick<
+  Evenement,
+  | "titre"
+  | "lieu"
+  | "rdv"
+  | "assignedTo"
+  | "createdBy"
+  | "updatedBy"
+  | "sav"
+  | "workOrderId"
+  | "commandeId"
+>;
+
+/**
+ * Ce qu'on dit de l'événement : son titre (« Réunion d'équipe »), jamais son lieu (souvent
+ * une adresse). Un retour chez le client (SAV, lié à un bon) a un titre qui peut contenir le
+ * nom du locataire : « Retour SAV » seulement.
+ */
+function quoiEvt(e: EvtNotif): string {
+  if (e.sav || e.workOrderId) return "Retour SAV";
+  const t = e.titre?.trim() || "Événement";
+  return t.length > 80 ? `${t.slice(0, 79)}…` : t;
+}
+
+/**
+ * Événement de l'agenda ajouté, déplacé ou retiré (supprimé, ou personnes retirées), pour
+ * les personnes concernées (`assignedTo` vide = toute l'équipe active). Jamais `acteur`,
+ * celui qui a fait la modification (voir acteurDe). Rien pour un événement passé.
+ */
+export function notifsEvenement(
+  id: string,
+  avant: EvtNotif | null,
+  apres: EvtNotif | null,
+  equipe: string[],
+  now: number,
+  acteur?: string,
+): Notif[] {
+  const url = "/calendrier";
+  const qui = (e: EvtNotif | null) =>
+    !e ? [] : e.assignedTo?.length ? e.assignedTo : equipe;
+  const avantUids = qui(avant);
+  const apresUids = qui(apres);
+  const out: Notif[] = [];
+  const ajouter = (uids: string[], titre: string, corps: string) => {
+    const pour = sansActeur(uids, acteur);
+    if (pour.length) out.push({ uids: pour, theme: "agenda", titre, corps, url });
+  };
+
+  if (apres?.rdv && apres.rdv.end > now) {
+    ajouter(
+      apresUids.filter((u) => !avantUids.includes(u)),
+      "Nouvel événement",
+      `${quandFr(apres.rdv.start)} · ${quoiEvt(apres)}`,
+    );
+    if (avant?.rdv && !memeCreneau(avant.rdv, apres.rdv))
+      ajouter(
+        apresUids.filter((u) => avantUids.includes(u)),
+        "Événement déplacé",
+        `${quoiEvt(apres)} : ${quandFr(apres.rdv.start)} (au lieu de ${quandFr(avant.rdv.start)})`,
+      );
+  }
+  if (avant?.rdv && avant.rdv.end > now)
+    ajouter(
+      avantUids.filter((u) => !apresUids.includes(u)),
+      "Événement retiré",
+      `${quoiEvt(avant)} : ${quandFr(avant.rdv.start)} n'est plus à votre planning`,
+    );
+  return out;
+}
+
+export type AbsenceNotif = Pick<
+  Absence,
+  "uid" | "du" | "au" | "remplacant" | "createdBy"
+>;
+
+/** « lun. 14 déc. » à partir de yyyy-mm-dd */
+function jourFr(iso: string): string {
+  const [a, m, j] = iso.split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(Date.UTC(a, m - 1, j));
+}
+
+const periode = (a: AbsenceNotif) =>
+  a.du === a.au ? `le ${jourFr(a.du)}` : `du ${jourFr(a.du)} au ${jourFr(a.au)}`;
+
+/** Point final, sans le doubler après « déc. » */
+const phrase = (t: string) => (t.endsWith(".") ? t : `${t}.`);
+
+/**
+ * Absence (sans le motif, qui ne regarde que la personne et le bureau) : le remplaçant, à la
+ * création ou quand il change ; la personne absente si le bureau l'a saisie pour elle.
+ */
+export function notifsAbsence(
+  avant: AbsenceNotif | null,
+  apres: AbsenceNotif | null,
+  noms: Record<string, string>,
+  acteur?: string,
+): Notif[] {
+  if (!apres) return [];
+  const url = "/calendrier";
+  const out: Notif[] = [];
+  const remplacant = sansActeur([apres.remplacant], acteur).filter(
+    (u) => u !== apres.uid && u !== avant?.remplacant,
+  );
+  if (remplacant.length)
+    out.push({
+      uids: remplacant,
+      theme: "agenda",
+      titre: "Remplacement",
+      corps: phrase(
+        `Vous remplacez ${noms[apres.uid]?.trim() || "un collègue"} ${periode(apres)}`,
+      ),
+      url,
+    });
+  if (
+    !avant &&
+    apres.createdBy &&
+    apres.createdBy !== apres.uid &&
+    apres.uid !== acteur
+  )
+    out.push({
+      uids: [apres.uid],
+      theme: "agenda",
+      titre: "Absence enregistrée",
+      corps: phrase(`Le bureau a noté votre absence ${periode(apres)}`),
+      url,
+    });
+  return out;
+}
+
+/** Bons qu'on peut encore « confier » (pas planifié, ni fini, ni facturé…) */
+const A_CONFIER: WorkOrder["status"][] = ["a_planifier", "en_cours", "devis_a_faire"];
+
+/**
+ * Suivi des bons : urgence créée (le bureau, sauf son auteur) ; bon à planifier, en cours ou
+ * devis à faire confié à quelqu'un sans rendez-vous (les nouvelles personnes, sauf `acteur`).
+ * Rien pour un bon repris (créé avec une date de plus de 7 jours). Les rendez-vous sont
+ * dans notifsBon.
+ */
+export function notifsBonSuivi(
+  id: string,
+  avant: Bon | null,
+  apres: Bon | null,
+  bureau: string[],
+  now: number,
+  acteur?: string,
+): Notif[] {
+  if (!apres || bonRepris(avant, apres, now)) return [];
+  const url = `/bon/${id}`;
+  const out: Notif[] = [];
+  if (!avant && apres.urgence) {
+    const uids = sansActeur(bureau, acteur).filter((u) => u !== apres.createdBy);
+    if (uids.length)
+      out.push({
+        uids,
+        theme: "documents",
+        titre: "Nouvelle urgence",
+        corps: [ou(apres), objet(apres)].filter(Boolean).join("\n"),
+        url,
+      });
+  }
+  if (!apres.rdv && A_CONFIER.includes(apres.status)) {
+    const avantUids = avant?.assignedTo ?? [];
+    const nouveaux = sansActeur(
+      (apres.assignedTo ?? []).filter((u) => !avantUids.includes(u)),
+      acteur,
+    );
+    if (nouveaux.length)
+      out.push({
+        uids: nouveaux,
+        theme: "rdv",
+        titre: "Bon confié",
+        corps: [`${ou(apres)} (rendez-vous à fixer)`, objet(apres)]
+          .filter(Boolean)
+          .join("\n"),
+        url,
+      });
+  }
+  return out;
+}
+
+export type DocNotif = Pick<
+  Report,
+  | "type"
+  | "residence"
+  | "adresse"
+  | "objet"
+  | "status"
+  | "authorId"
+  | "etatIntervention"
+  | "suiteDevis"
+  | "updatedBy"
+>;
+
+/**
+ * Attestations et devis, seulement aux changements d'étape : validé (le bureau, sauf
+ * l'auteur), envoyé au bailleur (l'auteur), devis accepté ou refusé (l'auteur).
+ */
+export function notifsDocument(
+  id: string,
+  avant: DocNotif | null,
+  apres: DocNotif | null,
+  bureau: string[],
+  acteur?: string,
+): Notif[] {
+  if (!apres) return [];
+  const url = `/document/${id}`;
+  const devis = apres.type === "devis";
+  const corps = [ou(apres), objet(apres)].filter(Boolean).join("\n");
+  const out: Notif[] = [];
+  const ajouter = (uids: string[], titre: string) => {
+    if (uids.length)
+      out.push({ uids, theme: "documents", titre, corps, url });
+  };
+  if (avant?.status !== apres.status) {
+    if (apres.status === "finalise")
+      ajouter(
+        sansActeur(bureau, acteur).filter((u) => u !== apres.authorId),
+        `${devis ? "Devis" : "Attestation"} à envoyer${apres.etatIntervention === "a_reprendre" ? " · travaux à reprendre" : ""}`,
+      );
+    if (apres.status === "envoye" && avant)
+      ajouter(
+        sansActeur([apres.authorId], acteur),
+        devis ? "Devis envoyé au bailleur" : "Attestation envoyée au bailleur",
+      );
+  }
+  if (
+    avant &&
+    avant.suiteDevis !== apres.suiteDevis &&
+    (apres.suiteDevis === "accepte" || apres.suiteDevis === "refuse")
+  )
+    ajouter(
+      sansActeur([apres.authorId], acteur),
+      apres.suiteDevis === "accepte" ? "Devis accepté" : "Devis refusé",
+    );
+  return out;
+}
+
+/**
+ * Rappel des heures du vendredi : personne absente tous les jours du lundi au vendredi
+ * (une ou plusieurs absences, dates yyyy-mm-dd incluses) : pas de rappel.
+ */
+export function absenteToutLaSemaine(
+  absences: Pick<Absence, "du" | "au">[],
+  lundi: string,
+): boolean {
+  return [0, 1, 2, 3, 4]
+    .map((n) => ajouterJours(lundi, n))
+    .every((j) => absences.some((a) => a.du <= j && a.au >= j));
+}
+
+export type NiveauSauvegardes = "vert" | "orange" | "rouge" | "illisible";
+
+/**
+ * Niveau de l'alerte du matin. Une ligne grise de l'écran Sauvegardes veut dire « impossible
+ * à lire » (une copie pas encore en place est orange ou rouge, jamais grise) : c'est
+ * « illisible », qui passe avant l'orange (sinon un orange cacherait une lecture ratée).
+ * Aucune ligne : illisible aussi.
+ */
+export function niveauSauvegardes(etat: Pick<EtatSauvegardes, "lignes">): NiveauSauvegardes {
+  const c = etat.lignes.map((l) => l.couleur);
+  if (c.includes("rouge")) return "rouge";
+  if (!c.length || c.includes("gris")) return "illisible";
+  if (c.includes("orange")) return "orange";
+  return "vert";
+}
+
+/** Rouge et illisible : chaque matin ; orange : le lundi seulement. */
+export function alerterSauvegardes(
+  niveau: NiveauSauvegardes,
+  lundi: boolean,
+): niveau is Exclude<NiveauSauvegardes, "vert"> {
+  return niveau === "rouge" || niveau === "illisible" || (niveau === "orange" && lundi);
+}
+
+/**
+ * Alerte du matin sur les sauvegardes (le patron a l'écran, la secrétaire non).
+ * « illisible » : l'état n'a pas pu être lu ou calculé.
+ */
+export function texteSauvegardes(
+  pire: "orange" | "rouge" | "illisible",
+  patron: boolean,
+): { titre: string; corps: string } {
+  const fin = patron ? "Ouvrez l'écran Sauvegardes." : "Prévenez le patron.";
+  if (pire === "illisible")
+    return {
+      titre: "État des sauvegardes illisible",
+      corps: `Impossible de vérifier les sauvegardes ce matin. ${fin}`,
+    };
+  return pire === "rouge"
+    ? {
+        titre: "Sauvegardes en échec",
+        corps: `Une sauvegarde ne s'est pas faite. ${fin}`,
+      }
+    : {
+        titre: "Sauvegardes à surveiller",
+        corps: `Une sauvegarde est en retard ou pas encore en place. ${fin}`,
+      };
+}
+
 export type RetourNotif = {
   type: "bug" | "modification";
   texte: string;
@@ -372,6 +791,7 @@ export function notifsRetour(
       ? [
           {
             uids,
+            theme: "signalements",
             titre:
               apres.type === "bug" ? "Bug signalé" : "Modification demandée",
             corps: `${apres.auteurNom?.trim() || "Quelqu'un"} : ${extrait(apres.texte)}`,
@@ -395,6 +815,7 @@ export function notifsRetour(
   return [
     {
       uids: [apres.auteurUid],
+      theme: "signalements",
       titre,
       corps: apres.reponse ? extrait(apres.reponse) : extrait(apres.texte),
       url,

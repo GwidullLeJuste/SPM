@@ -496,6 +496,8 @@ export interface Evenement {
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
+  /** uid de la dernière personne qui a modifié l'événement (notifications) */
+  updatedBy?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -571,3 +573,32 @@ export interface EtatSauvegardes {
   global: CouleurSauvegarde;
   lignes: LigneSauvegarde[];
 }
+
+/* ------------------------------------------------------------------ */
+/* NOTIFICATIONS                                                        */
+/* Thème de chaque notification push (functions/src/notifications)    */
+/* ------------------------------------------------------------------ */
+
+/** Thème d'une notification push (regroupement ; pas de réglage dans l'appli) */
+export type ThemeNotification =
+  | "rdv"
+  | "agenda"
+  | "documents"
+  | "factures"
+  | "commandes"
+  | "heures"
+  | "rappels"
+  | "sauvegardes"
+  | "signalements";
+
+export const THEMES_NOTIFICATION: ThemeNotification[] = [
+  "rdv",
+  "agenda",
+  "documents",
+  "factures",
+  "commandes",
+  "heures",
+  "rappels",
+  "sauvegardes",
+  "signalements",
+];

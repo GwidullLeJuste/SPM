@@ -13,12 +13,18 @@ export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from "./drive";
 export { onWorkOrderForAnnuaire, onReportForAnnuaire } from "./annuaire";
 export { getCalendarLink, resetCalendarLink, calendarFeed } from "./calendar";
 export {
+  alerteSauvegardes,
+  notifierAbsence,
   notifierBon,
   notifierCommande,
+  notifierDocument,
+  notifierEvenement,
   notifierFacture,
+  notifierHeures,
   notifierRelance,
   notifierRetour,
   rappelDuSoir,
+  rappelHeures,
 } from "./notifications";
 export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
 export { montreJeton, montreTournee, montreAction } from "./montre";

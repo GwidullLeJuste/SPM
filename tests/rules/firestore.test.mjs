@@ -134,6 +134,10 @@ await t("apparence mal formée refusée", updateDoc(doc(ouv2, 'users/O2'), { aff
 await t("patron NE modifie PAS l'apparence d'un technicien", updateDoc(doc(admin, 'users/O2'), { affichage: { verre: false, fond: 'x' } }), false);
 await t("technicien lit les événements", getDocs(collection(ouv, 'evenements')), true);
 await t("technicien crée un événement à son nom", setDoc(doc(ouv, 'evenements/n1'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1 }), true);
+await t("événement créé avec updatedBy = soi", setDoc(doc(ouv, 'evenements/n5'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1, updatedBy: 'O' }), true);
+await t("événement créé avec updatedBy d'un autre refusé", setDoc(doc(ouv, 'evenements/n6'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1, updatedBy: 'S' }), false);
+await t("événement modifié avec updatedBy = soi", updateDoc(doc(ouv, 'evenements/e-ouv'), { titre: 'Garage 4', updatedBy: 'O' }), true);
+await t("événement modifié avec updatedBy d'un autre refusé", updateDoc(doc(ouv, 'evenements/e-ouv'), { titre: 'Garage 5', updatedBy: 'S' }), false);
 await t("technicien ne crée pas au nom d'un autre", setDoc(doc(ouv, 'evenements/n2'), { titre: 'Livraison', rdv: { start: 10, end: 20 }, assignedTo: [], createdBy: 'S', createdAt: 1, updatedAt: 1 }), false);
 await t("événement sans titre refusé", setDoc(doc(sec, 'evenements/n3'), { titre: '', rdv: { start: 1, end: 2 }, assignedTo: [], createdBy: 'S' }), false);
 await t("fin avant début refusée", setDoc(doc(sec, 'evenements/n4'), { titre: 'x', rdv: { start: 5, end: 2 }, assignedTo: [], createdBy: 'S' }), false);
@@ -146,9 +150,13 @@ await t("secrétaire supprime un événement", deleteDoc(doc(sec, 'evenements/e-
 await t("non connecté ne lit pas les événements", getDocs(collection(env.unauthenticatedContext().firestore(), 'evenements')), false);
 await t("technicien passe l'événement d'un absent à son remplaçant", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O2'], updatedAt: 9 }), true);
 await t("technicien ne change pas le titre en réassignant", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O'], titre: 'x' }), false);
+await t("réassignation par un technicien avec updatedBy = soi", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O'], updatedAt: 10, updatedBy: 'O' }), true);
+await t("réassignation par un technicien avec updatedBy d'un autre refusée", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O2'], updatedAt: 11, updatedBy: 'S' }), false);
 const abs = (uid, by, extra = {}) => ({ uid, motif: 'conges', du: '2026-12-22', au: '2027-01-02', remplacant: 'O2', createdBy: by, createdAt: 1, updatedAt: 1, ...extra });
 await t("technicien pose ses congés", setDoc(doc(ouv, 'absences/a1'), abs('O', 'O')), true);
 await t("technicien ne pose pas les congés d'un autre", setDoc(doc(ouv, 'absences/a2'), abs('O2', 'O')), false);
+await t("technicien ne pose pas ses congés au nom d'un autre (createdBy)", setDoc(doc(ouv, 'absences/a2b'), abs('O', 'S')), false);
+await t("secrétaire ne saisit pas une absence au nom d'un autre (createdBy)", setDoc(doc(sec, 'absences/a2c'), abs('O2', 'O')), false);
 await t("secrétaire pose un arrêt maladie pour un technicien", setDoc(doc(sec, 'absences/a3'), abs('O2', 'S', { motif: 'maladie', remplacant: 'O' })), true);
 await t("motif inconnu refusé", setDoc(doc(ouv, 'absences/a4'), abs('O', 'O', { motif: 'vacances' })), false);
 await t("fin avant début refusée (absence)", setDoc(doc(ouv, 'absences/a5'), abs('O', 'O', { du: '2027-01-05', au: '2027-01-02' })), false);

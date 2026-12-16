@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 16 décembre 2026 (v9) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v10) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -63,7 +63,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <div class="box ok"><p><b>Coût attendu :</b> presque 0 €. Environ 1 à 2 € par mois avec les sauvegardes, puis 2 à 4 € quand les photos s'accumulent (détail en partie D). Plus un disque dur externe, une fois. L'alerte de budget est réglée à 10 € par mois, pour être prévenu bien avant tout problème.</p></div>
 
-<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → heures de travail (partie I, rien à régler) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
+<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → heures de travail (partie I, rien à régler) → notifications (partie K, rien à régler) → signalements (partie J) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
 
 <div class="box warn"><p><b>Trois règles de sécurité, pour tout le monde :</b></p>
 <ul>
@@ -264,8 +264,8 @@ firebase deploy --only functions</div>
 <tr><td>Fonctions du serveur</td><td>2 millions d'appels par mois</td><td>Quelques milliers</td><td class="num">0 €</td></tr>
 <tr><td>Comptes (e-mail + mot de passe)</td><td>Jusqu'à 50 000 utilisateurs actifs</td><td>Moins de 10</td><td class="num">0 €</td></tr>
 <tr><td>Site de l'appli (Hosting)</td><td>10 Go stockés, 360 Mo envoyés par jour</td><td>Quelques Mo</td><td class="num">0 €</td></tr>
-<tr><td>Rappel de 18 h (Cloud Scheduler)</td><td>3 tâches programmées</td><td>1</td><td class="num">0 €</td></tr>
-<tr><td>Notifications (Expo)</td><td>Gratuit</td><td>—</td><td class="num">0 €</td></tr>
+<tr><td>Tâches programmées (Cloud Scheduler)</td><td>3 tâches programmées</td><td>4 : export de nuit de la base, rappel de 18 h, rappel du vendredi 17 h, alerte sauvegardes 8 h</td><td class="num">≈ 0,10 $ / mois</td></tr>
+<tr><td>Notifications (Expo)</td><td>Gratuit</td><td>Quelques envois par jour (partie K)</td><td class="num">0 €</td></tr>
 <tr><td><b>Photos et PDF (Storage en Belgique)</b></td><td><b>Pas de gratuit en Europe</b> (le gratuit n'existe que pour des régions aux États-Unis)</td><td>Environ 3 Go de plus par mois (estimation), donc ~35 Go au bout d'un an</td><td class="num">≈ 0,02 $ par Go et par mois<br>→ 0,06 $ le 1er mois,<br>≈ 0,70 $ au bout d'un an</td></tr>
 <tr><td>Sauvegardes (Belgique + secours Pays-Bas)</td><td>En partie gratuit</td><td>Copies de la base et des fichiers</td><td class="num">≈ 0,50 à 1,50 € / mois</td></tr>
 <tr><td>Secrets, images du serveur</td><td>En partie gratuit</td><td>Petits volumes</td><td class="num">quelques centimes</td></tr>
@@ -372,6 +372,7 @@ firebase deploy --only functions</div>
 <h3>Reprise réelle, en une fois <span class="tag t-cla">Claude</span></h3>
 <p>De préférence un vendredi soir : les bons vont dans la base, les PDF dans le stockage, l'annuaire avec le script prévu. Les sauvegardes de la nuit les prennent aussitôt.</p>
 <p>Chaque bon repris garde <b>sa vraie date</b> (date du BT), pas la date de la reprise : l'appli charge en direct les <b>12 derniers mois</b> seulement, les plus anciens vont dans les <b>archives</b> (bouton « Chercher dans les archives », par n° de bon ou locataire).</p>
+<p>Grâce à cette date, les bons repris (plus de 7 jours) <b>n'envoient aucune notification</b> aux téléphones (partie K).</p>
 </div></div>
 
 <div class="step"><div class="n">5</div><div>
@@ -466,6 +467,23 @@ firebase deploy --only functions</div>
 <li>Ouvrir la tâche programmée et lui <b>ajouter le connecteur SPM</b> (elle a été créée sans, puisqu'il n'existait pas encore).</li>
 </ol>
 <div class="box warn"><p>Avant cela, la session du matin s'arrête tout de suite, sans notification. La nouvelle version de l'appli sur les téléphones reste à publier par Ludwig.</p></div>
+
+
+<h2>Partie K · Les notifications sur les téléphones</h2>
+<p>Chaque personne reçoit sur son téléphone une <b>notification</b> pour tout ce qui la concerne. Il n'y a <b>aucun écran à ouvrir dans l'appli</b> et aucun réglage à faire : ce sont de simples messages, envoyés par le serveur.</p>
+<table>
+<tr><th>Qui</th><th>Ce qu'elle ou il reçoit</th></tr>
+<tr><td>Les techniciens</td><td>Un <b>nouveau rendez-vous</b>, un rendez-vous <b>déplacé ou retiré</b>, un <b>bon qui lui est confié sans rendez-vous</b>, une <b>réunion, un SAV ou un retrait</b> ajouté ou déplacé dans l'agenda, un <b>remplacement</b> pendant l'absence d'un collègue, un <b>devis accepté ou refusé</b>, un <b>document envoyé</b>, des <b>heures validées ou rouvertes</b>. Chaque soir à <b>18 h</b> (du lundi au vendredi), le rappel des attestations et devis à finir ; le <b>vendredi à 17 h</b>, un rappel si la semaine d'heures n'est pas signée.</td></tr>
+<tr><td>Le bureau (patron et secrétaires)</td><td>Un <b>bon urgent</b>, une <b>attestation ou un devis à envoyer</b>, des <b>travaux à reprendre</b>, une <b>semaine d'heures signée</b>, les <b>factures et remboursements</b>, les <b>commandes</b> de matériel. Chaque matin à <b>8 h</b>, l'<b>alerte sauvegardes</b> : rouge chaque jour, orange le lundi seulement ; et chaque jour aussi quand une sauvegarde <b>ne peut pas être vérifiée</b> (ligne grise de l'écran « Sauvegardes »).</td></tr>
+<tr><td>Le patron noté « technicien »</td><td>Il reçoit aussi les rappels des techniciens (18 h et vendredi 17 h).</td></tr>
+</table>
+<div class="box"><p><b>Deux règles :</b> personne n'est prévenu de <b>sa propre</b> modification ; et <b>aucun nom, téléphone ni adresse de locataire</b> n'apparaît dans une notification (elles passent par les services d'Apple et de Google) : seulement la résidence et la ville ; un retour chez un client dans l'agenda est annoncé « Retour SAV ».</p></div>
+<table>
+<tr><th>Quoi</th><th>Comment</th></tr>
+<tr><td>Mise en place</td><td><b>Rien à régler dans Firebase</b>, à part la mise en ligne habituelle des fonctions (<span class="mono">firebase deploy --only functions</span>, partie B). Sur chaque téléphone, il faut <b>accepter les notifications à la première connexion</b>. L'appli doit être construite avec EAS (l'identifiant du projet est déjà réglé). Si la fonction <span class="mono">notifierBon</span> était déjà en ligne et que la mise en ligne refuse son nouveau déclencheur, Claude la supprime puis la remet en ligne (quelques minutes sans notification de bons).</td></tr>
+<tr><td>Dans Firebase</td><td>6 fonctions de plus : <span class="mono">notifierHeures</span>, <span class="mono">notifierEvenement</span>, <span class="mono">notifierAbsence</span>, <span class="mono">notifierDocument</span>, <span class="mono">rappelHeures</span> (vendredi 17 h) et <span class="mono">alerteSauvegardes</span> (8 h), en plus de celles qui existaient déjà (bons, factures, commandes, rappel de 18 h). Le serveur sait quel compte de l'appli a fait chaque modification (rien à régler) : il ne prévient pas cette personne.</td></tr>
+<tr><td>Coût</td><td><b>Négligeable</b> : le service d'envoi d'Expo est gratuit, et il n'y a que quelques exécutions de fonctions par jour (largement dans le gratuit). Deux tâches programmées de plus (17 h et 8 h), soit 4 en tout avec l'export de nuit et le rappel de 18 h : la 4ᵉ dépasse les 3 gratuites, environ 0,10 $ par mois.</td></tr>
+</table>
 
 </body>
 </html>

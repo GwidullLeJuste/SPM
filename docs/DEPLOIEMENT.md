@@ -38,6 +38,11 @@ Depuis la racine du dépôt :
    puis `npm --prefix functions test`.
 2. `firebase deploy --only firestore:rules,firestore:indexes,storage`
 3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude)
+   Fonctions de notifications push : `notifierHeures`, `notifierEvenement`, `notifierAbsence`,
+   `notifierDocument`, `rappelHeures` (vendredi 17 h), `alerteSauvegardes` (8 h), en plus des
+   notifications existantes ; aucun réglage à faire (partie K du guide). Si `notifierBon` était
+   déjà en ligne et que le déploiement refuse le changement de déclencheur (il dit maintenant
+   qui a écrit) : `firebase functions:delete notifierBon --region europe-west1`, puis redéployer.
 4. Vérifier dans la console que les index Firestore sont tous « Activés ».
 
 ## 4. Sauvegardes

@@ -102,3 +102,15 @@
   fusionne jamais. Bugs sensibles et modifications → proposition, avis de Ludwig (notification +
   message dans le fil). Il passe par le connecteur Claude (compte patron) : rien ne se passe tant
   que Firebase et le connecteur ne sont pas en service.
+- Notifications push (16/12) : **push seulement**, pas d'écran dans l'appli (choix de Ludwig).
+  Module `functions/src/notifications` : `messages.ts` (fonctions pures, testées) et `index.ts`
+  (déclencheurs). Thèmes `ThemeNotification`. Nouvelles fonctions `notifierHeures`,
+  `notifierEvenement`, `notifierAbsence`, `notifierDocument`, `rappelHeures` (ven. 17 h),
+  `alerteSauvegardes` (8 h). `Evenement.updatedBy` écrit par l'appli et vérifié par
+  `firestore.rules` (ne jamais prévenir l'auteur). Jamais de nom de locataire dans le texte.
+  Partie K du guide. Aucun réglage Firebase (juste déployer les fonctions).
+  Déclencheurs bons, documents, agenda, absences, heures en `onDocumentWrittenWithAuthContext`
+  (`acteurDe` : compte `app_user`, sinon `updatedBy` changé) ; agenda sans lieu, SAV = « Retour
+  SAV » ; bons créés avec une date de plus de 7 jours (reprise) : aucune notification ; ligne
+  grise des sauvegardes = « illisible » (alerte chaque jour). Si `notifierBon` était déjà en
+  ligne avec l'ancien déclencheur et que le déploiement refuse : la supprimer puis redéployer.
