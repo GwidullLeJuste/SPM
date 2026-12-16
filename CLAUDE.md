@@ -81,7 +81,12 @@
   vraie date du BT**, sinon tout paraît récent pendant un an.
 - Brouillon d'attestation ou de devis (16/12) : le technicien peut le supprimer (bouton
   « Supprimer le brouillon ») s'il en est l'auteur ou l'intervenant et qu'il n'est pas validé.
-  N° du devis supprimé jamais repris (trou accepté par Ludwig). Règle `allow delete` de
+  N° du devis supprimé jamais repris (trou accepté par Ludwig).
+- Deux techniciens sur un bon (16/12) : tout technicien de `assignedTo` du bon (`workOrderId`)
+  modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien
+  (fonction `ouvrierDuBon` de `firestore.rules`, `canEditReport(…, bon)` côté appli), sans
+  changer `authorId` ni `workOrderId`. Intervenant enregistré dès la création ; bouton
+  « C'est moi qui interviens ». Règle `allow delete` de
   `reports` dans `firestore.rules` (testée dans `tests/rules`). Photos déjà envoyées gardées
   dans Storage. Guide partie F.
 - Signalements (16/12) : écran « Signaler ou proposer » (`app/src/app/retours.tsx`, ouvert depuis les

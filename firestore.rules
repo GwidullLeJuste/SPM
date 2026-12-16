@@ -357,6 +357,15 @@ service cloud.firestore {
     }
 
     // ---------- Attestations / devis ----------
+    // Technicien prévu sur le bon du document (workOrderId) : il travaille sur l'attestation ou
+    // le devis de ce bon comme si c'était le sien (deux techniciens sur la même intervention)
+    function ouvrierDuBon(r) {
+      let w = r.get('workOrderId', '');
+      return isOuvrier() && w is string && w != ''
+          && exists(/databases/$(database)/documents/workOrders/$(w))
+          && request.auth.uid in get(/databases/$(database)/documents/workOrders/$(w)).data.get('assignedTo', []);
+    }
+
     match /reports/{reportId} {
       // Champs Drive : écrits uniquement par les Cloud Functions
       function serverFields() {
@@ -426,6 +435,8 @@ service cloud.firestore {
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())
                         && doesNotChange(serverFields().concat(['authorId'])))
+                    || (ouvrierDuBon(resource.data)
+                        && doesNotChange(serverFields().concat(['authorId', 'workOrderId'])))
                     // Fiche locataire corrigée dans l'annuaire : reportée sur les documents pas encore envoyés
                     || (isOuvrier() && resource.data.status != 'envoye'
                         && onlyChanges(['locataire', 'updatedAt', 'updatedBy'])
@@ -433,12 +444,14 @@ service cloud.firestore {
                         && isNonEmptyString(request.resource.data.locataire.nom)));
 
       // Suppression : patron / secrétaires ; l'ouvrier, seulement un brouillon (attestation ou
-      // devis) qu'il a créé ou dont il est l'intervenant (bouton « Supprimer le brouillon »).
+      // devis) qu'il a créé, dont il est l'intervenant ou dont il est prévu sur le bon
+      // (bouton « Supprimer le brouillon »).
       // N° de devis d'un brouillon supprimé : jamais repris (trou accepté par Ludwig)
       allow delete: if isEditor()
                     || (isOuvrier()
                         && resource.data.status == 'brouillon'
-                        && (resource.data.authorId == request.auth.uid || isIntervenant()));
+                        && (resource.data.authorId == request.auth.uid || isIntervenant()
+                            || ouvrierDuBon(resource.data)));
     }
 
     // Anciennes versions des attestations / devis : gardées à chaque modification,
@@ -450,7 +463,8 @@ service cloud.firestore {
         let r = get(/databases/$(database)/documents/reports/$(reportId)).data;
         return isEditor()
             || (isOuvrier() && (r.authorId == request.auth.uid
-                                || r.get('intervenant', {}).get('uid', '') == request.auth.uid));
+                                || r.get('intervenant', {}).get('uid', '') == request.auth.uid))
+            || ouvrierDuBon(r);
       }
       allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
                     && peutModifierParent();

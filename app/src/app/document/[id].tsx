@@ -346,7 +346,6 @@ function Editor({ report }: { report: Report }) {
   const { colors } = useDesign();
   const { user, role } = useAuth();
   const uid = user?.uid ?? null;
-  const editable = canEditReport(role, uid, report);
   // Un document validé est verrouillé ; on le déverrouille à la main pour le modifier
   const verrouille = report.status !== "brouillon";
   const showVersions = canSeeVersions(role);
@@ -364,6 +363,8 @@ function Editor({ report }: { report: Report }) {
   );
   const { data: tousDocs } = useReports();
   const bon = bonDirect ?? (tousBons ? bonDuDocument(report, tousBons) : null);
+  // Le bon lu par `workOrderId` seulement (comme les règles du serveur)
+  const editable = canEditReport(role, uid, report, bonDirect);
   const associes = useMemo(
     () => (tousDocs ? documentsAssocies(report, bon, tousDocs) : []),
     [tousDocs, report, bon],
@@ -374,6 +375,7 @@ function Editor({ report }: { report: Report }) {
     // L'ouvrier qui ouvre l'attestation est l'intervenant proposé par défaut
     if (
       !init.intervenant &&
+      editable &&
       user &&
       (user.role === "ouvrier" || role === "admin")
     )
@@ -2132,9 +2134,30 @@ function Editor({ report }: { report: Report }) {
                 testID="choisir-intervenant"
               />
             ) : f.intervenant && !devis ? (
-              <Text style={[styles.meta, { color: colors.text }]}>
-                Intervenant : {f.intervenant.nom}
-              </Text>
+              <>
+                <Text style={[styles.meta, { color: colors.text }]}>
+                  Intervenant : {f.intervenant.nom}
+                </Text>
+                {/* Collègue prévu sur le bon qui finit l'attestation commencée par un autre */}
+                {!ro && user && f.intervenant.uid !== user.uid ? (
+                  <Button
+                    title="C'est moi qui interviens"
+                    icon={Icons.person}
+                    variant="secondary"
+                    onPress={() =>
+                      set({
+                        intervenant: {
+                          uid: user.uid,
+                          nom: user.displayName,
+                          image: null,
+                          signedAt: null,
+                        },
+                      })
+                    }
+                    testID="intervenant-moi"
+                  />
+                ) : null}
+              </>
             ) : null}
           </Card>,
         )}

@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 16 décembre 2026 (v8) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v9) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -336,8 +336,11 @@ firebase deploy --only functions</div>
 <h3>Deux personnes modifient la même fiche en même temps</h3>
 <p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Un même bon créé deux fois en même temps ne fait pas de doublon. Une modification refusée par le serveur reste gardée sur le téléphone. Rien à régler dans Firebase.</p>
 
+<h3>Deux techniciens sur la même intervention</h3>
+<p>Tout technicien <b>prévu sur un bon</b> peut compléter, valider ou supprimer (si c'est un brouillon) l'attestation ou le devis de ce bon, même si c'est un collègue qui l'a commencé. Il peut se mettre comme intervenant (« C'est moi qui interviens »). Il ne peut ni changer l'auteur, ni rattacher le document à un autre bon. L'intervenant est enregistré dès la création de l'attestation. C'est une règle de sécurité de la base (elle lit le bon à chaque modification : coût négligeable) : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>.</p>
+
 <h3>Supprimer un brouillon d'attestation ou de devis</h3>
-<p>Un technicien peut supprimer <b>son brouillon</b> d'attestation ou de devis (bouton « Supprimer le brouillon », avec confirmation) : seulement un document <b>pas encore validé</b>, qu'il a créé ou dont il est l'intervenant. Il ne peut pas supprimer un document validé ou envoyé, ni celui d'un collègue. Le n° d'un devis supprimé n'est <b>jamais réutilisé</b> : il reste un trou dans la suite des n° (autorisé pour un devis, contrairement aux factures). Le patron et les secrétaires peuvent toujours tout supprimer. C'est une règle de sécurité de la base : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>. Les photos déjà prises restent dans le stockage (corbeille 30 jours).</p>
+<p>Un technicien peut supprimer <b>son brouillon</b> d'attestation ou de devis (bouton « Supprimer le brouillon », avec confirmation) : seulement un document <b>pas encore validé</b>, qu'il a créé, dont il est l'intervenant ou dont il est prévu sur le bon. Il ne peut pas supprimer un document validé ou envoyé, ni celui d'un collègue. Le n° d'un devis supprimé n'est <b>jamais réutilisé</b> : il reste un trou dans la suite des n° (autorisé pour un devis, contrairement aux factures). Le patron et les secrétaires peuvent toujours tout supprimer. C'est une règle de sécurité de la base : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>. Les photos déjà prises restent dans le stockage (corbeille 30 jours).</p>
 
 <h3>Qui fait quoi</h3>
 <ul>

@@ -15,6 +15,11 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'reports/r-fin'), { type: 'attestation', authorId: 'A', constat: '', status: 'finalise', locataire: { nom: 'X' } });
   await setDoc(doc(f, 'reports/r-old'), { type: 'attestation', authorId: 'A', constat: '' });
   await setDoc(doc(f, 'reports/r-brouillon'), { type: 'attestation', authorId: 'O', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'workOrders/w-duo'), { ...wo('A'), assignedTo: ['O', 'O2'] });
+  await setDoc(doc(f, 'reports/r-duo'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/r-duo-fixe'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/r-duo-del'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/r-hors-bon'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-ouv', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/r-brouillon-a'), { type: 'attestation', authorId: 'A', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/d-brouillon'), { type: 'devis', authorId: 'O', constat: '', status: 'brouillon', numeroDevis: 'D90', numeroDevisN: 90 });
   await setDoc(doc(f, 'reports/d-brouillon-a'), { type: 'devis', authorId: 'A', constat: '', status: 'brouillon' });
@@ -83,6 +88,12 @@ await t("ouvrier ne supprime pas une attestation validée", deleteDoc(doc(ouv, '
 await t("ouvrier supprime son brouillon de devis (n° non repris)", deleteDoc(doc(ouv, 'reports/d-brouillon')), true);
 await t("ouvrier ne supprime pas le brouillon de devis d'un autre", deleteDoc(doc(ouv, 'reports/d-brouillon-a')), false);
 await t("ouvrier ne supprime pas un devis validé", deleteDoc(doc(ouv, 'reports/d-fini')), false);
+await t("collègue prévu sur le bon complète l'attestation", updateDoc(doc(ouv, 'reports/r-duo'), { constat: 'fait', intervenant: { uid: 'O', nom: 'O' } }), true);
+await t("collègue prévu sur le bon garde une version", addDoc(collection(ouv, 'reports/r-duo/versions'), { savedBy: 'O' }), true);
+await t("collègue prévu sur le bon ne change pas le bon du document", updateDoc(doc(ouv, 'reports/r-duo-fixe'), { workOrderId: 'w-ouv' }), false);
+await t("collègue prévu sur le bon ne change pas l'auteur", updateDoc(doc(ouv, 'reports/r-duo-fixe'), { authorId: 'O' }), false);
+await t("technicien pas prévu sur le bon ne la modifie pas", updateDoc(doc(ouv, 'reports/r-hors-bon'), { constat: 'x' }), false);
+await t("collègue prévu sur le bon supprime le brouillon", deleteDoc(doc(ouv, 'reports/r-duo-del')), true);
 await t("ouvrier supprime son brouillon d'attestation", deleteDoc(doc(ouv, 'reports/r-brouillon')), true);
 // Suite d'un devis
 await t('ouvrier : devis accepté', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'accepte' }), true);
