@@ -17,9 +17,10 @@ import {
   type User as FirebaseUser,
 } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
 
-import { auth, db } from "@/services/firebase";
-import type { AppUser, Role } from "@/types/models";
+import { auth, db, functions } from "@/services/firebase";
+import { FUNCTIONS, type AppUser, type Role } from "@/types/models";
 import { enLigne } from "@/lib/hors-ligne/reseau";
 import { ecrire, lire } from "@/lib/hors-ligne/stockage";
 
@@ -211,12 +212,26 @@ export async function loadSession(
     role: baseRole,
     ...(droitsSecretaire ? { droitsSecretaire: true } : {}),
     ...(data?.technicien === true ? { technicien: true } : {}),
+    ...(data?.afficheSecretaire === true ? { afficheSecretaire: true } : {}),
+    ...(data?.photo ? { photo: data.photo } : {}),
+    ...(data?.mdpTemporaire === true || token.claims.mdpTemporaire === true
+      ? { mdpTemporaire: true }
+      : {}),
     phone: data?.phone,
     color: data?.color,
     active: data?.active !== false,
     createdAt: data?.createdAt ?? Date.now(),
     invitedBy: data?.invitedBy,
   };
+  // Nouvelle adresse confirmée par le lien : le serveur la recopie dans la fiche
+  if (
+    data?.email &&
+    firebaseUser.email &&
+    data.email.toLowerCase() !== firebaseUser.email.toLowerCase()
+  ) {
+    user.email = firebaseUser.email.toLowerCase();
+    void httpsCallable(functions, FUNCTIONS.majMonEmail)({}).catch(() => undefined);
+  }
   return { firebaseUser, role, user };
 }
 

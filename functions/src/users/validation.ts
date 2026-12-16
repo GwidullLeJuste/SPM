@@ -49,11 +49,14 @@ export const updateSchema = z
     droitsSecretaire: z.boolean({ error: 'Le champ « droits secrétaire » doit être vrai ou faux.' }).optional(),
     /** Patron affiché comme technicien (mêmes droits que le patron) */
     technicien: z.boolean({ error: 'Le champ « technicien » doit être vrai ou faux.' }).optional(),
+    /** Patron affiché comme secrétaire (mêmes droits que le patron) */
+    afficheSecretaire: z.boolean({ error: 'Le champ « affiché secrétaire » doit être vrai ou faux.' }).optional(),
   })
   .refine(
     (v) =>
       v.droitsSecretaire !== undefined ||
       v.technicien !== undefined ||
+      v.afficheSecretaire !== undefined ||
       v.role !== undefined ||
       v.active !== undefined ||
       v.displayName !== undefined ||

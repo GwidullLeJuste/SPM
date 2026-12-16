@@ -91,11 +91,11 @@ export function couleurTropProche<
 type Personne = Pick<AppUser, "uid" | "displayName" | "color">;
 
 /** Les personnes assignées, dans l'ordre, celles inconnues ignorées. */
-export function techsDuBon(
+export function techsDuBon<P extends Personne>(
   assignedTo: readonly string[],
-  users: ReadonlyMap<string, Personne>,
-): Personne[] {
-  return assignedTo.map((u) => users.get(u)).filter((u): u is Personne => !!u);
+  users: ReadonlyMap<string, P>,
+): P[] {
+  return assignedTo.map((u) => users.get(u)).filter((u): u is P => !!u);
 }
 
 /** Couleur d'accent d'un bon : celle du premier technicien assigné qui en a une. */

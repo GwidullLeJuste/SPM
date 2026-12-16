@@ -14,7 +14,7 @@
 
 - Périmètre (Ludwig, 16/12) : **uniquement les notifications push**. Aucun écran, aucun historique, aucune préférence enregistrée.
 - Types communs posés (tâche 0) : `ThemeNotification`, `THEMES_NOTIFICATION`, `Evenement.updatedBy?`, dans `app/src/types/models.ts` ET `functions/src/shared/models.ts`.
-- Jamais de nom ni de téléphone de locataire dans le texte ; jamais prévenir celui qui fait la modification (`updatedBy`).
+- Notifications explicites : locataire, téléphone, adresse, n° de bon, objet — choix de Ludwig 16/12 (remplace l'ancienne règle « jamais de nom ni de téléphone de locataire ») ; jamais prévenir celui qui fait la modification (`updatedBy`).
 - Textes en français, même ton que `messages.ts`. Code et commentaires en français comme l'existant.
 - Région `europe-west1` (déjà globale). Ne rien changer à l'Excel du comptable.
 - Avant de finir : `npx tsc --noEmit` et `npx expo lint` dans `app/` ; `npx tsc --noEmit` et `npx jest` dans `functions/`.

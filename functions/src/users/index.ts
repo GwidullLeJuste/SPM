@@ -3,6 +3,9 @@
  *   inviteUser(InviteRequest)        -> { uid }
  *   updateUser(UpdateUserRequest)    -> { ok: true }
  *   resendInvite({ uid })            -> { ok: true }
+ *   motDePasseTemporaire({ uid })    -> { motDePasse }   (patron, pour un autre compte)
+ *   motDePasseChoisi()               -> { ok: true }     (la personne, après avoir choisi le sien)
+ *   majMonEmail()                    -> { email }        (la personne, après le lien de confirmation)
  *
  * Secrets : SMTP_USER, SMTP_PASSWORD.
  * Paramètres : SMTP_HOST, SMTP_PORT, MAIL_FROM, APP_LOGIN_URL.
@@ -15,6 +18,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import type { AppUser, Role, UpdateUserRequest } from '../shared/models';
 import { APP_LOGIN_URL, SMTP_PASSWORD, SMTP_USER } from './config';
 import { buildInviteEmail } from './email';
+import { motDePasseTemporaire as tirerMotDePasse, refusMotDePasseTemporaire } from './mot-de-passe';
 import { sendMail } from './mailer';
 import { pickUserColor } from './roles';
 import { parseInvite, parseResend, parseUpdate, selfUpdateViolation, type ValidationResult } from './validation';
@@ -180,6 +184,9 @@ export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
   if (req.technicien !== undefined) {
     docUpdate.technicien = req.technicien ? true : FieldValue.delete();
   }
+  if (req.afficheSecretaire !== undefined) {
+    docUpdate.afficheSecretaire = req.afficheSecretaire ? true : FieldValue.delete();
+  }
   if (req.role !== undefined || req.droitsSecretaire !== undefined) {
     const claims: Record<string, unknown> = { ...(user.customClaims ?? {}) };
     if (req.role !== undefined) {
@@ -203,4 +210,66 @@ export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
 
   logger.info('updateUser', { uid: req.uid, fields: Object.keys(docUpdate), by: adminUid });
   return { ok: true };
+});
+
+/**
+ * Mot de passe oublié : un patron fabrique un mot de passe temporaire, montré une seule fois
+ * à l'écran pour être donné à la personne. Ses sessions ouvertes sont coupées ; à la connexion
+ * suivante, l'appli l'oblige à en choisir un nouveau. Le mot de passe n'est gardé nulle part.
+ */
+export const motDePasseTemporaire = onCall(async (request): Promise<{ motDePasse: string }> => {
+  const adminUid = requireAdmin(request);
+  const { uid } = unwrap(parseResend(request.data));
+  const user = await getAuthUserOrThrow(uid);
+  const refus = refusMotDePasseTemporaire(adminUid, uid, user.disabled);
+  if (refus) throw new HttpsError('failed-precondition', refus);
+
+  const motDePasse = tirerMotDePasse();
+  const auth = getAuth();
+  await auth.updateUser(uid, { password: motDePasse });
+  await auth.setCustomUserClaims(uid, { ...(user.customClaims ?? {}), mdpTemporaire: true });
+  await auth.revokeRefreshTokens(uid);
+  await getFirestore()
+    .collection(USERS)
+    .doc(uid)
+    .set({ mdpTemporaire: true, mdpTemporaireLe: Date.now(), mdpTemporairePar: adminUid }, { merge: true });
+
+  logger.info('motDePasseTemporaire', { uid, by: adminUid });
+  return { motDePasse };
+});
+
+/** La personne a remplacé son mot de passe temporaire : on retire l'obligation. */
+export const motDePasseChoisi = onCall(async (request): Promise<{ ok: true }> => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Vous devez être connecté.');
+  const uid = request.auth.uid;
+  const user = await getAuthUserOrThrow(uid);
+  // Le mot de passe doit avoir été changé après le temporaire (connexion récente avec le nouveau)
+  const snap = await getFirestore().collection(USERS).doc(uid).get();
+  const donneLe = (snap.get('mdpTemporaireLe') as number | undefined) ?? 0;
+  const changeLe = user.tokensValidAfterTime ? Date.parse(user.tokensValidAfterTime) : 0;
+  if (snap.get('mdpTemporaire') === true && changeLe <= donneLe) {
+    throw new HttpsError('failed-precondition', 'Choisissez d’abord votre nouveau mot de passe.');
+  }
+  const claims: Record<string, unknown> = { ...(user.customClaims ?? {}) };
+  delete claims.mdpTemporaire;
+  await getAuth().setCustomUserClaims(uid, claims);
+  await snap.ref.set(
+    { mdpTemporaire: FieldValue.delete(), mdpTemporaireLe: FieldValue.delete(), mdpTemporairePar: FieldValue.delete() },
+    { merge: true },
+  );
+  return { ok: true };
+});
+
+/**
+ * Nouvelle adresse mail confirmée (lien reçu à la nouvelle adresse) : recopiée dans la fiche
+ * users/{uid}. L'adresse vient du compte Firebase, jamais de l'appli.
+ */
+export const majMonEmail = onCall(async (request): Promise<{ email: string }> => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Vous devez être connecté.');
+  const user = await getAuthUserOrThrow(request.auth.uid);
+  if (!user.email) throw new HttpsError('failed-precondition', "Ce compte n'a pas d'adresse e-mail.");
+  const email = user.email.toLowerCase();
+  await getFirestore().collection(USERS).doc(user.uid).set({ email }, { merge: true });
+  logger.info('majMonEmail', { uid: user.uid });
+  return { email };
 });

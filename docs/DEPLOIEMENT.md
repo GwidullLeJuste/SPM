@@ -58,8 +58,12 @@ Depuis la racine du dépôt :
 
 1. Créer le compte du patron (admin) et lui donner le rôle par la fonction
    prévue.
-2. Inviter les secrétaires et les techniciens depuis l'appli (`inviteUser`),
-   régler les rôles et le droit « secrétaire » de chacun.
+2. Créer les comptes depuis l'appli (Paramètres → Équipe, `inviteUser`) : Samantha, Justine,
+   Ludwig, Romain. Puis `updateUser` : Samantha `role: admin` + `afficheSecretaire: true`,
+   Ludwig `role: admin` + `technicien: true` (droits de patron cachés).
+   Console Firebase → Authentication → Modèles : langue française (réinitialisation, validation
+   et modification de l'adresse e-mail). Fonctions `motDePasseTemporaire`, `motDePasseChoisi`,
+   `majMonEmail` déployées avec les autres.
 3. Le patron saisit dans l'appli : paramètres de l'entreprise, cachet, BPU.
    Il règle aussi le prochain n° de devis (Paramètres, « Numérotation des devis »),
    celui qui suit le dernier devis fait avant l'appli : sans ce réglage, aucun devis

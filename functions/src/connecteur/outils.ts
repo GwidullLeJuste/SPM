@@ -92,7 +92,7 @@ const estEditeur = (m: Moi) => m.role === "admin" || m.role === "secretaire";
 /** Libellé du compte : jamais de rôle « patron » donné à un technicien de terrain. */
 function libelleRole(u: AppUser): string {
   if (u.role === "ouvrier" || u.technicien) return "technicien";
-  return u.role === "secretaire" ? "secrétaire" : "bureau";
+  return u.role === "secretaire" || u.afficheSecretaire ? "secrétaire" : "bureau";
 }
 
 const estTechnicien = (u: AppUser) => u.active !== false && (u.role === "ouvrier" || u.technicien === true);

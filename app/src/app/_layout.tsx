@@ -1,3 +1,4 @@
+import { MotDePasseObligatoire } from "@/components/mot-de-passe-obligatoire";
 import {
   DarkTheme,
   DefaultTheme,
@@ -121,6 +122,8 @@ function RootNavigator() {
   if (loading) return <LoadingView message="Connexion…" />;
 
   const signedIn = user !== null;
+  // Mot de passe temporaire donné par un patron : la personne choisit le sien d'abord
+  if (user?.mdpTemporaire) return <MotDePasseObligatoire />;
 
   return (
     <>
@@ -167,6 +170,8 @@ function RootNavigator() {
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}
           />
+          <Stack.Screen name="mon-compte" options={{ title: "Mon compte" }} />
+          <Stack.Screen name="equipe" options={{ title: "Équipe" }} />
         </Stack.Protected>
 
         {/* Connecté sur /login → l'écran disparaît et on revient sur (tabs) */}

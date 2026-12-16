@@ -46,6 +46,14 @@
   la fonction `etatSauvegardes`. Rien n'est gardé sur les téléphones.
 - Reprise des données actuelles (Excel + BT du Drive) : partie G du guide ; le script
   d'import reste à écrire quand l'Excel sera disponible, en local, jamais via le dépôt.
+- Reprise des attestations Kizeo Forms (16/12) : PDF joints dans le **Gmail de la secrétaire** →
+  libellé « Attestations Kizeo » + Google Takeout (.mbox), lu en local. Choix de Ludwig : **les deux**,
+  attestation refaite avec `attestationHtml` (mise en page de l'appli, essai réussi) + PDF Kizeo
+  d'origine gardé en archive dans Storage ; finalisée, vraie date, rattachée au bon par
+  `idDuBon`. Reprise de l'agenda FamilyWall : lien iCal (réglages de l'agenda du cercle →
+  « Générer iCal ») → `evenements` (id tiré de l'UID iCal, personne attribuée si présente dans
+  l'export, à vérifier) ; appliquer d'abord aux événements la règle « plus de 7 jours = pas de
+  notification ». Partie G des deux guides (secrétaire : étapes 13 à 17).
 - Connecteur Claude (`docs/connecteur-claude.md`, partie H du guide) : fonctions `connecteur`
   (serveur MCP + connexion OAuth) et `connecteurCouper`, « rewrites » Hosting `/mcp`,
   `/oauth/**`, `/.well-known/oauth-*` (déployer Hosting aussi), collections fermées
@@ -108,10 +116,23 @@
   (déclencheurs). Thèmes `ThemeNotification`. Nouvelles fonctions `notifierHeures`,
   `notifierEvenement`, `notifierAbsence`, `notifierDocument`, `rappelHeures` (ven. 17 h),
   `alerteSauvegardes` (8 h). `Evenement.updatedBy` écrit par l'appli et vérifié par
-  `firestore.rules` (ne jamais prévenir l'auteur). Jamais de nom de locataire dans le texte.
+  `firestore.rules` (ne jamais prévenir l'auteur). Notifications explicites : locataire,
+  téléphone, adresse, n° de bon, objet — choix de Ludwig 16/12 (`ficheBon`, libellés de
+  `app/src/lib/bonLabels.ts` copiés dans `functions/src/partage`) ; action et date dans le titre.
   Partie K du guide. Aucun réglage Firebase (juste déployer les fonctions).
   Déclencheurs bons, documents, agenda, absences, heures en `onDocumentWrittenWithAuthContext`
-  (`acteurDe` : compte `app_user`, sinon `updatedBy` changé) ; agenda sans lieu, SAV = « Retour
-  SAV » ; bons créés avec une date de plus de 7 jours (reprise) : aucune notification ; ligne
+  (`acteurDe` : compte `app_user`, sinon `updatedBy` changé) ; document, retour SAV et commande
+  liés à un bon relisent le bon (fiche complète) ; autre événement : titre, lieu, notes ; bons créés avec une date de plus de 7 jours (reprise) : aucune notification ; ligne
   grise des sauvegardes = « illisible » (alerte chaque jour). Si `notifierBon` était déjà en
   ligne avec l'ancien déclencheur et que le déploiement refuse : la supprimer puis redéployer.
+- Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
+  `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
+  `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Droits de
+  patron cachés partout (`libelleCompte`, `app/src/lib/format.ts`). « Mon compte » (`app/mon-compte.tsx`) :
+  photo (`users/{uid}/photo.jpg`, 256 px JPEG, champ `photo`, montrée dans `AvatarTech` à la place
+  des 3 lettres, cercle à la couleur de la personne), mot de passe (ancien retapé), adresse mail
+  (`verifyBeforeUpdateEmail`, puis `majMonEmail` recopie l'adresse dans la fiche). « Équipe »
+  (`app/equipe.tsx`, patrons) : créer un compte, mot de passe temporaire (`motDePasseTemporaire`,
+  jamais pour soi, sessions coupées, `mdpTemporaire` → écran obligatoire, `motDePasseChoisi`),
+  renvoyer l'invitation, désactiver. Console : modèles de mails Authentication en français.
+  Partie L du guide.

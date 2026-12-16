@@ -42,6 +42,15 @@ export interface AppUser {
    * et suivi comme les techniciens (interventions sans attestation, brouillons)
    */
   technicien?: boolean;
+  /**
+   * Patron (rôle admin, mêmes droits) qui travaille au bureau : affiché « Secrétaire »
+   * et sans les écrans de terrain (Samantha)
+   */
+  afficheSecretaire?: boolean;
+  /** Photo de profil (adresse de users/{uid}/photo.jpg dans Storage), montrée dans les pastilles */
+  photo?: string;
+  /** Mot de passe temporaire donné par un patron : à remplacer à la prochaine connexion */
+  mdpTemporaire?: boolean;
 }
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
@@ -327,6 +336,9 @@ export const FUNCTIONS = {
   inviteUser: "inviteUser", // (InviteRequest) => { uid }
   updateUser: "updateUser", // (UpdateUserRequest) => { ok: true }
   resendInvite: "resendInvite", // ({ uid }) => { ok: true }
+  motDePasseTemporaire: "motDePasseTemporaire", // ({ uid }) => { motDePasse } (patron)
+  motDePasseChoisi: "motDePasseChoisi", // () => { ok: true } (la personne a choisi le sien)
+  majMonEmail: "majMonEmail", // () => { email } (recopie l'adresse vérifiée dans users/{uid})
 } as const;
 
 export const FUNCTIONS_REGION = "europe-west1";
@@ -348,6 +360,8 @@ export interface UpdateUserRequest {
   droitsSecretaire?: boolean;
   /** Patron affiché comme technicien */
   technicien?: boolean;
+  /** Patron affiché comme secrétaire */
+  afficheSecretaire?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
