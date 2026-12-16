@@ -10,7 +10,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { appelerRdv, numerosRdv, prevenirRdv } from "@/components/actions-rdv";
 import { Button } from "@/components/ui/button";
 import { useSurface } from "@/components/ui/glass-surface";
-import { Icons, type IconName } from "@/components/ui/icon";
+import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import {
   avecAlpha,
@@ -21,7 +21,12 @@ import {
 } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { accesDuBon } from "@/lib/acces";
-import { objetCourt, quiOuOu } from "@/lib/bonLabels";
+import { quiOuOu } from "@/lib/bonLabels";
+import {
+  consignes,
+  decouperAdresse,
+  texteAFaire,
+} from "@/lib/carte-intervention";
 import { openItinerary } from "@/lib/contact-actions";
 import { formatAdresse, formatTime } from "@/lib/format";
 import { destinataireMessage } from "@/lib/message-locataire";
@@ -98,13 +103,20 @@ export function CarteMaintenant({
         : "Prochaine intervention";
 
   const adresse = formatAdresse(wo.adresse);
-  // Rue (avec bâtiment, appartement) et ville, sans le code postal : la carte reste courte
-  const ouAller = [wo.adresse?.rue?.trim(), wo.adresse?.ville?.trim()]
+  // Résidence, rue et ville (sans code postal) ; bâtiment, appartement… en étiquette
+  const { voie, precisions } = decouperAdresse(wo.adresse?.rue);
+  const lieu = [
+    wo.residence,
+    [voie, wo.adresse?.ville?.trim()].filter(Boolean).join(", "),
+  ]
     .filter(Boolean)
-    .join(", ");
-  const lieu = [wo.residence, ouAller].filter(Boolean).join(", ");
-  const objet = objetCourt(wo.objet, 90);
+    .join(" · ");
+  // Tout ce qu'il y a à faire : l'objet complet du bon, puis les consignes
+  const aFaire = texteAFaire(wo.objet);
   const { codes, notes } = accesDuBon(wo, [...contacts]);
+  const aRetenir = consignes(wo.notes, notes);
+  const etiquette = avecAlpha(isGlass ? colors.primary : fg, 0.14);
+  const accent = isGlass ? colors.primary : fg;
   const aAppeler = numerosRdv(wo);
   const dest = destinataireMessage(wo);
 
@@ -179,39 +191,71 @@ export function CarteMaintenant({
         <Text style={[styles.etat, doux]}>{etat}</Text>
         <Text style={[styles.qui, { color: fg }]}>{quiOuOu(wo)}</Text>
         {lieu ? <Text style={[styles.texte, doux]}>{lieu}</Text> : null}
-        {objet ? (
-          <Text style={[styles.texte, { color: fg }]}>{objet}</Text>
-        ) : null}
       </PressableScale>
 
-      {codes.length || notes.length ? (
-        <View style={styles.codes} testID={`maintenant-acces-${wo.id}`}>
+      {aFaire || aRetenir.length ? (
+        <View
+          style={[
+            styles.encadre,
+            {
+              backgroundColor: avecAlpha(
+                isGlass ? colors.text : "#000000",
+                0.12,
+              ),
+            },
+          ]}
+          testID={`maintenant-a-faire-${wo.id}`}
+        >
+          <Text style={[styles.titreEncadre, { color: accent }]}>À faire</Text>
+          {aFaire ? (
+            <Text style={[styles.texte, { color: fg }]} numberOfLines={8}>
+              {aFaire}
+            </Text>
+          ) : null}
+          {aRetenir.map((n) => (
+            <View key={n} style={styles.consigne}>
+              <Icon
+                name={Icons.warning}
+                size={16}
+                color={isGlass ? colors.warning : fg}
+              />
+              <Text
+                style={[
+                  styles.texteConsigne,
+                  isGlass ? { color: colors.warning } : { color: fg },
+                ]}
+              >
+                {n}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {codes.length || precisions ? (
+        <View style={styles.etiquettes} testID={`maintenant-acces-${wo.id}`}>
           {codes.map((k) => (
             <View
               key={k.code}
-              style={[
-                styles.code,
-                {
-                  backgroundColor: avecAlpha(
-                    isGlass ? colors.primary : fg,
-                    0.14,
-                  ),
-                },
-              ]}
+              style={[styles.etiquette, { backgroundColor: etiquette }]}
               accessible
               accessibilityLabel={`${k.label} ${k.code.split("").join(" ")}`}
             >
-              <Text style={[styles.codeLabel, doux]}>{k.label}</Text>
-              <Text style={[styles.codeValeur, { color: fg }]} selectable>
+              <Icon name={Icons.key} size={15} color={accent} />
+              <Text style={[styles.etiquetteTexte, doux]}>{k.label}</Text>
+              <Text style={[styles.code, { color: fg }]} selectable>
                 {k.code}
               </Text>
             </View>
           ))}
-          {notes.map((n) => (
-            <Text key={n} style={[styles.note, doux]}>
-              {n}
-            </Text>
-          ))}
+          {precisions ? (
+            <View style={[styles.etiquette, { backgroundColor: etiquette }]}>
+              <Icon name={Icons.location} size={15} color={accent} />
+              <Text style={[styles.etiquetteTexte, { color: fg }]}>
+                {precisions}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -316,23 +360,44 @@ const styles = StyleSheet.create({
   etat: { fontSize: Type.small, fontWeight: "700" },
   qui: { fontSize: Type.header, fontWeight: "800" },
   texte: { fontSize: Type.body, lineHeight: 23 },
-  codes: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
-  code: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: Spacing.two,
+  encadre: {
     borderRadius: Radius.medium,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    padding: Spacing.three,
+    gap: Spacing.two,
   },
-  codeLabel: { fontSize: Type.small, fontWeight: "600" },
-  codeValeur: {
-    fontSize: Type.title,
+  titreEncadre: {
+    fontSize: Type.caption,
     fontWeight: "800",
-    letterSpacing: 2,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  consigne: {
+    flexDirection: "row",
+    gap: Spacing.two,
+    alignItems: "flex-start",
+  },
+  texteConsigne: {
+    flex: 1,
+    fontSize: Type.small,
+    lineHeight: 21,
+    fontWeight: "600",
+  },
+  etiquettes: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  etiquette: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.one + 2,
+    borderRadius: Radius.medium,
+    paddingHorizontal: Spacing.two + 2,
+    paddingVertical: Spacing.one + 2,
+  },
+  etiquetteTexte: { fontSize: Type.small, fontWeight: "600" },
+  code: {
+    fontSize: Type.body,
+    fontWeight: "800",
+    letterSpacing: 1.5,
     fontVariant: ["tabular-nums"],
   },
-  note: { fontSize: Type.body, lineHeight: 23, width: "100%" },
   secondaires: { flexDirection: "row", gap: Spacing.two },
   secondaire: { flex: 1, paddingHorizontal: Spacing.two },
 });

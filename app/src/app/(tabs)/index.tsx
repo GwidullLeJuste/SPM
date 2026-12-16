@@ -129,7 +129,7 @@ const TRIS: Record<ListeId, { value: string; label: string }[]> = {
 
 const LISTE_TITRE: Record<ListeId, string> = {
   bons: "Bons non intervenus",
-  interventions: "Interventions non faites",
+  interventions: "Interventions programmées non faites",
   attestations: "Attestations non traitées",
   devis: "Devis non traités",
   frais: "Factures à traiter",
@@ -190,7 +190,7 @@ function Bouton({
       </Text>
       <Text
         style={[styles.statLabel, { color: colors.textSecondary }]}
-        numberOfLines={2}
+        numberOfLines={3}
       >
         {label}
       </Text>
@@ -1110,7 +1110,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
           label={
             technicien
               ? "Mes interventions à faire"
-              : "Interventions non faites"
+              : "Interventions programmées non faites"
           }
           value={nonFaites.length}
           tone="primary"

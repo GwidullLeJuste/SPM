@@ -1102,7 +1102,8 @@ export default function AgendaScreen() {
 
   return (
     <Screen testID="agenda">
-      <View>
+      {/* Un petit espace entre la barre d'outils, « Planning de », les bons à planifier et la grille */}
+      <View style={styles.pile}>
         {/* ---------- barre d'outils ---------- */}
         <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
           <View style={styles.nav}>
@@ -1919,6 +1920,7 @@ const styles = StyleSheet.create({
   absenceJour: { position: "absolute", top: 3, left: 3 },
   dotEv: { backgroundColor: "transparent", borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
+  pile: { gap: Spacing.two },
   toolbar: { gap: Spacing.two },
   toolbarDesktop: {
     flexDirection: "row",
