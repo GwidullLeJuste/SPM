@@ -42,6 +42,8 @@ export interface AppUser {
    * et suivi comme les techniciens (interventions sans attestation, brouillons)
    */
   technicien?: boolean;
+  /** Réglages des notifications (absent = tout reçu) */
+  notifications?: PreferencesNotifications;
 }
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
@@ -496,6 +498,8 @@ export interface Evenement {
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
+  /** uid de la dernière personne qui a modifié l'événement (notifications) */
+  updatedBy?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -570,4 +574,53 @@ export interface EtatSauvegardes {
   /** Le pire état des lignes */
   global: CouleurSauvegarde;
   lignes: LigneSauvegarde[];
+}
+
+/* ------------------------------------------------------------------ */
+/* NOTIFICATIONS                                                        */
+/* users/{uid}.notifications -> PreferencesNotifications                */
+/* users/{uid}/notifications/{id} -> NotificationRecue (écrit par le    */
+/* serveur ; la personne lit, marque lue, supprime ; effacée à 30 j)    */
+/* ------------------------------------------------------------------ */
+
+/** Thèmes de notification, chacun peut être coupé par la personne */
+export type ThemeNotification =
+  | "rdv"
+  | "agenda"
+  | "documents"
+  | "factures"
+  | "commandes"
+  | "heures"
+  | "rappels"
+  | "sauvegardes";
+
+export const THEMES_NOTIFICATION: ThemeNotification[] = [
+  "rdv",
+  "agenda",
+  "documents",
+  "factures",
+  "commandes",
+  "heures",
+  "rappels",
+  "sauvegardes",
+];
+
+/** Réglages des notifications d'une personne (absent = tout reçu, pas de silence) */
+export type PreferencesNotifications = {
+  /** Thèmes qui ne sonnent plus sur le téléphone (ils restent dans la liste de l'appli) */
+  coupes: ThemeNotification[];
+  /** Pas de notification sur le téléphone de 20 h à 7 h ni le week-end (heure de Paris) */
+  silence: boolean;
+};
+
+/** Notification reçue, gardée 30 jours dans la liste de l'appli */
+export interface NotificationRecue {
+  id: string;
+  theme: ThemeNotification;
+  titre: string;
+  corps: string;
+  /** Écran à ouvrir (chemin de l'appli, commence par « / ») */
+  url: string;
+  creeLe: number;
+  lu: boolean;
 }
