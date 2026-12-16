@@ -30,7 +30,12 @@ import {
   useReports,
   useUsers,
 } from "@/hooks/use-collection";
+import { reunir, trouveDansArchives } from "@/lib/archives";
 import { filtrerBons } from "@/lib/bons-recherche";
+import { BoutonArchives } from "@/components/bouton-archives";
+import { useArchives } from "@/hooks/use-archives";
+import { getArchivesReports } from "@/services/reports";
+import { getArchivesWorkOrders } from "@/services/workOrders";
 import { scanAuto } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop, useLayoutFormat } from "@/hooks/use-layout-format";
@@ -102,10 +107,25 @@ export default function Documents() {
   }
   const [q, setQ] = useState("");
   const [periode, setPeriode] = useState(TOUTES);
-  const { data: reports } = useReports(
+  const typeDocs =
     onglet === "facture" || onglet === "bt" || onglet === "commande"
-      ? { type: "attestation" }
-      : { type: onglet },
+      ? "attestation"
+      : onglet;
+  const { data: reportsDirect } = useReports({ type: typeDocs });
+  // Plus d'un an : seulement si la personne cherche dans les archives
+  const archivesDocs = useArchives(
+    () => getArchivesReports(typeDocs),
+    typeDocs,
+  );
+  const reports = useMemo(
+    () =>
+      reportsDirect && archivesDocs.data
+        ? reunir(
+            reportsDirect,
+            archivesDocs.data.filter((r) => trouveDansArchives(r, q)),
+          )
+        : reportsDirect,
+    [reportsDirect, archivesDocs.data, q],
   );
 
   const list = useMemo(() => {
@@ -375,6 +395,13 @@ export default function Documents() {
                 </SectionRepliable>
               );
             })}
+            {reports && q.trim() ? (
+              <BoutonArchives
+                q={q}
+                archives={archivesDocs}
+                testID="archives-documents"
+              />
+            ) : null}
             {selection !== null ? (
               <View style={{ height: HAUTEUR_BARRE_ENVOI }} />
             ) : null}
@@ -662,7 +689,19 @@ const PAGE_LIGNES = 50;
 /** Tous les bons de travaux, du plus récent au plus ancien, avec recherche. */
 function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
-  const { data: bons } = useAllWorkOrders();
+  const { data: bonsDirect } = useAllWorkOrders();
+  // Plus d'un an : seulement si la personne cherche dans les archives
+  const archives = useArchives(getArchivesWorkOrders);
+  const bons = useMemo(
+    () =>
+      bonsDirect && archives.data
+        ? reunir(
+            bonsDirect,
+            archives.data.filter((w) => trouveDansArchives(w, q)),
+          )
+        : bonsDirect,
+    [bonsDirect, archives.data, q],
+  );
   const { user } = useAuth();
   const { data: users } = useUsers();
   const equipe = useMemo(() => {
@@ -817,6 +856,9 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           variant="secondary"
           onPress={() => setLimite(limite + PAGE_LIGNES)}
         />
+      ) : null}
+      {bons && q.trim() ? (
+        <BoutonArchives q={q} archives={archives} testID="archives-bt" />
       ) : null}
     </>
   );

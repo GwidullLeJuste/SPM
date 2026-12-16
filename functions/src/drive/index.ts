@@ -72,10 +72,16 @@ function storedFile(path: string): StoredFile {
   };
 }
 
+let driveAbsentSignale = false;
+
 function buildDeps(): SyncDeps | null {
   const rootFolderId = DRIVE_ROOT_FOLDER_ID.value().trim();
   if (!rootFolderId) {
-    logger.error('Paramètre DRIVE_ROOT_FOLDER_ID non configuré : synchronisation Drive désactivée');
+    // Une seule fois par instance : sans Drive, chaque écriture le dirait sinon
+    if (!driveAbsentSignale) {
+      driveAbsentSignale = true;
+      logger.warn('Paramètre DRIVE_ROOT_FOLDER_ID non configuré : synchronisation Drive désactivée');
+    }
     return null;
   }
   const db = getFirestore();

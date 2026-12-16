@@ -542,7 +542,8 @@ export interface ReportVersion {
   reportId: string;
   /** État du document à ce moment-là */
   data: Omit<Report, "id">;
-  motif: "avant_modification" | "validation";
+  /** conflit : version d'une personne non retenue (même champ modifié ailleurs en même temps) */
+  motif: "avant_modification" | "validation" | "conflit";
   savedAt: number;
   savedBy: string;
   savedByNom: string;

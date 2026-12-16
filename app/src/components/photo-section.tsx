@@ -22,6 +22,7 @@ import { Icon, Icons } from "@/components/ui/icon";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { openStoredFile } from "@/lib/open-file";
+import { reduirePhoto } from "@/lib/reduire-photo";
 import { getDownloadUrl } from "@/services/uploads";
 import type { PhotoKind, ReportPhoto } from "@/types/models";
 
@@ -106,7 +107,14 @@ export function PhotoSection({
     setEnCours(assets.length);
     try {
       for (const [i, a] of assets.entries()) {
-        await onAdd({ uri: a.uri, mimeType: a.mimeType ?? "image/jpeg" });
+        await onAdd(
+          await reduirePhoto({
+            uri: a.uri,
+            mimeType: a.mimeType ?? "image/jpeg",
+            width: a.width,
+            height: a.height,
+          }),
+        );
         setEnCours(assets.length - i - 1);
       }
     } finally {

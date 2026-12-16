@@ -53,3 +53,8 @@
   Nouveau bon avec n° : id `bt-<bailleur>-<n°>` (`idDuBon`), créé en transaction seulement
   s'il n'existe pas (pas de doublon). Modification refusée par le serveur : gardée sur le
   téléphone (`file-refusee`), montrée à la réouverture du document (renvoyer / effacer).
+- Volume (16/12) : l'appli ne charge en direct que 12 mois de bons et de documents
+  (`createdAt >= debutEnDirect()`, `app/src/lib/archives.ts`) + les bons encore ouverts ;
+  le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire
+  seulement). Index existants suffisants. **Reprise de l'Excel : mettre `createdAt` à la
+  vraie date du BT**, sinon tout paraît récent pendant un an.
