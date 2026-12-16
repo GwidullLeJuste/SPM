@@ -3,6 +3,7 @@ import {
   notifsCommande,
   notifsFacture,
   notifsRelance,
+  notifsRetour,
   quandFr,
   texteRappel,
 } from "./messages";
@@ -315,5 +316,43 @@ describe("notifsRelance", () => {
   it("rien si la date ne change pas ou si supprimée", () => {
     expect(notifsRelance(r, { ...r }, ["A"])).toEqual([]);
     expect(notifsRelance(r, null, ["A"])).toEqual([]);
+  });
+});
+
+describe("notifsRetour", () => {
+  const r = {
+    type: "bug" as const,
+    texte: "Le bouton PDF ne marche pas",
+    auteurUid: "O",
+    auteurNom: "Romain",
+    statut: "nouveau" as const,
+  };
+  it("nouveau : prévient le patron", () => {
+    expect(notifsRetour(null, r, ["A"])).toEqual([
+      {
+        uids: ["A"],
+        titre: "Bug signalé",
+        corps: "Romain : Le bouton PDF ne marche pas",
+        url: "/retours",
+      },
+    ]);
+  });
+  it("le patron ne se prévient pas lui-même", () => {
+    expect(notifsRetour(null, { ...r, auteurUid: "A" }, ["A"])).toEqual([]);
+  });
+  it("lu seulement : rien", () => {
+    expect(notifsRetour(r, { ...r, statut: "vu" }, ["A"])).toEqual([]);
+  });
+  it("fait avec réponse : prévient l'auteur", () => {
+    expect(
+      notifsRetour(r, { ...r, statut: "fait", reponse: "Corrigé" }, ["A"]),
+    ).toEqual([
+      {
+        uids: ["O"],
+        titre: "Votre demande est faite",
+        corps: "Corrigé",
+        url: "/retours",
+      },
+    ]);
   });
 });

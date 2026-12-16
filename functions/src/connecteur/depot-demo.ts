@@ -11,7 +11,7 @@ import type {
   WorkOrder,
 } from "../partage/models";
 import { jourIso, parisVersMs, plusJours } from "./dates";
-import { ModifieEntreTemps, type Depot } from "./depot";
+import { ModifieEntreTemps, type Depot, type Signalement } from "./depot";
 
 export const DEMO = {
   ludwig: "demo-ludwig",
@@ -37,6 +37,31 @@ export function depotDemo(now = Date.now()): Depot {
     const start = at(jours, h);
     return { start, end: start + minutes * 60_000 };
   };
+
+  const signalements: Signalement[] = [
+    {
+      id: "sig1",
+      type: "bug",
+      texte: "Quand j'appuie sur PDF dans une attestation, l'écran reste blanc.",
+      photo: `retours/${DEMO.romain}/sig1.jpg`,
+      auteurUid: DEMO.romain,
+      auteurNom: "Romain",
+      createdAt: now - 3_600_000,
+      statut: "nouveau",
+      contexte: { plateforme: "ios 18.2", appareil: "iPhone 15", version: "1.0.0" },
+    },
+    {
+      id: "sig2",
+      type: "modification",
+      texte: "Pouvoir trier l'annuaire par résidence.",
+      auteurUid: DEMO.bureau,
+      auteurNom: "Samantha",
+      createdAt: now - 2 * 86_400_000,
+      statut: "fait",
+      reponse: "C'est en place.",
+      contexte: { plateforme: "web", appareil: "", version: "1.0.0" },
+    },
+  ];
 
   const users: AppUser[] = [
     { uid: DEMO.ludwig, email: "ludwig@spm-demo.fr", displayName: "Ludwig", role: "ouvrier", active: true, createdAt: 0 },
@@ -252,8 +277,18 @@ export function depotDemo(now = Date.now()): Depot {
       if (r && version !== undefined && (r.updatedAt ?? 0) !== version) throw new ModifieEntreTemps();
       if (r) Object.assign(r, copie(patch));
     },
+    async signalements(limite) {
+      return copie([...signalements].sort((a, b) => b.createdAt - a.createdAt).slice(0, limite));
+    },
+    async signalement(i) {
+      return copie(signalements.find((r) => r.id === i) ?? null);
+    },
+    async majSignalement(i, patch) {
+      const r = signalements.find((x) => x.id === i);
+      if (r) Object.assign(r, copie(patch));
+    },
     async photo(path) {
-      return path.startsWith("reports/r1/") ? { mimeType: "image/jpeg", base64: PHOTO_DEMO } : null;
+      return path.startsWith("reports/r1/") || path.startsWith("retours/") ? { mimeType: "image/jpeg", base64: PHOTO_DEMO } : null;
     },
   };
 }

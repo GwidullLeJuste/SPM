@@ -152,6 +152,9 @@ export const Icons = {
     android: "medical_services",
     web: "medical_services",
   },
+  supprimer: { ios: "trash", android: "delete", web: "delete" },
+  bug: { ios: "ladybug", android: "bug_report", web: "bug_report" },
+  idee: { ios: "lightbulb", android: "lightbulb", web: "lightbulb" },
   magic: {
     ios: "text.viewfinder",
     android: "document_scanner",

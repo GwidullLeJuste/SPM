@@ -71,5 +71,19 @@
   vraie date du BT**, sinon tout paraît récent pendant un an.
 - Brouillon d'attestation ou de devis (16/12) : le technicien peut le supprimer (bouton
   « Supprimer le brouillon ») s'il en est l'auteur ou l'intervenant et qu'il n'est pas validé.
-  N° du devis supprimé jamais repris (trou accepté par Ludwig). Règle `allow delete` de `reports` dans `firestore.rules` (testée dans
-  `tests/rules`). Photos déjà envoyées gardées dans Storage. Guide partie F (v6).
+  N° du devis supprimé jamais repris (trou accepté par Ludwig). Règle `allow delete` de
+  `reports` dans `firestore.rules` (testée dans `tests/rules`). Photos déjà envoyées gardées
+  dans Storage. Guide partie F.
+- Signalements (16/12) : écran « Signaler ou proposer » (`app/src/app/retours.tsx`, ouvert depuis les
+  Paramètres). Collection `retours/{id}` (type bug|modification, texte ≤ 3000, statut
+  nouveau|vu|fait|refuse, réponse ≤ 1000, contexte appareil) : tout le monde crée les siens et ne lit
+  que les siens ; **le patron seul** lit tout, répond, classe, efface. Capture facultative dans Storage
+  `retours/{uid}/…` (image, auteur et patron). Fonction `notifierRetour` : nouveau → patron ; fait,
+  pas retenu ou réponse → auteur. Connecteur : outils `signalements`, `voir_signalement`,
+  `traiter_signalement` (patron seul). Aucun réglage Firebase à faire. Partie J du guide.
+- Agent quotidien (16/12) : tâche programmée chaque jour à 7 h (Paris), nouvelle session par jour,
+  consignes dans `docs/agent-quotidien/README.md`. Bugs ordinaires → branche + demande de fusion +
+  rapport PDF (`docs/agent-quotidien/modele-rapport.html`, `rendre-pdf.js`, dans `rapports/`) ; il ne
+  fusionne jamais. Bugs sensibles et modifications → proposition, avis de Ludwig (notification +
+  message dans le fil). Il passe par le connecteur Claude (compte patron) : rien ne se passe tant
+  que Firebase et le connecteur ne sont pas en service.

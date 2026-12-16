@@ -326,6 +326,10 @@ export default function TabsLayout() {
                 }
               : undefined
           }
+          onRetours={() => {
+            setAccountOpen(false);
+            router.push("/retours");
+          }}
           onSignOut={() => {
             setAccountOpen(false);
             confirmSignOut(signOut);
