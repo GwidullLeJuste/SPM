@@ -5,7 +5,13 @@
  *  - remboursement demandé (ou relancé) par un technicien (bureau) ;
  *  - commande de matériel : nouvelle demande (bureau), commandée, prête, récupérée ou livrée
  *    (demandeur), à aller chercher (la personne choisie), confiée à quelqu'un ;
- *  - rappel du soir, du lundi au vendredi à 18 h : attestations et devis à finir.
+ *  - bon : urgence créée (bureau), bon confié sans rendez-vous (nouveaux techniciens) ;
+ *  - heures : semaine signée (patron et secrétaires), validée ou rouverte (le technicien) ;
+ *  - agenda : événement ajouté, déplacé ou retiré ; absence (remplaçant, personne absente) ;
+ *  - attestation ou devis validé (bureau), envoyé, devis accepté ou refusé (son auteur) ;
+ *  - rappel du soir, du lundi au vendredi à 18 h : attestations et devis à finir ;
+ *  - rappel du vendredi à 17 h : heures de la semaine pas encore signées ;
+ *  - sauvegardes, chaque matin à 8 h : rouge chaque jour, orange le lundi seulement.
  * Les jetons des téléphones sont dans users/{uid}/appareils (écrits par l'application).
  */
 import { getFirestore, type DocumentReference } from "firebase-admin/firestore";
@@ -14,14 +20,27 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
 import type { AppUser, Expense, WorkOrder } from "../shared/models";
+import { idSemaine, lundiDe, noteSesHeures } from "../partage/heures";
+import { lireEtatBrut } from "../sauvegardes";
+import { evaluerSauvegardes } from "../sauvegardes/etat";
 
 import {
+  notifsAbsence,
   notifsBon,
+  notifsBonSuivi,
   notifsCommande,
+  notifsDocument,
+  notifsEvenement,
   notifsFacture,
+  notifsHeures,
   notifsRelance,
   texteRappel,
+  texteSauvegardes,
+  type AbsenceNotif,
   type CommandeNotif,
+  type DocNotif,
+  type EvtNotif,
+  type SemaineNotif,
   type RelanceNotif,
   type Notif,
 } from "./messages";
@@ -104,19 +123,48 @@ export async function envoyer(notifs: Notif[]): Promise<number> {
   return messages.length;
 }
 
-/** Patron, secrétaires et techniciens avec les droits de secrétaire (actifs). */
-async function bureau(): Promise<string[]> {
+/** Comptes actifs de l'équipe. */
+async function actifs(): Promise<AppUser[]> {
   const snap = await getFirestore().collection("users").get();
   return snap.docs
     .map((d) => ({ ...(d.data() as AppUser), uid: d.id }))
+    .filter((u) => u.active !== false);
+}
+
+/** Patron, secrétaires et techniciens avec les droits de secrétaire (actifs). */
+async function bureau(): Promise<string[]> {
+  return (await actifs())
     .filter(
       (u) =>
-        u.active !== false &&
-        (u.role === "admin" ||
-          u.role === "secretaire" ||
-          u.droitsSecretaire === true),
+        u.role === "admin" ||
+        u.role === "secretaire" ||
+        u.droitsSecretaire === true,
     )
     .map((u) => u.uid);
+}
+
+/** Patron et secrétaires seulement (les heures : pas les techniciens avec droits). */
+async function patronEtSecretaires(): Promise<AppUser[]> {
+  return (await actifs()).filter(
+    (u) => u.role === "admin" || u.role === "secretaire",
+  );
+}
+
+/** Techniciens actifs et patron marqué « technicien » : ceux qui notent leurs heures. */
+async function techniciens(): Promise<string[]> {
+  return (await actifs()).filter((u) => noteSesHeures(u)).map((u) => u.uid);
+}
+
+function avantApres<T>(event: {
+  data?: {
+    before?: { exists: boolean; data(): unknown };
+    after?: { exists: boolean; data(): unknown };
+  };
+}): { avant: T | null; apres: T | null } {
+  return {
+    avant: event.data?.before?.exists ? (event.data.before.data() as T) : null,
+    apres: event.data?.after?.exists ? (event.data.after.data() as T) : null,
+  };
 }
 
 export const notifierBon = onDocumentWritten(
@@ -128,7 +176,15 @@ export const notifierBon = onDocumentWritten(
     const apres = event.data?.after?.exists
       ? (event.data.after.data() as WorkOrder)
       : null;
-    const notifs = notifsBon(event.params.id, avant, apres, Date.now());
+    const notifs = [
+      ...notifsBon(event.params.id, avant, apres, Date.now()),
+      ...notifsBonSuivi(
+        event.params.id,
+        avant,
+        apres,
+        !avant && apres?.urgence ? await bureau() : [],
+      ),
+    ];
     if (notifs.length) await envoyer(notifs);
   },
 );
@@ -223,12 +279,9 @@ export const rappelDuSoir = onSchedule(
     const db = getFirestore();
     const now = Date.now();
     const debut = minuitParis(now);
-    const techs = (
-      await db.collection("users").where("role", "==", "ouvrier").get()
-    ).docs.filter((d) => d.get("active") !== false);
+    const techs = await techniciens();
     const notifs: Notif[] = [];
-    for (const t of techs) {
-      const uid = t.id;
+    for (const uid of techs) {
       const brouillons = await db
         .collection("reports")
         .where("authorId", "==", uid)
@@ -276,5 +329,155 @@ export const rappelDuSoir = onSchedule(
       rappels: notifs.length,
       envois: n,
     });
+  },
+);
+
+export const notifierHeures = onDocumentWritten("heures/{id}", async (event) => {
+  const { avant, apres } = avantApres<SemaineNotif>(event);
+  if (!apres || (avant?.statut ?? "brouillon") === apres.statut) return;
+  let bureauHeures: string[] = [];
+  let nom = "";
+  if (apres.statut === "signee") {
+    bureauHeures = (await patronEtSecretaires()).map((u) => u.uid);
+    const n = (
+      await getFirestore().collection("users").doc(apres.uid).get()
+    ).get("displayName");
+    if (typeof n === "string") nom = n;
+  }
+  const notifs = notifsHeures(
+    event.params.id,
+    avant,
+    apres,
+    bureauHeures,
+    nom,
+  );
+  if (notifs.length) await envoyer(notifs);
+});
+
+export const notifierEvenement = onDocumentWritten(
+  "evenements/{id}",
+  async (event) => {
+    const { avant, apres } = avantApres<EvtNotif>(event);
+    if (
+      avant &&
+      apres &&
+      avant.rdv?.start === apres.rdv?.start &&
+      avant.rdv?.end === apres.rdv?.end &&
+      JSON.stringify(avant.assignedTo ?? []) ===
+        JSON.stringify(apres.assignedTo ?? [])
+    )
+      return; // photos, notes… : rien à prévenir
+    const tous = [avant, apres].some((e) => e && !e.assignedTo?.length);
+    const equipe = tous ? (await actifs()).map((u) => u.uid) : [];
+    const notifs = notifsEvenement(
+      event.params.id,
+      avant,
+      apres,
+      equipe,
+      Date.now(),
+    );
+    if (notifs.length) await envoyer(notifs);
+  },
+);
+
+export const notifierAbsence = onDocumentWritten(
+  "absences/{id}",
+  async (event) => {
+    const { avant, apres } = avantApres<AbsenceNotif>(event);
+    if (!apres || (avant && avant.remplacant === apres.remplacant)) return;
+    const n = (
+      await getFirestore().collection("users").doc(apres.uid).get()
+    ).get("displayName");
+    const noms: Record<string, string> =
+      typeof n === "string" ? { [apres.uid]: n } : {};
+    const notifs = notifsAbsence(avant, apres, noms);
+    if (notifs.length) await envoyer(notifs);
+  },
+);
+
+export const notifierDocument = onDocumentWritten(
+  "reports/{id}",
+  async (event) => {
+    const { avant, apres } = avantApres<DocNotif>(event);
+    if (
+      !apres ||
+      (avant?.status === apres.status && avant?.suiteDevis === apres.suiteDevis)
+    )
+      return;
+    const notifs = notifsDocument(
+      event.params.id,
+      avant,
+      apres,
+      apres.status === "finalise" && avant?.status !== "finalise"
+        ? await bureau()
+        : [],
+    );
+    if (notifs.length) await envoyer(notifs);
+  },
+);
+
+/** Date du jour à Paris (yyyy-mm-dd) */
+function jourParis(now: number): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export const rappelHeures = onSchedule(
+  { schedule: "0 17 * * 5", timeZone: "Europe/Paris" },
+  async () => {
+    const db = getFirestore();
+    const lundi = lundiDe(jourParis(Date.now()));
+    const techs = await techniciens();
+    const notifs: Notif[] = [];
+    for (const uid of techs) {
+      const sem = await db.collection("heures").doc(idSemaine(uid, lundi)).get();
+      if (sem.exists && sem.get("statut") !== "brouillon") continue;
+      notifs.push({
+        uids: [uid],
+        theme: "rappels",
+        titre: "Vos heures de la semaine",
+        corps: "Pensez à remplir et signer vos heures avant de partir.",
+        url: "/heures",
+      });
+    }
+    const n = await envoyer(notifs);
+    logger.info("rappelHeures", {
+      lundi,
+      techniciens: techs.length,
+      rappels: notifs.length,
+      envois: n,
+    });
+  },
+);
+
+export const alerteSauvegardes = onSchedule(
+  { schedule: "0 8 * * *", timeZone: "Europe/Paris" },
+  async () => {
+    const now = Date.now();
+    const { global } = evaluerSauvegardes(await lireEtatBrut(), now);
+    const lundi = lundiDe(jourParis(now)) === jourParis(now);
+    if (global !== "rouge" && !(global === "orange" && lundi)) return;
+    const gens = await patronEtSecretaires();
+    const notifs: Notif[] = [true, false].flatMap((patron) => {
+      const uids = gens
+        .filter((u) => (u.role === "admin") === patron)
+        .map((u) => u.uid);
+      return uids.length
+        ? [
+            {
+              uids,
+              theme: "sauvegardes" as const,
+              ...texteSauvegardes(global, patron),
+              url: patron ? "/sauvegardes" : "/",
+            },
+          ]
+        : [];
+    });
+    const n = await envoyer(notifs);
+    logger.info("alerteSauvegardes", { global, envois: n });
   },
 );

@@ -1,10 +1,16 @@
 import {
+  notifsAbsence,
   notifsBon,
+  notifsBonSuivi,
   notifsCommande,
+  notifsDocument,
+  notifsEvenement,
+  notifsHeures,
   notifsFacture,
   notifsRelance,
   quandFr,
   texteRappel,
+  texteSauvegardes,
 } from "./messages";
 
 const t = (j: number, h: number, m = 0) => Date.UTC(2026, 11, j, h - 1, m); // heure de Paris
@@ -328,5 +334,328 @@ describe("notifsRelance", () => {
   it("rien si la date ne change pas ou si supprimée", () => {
     expect(notifsRelance(r, { ...r }, ["A"])).toEqual([]);
     expect(notifsRelance(r, null, ["A"])).toEqual([]);
+  });
+});
+
+describe("heures", () => {
+  const sem = (o: object) =>
+    ({ uid: "R", lundi: "2026-12-14", statut: "brouillon", ...o }) as never;
+  const bureau = ["A", "S"];
+
+  it("signée : le bureau, avec le nom", () => {
+    expect(
+      notifsHeures("R_2026-12-14", sem({}), sem({ statut: "signee" }), bureau, "Romain"),
+    ).toEqual([
+      {
+        uids: ["A", "S"],
+        theme: "heures",
+        titre: "Heures signées",
+        corps: "Romain a signé ses heures (14 – 20 déc.).",
+        url: "/heures",
+      },
+    ]);
+  });
+
+  it("signée dès la création ; le patron-technicien ne se prévient pas lui-même", () => {
+    const n = notifsHeures("A_2026-12-14", null, sem({ uid: "A", statut: "signee" }), bureau);
+    expect(n).toHaveLength(1);
+    expect(n[0].uids).toEqual(["S"]);
+    expect(n[0].corps).toBe("Un technicien a signé ses heures (14 – 20 déc.).");
+  });
+
+  it("validée : le technicien, sauf s'il l'a validée lui-même", () => {
+    expect(
+      notifsHeures("x", sem({ statut: "signee" }), sem({ statut: "validee", validePar: "A" }), bureau),
+    ).toEqual([
+      {
+        uids: ["R"],
+        theme: "heures",
+        titre: "Heures validées",
+        corps: "Votre semaine du 14 – 20 déc. a été validée.",
+        url: "/heures",
+      },
+    ]);
+    expect(
+      notifsHeures("x", sem({ uid: "A", statut: "signee" }), sem({ uid: "A", statut: "validee", validePar: "A" }), bureau),
+    ).toEqual([]);
+  });
+
+  it("rouverte : le technicien", () => {
+    for (const statut of ["signee", "validee"]) {
+      const n = notifsHeures("x", sem({ statut }), sem({}), bureau);
+      expect(n).toHaveLength(1);
+      expect(n[0]).toMatchObject({ uids: ["R"], theme: "heures", titre: "Heures à corriger" });
+      expect(n[0].corps).toBe(
+        "Le bureau a rouvert votre semaine du 14 – 20 déc. : corrigez-la puis signez-la de nouveau.",
+      );
+    }
+  });
+
+  it("rien sans changement de statut (heures remplies) ni à la suppression", () => {
+    expect(notifsHeures("x", sem({}), sem({ jours: {} }), bureau)).toEqual([]);
+    expect(notifsHeures("x", null, sem({}), bureau)).toEqual([]);
+    expect(notifsHeures("x", sem({ statut: "signee" }), null, bureau)).toEqual([]);
+  });
+});
+
+describe("agenda", () => {
+  const evt = (o: object) =>
+    ({
+      titre: "Réunion d'équipe",
+      lieu: "Bureau",
+      rdv: { start: t(15, 9), end: t(15, 10) },
+      assignedTo: [],
+      createdBy: "A",
+      ...o,
+    }) as never;
+  const equipe = ["A", "S", "R", "L"];
+
+  it("nouvel événement pour toute l'équipe, sauf celui qui l'a posé", () => {
+    expect(notifsEvenement("e1", null, evt({ updatedBy: "A" }), equipe, now)).toEqual([
+      {
+        uids: ["S", "R", "L"],
+        theme: "agenda",
+        titre: "Nouvel événement",
+        corps: "mar. 15 déc. à 09:00 · Réunion d'équipe, Bureau",
+        url: "/calendrier",
+      },
+    ]);
+  });
+
+  it("updatedBy absent : envoi quand même (sauf l'auteur à la création)", () => {
+    expect(notifsEvenement("e1", null, evt({}), equipe, now)[0].uids).toEqual(["S", "R", "L"]);
+    const n = notifsEvenement(
+      "e1",
+      evt({}),
+      evt({ rdv: { start: t(15, 14), end: t(15, 15) } }),
+      equipe,
+      now,
+    );
+    expect(n[0].uids).toEqual(["A", "S", "R", "L"]);
+  });
+
+  it("déplacé", () => {
+    const n = notifsEvenement(
+      "e1",
+      evt({ assignedTo: ["R", "L"] }),
+      evt({ assignedTo: ["R", "L"], rdv: { start: t(15, 14), end: t(15, 15) }, updatedBy: "S" }),
+      equipe,
+      now,
+    );
+    expect(n).toEqual([
+      {
+        uids: ["R", "L"],
+        theme: "agenda",
+        titre: "Événement déplacé",
+        corps: "Réunion d'équipe : mar. 15 déc. à 14:00 (au lieu de mar. 15 déc. à 09:00)",
+        url: "/calendrier",
+      },
+    ]);
+  });
+
+  it("personnes ajoutées ou retirées ; événement supprimé", () => {
+    const n = notifsEvenement(
+      "e1",
+      evt({ assignedTo: ["R"] }),
+      evt({ assignedTo: ["L"], updatedBy: "S" }),
+      equipe,
+      now,
+    );
+    expect(n.map((x) => [x.titre, x.uids])).toEqual([
+      ["Nouvel événement", ["L"]],
+      ["Événement retiré", ["R"]],
+    ]);
+    expect(n[1].corps).toBe(
+      "Réunion d'équipe : mar. 15 déc. à 09:00 n'est plus à votre planning",
+    );
+    const sup = notifsEvenement("e1", evt({ assignedTo: ["R"] }), null, equipe, now);
+    expect(sup.map((x) => [x.titre, x.uids])).toEqual([["Événement retiré", ["R"]]]);
+  });
+
+  it("événement passé ou sans changement utile : rien", () => {
+    const passe = evt({ rdv: { start: t(13, 9), end: t(13, 10) } });
+    expect(notifsEvenement("e1", null, passe, equipe, now)).toEqual([]);
+    expect(notifsEvenement("e1", passe, null, equipe, now)).toEqual([]);
+    expect(
+      notifsEvenement("e1", evt({}), evt({ notes: "x", updatedBy: "S" }), equipe, now),
+    ).toEqual([]);
+  });
+});
+
+describe("absences", () => {
+  const abs = (o: object) =>
+    ({ uid: "R", du: "2026-12-14", au: "2026-12-18", remplacant: "L", createdBy: "R", ...o }) as never;
+  const noms = { R: "Romain", L: "Laurent" };
+
+  it("le remplaçant est prévenu", () => {
+    expect(notifsAbsence(null, abs({}), noms)).toEqual([
+      {
+        uids: ["L"],
+        theme: "agenda",
+        titre: "Remplacement",
+        corps: "Vous remplacez Romain du lun. 14 déc. au ven. 18 déc.",
+        url: "/calendrier",
+      },
+    ]);
+  });
+
+  it("saisie par le bureau : la personne aussi ; jamais celui qui saisit", () => {
+    const n = notifsAbsence(null, abs({ createdBy: "S", remplacant: "S", du: "2026-12-16", au: "2026-12-16" }), noms);
+    expect(n).toEqual([
+      {
+        uids: ["R"],
+        theme: "agenda",
+        titre: "Absence enregistrée",
+        corps: "Le bureau a noté votre absence le mer. 16 déc.",
+        url: "/calendrier",
+      },
+    ]);
+  });
+
+  it("nouveau remplaçant ; rien pour une autre modification", () => {
+    expect(notifsAbsence(abs({}), abs({ remplacant: "M" }), noms)[0]).toMatchObject({
+      uids: ["M"],
+      titre: "Remplacement",
+    });
+    expect(notifsAbsence(abs({}), abs({ au: "2026-12-19" }), noms)).toEqual([]);
+    expect(notifsAbsence(abs({}), null, noms)).toEqual([]);
+    expect(notifsAbsence(null, abs({ remplacant: null }), noms)).toEqual([]);
+  });
+});
+
+describe("bons : urgence et bon confié", () => {
+  const b = (o: object) =>
+    ({
+      residence: "Les Mimosas",
+      adresse: { ville: "Nice" },
+      objet: "Fuite",
+      status: "a_planifier",
+      rdv: null,
+      assignedTo: [],
+      createdBy: "S",
+      ...o,
+    }) as never;
+  const bureau = ["A", "S", "T"];
+
+  it("urgence créée par la secrétaire : le bureau sauf elle", () => {
+    expect(notifsBonSuivi("b1", null, b({ urgence: true, updatedBy: "S" }), bureau)).toEqual([
+      {
+        uids: ["A", "T"],
+        theme: "documents",
+        titre: "Nouvelle urgence",
+        corps: "Les Mimosas, Nice\nFuite",
+        url: "/bon/b1",
+      },
+    ]);
+    expect(notifsBonSuivi("b1", null, b({}), bureau)).toEqual([]);
+    expect(notifsBonSuivi("b1", b({ urgence: true }), b({ urgence: true, objet: "x" }), bureau)).toEqual([]);
+  });
+
+  it("bon confié sans rendez-vous : seulement le nouveau technicien", () => {
+    expect(
+      notifsBonSuivi("b1", b({ assignedTo: ["R"] }), b({ assignedTo: ["R", "L"], updatedBy: "S" }), bureau),
+    ).toEqual([
+      {
+        uids: ["L"],
+        theme: "rdv",
+        titre: "Bon confié",
+        corps: "Les Mimosas, Nice (rendez-vous à fixer)\nFuite",
+        url: "/bon/b1",
+      },
+    ]);
+  });
+
+  it("pas de « bon confié » avec un rendez-vous, un bon annulé ou à soi-même", () => {
+    const rdv = { start: t(15, 9), end: t(15, 10) };
+    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], rdv }), bureau)).toEqual([]);
+    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], status: "annule" }), bureau)).toEqual([]);
+    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], updatedBy: "L" }), bureau)).toEqual([]);
+    expect(notifsBonSuivi("b1", null, b({ assignedTo: ["S", "L"] }), bureau)[0].uids).toEqual(["L"]);
+  });
+});
+
+describe("documents", () => {
+  const d = (o: object) =>
+    ({
+      type: "attestation",
+      residence: "Les Mimosas",
+      adresse: { ville: "Nice" },
+      objet: "Fuite",
+      locataire: { nom: "Mme X", telephone: "0600000000" },
+      status: "brouillon",
+      authorId: "R",
+      ...o,
+    }) as never;
+  const bureau = ["A", "S", "R"];
+
+  it("validé : le bureau sauf l'auteur, travaux à reprendre", () => {
+    expect(
+      notifsDocument("d1", d({}), d({ status: "finalise", etatIntervention: "a_reprendre", updatedBy: "R" }), bureau),
+    ).toEqual([
+      {
+        uids: ["A", "S"],
+        theme: "documents",
+        titre: "Attestation à envoyer · travaux à reprendre",
+        corps: "Les Mimosas, Nice\nFuite",
+        url: "/document/d1",
+      },
+    ]);
+    const devis = notifsDocument("d1", d({ type: "devis" }), d({ type: "devis", status: "finalise", updatedBy: "S" }), bureau);
+    expect(devis[0]).toMatchObject({ uids: ["A"], titre: "Devis à envoyer" });
+    expect(JSON.stringify(devis)).not.toMatch(/Mme X|0600000000/);
+  });
+
+  it("envoyé : l'auteur", () => {
+    expect(
+      notifsDocument("d1", d({ status: "finalise" }), d({ status: "envoye", updatedBy: "S" }), bureau),
+    ).toEqual([
+      {
+        uids: ["R"],
+        theme: "documents",
+        titre: "Attestation envoyée au bailleur",
+        corps: "Les Mimosas, Nice\nFuite",
+        url: "/document/d1",
+      },
+    ]);
+    expect(
+      notifsDocument("d1", d({ status: "finalise" }), d({ status: "envoye", updatedBy: "R" }), bureau),
+    ).toEqual([]);
+  });
+
+  it("devis accepté ou refusé : l'auteur", () => {
+    const dv = (o: object) => d({ type: "devis", status: "envoye", ...o });
+    expect(notifsDocument("d1", dv({}), dv({ suiteDevis: "accepte", updatedBy: "S" }), bureau)[0]).toMatchObject({
+      uids: ["R"],
+      theme: "documents",
+      titre: "Devis accepté",
+    });
+    expect(notifsDocument("d1", dv({}), dv({ suiteDevis: "refuse" }), bureau)[0].titre).toBe("Devis refusé");
+    expect(notifsDocument("d1", dv({ suiteDevis: "accepte" }), dv({ suiteDevis: "travaux_faits" }), bureau)).toEqual([]);
+  });
+
+  it("rien pour un brouillon créé ou modifié", () => {
+    expect(notifsDocument("d1", null, d({}), bureau)).toEqual([]);
+    expect(notifsDocument("d1", d({}), d({ objet: "x" }), bureau)).toEqual([]);
+    expect(notifsDocument("d1", d({ status: "finalise" }), d({ status: "finalise", objet: "x" }), bureau)).toEqual([]);
+  });
+});
+
+describe("sauvegardes", () => {
+  it("textes", () => {
+    expect(texteSauvegardes("rouge", true)).toEqual({
+      titre: "Sauvegardes en échec",
+      corps: "Une sauvegarde ne s'est pas faite. Ouvrez l'écran Sauvegardes.",
+    });
+    expect(texteSauvegardes("rouge", false)).toEqual({
+      titre: "Sauvegardes en échec",
+      corps: "Une sauvegarde ne s'est pas faite. Prévenez le patron.",
+    });
+    expect(texteSauvegardes("orange", true)).toEqual({
+      titre: "Sauvegardes à surveiller",
+      corps: "Une sauvegarde est en retard ou pas encore en place. Ouvrez l'écran Sauvegardes.",
+    });
+    expect(texteSauvegardes("orange", false).corps).toBe(
+      "Une sauvegarde est en retard ou pas encore en place. Prévenez le patron.",
+    );
   });
 });
