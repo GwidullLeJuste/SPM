@@ -6,6 +6,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { Depot } from "./depot";
+import { ModifieEntreTemps } from "./depot";
 import { creerOutils, Refus, type Moi, type Resultat } from "./outils";
 
 export const INSTRUCTIONS = [
@@ -23,6 +24,10 @@ const confirmer = z
   .boolean()
   .optional()
   .describe("false ou absent : aperçu seulement. true : enregistre (seulement après le « oui » de la personne).");
+const version = z
+  .number()
+  .optional()
+  .describe("Avec confirmer = true : le n° de version donné par l'aperçu (refus si la fiche a changé entre-temps).");
 const lignes = z
   .array(z.object({ code: z.string().describe("Code BPU, ex. ME2-7"), quantite: z.number().positive() }))
   .min(1)
@@ -51,7 +56,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
         ],
       };
     } catch (e) {
-      if (e instanceof Refus) return { content: [{ type: "text", text: e.message }], isError: true };
+      if (e instanceof Refus || e instanceof ModifieEntreTemps) return { content: [{ type: "text", text: e.message }], isError: true };
       console.error("connecteur: outil en erreur", e);
       return { content: [{ type: "text", text: "Erreur du serveur SPM. Réessaie dans un instant." }], isError: true };
     }
@@ -139,7 +144,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
         heure,
         duree_minutes: z.number().int().optional().describe("60 par défaut"),
         techniciens: z.array(z.string()).optional().describe("Prénoms ; par défaut ceux déjà sur le bon, ou soi-même"),
-        confirmer,
+        confirmer, version,
       },
       annotations: MODIFICATION,
     },
@@ -150,7 +155,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
     {
       title: "Retirer un rendez-vous",
       description: "Retire le rendez-vous d'un bon, qui repasse « à planifier ». Sans confirmer : aperçu.",
-      inputSchema: { numero_bon: z.string(), confirmer },
+      inputSchema: { numero_bon: z.string(), confirmer, version },
       annotations: MODIFICATION,
     },
     (a) => lancer(() => o.retirer_rdv(a)),
@@ -198,7 +203,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
         defauts_constates: z.string().max(2000).optional().describe("Défauts déjà présents avant l'intervention"),
         a_reprendre: z.string().max(2000).optional().describe("Si l'intervention n'est pas finie : ce qu'il reste à faire"),
         intervenant: z.string().optional().describe("Prénom du technicien qui a fait l'intervention"),
-        confirmer,
+        confirmer, version,
       },
       annotations: ECRITURE,
     },
@@ -217,7 +222,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
         date_intervention: date.optional(),
         defauts_constates: z.string().max(2000).optional(),
         a_reprendre: z.string().max(2000).nullable().optional().describe("null : intervention terminée"),
-        confirmer,
+        confirmer, version,
       },
       annotations: MODIFICATION,
     },

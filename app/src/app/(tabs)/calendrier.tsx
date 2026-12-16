@@ -633,6 +633,7 @@ export default function AgendaScreen() {
         choisi
           ? contactFromFiche(choisi, planning.residence)
           : contactToSave(planning),
+        planning,
       );
       setDay(toIsoDate(slot.start));
       setPlanning(null);
@@ -656,7 +657,7 @@ export default function AgendaScreen() {
       "Retirer",
       () => {
         setDetails(null);
-        setRdv(wo.id, null, wo.assignedTo).catch((e: unknown) =>
+        setRdv(wo.id, null, wo.assignedTo, undefined, wo).catch((e: unknown) =>
           notify("Erreur", e instanceof Error ? e.message : "Échec."),
         );
       },
@@ -678,7 +679,13 @@ export default function AgendaScreen() {
     }
     setSaving(true);
     try {
-      await setRdv(assigning.id, assigning.rdv ?? null, assignees);
+      await setRdv(
+        assigning.id,
+        assigning.rdv ?? null,
+        assignees,
+        undefined,
+        assigning,
+      );
       setAssigning(null);
     } catch (e) {
       notify(

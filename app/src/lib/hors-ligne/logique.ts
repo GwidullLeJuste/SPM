@@ -12,6 +12,16 @@ export type OpDoc = {
   chemin: string;
   data?: Donnees;
   merge?: boolean;
+  /**
+   * Mise à jour vérifiée : valeurs que la personne avait sous les yeux pour les champs
+   * modifiés. Au moment d'écrire, un champ changé ailleurs entre-temps n'est pas écrasé
+   * (voir lib/conflits).
+   */
+  garde?: Donnees;
+  /** Création seulement si le document n'existe pas encore (jamais d'écrasement) */
+  nouveau?: boolean;
+  /** En cas de conflit, la version perdue est gardée dans `<chemin>/versions` */
+  perdu?: { uid: string; nom: string };
 };
 
 export type OpFichier = {
