@@ -44,8 +44,9 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
     fenetre.fin,
     filtre,
   );
-  // Tous les événements (ceux « pour toute l'équipe » n'ont personne d'assigné),
-  // puis ceux de la personne pour un technicien
+  // Seulement les interventions : les bons, et les retours chez le client (SAV) sur un bon.
+  // Pas les réunions ni les retraits de commande. Pour un technicien : ses rendez-vous
+  // (ceux « pour toute l'équipe » n'ont personne d'assigné).
   const { data: evts } = useEvenementsForRange(fenetre.debut, fenetre.fin);
   const rdvs = useMemo(
     () =>
@@ -56,6 +57,7 @@ export function CommandeFlux({ visible, onClose, commande, contexte }: Props) {
             .filter(
               (e) =>
                 !e.commandeId &&
+                (e.sav || !!e.workOrderId) &&
                 (!filtre ||
                   e.assignedTo.length === 0 ||
                   e.assignedTo.includes(filtre)),
