@@ -16,14 +16,24 @@
 - Application Expo dans `app/` (voir `app/AGENTS.md`).
 - Avant de terminer : `npx tsc --noEmit` et `npx expo lint` dans `app/`.
 
-## Firebase (serveur) — règle de Ludwig
+## Guides de mise en place — règle de Ludwig
 
-- **Toute modification liée à Firebase** (services, régions, réglages, secrets, droits,
-  sauvegardes, coûts, étapes de mise en place) : la noter ici, **mettre à jour le guide PDF**
-  et le renvoyer à Ludwig dans le fil.
-- Guide : source `docs/guide-firebase/guide.html` (aucun secret), rendu en PDF avec
-  `node docs/guide-firebase/render.js "$PWD/docs/guide-firebase/guide.html" <sortie.pdf>`
-  (Playwright), déposé dans `/mnt/project-files/guides/mise-en-place-firebase.pdf`.
+- **Toute information à faire pour la mise en place de l'appli** (Firebase : services, régions,
+  réglages, secrets, droits, sauvegardes, coûts ; comptes, achats, Drive, reprise des données,
+  publication…) : la noter ici, **mettre à jour le ou les guides PDF** et les renvoyer à Ludwig
+  dans le fil.
+- Deux guides « Mise en place de l'application SPM » (aucun secret), sources dans
+  `docs/guide-mise-en-place/` :
+  - `ludwig.html` : la partie technique (Ludwig + Claude), résumé de ce que fait la secrétaire ;
+  - `secretaire.html` : ce que la secrétaire fait (compte et projet, carte, Drive, reprise de
+    l'Excel et des BT, au quotidien). Écrit pour elle (« vous »), sans technique.
+  Mettre à jour celui qui est concerné (souvent les deux), monter sa version (« vN »).
+- Rendu : `bash docs/guide-mise-en-place/rendre-tout.sh` (Playwright) →
+  `/mnt/project-files/guides/mise-en-place-application-spm-ludwig.pdf` et
+  `…-secretaire.pdf`.
+
+## Firebase (serveur)
+
 - Mise en service réelle : `docs/DEPLOIEMENT.md`. Le compte Google de l'appli est un
   **compte neuf dédié** créé par la secrétaire (pas son compte actuel, qui garde l'Excel et
   les BT dans Drive). Projet Firebase en forfait Blaze, base et stockage en `europe-west1`.
