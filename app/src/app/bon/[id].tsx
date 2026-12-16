@@ -662,7 +662,8 @@ export default function BonScreen() {
         commande={null}
         contexte={{
           workOrderId: wo.id,
-          planning: wo.rdv ? lienBon(wo) : null,
+          // Le bon lui-même, même pas encore planifié
+          planning: lienBon(wo),
           reference: referenceBon(wo),
           pour: [libelleBon(wo.numeroBon), wo.residence]
             .filter(Boolean)

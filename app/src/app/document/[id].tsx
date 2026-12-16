@@ -1029,7 +1029,8 @@ function Editor({ report }: { report: Report }) {
   const contexteCommande: ContexteCommande = {
     workOrderId: report.workOrderId ?? bon?.id,
     reportId: report.id,
-    planning: bon?.rdv ? lienBon(bon) : null,
+    // Le bon du document, même pas encore planifié : rien à chercher
+    planning: bon ? lienBon(bon) : null,
     reference: referenceBon(
       bon ?? { residence: report.residence, locataire: report.locataire },
     ),

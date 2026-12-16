@@ -181,6 +181,8 @@ export function CommandeSheet({
   const [fMail, setFMail] = useState("");
   const [notes, setNotes] = useState("");
   const [lien, setLien] = useState<PlanningLien | null>(null);
+  /** Rendez-vous déjà connu (bon du document) : la liste ne s'ouvre que sur « Changer » */
+  const [changerRdv, setChangerRdv] = useState(false);
   /** Disponibilité : « commander » (par défaut), chez un fournisseur, au bureau, chez une personne */
   const [dispo, setDispo] = useState<"commander" | CommandeDispo>("commander");
   const [detenteurChoisi, setDetenteurChoisi] = useState<string | null>(null);
@@ -202,6 +204,7 @@ export function CommandeSheet({
   useEffect(() => {
     if (!visible) return;
     setEssai(false);
+    setChangerRdv(false);
     fournisseurTouche.current = false;
     setDispo(commande?.dispo ?? "commander");
     setDetenteurChoisi(commande?.detenteur ?? uid);
@@ -723,13 +726,22 @@ export function CommandeSheet({
                 Pour : {contexte.pour}
               </Text>
             ) : null}
-            {contexte?.planning ? (
-              <Text
-                style={[styles.info, { color: colors.text }]}
-                testID="commande-rdv-fixe"
-              >
-                Rendez-vous : {contexte.planning.libelle}
-              </Text>
+            {contexte?.planning && !changerRdv ? (
+              <View style={styles.rdvFixe}>
+                <Text
+                  style={[styles.info, styles.rdvTexte, { color: colors.text }]}
+                  testID="commande-rdv-fixe"
+                >
+                  Rendez-vous : {(lien ?? contexte.planning).libelle}
+                </Text>
+                <Button
+                  title="Changer"
+                  variant="ghost"
+                  size="medium"
+                  onPress={() => setChangerRdv(true)}
+                  testID="commande-rdv-changer"
+                />
+              </View>
             ) : (
               <Select
                 label="Rendez-vous du planning"
@@ -1043,6 +1055,8 @@ const styles = StyleSheet.create({
   ligne: { flexDirection: "row", gap: Spacing.two, flexWrap: "wrap" },
   titre: { fontSize: Type.section, fontWeight: "700" },
   info: { fontSize: Type.body, lineHeight: 24 },
+  rdvFixe: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  rdvTexte: { flex: 1 },
   label: { fontSize: Type.body, fontWeight: "600" },
   groupe: { gap: Spacing.two },
   rappel: {
