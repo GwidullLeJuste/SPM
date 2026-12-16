@@ -13,10 +13,15 @@
  *  - rappel du vendredi à 17 h : heures de la semaine pas encore signées ;
  *  - sauvegardes, chaque matin à 8 h : rouge chaque jour, orange le lundi seulement.
  * Les jetons des téléphones sont dans users/{uid}/appareils (écrits par l'application).
+ * Personne n'est prévenu de sa propre modification : les fonctions « …WithAuthContext »
+ * disent quel compte de l'appli a écrit (acteurDe).
  */
 import { getFirestore, type DocumentReference } from "firebase-admin/firestore";
 import { logger } from "firebase-functions/v2";
-import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import {
+  onDocumentWritten,
+  onDocumentWrittenWithAuthContext,
+} from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
 import type { AppUser, Expense, WorkOrder } from "../shared/models";
@@ -35,12 +40,16 @@ import {
   notifsHeures,
   notifsRelance,
   absenteToutLaSemaine,
+  acteurDe,
+  alerterSauvegardes,
+  niveauSauvegardes,
   texteRappel,
   texteSauvegardes,
   type AbsenceNotif,
   type CommandeNotif,
   type DocNotif,
   type EvtNotif,
+  type NiveauSauvegardes,
   type SemaineNotif,
   type RelanceNotif,
   type Notif,
@@ -156,6 +165,19 @@ async function techniciens(): Promise<string[]> {
   return (await actifs()).filter((u) => noteSesHeures(u)).map((u) => u.uid);
 }
 
+/** Qui a écrit (voir acteurDe) ; le type de firebase-functions oublie « app_user ». */
+function acteur(
+  event: { authType?: string; authId?: string },
+  avant: { updatedBy?: string; createdBy?: string } | null,
+  apres: { updatedBy?: string; createdBy?: string } | null,
+): string | undefined {
+  return acteurDe(
+    { authType: String(event.authType ?? ""), authId: event.authId },
+    avant,
+    apres,
+  );
+}
+
 function avantApres<T>(event: {
   data?: {
     before?: { exists: boolean; data(): unknown };
@@ -168,22 +190,21 @@ function avantApres<T>(event: {
   };
 }
 
-export const notifierBon = onDocumentWritten(
+export const notifierBon = onDocumentWrittenWithAuthContext(
   "workOrders/{id}",
   async (event) => {
-    const avant = event.data?.before?.exists
-      ? (event.data.before.data() as WorkOrder)
-      : null;
-    const apres = event.data?.after?.exists
-      ? (event.data.after.data() as WorkOrder)
-      : null;
+    const { avant, apres } = avantApres<WorkOrder>(event);
+    const qui = acteur(event, avant, apres);
+    const now = Date.now();
     const notifs = [
-      ...notifsBon(event.params.id, avant, apres, Date.now()),
+      ...notifsBon(event.params.id, avant, apres, now, qui),
       ...notifsBonSuivi(
         event.params.id,
         avant,
         apres,
         !avant && apres?.urgence ? await bureau() : [],
+        now,
+        qui,
       ),
     ];
     if (notifs.length) await envoyer(notifs);
@@ -333,7 +354,7 @@ export const rappelDuSoir = onSchedule(
   },
 );
 
-export const notifierHeures = onDocumentWritten("heures/{id}", async (event) => {
+export const notifierHeures = onDocumentWrittenWithAuthContext("heures/{id}", async (event) => {
   const { avant, apres } = avantApres<SemaineNotif>(event);
   if (!apres || (avant?.statut ?? "brouillon") === apres.statut) return;
   let bureauHeures: string[] = [];
@@ -351,11 +372,12 @@ export const notifierHeures = onDocumentWritten("heures/{id}", async (event) => 
     apres,
     bureauHeures,
     nom,
+    acteur(event, null, null),
   );
   if (notifs.length) await envoyer(notifs);
 });
 
-export const notifierEvenement = onDocumentWritten(
+export const notifierEvenement = onDocumentWrittenWithAuthContext(
   "evenements/{id}",
   async (event) => {
     const { avant, apres } = avantApres<EvtNotif>(event);
@@ -376,12 +398,13 @@ export const notifierEvenement = onDocumentWritten(
       apres,
       equipe,
       Date.now(),
+      acteur(event, avant, apres),
     );
     if (notifs.length) await envoyer(notifs);
   },
 );
 
-export const notifierAbsence = onDocumentWritten(
+export const notifierAbsence = onDocumentWrittenWithAuthContext(
   "absences/{id}",
   async (event) => {
     const { avant, apres } = avantApres<AbsenceNotif>(event);
@@ -391,12 +414,12 @@ export const notifierAbsence = onDocumentWritten(
     ).get("displayName");
     const noms: Record<string, string> =
       typeof n === "string" ? { [apres.uid]: n } : {};
-    const notifs = notifsAbsence(avant, apres, noms);
+    const notifs = notifsAbsence(avant, apres, noms, acteur(event, avant, apres));
     if (notifs.length) await envoyer(notifs);
   },
 );
 
-export const notifierDocument = onDocumentWritten(
+export const notifierDocument = onDocumentWrittenWithAuthContext(
   "reports/{id}",
   async (event) => {
     const { avant, apres } = avantApres<DocNotif>(event);
@@ -412,6 +435,7 @@ export const notifierDocument = onDocumentWritten(
       apres.status === "finalise" && avant?.status !== "finalise"
         ? await bureau()
         : [],
+      acteur(event, avant, apres),
     );
     if (notifs.length) await envoyer(notifs);
   },
@@ -474,9 +498,10 @@ export const alerteSauvegardes = onSchedule(
   { schedule: "0 8 * * *", timeZone: "Europe/Paris" },
   async () => {
     const now = Date.now();
-    let pire: "vert" | "gris" | "orange" | "rouge" | "illisible";
+    // une lecture ratée donne une ligne grise (lireEtatBrut ne lève pas) : « illisible »
+    let pire: NiveauSauvegardes;
     try {
-      pire = evaluerSauvegardes(await lireEtatBrut(), now).global;
+      pire = niveauSauvegardes(evaluerSauvegardes(await lireEtatBrut(), now));
     } catch (e) {
       // état impossible à lire : on prévient quand même, comme pour du rouge
       logger.error("alerteSauvegardes : état illisible", {
@@ -485,8 +510,7 @@ export const alerteSauvegardes = onSchedule(
       pire = "illisible";
     }
     const lundi = lundiDe(jourParis(now)) === jourParis(now);
-    if (pire === "vert" || pire === "gris" || (pire === "orange" && !lundi))
-      return;
+    if (!alerterSauvegardes(pire, lundi)) return;
     const global = pire;
     const gens = await patronEtSecretaires();
     const notifs: Notif[] = [true, false].flatMap((patron) => {

@@ -5,6 +5,7 @@
  */
 import type {
   CalendarSlot,
+  EtatSauvegardes,
   Expense,
   ThemeNotification,
   WorkOrder,
@@ -36,6 +37,7 @@ type Bon = Pick<
   | "status"
   | "urgence"
   | "createdBy"
+  | "createdAt"
 >;
 type Facture = Pick<
   Expense,
@@ -93,6 +95,34 @@ function objet(b: Lieu): string {
   return o.length > 80 ? `${o.slice(0, 79)}…` : o;
 }
 
+/**
+ * Qui a fait la modification : le compte de l'appli qui a écrit (contexte de l'évènement
+ * Firestore) ; sinon (écriture du serveur, du connecteur…) le `updatedBy` du document s'il
+ * change dans cette écriture (un ancien `updatedBy` resté en place ne compte pas), ou
+ * l'auteur d'un nouveau document. Personne si on ne sait pas.
+ */
+export function acteurDe(
+  auth: { authType?: string; authId?: string },
+  avant: { updatedBy?: string; createdBy?: string } | null,
+  apres: { updatedBy?: string; createdBy?: string } | null,
+): string | undefined {
+  if (auth.authType === "app_user" && auth.authId) return auth.authId;
+  if (!apres) return undefined;
+  if (apres.updatedBy && apres.updatedBy !== avant?.updatedBy)
+    return apres.updatedBy;
+  if (!avant && apres.createdBy) return apres.createdBy;
+  return undefined;
+}
+
+const SEPT_JOURS = 7 * 86_400_000;
+
+/**
+ * Bon créé avec une date de plus de 7 jours : c'est un bon repris (Excel), qui garde la date
+ * du BT. Il ne prévient personne.
+ */
+const bonRepris = (avant: Bon | null, apres: Bon, now: number) =>
+  !avant && typeof apres.createdAt === "number" && apres.createdAt < now - SEPT_JOURS;
+
 const memeCreneau = (
   a: CalendarSlot | null | undefined,
   b: CalendarSlot | null | undefined,
@@ -104,9 +134,10 @@ export function notifsBon(
   avant: Bon | null,
   apres: Bon | null,
   now: number,
+  acteur?: string,
 ): Notif[] {
+  if (apres && bonRepris(avant, apres, now)) return [];
   const url = `/bon/${id}`;
-  const acteur = apres?.updatedBy;
   const sauf = (uids: string[]) => uids.filter((u) => u && u !== acteur);
   const avantUids = avant?.rdv ? (avant.assignedTo ?? []) : [];
   const apresUids =
@@ -395,14 +426,17 @@ export function notifsHeures(
   apres: SemaineNotif | null,
   bureau: string[],
   nom = "",
+  acteur?: string,
 ): Notif[] {
   if (!apres) return [];
   const de = avant?.statut ?? "brouillon";
   if (de === apres.statut) return [];
   const semaine = titreSemaine(apres.lundi);
   const url = "/heures";
-  const une = (uids: string[], titre: string, corps: string): Notif[] =>
-    uids.length ? [{ uids, theme: "heures", titre, corps, url }] : [];
+  const une = (uids: string[], titre: string, corps: string): Notif[] => {
+    const pour = sansActeur(uids, acteur);
+    return pour.length ? [{ uids: pour, theme: "heures", titre, corps, url }] : [];
+  };
   if (apres.statut === "signee")
     return une(
       sansActeur(bureau, apres.uid),
@@ -424,19 +458,32 @@ export function notifsHeures(
 
 export type EvtNotif = Pick<
   Evenement,
-  "titre" | "lieu" | "rdv" | "assignedTo" | "createdBy" | "updatedBy"
+  | "titre"
+  | "lieu"
+  | "rdv"
+  | "assignedTo"
+  | "createdBy"
+  | "updatedBy"
+  | "sav"
+  | "workOrderId"
+  | "commandeId"
 >;
 
+/**
+ * Ce qu'on dit de l'événement : son titre (« Réunion d'équipe »), jamais son lieu (souvent
+ * une adresse). Un retour chez le client (SAV, lié à un bon) a un titre qui peut contenir le
+ * nom du locataire : « Retour SAV » seulement.
+ */
 function quoiEvt(e: EvtNotif): string {
+  if (e.sav || e.workOrderId) return "Retour SAV";
   const t = e.titre?.trim() || "Événement";
   return t.length > 80 ? `${t.slice(0, 79)}…` : t;
 }
 
 /**
  * Événement de l'agenda ajouté, déplacé ou retiré (supprimé, ou personnes retirées), pour
- * les personnes concernées (`assignedTo` vide = toute l'équipe active). Jamais celui qui a
- * fait la modification ; sans `updatedBy` (serveur), tout le monde est prévenu, sauf
- * l'auteur d'un nouvel événement. Rien pour un événement passé.
+ * les personnes concernées (`assignedTo` vide = toute l'équipe active). Jamais `acteur`,
+ * celui qui a fait la modification (voir acteurDe). Rien pour un événement passé.
  */
 export function notifsEvenement(
   id: string,
@@ -444,9 +491,9 @@ export function notifsEvenement(
   apres: EvtNotif | null,
   equipe: string[],
   now: number,
+  acteur?: string,
 ): Notif[] {
   const url = "/calendrier";
-  const acteur = apres?.updatedBy ?? (avant ? undefined : apres?.createdBy);
   const qui = (e: EvtNotif | null) =>
     !e ? [] : e.assignedTo?.length ? e.assignedTo : equipe;
   const avantUids = qui(avant);
@@ -458,11 +505,10 @@ export function notifsEvenement(
   };
 
   if (apres?.rdv && apres.rdv.end > now) {
-    const lieu = apres.lieu?.trim() ? `, ${apres.lieu.trim()}` : "";
     ajouter(
       apresUids.filter((u) => !avantUids.includes(u)),
       "Nouvel événement",
-      `${quandFr(apres.rdv.start)} · ${quoiEvt(apres)}${lieu}`,
+      `${quandFr(apres.rdv.start)} · ${quoiEvt(apres)}`,
     );
     if (avant?.rdv && !memeCreneau(avant.rdv, apres.rdv))
       ajouter(
@@ -510,11 +556,11 @@ export function notifsAbsence(
   avant: AbsenceNotif | null,
   apres: AbsenceNotif | null,
   noms: Record<string, string>,
+  acteur?: string,
 ): Notif[] {
   if (!apres) return [];
   const url = "/calendrier";
   const out: Notif[] = [];
-  const acteur = avant ? undefined : apres.createdBy;
   const remplacant = sansActeur([apres.remplacant], acteur).filter(
     (u) => u !== apres.uid && u !== avant?.remplacant,
   );
@@ -528,7 +574,12 @@ export function notifsAbsence(
       ),
       url,
     });
-  if (!avant && apres.createdBy && apres.createdBy !== apres.uid)
+  if (
+    !avant &&
+    apres.createdBy &&
+    apres.createdBy !== apres.uid &&
+    apres.uid !== acteur
+  )
     out.push({
       uids: [apres.uid],
       theme: "agenda",
@@ -539,9 +590,13 @@ export function notifsAbsence(
   return out;
 }
 
+/** Bons qu'on peut encore « confier » (pas planifié, ni fini, ni facturé…) */
+const A_CONFIER: WorkOrder["status"][] = ["a_planifier", "en_cours", "devis_a_faire"];
+
 /**
- * Suivi des bons : urgence créée (le bureau, sauf son auteur) ; bon confié à quelqu'un sans
- * rendez-vous (les nouvelles personnes, sauf celle qui le confie). Les rendez-vous sont
+ * Suivi des bons : urgence créée (le bureau, sauf son auteur) ; bon à planifier, en cours ou
+ * devis à faire confié à quelqu'un sans rendez-vous (les nouvelles personnes, sauf `acteur`).
+ * Rien pour un bon repris (créé avec une date de plus de 7 jours). Les rendez-vous sont
  * dans notifsBon.
  */
 export function notifsBonSuivi(
@@ -549,10 +604,11 @@ export function notifsBonSuivi(
   avant: Bon | null,
   apres: Bon | null,
   bureau: string[],
+  now: number,
+  acteur?: string,
 ): Notif[] {
-  if (!apres) return [];
+  if (!apres || bonRepris(avant, apres, now)) return [];
   const url = `/bon/${id}`;
-  const acteur = apres.updatedBy ?? (avant ? undefined : apres.createdBy);
   const out: Notif[] = [];
   if (!avant && apres.urgence) {
     const uids = sansActeur(bureau, acteur).filter((u) => u !== apres.createdBy);
@@ -565,7 +621,7 @@ export function notifsBonSuivi(
         url,
       });
   }
-  if (!apres.rdv && apres.status !== "annule") {
+  if (!apres.rdv && A_CONFIER.includes(apres.status)) {
     const avantUids = avant?.assignedTo ?? [];
     const nouveaux = sansActeur(
       (apres.assignedTo ?? []).filter((u) => !avantUids.includes(u)),
@@ -607,10 +663,10 @@ export function notifsDocument(
   avant: DocNotif | null,
   apres: DocNotif | null,
   bureau: string[],
+  acteur?: string,
 ): Notif[] {
   if (!apres) return [];
   const url = `/document/${id}`;
-  const acteur = apres.updatedBy;
   const devis = apres.type === "devis";
   const corps = [ou(apres), objet(apres)].filter(Boolean).join("\n");
   const out: Notif[] = [];
@@ -653,6 +709,30 @@ export function absenteToutLaSemaine(
   return [0, 1, 2, 3, 4]
     .map((n) => ajouterJours(lundi, n))
     .every((j) => absences.some((a) => a.du <= j && a.au >= j));
+}
+
+export type NiveauSauvegardes = "vert" | "orange" | "rouge" | "illisible";
+
+/**
+ * Niveau de l'alerte du matin. Une ligne grise de l'écran Sauvegardes veut dire « impossible
+ * à lire » (une copie pas encore en place est orange ou rouge, jamais grise) : c'est
+ * « illisible », qui passe avant l'orange (sinon un orange cacherait une lecture ratée).
+ * Aucune ligne : illisible aussi.
+ */
+export function niveauSauvegardes(etat: Pick<EtatSauvegardes, "lignes">): NiveauSauvegardes {
+  const c = etat.lignes.map((l) => l.couleur);
+  if (c.includes("rouge")) return "rouge";
+  if (!c.length || c.includes("gris")) return "illisible";
+  if (c.includes("orange")) return "orange";
+  return "vert";
+}
+
+/** Rouge et illisible : chaque matin ; orange : le lundi seulement. */
+export function alerterSauvegardes(
+  niveau: NiveauSauvegardes,
+  lundi: boolean,
+): niveau is Exclude<NiveauSauvegardes, "vert"> {
+  return niveau === "rouge" || niveau === "illisible" || (niveau === "orange" && lundi);
 }
 
 /**

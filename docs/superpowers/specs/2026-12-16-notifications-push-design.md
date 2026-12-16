@@ -53,10 +53,16 @@ Toucher une notification ouvre `data.url`.
   code et à de futurs réglages ; rien n'est enregistré.
 - Evenement reçoit `updatedBy` (uid de la dernière personne qui l'a modifié), comme les bons,
   pour ne pas prévenir celui qui fait la modification.
+- Celui qui modifie (`acteurDe`) : le compte de l'appli donné par les déclencheurs
+  `onDocumentWrittenWithAuthContext` (`authType = app_user`) ; sinon `updatedBy` s'il change dans
+  cette écriture, ou l'auteur d'un nouveau document. Il est passé aux fonctions de message
+  (bons, agenda, absences, heures, documents), suppressions comprises.
 
 ## Envoi (`envoyer`)
 
 Inchangé : aux personnes actives, par le service d'Expo ; ni nom ni téléphone de locataire.
+Agenda : jamais le lieu (souvent une adresse) ; un retour SAV (`sav` ou `workOrderId`, dont le
+titre peut contenir le nom du locataire) est seulement « Retour SAV ».
 
 ## Nouveaux cas
 
@@ -70,12 +76,14 @@ Inchangé : aux personnes actives, par le service d'Expo ; ni nom ni téléphone
   **Absences** : nouvelle absence avec un remplaçant → le remplaçant ; absence saisie par le
   bureau pour quelqu'un → cette personne.
 - **Bons et documents** : bon urgent créé → bureau (sauf l'auteur) ; bon confié à quelqu'un
-  sans rendez-vous → les nouveaux techniciens ; attestation ou devis validé (`finalise`) →
+  sans rendez-vous (bon `a_planifier`, `en_cours` ou `devis_a_faire`) → les nouveaux
+  techniciens ; rien pour un bon créé avec une date de plus de 7 jours (bon repris de l'Excel) ; attestation ou devis validé (`finalise`) →
   bureau (sauf l'auteur), avec « travaux à reprendre » dans le titre si
   `etatIntervention = a_reprendre` ; document marqué envoyé au bailleur → son auteur ; suite du
   devis `accepte` / `refuse` → son auteur.
 - **Sauvegardes** : chaque matin à 8 h, `evaluerSauvegardes` ; si une ligne est rouge → patron
-  et secrétaires, chaque jour tant que ça dure ; si le pire est orange → seulement le lundi.
+  et secrétaires, chaque jour tant que ça dure ; si une ligne est grise (impossible à lire) →
+  « illisible », chaque jour ; si le pire est orange → seulement le lundi (`niveauSauvegardes`).
   Le patron ouvre l'écran Sauvegardes ; la secrétaire, qui n'a pas cet écran, lit « prévenez
   le patron ».
 - **Patron-technicien** : `rappelDuSoir` et le rappel du vendredi prennent aussi les comptes

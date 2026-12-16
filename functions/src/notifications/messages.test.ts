@@ -12,6 +12,9 @@ import {
   texteRappel,
   texteSauvegardes,
   absenteToutLaSemaine,
+  acteurDe,
+  niveauSauvegardes,
+  alerterSauvegardes,
 } from "./messages";
 
 const t = (j: number, h: number, m = 0) => Date.UTC(2026, 11, j, h - 1, m); // heure de Paris
@@ -38,6 +41,7 @@ describe("notifications", () => {
       bon({ rdv: null, assignedTo: [] }),
       bon({ assignedTo: ["R", "L"], updatedBy: "L" }),
       now,
+      "L",
     );
     expect(n).toEqual([
       {
@@ -85,6 +89,16 @@ describe("notifications", () => {
       now,
     );
     expect(JSON.stringify(n)).not.toMatch(/Mme X|0600000000/);
+  });
+
+  it("bon repris (créé avec une date de plus de 7 jours) : rien", () => {
+    const vieux = now - 30 * 86_400_000;
+    expect(notifsBon("b1", null, bon({ createdAt: vieux }), now)).toEqual([]);
+    expect(notifsBon("b1", null, bon({ createdAt: now - 3_600_000 }), now)).toHaveLength(1);
+  });
+
+  it("l'acteur passé en paramètre n'est jamais prévenu (même sans updatedBy)", () => {
+    expect(notifsBon("b1", bon({}), bon({ rdv: null, assignedTo: [] }), now, "R")).toEqual([]);
   });
 
   it("factures", () => {
@@ -392,6 +406,16 @@ describe("heures", () => {
     }
   });
 
+  it("jamais celui qui a fait la modification (acteur)", () => {
+    expect(
+      notifsHeures("x", sem({ statut: "signee" }), sem({ statut: "validee" }), bureau, "", "R"),
+    ).toEqual([]);
+    expect(notifsHeures("x", sem({ statut: "signee" }), sem({}), bureau, "", "R")).toEqual([]);
+    expect(
+      notifsHeures("x", sem({}), sem({ statut: "signee" }), bureau, "", "S")[0].uids,
+    ).toEqual(["A"]);
+  });
+
   it("rien sans changement de statut (heures remplies) ni à la suppression", () => {
     expect(notifsHeures("x", sem({}), sem({ jours: {} }), bureau)).toEqual([]);
     expect(notifsHeures("x", null, sem({}), bureau)).toEqual([]);
@@ -412,19 +436,19 @@ describe("agenda", () => {
   const equipe = ["A", "S", "R", "L"];
 
   it("nouvel événement pour toute l'équipe, sauf celui qui l'a posé", () => {
-    expect(notifsEvenement("e1", null, evt({ updatedBy: "A" }), equipe, now)).toEqual([
+    expect(notifsEvenement("e1", null, evt({ updatedBy: "A" }), equipe, now, "A")).toEqual([
       {
         uids: ["S", "R", "L"],
         theme: "agenda",
         titre: "Nouvel événement",
-        corps: "mar. 15 déc. à 09:00 · Réunion d'équipe, Bureau",
+        corps: "mar. 15 déc. à 09:00 · Réunion d'équipe",
         url: "/calendrier",
       },
     ]);
   });
 
-  it("updatedBy absent : envoi quand même (sauf l'auteur à la création)", () => {
-    expect(notifsEvenement("e1", null, evt({}), equipe, now)[0].uids).toEqual(["S", "R", "L"]);
+  it("acteur inconnu : tout le monde est prévenu", () => {
+    expect(notifsEvenement("e1", null, evt({}), equipe, now)[0].uids).toEqual(["A", "S", "R", "L"]);
     const n = notifsEvenement(
       "e1",
       evt({}),
@@ -471,6 +495,61 @@ describe("agenda", () => {
     );
     const sup = notifsEvenement("e1", evt({ assignedTo: ["R"] }), null, equipe, now);
     expect(sup.map((x) => [x.titre, x.uids])).toEqual([["Événement retiré", ["R"]]]);
+    // supprimé par la personne elle-même : rien
+    expect(notifsEvenement("e1", evt({ assignedTo: ["R"] }), null, equipe, now, "R")).toEqual([]);
+  });
+
+  it("SAV : ni nom de locataire ni adresse, seulement « Retour SAV »", () => {
+    const sav = evt({
+      titre: "SAV · BT 4521 · Mme Dupont",
+      lieu: "12 rue des Lilas, 06000 Nice",
+      sav: true,
+      workOrderId: "b1",
+      assignedTo: ["R"],
+    });
+    const nouveau = notifsEvenement("e1", null, sav, equipe, now, "S");
+    expect(nouveau).toEqual([
+      {
+        uids: ["R"],
+        theme: "agenda",
+        titre: "Nouvel événement",
+        corps: "mar. 15 déc. à 09:00 · Retour SAV",
+        url: "/calendrier",
+      },
+    ]);
+    const deplace = notifsEvenement(
+      "e1",
+      sav,
+      { ...(sav as object), rdv: { start: t(15, 14), end: t(15, 15) } } as never,
+      equipe,
+      now,
+      "S",
+    );
+    const retire = notifsEvenement("e1", sav, null, equipe, now, "S");
+    const lie = notifsEvenement(
+      "e1",
+      null,
+      evt({ titre: "Chez M. Martin", lieu: "3 av. Foch", workOrderId: "b2", assignedTo: ["R"] }),
+      equipe,
+      now,
+    );
+    const tout = JSON.stringify([nouveau, deplace, retire, lie]);
+    expect(tout).not.toMatch(/Dupont|Lilas|4521|Martin|Foch/);
+    expect(deplace[0].corps).toMatch(/^Retour SAV : /);
+    expect(retire[0].corps).toMatch(/^Retour SAV : /);
+    expect(lie[0].corps).toBe("mar. 15 déc. à 09:00 · Retour SAV");
+  });
+
+  it("le lieu (qui peut être une adresse) n'est jamais envoyé ; titre d'une récupération gardé", () => {
+    const n = notifsEvenement(
+      "e1",
+      null,
+      evt({ titre: "Récupérer commande – Point P", lieu: "Point P, 5 rue du Port", commandeId: "c1" }),
+      equipe,
+      now,
+      "A",
+    );
+    expect(n[0].corps).toBe("mar. 15 déc. à 09:00 · Récupérer commande – Point P");
   });
 
   it("événement passé ou sans changement utile : rien", () => {
@@ -501,7 +580,7 @@ describe("absences", () => {
   });
 
   it("saisie par le bureau : la personne aussi ; jamais celui qui saisit", () => {
-    const n = notifsAbsence(null, abs({ createdBy: "S", remplacant: "S", du: "2026-12-16", au: "2026-12-16" }), noms);
+    const n = notifsAbsence(null, abs({ createdBy: "S", remplacant: "S", du: "2026-12-16", au: "2026-12-16" }), noms, "S");
     expect(n).toEqual([
       {
         uids: ["R"],
@@ -522,6 +601,10 @@ describe("absences", () => {
     expect(notifsAbsence(abs({}), null, noms)).toEqual([]);
     expect(notifsAbsence(null, abs({ remplacant: null }), noms)).toEqual([]);
   });
+
+  it("remplaçant choisi par lui-même (acteur) : rien", () => {
+    expect(notifsAbsence(abs({}), abs({ remplacant: "M" }), noms, "M")).toEqual([]);
+  });
 });
 
 describe("bons : urgence et bon confié", () => {
@@ -534,12 +617,13 @@ describe("bons : urgence et bon confié", () => {
       rdv: null,
       assignedTo: [],
       createdBy: "S",
+      createdAt: now - 3_600_000,
       ...o,
     }) as never;
   const bureau = ["A", "S", "T"];
 
   it("urgence créée par la secrétaire : le bureau sauf elle", () => {
-    expect(notifsBonSuivi("b1", null, b({ urgence: true, updatedBy: "S" }), bureau)).toEqual([
+    expect(notifsBonSuivi("b1", null, b({ urgence: true, updatedBy: "S" }), bureau, now, "S")).toEqual([
       {
         uids: ["A", "T"],
         theme: "documents",
@@ -548,13 +632,13 @@ describe("bons : urgence et bon confié", () => {
         url: "/bon/b1",
       },
     ]);
-    expect(notifsBonSuivi("b1", null, b({}), bureau)).toEqual([]);
-    expect(notifsBonSuivi("b1", b({ urgence: true }), b({ urgence: true, objet: "x" }), bureau)).toEqual([]);
+    expect(notifsBonSuivi("b1", null, b({}), bureau, now)).toEqual([]);
+    expect(notifsBonSuivi("b1", b({ urgence: true }), b({ urgence: true, objet: "x" }), bureau, now)).toEqual([]);
   });
 
   it("bon confié sans rendez-vous : seulement le nouveau technicien", () => {
     expect(
-      notifsBonSuivi("b1", b({ assignedTo: ["R"] }), b({ assignedTo: ["R", "L"], updatedBy: "S" }), bureau),
+      notifsBonSuivi("b1", b({ assignedTo: ["R"] }), b({ assignedTo: ["R", "L"], updatedBy: "S" }), bureau, now, "S"),
     ).toEqual([
       {
         uids: ["L"],
@@ -568,10 +652,32 @@ describe("bons : urgence et bon confié", () => {
 
   it("pas de « bon confié » avec un rendez-vous, un bon annulé ou à soi-même", () => {
     const rdv = { start: t(15, 9), end: t(15, 10) };
-    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], rdv }), bureau)).toEqual([]);
-    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], status: "annule" }), bureau)).toEqual([]);
-    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], updatedBy: "L" }), bureau)).toEqual([]);
-    expect(notifsBonSuivi("b1", null, b({ assignedTo: ["S", "L"] }), bureau)[0].uids).toEqual(["L"]);
+    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], rdv }), bureau, now)).toEqual([]);
+    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], status: "annule" }), bureau, now)).toEqual([]);
+    expect(notifsBonSuivi("b1", b({}), b({ assignedTo: ["L"], updatedBy: "L" }), bureau, now, "L")).toEqual([]);
+    expect(notifsBonSuivi("b1", null, b({ assignedTo: ["S", "L"] }), bureau, now, "S")[0].uids).toEqual(["L"]);
+  });
+
+  it("« bon confié » seulement pour un bon à planifier, en cours ou devis à faire", () => {
+    for (const status of ["a_planifier", "en_cours", "devis_a_faire"])
+      expect(
+        notifsBonSuivi("b1", b({ status }), b({ status, assignedTo: ["L"] }), bureau, now, "S"),
+      ).toHaveLength(1);
+    for (const status of ["planifie", "termine", "a_regulariser", "facture", "paye", "annule"])
+      expect(
+        notifsBonSuivi("b1", b({ status }), b({ status, assignedTo: ["L"] }), bureau, now, "S"),
+      ).toEqual([]);
+  });
+
+  it("bon repris (créé avec une date de plus de 7 jours) : ni urgence ni « bon confié »", () => {
+    const vieux = now - 8 * 86_400_000;
+    expect(
+      notifsBonSuivi("b1", null, b({ createdAt: vieux, urgence: true, assignedTo: ["L"] }), bureau, now),
+    ).toEqual([]);
+    // un vieux bon confié plus tard à quelqu'un : prévenu quand même
+    expect(
+      notifsBonSuivi("b1", b({ createdAt: vieux }), b({ createdAt: vieux, assignedTo: ["L"] }), bureau, now, "S"),
+    ).toHaveLength(1);
   });
 });
 
@@ -591,7 +697,7 @@ describe("documents", () => {
 
   it("validé : le bureau sauf l'auteur, travaux à reprendre", () => {
     expect(
-      notifsDocument("d1", d({}), d({ status: "finalise", etatIntervention: "a_reprendre", updatedBy: "R" }), bureau),
+      notifsDocument("d1", d({}), d({ status: "finalise", etatIntervention: "a_reprendre", updatedBy: "R" }), bureau, "R"),
     ).toEqual([
       {
         uids: ["A", "S"],
@@ -601,14 +707,14 @@ describe("documents", () => {
         url: "/document/d1",
       },
     ]);
-    const devis = notifsDocument("d1", d({ type: "devis" }), d({ type: "devis", status: "finalise", updatedBy: "S" }), bureau);
+    const devis = notifsDocument("d1", d({ type: "devis" }), d({ type: "devis", status: "finalise", updatedBy: "S" }), bureau, "S");
     expect(devis[0]).toMatchObject({ uids: ["A"], titre: "Devis à envoyer" });
     expect(JSON.stringify(devis)).not.toMatch(/Mme X|0600000000/);
   });
 
   it("envoyé : l'auteur", () => {
     expect(
-      notifsDocument("d1", d({ status: "finalise" }), d({ status: "envoye", updatedBy: "S" }), bureau),
+      notifsDocument("d1", d({ status: "finalise" }), d({ status: "envoye", updatedBy: "S" }), bureau, "S"),
     ).toEqual([
       {
         uids: ["R"],
@@ -619,13 +725,13 @@ describe("documents", () => {
       },
     ]);
     expect(
-      notifsDocument("d1", d({ status: "finalise" }), d({ status: "envoye", updatedBy: "R" }), bureau),
+      notifsDocument("d1", d({ status: "finalise" }), d({ status: "envoye", updatedBy: "R" }), bureau, "R"),
     ).toEqual([]);
   });
 
   it("devis accepté ou refusé : l'auteur", () => {
     const dv = (o: object) => d({ type: "devis", status: "envoye", ...o });
-    expect(notifsDocument("d1", dv({}), dv({ suiteDevis: "accepte", updatedBy: "S" }), bureau)[0]).toMatchObject({
+    expect(notifsDocument("d1", dv({}), dv({ suiteDevis: "accepte", updatedBy: "S" }), bureau, "S")[0]).toMatchObject({
       uids: ["R"],
       theme: "documents",
       titre: "Devis accepté",
@@ -703,5 +809,40 @@ describe("rappel des heures : absent toute la semaine", () => {
         lundi,
       ),
     ).toBe(true);
+  });
+});
+
+describe("qui a fait la modification (acteur)", () => {
+  it("compte de l'appli : celui de l'évènement", () => {
+    expect(acteurDe({ authType: "app_user", authId: "R" }, { updatedBy: "S" }, { updatedBy: "S" })).toBe("R");
+  });
+  it("serveur : updatedBy seulement s'il change dans cette écriture", () => {
+    const srv = { authType: "service_account", authId: "x@y" };
+    expect(acteurDe(srv, { updatedBy: "S" }, { updatedBy: "R" })).toBe("R");
+    expect(acteurDe(srv, { updatedBy: "S" }, { updatedBy: "S" })).toBeUndefined();
+    expect(acteurDe(srv, null, { updatedBy: "R", createdBy: "S" })).toBe("R");
+    expect(acteurDe(srv, null, { createdBy: "S" })).toBe("S");
+    expect(acteurDe(srv, { updatedBy: "S" }, null)).toBeUndefined();
+    expect(acteurDe({}, { updatedBy: "S" }, { createdBy: "S" })).toBeUndefined();
+  });
+});
+
+describe("niveau de l'alerte sauvegardes", () => {
+  const etat = (...couleurs: string[]) =>
+    ({ global: "vert", lignes: couleurs.map((couleur) => ({ couleur })) }) as never;
+  it("gris = ligne illisible ; rouge passe avant, puis illisible, puis orange", () => {
+    expect(niveauSauvegardes(etat("vert", "vert"))).toBe("vert");
+    expect(niveauSauvegardes(etat("vert", "gris"))).toBe("illisible");
+    expect(niveauSauvegardes(etat("orange", "gris"))).toBe("illisible");
+    expect(niveauSauvegardes(etat("rouge", "gris"))).toBe("rouge");
+    expect(niveauSauvegardes(etat("orange", "vert"))).toBe("orange");
+    expect(niveauSauvegardes(etat())).toBe("illisible");
+  });
+  it("rouge et illisible chaque jour, orange le lundi seulement", () => {
+    expect(alerterSauvegardes("rouge", false)).toBe(true);
+    expect(alerterSauvegardes("illisible", false)).toBe(true);
+    expect(alerterSauvegardes("orange", false)).toBe(false);
+    expect(alerterSauvegardes("orange", true)).toBe(true);
+    expect(alerterSauvegardes("vert", true)).toBe(false);
   });
 });
