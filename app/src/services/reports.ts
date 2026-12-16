@@ -8,6 +8,7 @@ import {
   type DocumentSnapshot,
   type FirestoreError,
   getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -17,6 +18,7 @@ import {
   where,
 } from "firebase/firestore";
 
+import { debutEnDirect } from "@/lib/archives";
 import { toIsoDate, todayIso } from "@/lib/dates";
 import { computeTotals } from "@/lib/format";
 import type {
@@ -78,7 +80,11 @@ export function subscribeReports(
   // Index composites disponibles : (workOrderId, createdAt desc) et (type, createdAt desc).
   if (filter.workOrderId)
     constraints.push(where("workOrderId", "==", filter.workOrderId));
-  else if (filter.type) constraints.push(where("type", "==", filter.type));
+  else {
+    if (filter.type) constraints.push(where("type", "==", filter.type));
+    // Sans bon précis : les 12 derniers mois seulement (le reste : getArchivesReports)
+    constraints.push(where("createdAt", ">=", debutEnDirect()));
+  }
   constraints.push(orderBy("createdAt", "desc"));
   return onSnapshot(
     query(collection(db, REPORTS), ...constraints),
@@ -90,6 +96,15 @@ export function subscribeReports(
     },
     (e: FirestoreError) => onError?.(e),
   );
+}
+
+/** Documents de plus de 12 mois (archives), lus une fois à la demande, les plus récents d'abord. */
+export async function getArchivesReports(type?: ReportType): Promise<Report[]> {
+  const c: QueryConstraint[] = [];
+  if (type) c.push(where("type", "==", type));
+  c.push(where("createdAt", "<", debutEnDirect()), orderBy("createdAt", "desc"));
+  const snap = await getDocs(query(collection(db, REPORTS), ...c));
+  return snap.docs.map(reportFromSnapshot);
 }
 
 /** Un document en temps réel ; `null` s'il n'existe pas. */

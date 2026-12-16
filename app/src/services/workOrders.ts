@@ -19,6 +19,7 @@ import {
   where,
 } from "firebase/firestore";
 
+import { debutEnDirect, reunir } from "@/lib/archives";
 import { computeDateEcheance, OPEN_STATUSES } from "@/lib/dates";
 import type { CalendarSlot, ContactSurPlace, WorkOrder } from "@/types/models";
 
@@ -126,11 +127,45 @@ export function subscribeAllWorkOrders(
   cb: (workOrders: WorkOrder[]) => void,
   onError?: ErrorCallback,
 ): Unsubscribe {
-  return onSnapshot(
-    query(collection(db, WORK_ORDERS), orderBy("createdAt", "desc")),
-    (snap) => cb(snap.docs.map(workOrderFromSnapshot)),
+  // Les 12 derniers mois, plus les bons encore ouverts (même plus anciens) ;
+  // le reste se cherche dans les archives (getArchivesWorkOrders)
+  let recents: WorkOrder[] | null = null;
+  let ouverts: WorkOrder[] | null = null;
+  const envoyer = () => {
+    if (recents && ouverts) cb(reunir(recents, ouverts));
+  };
+  const off1 = onSnapshot(
+    query(
+      collection(db, WORK_ORDERS),
+      where("createdAt", ">=", debutEnDirect()),
+      orderBy("createdAt", "desc"),
+    ),
+    (snap) => {
+      recents = snap.docs.map(workOrderFromSnapshot);
+      envoyer();
+    },
     (e: FirestoreError) => onError?.(e),
   );
+  const off2 = subscribeOpenWorkOrders((l) => {
+    ouverts = l;
+    envoyer();
+  }, onError);
+  return () => {
+    off1();
+    off2();
+  };
+}
+
+/** Bons de plus de 12 mois (archives), lus une fois à la demande, les plus récents d'abord. */
+export async function getArchivesWorkOrders(): Promise<WorkOrder[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, WORK_ORDERS),
+      where("createdAt", "<", debutEnDirect()),
+      orderBy("createdAt", "desc"),
+    ),
+  );
+  return snap.docs.map(workOrderFromSnapshot);
 }
 
 /** Un bon en temps réel ; `null` s'il n'existe pas (ou plus). */

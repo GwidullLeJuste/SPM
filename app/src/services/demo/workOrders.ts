@@ -226,3 +226,8 @@ export async function findByNumeroBon(
   );
   return found ? clone(found) : null;
 }
+
+/** Démo : tout est chargé, pas d'archives. */
+export async function getArchivesWorkOrders(): Promise<WorkOrder[]> {
+  return [];
+}

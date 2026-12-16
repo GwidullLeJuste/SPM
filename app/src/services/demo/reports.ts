@@ -249,3 +249,8 @@ export function subscribeReportVersions(
         updatedBy: uid,
       } as Report;
   });
+
+/** Démo : tout est chargé, pas d'archives. */
+export async function getArchivesReports(_type?: ReportType): Promise<Report[]> {
+  return [];
+}
