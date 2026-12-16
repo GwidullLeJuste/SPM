@@ -62,6 +62,8 @@
   `decompteHeures` / `decompteHeuresAbsence` : refont `heures/{uid}/decompte-AAAA-AAAA.xlsx` dans
   Storage (écrit par le serveur seul), donc sauvegardé avec les fichiers. Partie I du guide.
   Jours fériés (France) calculés dans `lib/heures.ts` (aussi dans l'agenda).
+  Le comptable garde son modèle avec « au-delà de 35 h » : ne jamais changer ses formules ;
+  vérifié : les 1 788 formules recalculées = valeurs écrites par l'appli.
 - Volume (16/12) : l'appli ne charge en direct que 12 mois de bons et de documents
   (`createdAt >= debutEnDirect()`, `app/src/lib/archives.ts`) + les bons encore ouverts ;
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire

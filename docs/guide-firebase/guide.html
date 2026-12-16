@@ -496,7 +496,7 @@ firebase deploy --only functions</div>
 <tr><td>Export</td><td>Dans « Heures des salariés » : <b>Excel</b> de l'année ou <b>PDF</b> du mois, pour chaque salarié.</td></tr>
 <tr><td>Dans Firebase</td><td>Collection <span class="mono">heures</span> (une semaine par document), un index (<span class="mono">uid</span> + <span class="mono">lundi</span>), règles de sécurité de la base et du stockage, 2 fonctions. Tout part avec la mise en ligne habituelle (partie B, étape « Mettre le serveur en ligne ») : <b>rien à régler à la main</b>. Coût : quelques centimes au plus.</td></tr>
 </table>
-<div class="box warn"><p><b>À demander au comptable :</b> le modèle Excel calcule les « heures au-delà de 35 h » par semaine (formule du modèle, non modifiée), alors que l'entreprise est à 39 h. L'appli, elle, montre les heures au-delà de 39 h. Lui demander s'il veut garder la colonne à 35 h (heures de 35 à 39 h comprises) ou un modèle à 39 h.</p></div>
+<div class="box"><p><b>Réglé avec le comptable :</b> il garde son modèle Excel tel quel, avec la colonne « heures au-delà de 35 h » (formule du modèle, non modifiée). Le fichier fait par l'appli est ce même modèle, seules les cases sont remplies : toutes ses formules redonnent les mêmes résultats à l'ouverture. Le récapitulatif de chaque mois coupe les semaines au 1er et au dernier jour du mois, comme le modèle. Dans l'appli, le salarié voit les heures au-delà de 39 h (son horaire).</p></div>
 
 </body>
 </html>
