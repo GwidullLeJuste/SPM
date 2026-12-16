@@ -19,8 +19,7 @@ Toucher une notification ouvre `data.url`.
   recommandées). Sauvegardes : **patron et secrétaires**.
 - **Seulement les notifications push sur le téléphone** (16/12, après avoir vu les maquettes) :
   pas de cloche, pas de liste, pas d'écran de réglages dans l'appli. Les réglages par thème et
-  l'historique, d'abord acceptés, sont retirés ; les maquettes restent dans
-  `captures/notifications/` au cas où.
+  l'historique, d'abord acceptés, sont abandonnés, et leurs maquettes supprimées.
 - Le **patron marqué « technicien »** reçoit aussi les rappels des techniciens.
 
 ## Approches envisagées
