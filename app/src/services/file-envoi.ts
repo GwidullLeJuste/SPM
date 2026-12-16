@@ -168,7 +168,13 @@ let suiteVerifiee: Promise<unknown> = Promise.resolve();
 function lancerDoc(op: OpDoc) {
   if (lances.has(op.id)) return;
   lances.add(op.id);
-  const envoi = op.garde || op.nouveau
+  // Une op simple attend aussi si une création / mise à jour vérifiée du même document
+  // est encore en file avant elle (sinon elle arriverait avant la création : not-found)
+  const avant = ops.slice(0, Math.max(0, ops.findIndex((o) => o.id === op.id)));
+  const attend = avant.some(
+    (o) => o.type !== "fichier" && o.chemin === op.chemin && (o.garde || o.nouveau),
+  );
+  const envoi = op.garde || op.nouveau || attend
     ? (suiteVerifiee = suiteVerifiee.catch(() => undefined).then(() => executerDoc(op)))
     : executerDoc(op);
   envoi.then(
