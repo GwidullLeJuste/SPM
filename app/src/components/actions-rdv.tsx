@@ -34,9 +34,18 @@ type Props = {
   >;
   /** « Y aller » en tuile douce comme les autres (quand un autre gros bouton est l'action principale) */
   yAllerSecondaire?: boolean;
+  /** Sur une carte pleine couleur d'accent (carte « maintenant » de Ma journée) */
+  surAccent?: boolean;
+  /** Tuiles plus basses (bulles de Ma journée) */
+  compact?: boolean;
 };
 
-export function ActionsRdv({ wo, yAllerSecondaire = false }: Props) {
+export function ActionsRdv({
+  wo,
+  yAllerSecondaire = false,
+  surAccent = false,
+  compact = false,
+}: Props) {
   const adresse = formatAdresse(wo.adresse);
   const dest = destinataireMessage(wo);
   const aAppeler = numerosRdv(wo);
@@ -87,6 +96,8 @@ export function ActionsRdv({ wo, yAllerSecondaire = false }: Props) {
           title={a.title}
           icon={a.icon}
           primary={a.primary}
+          surAccent={surAccent}
+          compact={compact}
           run={a.run}
           testID={`${a.key}-${wo.id}`}
         />

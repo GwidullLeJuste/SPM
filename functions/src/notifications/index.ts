@@ -9,6 +9,7 @@
  *  - heures : semaine signée (patron et secrétaires), validée ou rouverte (le technicien) ;
  *  - agenda : événement ajouté, déplacé ou retiré ; absence (remplaçant, personne absente) ;
  *  - attestation ou devis validé (bureau), envoyé, devis accepté ou refusé (son auteur) ;
+ *  - signalement (bug, modification) : nouveau (patron), traité ou répondu (son auteur) ;
  *  - rappel du soir, du lundi au vendredi à 18 h : attestations et devis à finir ;
  *  - rappel du vendredi à 17 h : heures de la semaine pas encore signées ;
  *  - sauvegardes, chaque matin à 8 h : rouge chaque jour, orange le lundi seulement.
@@ -43,6 +44,7 @@ import {
   acteurDe,
   alerterSauvegardes,
   niveauSauvegardes,
+  notifsRetour,
   texteRappel,
   texteSauvegardes,
   type AbsenceNotif,
@@ -52,6 +54,7 @@ import {
   type NiveauSauvegardes,
   type SemaineNotif,
   type RelanceNotif,
+  type RetourNotif,
   type Notif,
 } from "./messages";
 
@@ -152,6 +155,32 @@ async function bureau(): Promise<string[]> {
     )
     .map((u) => u.uid);
 }
+
+/** Patron(s) actif(s). */
+async function patrons(): Promise<string[]> {
+  const snap = await getFirestore()
+    .collection("users")
+    .where("role", "==", "admin")
+    .get();
+  return snap.docs
+    .filter((d) => (d.data() as AppUser).active !== false)
+    .map((d) => d.id);
+}
+
+export const notifierRetour = onDocumentWritten(
+  "retours/{id}",
+  async (event) => {
+    const avant = event.data?.before?.exists
+      ? (event.data.before.data() as RetourNotif)
+      : null;
+    const apres = event.data?.after?.exists
+      ? (event.data.after.data() as RetourNotif)
+      : null;
+    if (!apres) return;
+    const notifs = notifsRetour(avant, apres, await patrons());
+    if (notifs.length) await envoyer(notifs);
+  },
+);
 
 /** Patron et secrétaires seulement (les heures : pas les techniciens avec droits). */
 async function patronEtSecretaires(): Promise<AppUser[]> {

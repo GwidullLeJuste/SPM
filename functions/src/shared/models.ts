@@ -588,7 +588,8 @@ export type ThemeNotification =
   | "commandes"
   | "heures"
   | "rappels"
-  | "sauvegardes";
+  | "sauvegardes"
+  | "signalements";
 
 export const THEMES_NOTIFICATION: ThemeNotification[] = [
   "rdv",
@@ -599,4 +600,5 @@ export const THEMES_NOTIFICATION: ThemeNotification[] = [
   "heures",
   "rappels",
   "sauvegardes",
+  "signalements",
 ];

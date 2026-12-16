@@ -20,6 +20,7 @@ import type {
   ReportVersion,
   WorkOrder,
   RelanceRemboursement,
+  Retour,
   SemaineHeures,
 } from "@/types/models";
 
@@ -49,6 +50,8 @@ export interface DemoState {
   commandes?: Record<string, Commande>;
   /** Demandes de remboursement des techniciens (absent des sauvegardes plus anciennes) */
   relances?: Record<string, RelanceRemboursement>;
+  /** Signalements (bug, modification) envoyés depuis les Paramètres */
+  retours?: Record<string, Retour>;
   bailleurs: Record<string, Bailleur>;
   /** chemin « Storage » -> URI locale (file://, blob:, data:) */
   files: Record<string, string>;

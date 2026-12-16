@@ -160,6 +160,10 @@ function RootNavigator() {
           <Stack.Screen name="y-aller" options={{ headerShown: false }} />
           <Stack.Screen name="heures" options={{ title: "Heures" }} />
           <Stack.Screen
+            name="retours"
+            options={{ title: "Signaler ou proposer" }}
+          />
+          <Stack.Screen
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}
           />

@@ -759,3 +759,66 @@ export function texteSauvegardes(
         corps: `Une sauvegarde est en retard ou pas encore en place. ${fin}`,
       };
 }
+
+export type RetourNotif = {
+  type: "bug" | "modification";
+  texte: string;
+  auteurUid: string;
+  auteurNom?: string;
+  statut: "nouveau" | "vu" | "fait" | "refuse";
+  reponse?: string | null;
+};
+
+const extrait = (t: string, n = 120) => {
+  const s = t.replace(/\s+/g, " ").trim();
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+};
+
+/**
+ * Signalement (bug, modification) : nouveau → le patron ; traité (fait, pas retenu) ou
+ * réponse ajoutée → son auteur.
+ */
+export function notifsRetour(
+  avant: RetourNotif | null,
+  apres: RetourNotif | null,
+  patrons: string[],
+): Notif[] {
+  if (!apres) return [];
+  const url = "/retours";
+  if (!avant) {
+    const uids = patrons.filter((u) => u !== apres.auteurUid);
+    return uids.length
+      ? [
+          {
+            uids,
+            theme: "signalements",
+            titre:
+              apres.type === "bug" ? "Bug signalé" : "Modification demandée",
+            corps: `${apres.auteurNom?.trim() || "Quelqu'un"} : ${extrait(apres.texte)}`,
+            url,
+          },
+        ]
+      : [];
+  }
+  const traite =
+    avant.statut !== apres.statut &&
+    (apres.statut === "fait" || apres.statut === "refuse");
+  const repondu = !!apres.reponse && apres.reponse !== avant.reponse;
+  if (!traite && !repondu) return [];
+  if (patrons.includes(apres.auteurUid)) return [];
+  const titre =
+    apres.statut === "fait"
+      ? "Votre demande est faite"
+      : apres.statut === "refuse"
+        ? "Votre demande n'est pas retenue"
+        : "Réponse à votre message";
+  return [
+    {
+      uids: [apres.auteurUid],
+      theme: "signalements",
+      titre,
+      corps: apres.reponse ? extrait(apres.reponse) : extrait(apres.texte),
+      url,
+    },
+  ];
+}

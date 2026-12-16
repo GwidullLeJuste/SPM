@@ -10,6 +10,7 @@ import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import {
+  avecAlpha,
   ChiffresAlignes,
   Radius,
   Spacing,
@@ -22,18 +23,26 @@ export function Tuile({
   title,
   icon,
   primary,
+  surAccent,
+  compact,
   run,
   testID,
 }: {
   title: string;
   icon: IconName;
   primary?: boolean;
+  /** Posée sur une carte pleine couleur d'accent : fond clair translucide, texte blanc */
+  surAccent?: boolean;
+  /** Plus basse (bulles de Ma journée) */
+  compact?: boolean;
   run: () => void;
   testID: string;
 }) {
   const { colors, isGlass, scheme } = useDesign();
   const verre = useSurface({ variant: "control", radius: Radius.large });
-  const fg = primary && !isGlass ? colors.onPrimary : colors.primary;
+  const accent = surAccent && !isGlass;
+  const fg =
+    accent || (primary && !isGlass) ? colors.onPrimary : colors.primary;
   return (
     <PressableScale
       onPress={run}
@@ -42,17 +51,32 @@ export function Tuile({
       testID={testID}
       style={({ pressed, hovered }) => [
         styles.tuile,
-        isGlass
-          ? primary
-            ? teinteDouce(colors.primary, scheme, pressed || hovered)
-            : verre.style
-          : { backgroundColor: primary ? colors.primary : colors.primarySoft },
+        compact && styles.compact,
+        accent
+          ? {
+              backgroundColor: avecAlpha(
+                colors.onPrimary,
+                pressed || hovered ? 0.26 : 0.16,
+              ),
+            }
+          : isGlass
+            ? primary
+              ? teinteDouce(colors.primary, scheme, pressed || hovered)
+              : verre.style
+            : {
+                backgroundColor: primary ? colors.primary : colors.primarySoft,
+              },
       ]}
     >
       {isGlass && !primary ? verre.layers : null}
-      <Icon name={icon} size={24} color={fg} />
+      <Icon name={icon} size={compact ? 20 : 24} color={fg} />
       <Text
-        style={[styles.tuileTexte, ChiffresAlignes, { color: fg }]}
+        style={[
+          styles.tuileTexte,
+          compact && styles.compactTexte,
+          ChiffresAlignes,
+          { color: fg },
+        ]}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.88}
@@ -76,4 +100,6 @@ const styles = StyleSheet.create({
     minHeight: 68,
   },
   tuileTexte: { fontSize: Type.body, fontWeight: "600" },
+  compact: { minHeight: 54, paddingVertical: Spacing.one + 2, gap: 2 },
+  compactTexte: { fontSize: Type.small },
 });

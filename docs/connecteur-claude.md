@@ -14,6 +14,8 @@ les droits de ce compte, rien de plus.
 | `creer_urgence` | Urgence sans bon (`URG-…`), avec ou sans RDV |
 | `rediger_attestation` | Brouillon d'attestation (constat, travaux, lignes du BPU du bailleur, prix pris du BPU). Complète le brouillon déjà ouvert dans l'appli (photos gardées) |
 | `modifier_attestation` | Texte, date ou codes BPU d'un **brouillon** |
+| `signalements`, `voir_signalement` | **Patron seul** : bugs et demandes de modification envoyés depuis l'appli (texte, appareil, capture) |
+| `traiter_signalement` | **Patron seul** : marquer lu / fait / pas retenu, avec une réponse lue par l'auteur (notifié). Utilisé par l'agent quotidien (`docs/agent-quotidien/`) |
 
 Chaque écriture se fait en deux temps : sans `confirmer`, l'outil renvoie un aperçu ; Claude le montre
 et ne rappelle avec `confirmer: true` qu'après le « oui » de la personne.

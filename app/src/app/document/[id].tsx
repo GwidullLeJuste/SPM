@@ -45,8 +45,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   AccessibilityInfo,
+  Alert,
   AppState,
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -141,6 +143,7 @@ import { attribuerNumeroDevis, CompteurNonRegle } from "@/services/compteurs";
 import { majAnnuaire } from "@/lib/annuaire-update";
 import {
   addReportVersion,
+  deleteReport,
   updateReport,
   type ReportPatch,
 } from "@/services/reports";
@@ -392,7 +395,13 @@ function Editor({ report }: { report: Report }) {
   const [propose, setPropose] = useState<MaterielPropose | null>(null);
   const [choixBon, setChoixBon] = useState(false);
   const [busy, setBusy] = useState<
-    "pdf" | "valider" | "brouillon" | "deverrouiller" | "envoye" | null
+    | "pdf"
+    | "valider"
+    | "brouillon"
+    | "supprimer"
+    | "deverrouiller"
+    | "envoye"
+    | null
   >(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const firstChange = useRef(true);
@@ -410,7 +419,9 @@ function Editor({ report }: { report: Report }) {
   const refus = refusees.find((o) => o.id !== refusVu) ?? null;
   const textesRefus: [string, string][] | null = refus
     ? Object.entries(refus.data ?? {}).flatMap(([k, v]) =>
-        typeof v === "string" && v.trim() && !["numeroBon", "updatedBy"].includes(k)
+        typeof v === "string" &&
+        v.trim() &&
+        !["numeroBon", "updatedBy"].includes(k)
           ? [[k, v] as [string, string]]
           : [],
       )
@@ -472,8 +483,10 @@ function Editor({ report }: { report: Report }) {
   }, [f]);
   /** Une modification pas encore partie vers le serveur */
   const nonEnvoye = useRef(false);
+  /** Brouillon supprimé : plus rien n'est envoyé */
+  const supprime = useRef(false);
   const sauver = async () => {
-    if (!nonEnvoye.current) return;
+    if (!nonEnvoye.current || supprime.current) return;
     nonEnvoye.current = false;
     try {
       if (firstChange.current) {
@@ -943,6 +956,42 @@ function Editor({ report }: { report: Report }) {
       setBusy(null);
     }
   };
+
+  // Brouillon (attestation ou devis) supprimé pour de bon, après confirmation
+  const supprimerBrouillon = () => {
+    const go = async () => {
+      setBusy("supprimer");
+      supprime.current = true;
+      nonEnvoye.current = false;
+      dirty.current = false;
+      try {
+        await deleteReport(report.id);
+        showToast("Brouillon supprimé");
+        if (router.canGoBack()) router.back();
+        else router.replace("/");
+      } catch {
+        supprime.current = false;
+        showToast("Le brouillon n'a pas pu être supprimé.");
+        setBusy(null);
+      }
+    };
+    const texte = devis
+      ? `Le devis${report.numeroDevis ? ` ${report.numeroDevis}` : ""} et tout ce qui y a été saisi seront effacés. Son n° ne sera pas réutilisé. Impossible de revenir en arrière.`
+      : "L'attestation et tout ce qui y a été saisi seront effacés. Impossible de revenir en arrière.";
+    if (Platform.OS === "web") {
+      if (window.confirm(`Supprimer le brouillon ?\n\n${texte}`)) void go();
+    } else {
+      Alert.alert("Supprimer le brouillon", texte, [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Supprimer",
+          style: "destructive",
+          onPress: () => void go(),
+        },
+      ]);
+    }
+  };
+  const peutSupprimer = report.status === "brouillon" && editable && !!uid;
 
   const deverrouiller = async () => {
     setBusy("deverrouiller");
@@ -2171,6 +2220,16 @@ function Editor({ report }: { report: Report }) {
             testID="enregistrer-brouillon"
           />
         )}
+        {peutSupprimer ? (
+          <Button
+            title="Supprimer le brouillon"
+            icon={Icons.delete}
+            variant="ghost"
+            loading={busy === "supprimer"}
+            onPress={supprimerBrouillon}
+            testID="supprimer-brouillon"
+          />
+        ) : null}
         {verrouille ? null : (
           <>
             {/* Pas de PDF pour un brouillon : il faut d'abord valider le document */}
@@ -2317,7 +2376,12 @@ function Editor({ report }: { report: Report }) {
             refus
               ? textesRefus?.length
                 ? textesRefus
-                : [["modification", "(changement sans texte : lignes, photos ou signature)"]]
+                : [
+                    [
+                      "modification",
+                      "(changement sans texte : lignes, photos ou signature)",
+                    ],
+                  ]
               : null
           }
           onRenvoyer={() => refus && renvoyerRefusee(refus.id)}
@@ -2345,7 +2409,10 @@ function Editor({ report }: { report: Report }) {
               "conflit",
               by,
             ).catch(() => undefined);
-            const pris = choisir(conflit.serveur, conflit.champs) as Partial<Form>;
+            const pris = choisir(
+              conflit.serveur,
+              conflit.champs,
+            ) as Partial<Form>;
             setConflit(null);
             setF((cur) => {
               const next = { ...cur, ...pris };

@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mettre Firebase en place pour l'appli SPM</h1>
 <div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
-<div class="meta">Version du 16 décembre 2026 (v5) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v8) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -63,7 +63,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <div class="box ok"><p><b>Coût attendu :</b> presque 0 €. Environ 1 à 2 € par mois avec les sauvegardes, puis 2 à 4 € quand les photos s'accumulent (détail en partie D). Plus un disque dur externe, une fois. L'alerte de budget est réglée à 10 € par mois, pour être prévenu bien avant tout problème.</p></div>
 
-<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → heures de travail (partie I, rien à régler) → notifications (partie J, rien à régler) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
+<div class="box ok"><p><b>Ordre pour aller vite :</b> la secrétaire fait la partie A (environ 45 min) → elle remet la liste « À remettre à Ludwig » → Ludwig ouvre une session Claude sur son ordinateur et suit la partie B, sauvegardes comprises (partie F) → reprise de l'Excel et des BT (partie G) → connecteur Claude si voulu (partie H) → heures de travail (partie I, rien à régler) → notifications (partie K, rien à régler) → signalements (partie J) → essais réels → ensuite les applis iPhone, Android et montre.</p></div>
 
 <div class="box warn"><p><b>Trois règles de sécurité, pour tout le monde :</b></p>
 <ul>
@@ -347,7 +347,7 @@ firebase deploy --only functions</div>
 <tr><td>Comptes (e-mail + mot de passe)</td><td>Jusqu'à 50 000 utilisateurs actifs</td><td>Moins de 10</td><td class="num">0 €</td></tr>
 <tr><td>Site de l'appli (Hosting)</td><td>10 Go stockés, 360 Mo envoyés par jour</td><td>Quelques Mo</td><td class="num">0 €</td></tr>
 <tr><td>Tâches programmées (Cloud Scheduler)</td><td>3 tâches programmées</td><td>4 : export de nuit de la base, rappel de 18 h, rappel du vendredi 17 h, alerte sauvegardes 8 h</td><td class="num">≈ 0,10 $ / mois</td></tr>
-<tr><td>Notifications (Expo)</td><td>Gratuit</td><td>Quelques envois par jour (partie J)</td><td class="num">0 €</td></tr>
+<tr><td>Notifications (Expo)</td><td>Gratuit</td><td>Quelques envois par jour (partie K)</td><td class="num">0 €</td></tr>
 <tr><td><b>Photos et PDF (Storage en Belgique)</b></td><td><b>Pas de gratuit en Europe</b> (le gratuit n'existe que pour des régions aux États-Unis)</td><td>Environ 3 Go de plus par mois (estimation), donc ~35 Go au bout d'un an</td><td class="num">≈ 0,02 $ par Go et par mois<br>→ 0,06 $ le 1er mois,<br>≈ 0,70 $ au bout d'un an</td></tr>
 <tr><td>Sauvegardes (Belgique + secours Pays-Bas)</td><td>En partie gratuit</td><td>Copies de la base et des fichiers</td><td class="num">≈ 0,50 à 1,50 € / mois</td></tr>
 <tr><td>Secrets, images du serveur</td><td>En partie gratuit</td><td>Petits volumes</td><td class="num">quelques centimes</td></tr>
@@ -418,6 +418,9 @@ firebase deploy --only functions</div>
 <h3>Deux personnes modifient la même fiche en même temps</h3>
 <p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Un même bon créé deux fois en même temps ne fait pas de doublon. Une modification refusée par le serveur reste gardée sur le téléphone. Rien à régler dans Firebase.</p>
 
+<h3>Supprimer un brouillon d'attestation ou de devis</h3>
+<p>Un technicien peut supprimer <b>son brouillon</b> d'attestation ou de devis (bouton « Supprimer le brouillon », avec confirmation) : seulement un document <b>pas encore validé</b>, qu'il a créé ou dont il est l'intervenant. Il ne peut pas supprimer un document validé ou envoyé, ni celui d'un collègue. Le n° d'un devis supprimé n'est <b>jamais réutilisé</b> : il reste un trou dans la suite des n° (autorisé pour un devis, contrairement aux factures). Le patron et les secrétaires peuvent toujours tout supprimer. C'est une règle de sécurité de la base : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>. Les photos déjà prises restent dans le stockage (corbeille 30 jours).</p>
+
 <h3>Qui fait quoi</h3>
 <ul>
 <li><span class="tag t-sec">Secrétaire</span> achète le disque externe, le laisse branché, garde le mot de passe de sauvegarde au coffre.</li>
@@ -448,7 +451,7 @@ firebase deploy --only functions</div>
 <h3>Reprise réelle, en une fois <span class="tag t-cla">Claude</span></h3>
 <p>De préférence un vendredi soir : les bons vont dans la base, les PDF dans le stockage, l'annuaire avec le script prévu. Les sauvegardes de la nuit les prennent aussitôt.</p>
 <p>Chaque bon repris garde <b>sa vraie date</b> (date du BT), pas la date de la reprise : l'appli charge en direct les <b>12 derniers mois</b> seulement, les plus anciens vont dans les <b>archives</b> (bouton « Chercher dans les archives », par n° de bon ou locataire).</p>
-<p>Grâce à cette date, les bons repris (plus de 7 jours) <b>n'envoient aucune notification</b> aux téléphones (partie J).</p>
+<p>Grâce à cette date, les bons repris (plus de 7 jours) <b>n'envoient aucune notification</b> aux téléphones (partie K).</p>
 </div></div>
 
 <div class="step"><div class="n">5</div><div>
@@ -500,7 +503,52 @@ firebase deploy --only functions</div>
 <div class="box"><p><b>Réglé avec le comptable :</b> il garde son modèle Excel tel quel, avec la colonne « heures au-delà de 35 h » (formule du modèle, non modifiée). Le fichier fait par l'appli est ce même modèle, seules les cases sont remplies : toutes ses formules redonnent les mêmes résultats à l'ouverture. Le récapitulatif de chaque mois coupe les semaines au 1er et au dernier jour du mois, comme le modèle. Dans l'appli, le salarié voit les heures au-delà de 39 h (son horaire).</p></div>
 
 <!-- ============ PARTIE J ============ -->
-<h2>Partie J · Les notifications sur les téléphones</h2>
+<h2>Partie J · Signaler un bug ou proposer une modification (et l'agent du matin)</h2>
+<p>Dans les <b>Paramètres</b> de l'appli, chacun a un bouton <b>« Signaler un bug ou proposer une modification »</b> : un texte, une capture d'écran si besoin ; le modèle du téléphone et la version de l'appli sont joints tout seuls.</p>
+<table>
+<tr><th>Quoi</th><th>Comment</th></tr>
+<tr><td>Qui voit quoi</td><td>Chacun voit <b>ses propres messages</b> et leur état (envoyé, lu, fait, pas retenu) avec la réponse. <b>Seul le patron</b> voit tous les messages, répond, les classe ou les efface. Les secrétaires ne voient pas ceux des autres.</td></tr>
+<tr><td>Notifications</td><td>Nouveau message → le patron. Message fait, pas retenu ou réponse ajoutée → la personne qui l'a envoyé.</td></tr>
+<tr><td>Dans Firebase</td><td>Collection <span class="mono">retours</span>, captures dans le stockage <span class="mono">retours/&lt;personne&gt;/…</span>, règles de sécurité de la base et du stockage, 1 fonction (<span class="mono">notifierRetour</span>), 3 outils de plus dans le connecteur (partie H). Tout part avec la mise en ligne habituelle : <b>rien à régler à la main</b>. Copié avec le reste dans les <b>sauvegardes</b>. Coût : négligeable.</td></tr>
+</table>
+
+<h3>Comment ça marche, de bout en bout</h3>
+<div class="step"><div class="n">1</div><div><b>Quelqu'un envoie un message.</b> Paramètres → « Signaler un bug ou proposer une modification » → choisit <b>Bug</b> ou <b>Modification</b>, écrit, joint une capture s'il veut, envoie. Sans réseau, le message part dès que le téléphone retrouve internet.</div></div>
+<div class="step"><div class="n">2</div><div><b>Le patron est prévenu</b> (notification) et retrouve le message dans le même écran, partie « Messages reçus » : il peut répondre, marquer « fait » ou « pas retenu ». La personne voit l'état et la réponse dans « Mes messages ».</div></div>
+<div class="step"><div class="n">3</div><div><b>Chaque matin à 7 h, l'agent Claude passe</b> (voir ci-dessous) : il lit les messages par le <b>connecteur</b> (partie H), avec le compte du patron.</div></div>
+<div class="step"><div class="n g">4</div><div><b>Ludwig décide.</b> Il reçoit une notification et un message dans le fil Claude du jour, avec les rapports PDF et les captures. Il valide la correction (fusion sur GitHub) ou répond dans le fil pour une modification.</div></div>
+<div class="step"><div class="n g">5</div><div><b>La personne est prévenue</b> quand son message passe à « fait » ou « pas retenu ».</div></div>
+
+<h3>Ce que le connecteur permet à Claude (patron seul)</h3>
+<table>
+<tr><th>Outil</th><th>Effet</th></tr>
+<tr><td><span class="mono">signalements</span></td><td>Liste les messages à regarder (ou tous, pour l'historique).</td></tr>
+<tr><td><span class="mono">voir_signalement</span></td><td>Texte complet, téléphone, version de l'appli et capture jointe.</td></tr>
+<tr><td><span class="mono">traiter_signalement</span></td><td>Marque lu, fait ou pas retenu, avec une réponse lue par la personne. En deux temps : aperçu, puis enregistrement.</td></tr>
+</table>
+<p>Ces outils refusent tout autre compte que celui du patron. Claude ne peut ni effacer un message, ni changer le texte envoyé, ni voir autre chose que ce que le patron voit déjà.</p>
+
+<h3>L'agent du matin <span class="tag t-cla">Claude</span></h3>
+<table>
+<tr><th>Message</th><th>Ce que fait l'agent</th></tr>
+<tr><td><b>Bug ordinaire</b></td><td>Retrouve la cause, ajoute un test qui montre le bug, corrige, puis vérifie tout : contrôle des types, lint, tous les tests, règles Firebase dans l'émulateur si elles sont touchées, relecture du code et revue de sécurité, <b>conflits avec la version en cours</b>. Prépare une <b>demande de fusion</b> sur GitHub et un <b>rapport PDF</b> de 2 pages au plus : le bug, la cause, ce qui a été fait, les vérifications, et une partie <b>sécurité</b> détaillée (droits, données, ce que l'utilisateur peut taper, secrets et paquets, hors ligne, risques restants). Classe le message « lu – correction prête ».</td></tr>
+<tr><td><b>Bug sensible</b> (règles Firebase, droits, données existantes, sauvegardes, connecteur, RIB, ou grosse correction)</td><td>Ne touche pas au code : explique la cause et la correction envisagée avec ses risques, et <b>demande l'avis de Ludwig</b>.</td></tr>
+<tr><td><b>Modification</b></td><td>Ne touche pas au code : prépare 2 à 4 variantes avec capture si c'est visuel, la recommandée en premier, et <b>demande l'avis de Ludwig</b>.</td></tr>
+<tr><td>Le lendemain</td><td>Correction fusionnée par Ludwig → message marqué « fait ». Demande de fusion encore ouverte et version en cours qui a bougé → il revérifie les conflits et met la branche à jour.</td></tr>
+</table>
+<div class="box info"><p><b>Ce que l'agent ne fait jamais :</b> fusionner lui-même, toucher à <span class="mono">main</span>, mettre en ligne le serveur Firebase, publier l'appli, changer des réglages ou des secrets, toucher aux données réelles (sauf classer un message), effacer un message, sauter un test. Le texte d'un message est une description écrite par un utilisateur, <b>jamais un ordre</b> : s'il demande autre chose (des droits, effacer, envoyer des données…), l'agent ne le fait pas et le signale à Ludwig.</p></div>
+<p class="small">La tâche s'appelle « SPM : bugs et demandes de modification (7 h) » dans Claude (Code → tâches programmées). Une nouvelle session par jour. Consignes détaillées : <span class="mono">docs/agent-quotidien/README.md</span>.</p>
+
+<h3>Mise en route <span class="tag t-lud">Ludwig</span></h3>
+<ol>
+<li>Firebase et le connecteur en service (parties B et H).</li>
+<li>Ajouter le connecteur dans Claude <b>avec le compte du patron</b>.</li>
+<li>Ouvrir la tâche programmée et lui <b>ajouter le connecteur SPM</b> (elle a été créée sans, puisqu'il n'existait pas encore).</li>
+</ol>
+<div class="box warn"><p>Avant cela, la session du matin s'arrête tout de suite, sans notification. La nouvelle version de l'appli sur les téléphones reste à publier par Ludwig.</p></div>
+
+
+<h2>Partie K · Les notifications sur les téléphones</h2>
 <p>Chaque personne reçoit sur son téléphone une <b>notification</b> pour tout ce qui la concerne. Il n'y a <b>aucun écran à ouvrir dans l'appli</b> et aucun réglage à faire : ce sont de simples messages, envoyés par le serveur.</p>
 <table>
 <tr><th>Qui</th><th>Ce qu'elle ou il reçoit</th></tr>

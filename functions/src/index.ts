@@ -22,6 +22,7 @@ export {
   notifierFacture,
   notifierHeures,
   notifierRelance,
+  notifierRetour,
   rappelDuSoir,
   rappelHeures,
 } from "./notifications";

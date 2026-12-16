@@ -8,6 +8,7 @@ import {
   notifsHeures,
   notifsFacture,
   notifsRelance,
+  notifsRetour,
   quandFr,
   texteRappel,
   texteSauvegardes,
@@ -844,5 +845,45 @@ describe("niveau de l'alerte sauvegardes", () => {
     expect(alerterSauvegardes("orange", false)).toBe(false);
     expect(alerterSauvegardes("orange", true)).toBe(true);
     expect(alerterSauvegardes("vert", true)).toBe(false);
+  });
+});
+
+describe("notifsRetour", () => {
+  const r = {
+    type: "bug" as const,
+    texte: "Le bouton PDF ne marche pas",
+    auteurUid: "O",
+    auteurNom: "Romain",
+    statut: "nouveau" as const,
+  };
+  it("nouveau : prévient le patron", () => {
+    expect(notifsRetour(null, r, ["A"])).toEqual([
+      {
+        uids: ["A"],
+        theme: "signalements",
+        titre: "Bug signalé",
+        corps: "Romain : Le bouton PDF ne marche pas",
+        url: "/retours",
+      },
+    ]);
+  });
+  it("le patron ne se prévient pas lui-même", () => {
+    expect(notifsRetour(null, { ...r, auteurUid: "A" }, ["A"])).toEqual([]);
+  });
+  it("lu seulement : rien", () => {
+    expect(notifsRetour(r, { ...r, statut: "vu" }, ["A"])).toEqual([]);
+  });
+  it("fait avec réponse : prévient l'auteur", () => {
+    expect(
+      notifsRetour(r, { ...r, statut: "fait", reponse: "Corrigé" }, ["A"]),
+    ).toEqual([
+      {
+        uids: ["O"],
+        theme: "signalements",
+        titre: "Votre demande est faite",
+        corps: "Corrigé",
+        url: "/retours",
+      },
+    ]);
   });
 });
