@@ -11,6 +11,7 @@ import {
   quandFr,
   texteRappel,
   texteSauvegardes,
+  absenteToutLaSemaine,
 } from "./messages";
 
 const t = (j: number, h: number, m = 0) => Date.UTC(2026, 11, j, h - 1, m); // heure de Paris
@@ -657,5 +658,50 @@ describe("sauvegardes", () => {
     expect(texteSauvegardes("orange", false).corps).toBe(
       "Une sauvegarde est en retard ou pas encore en place. Prévenez le patron.",
     );
+  });
+});
+
+describe("sauvegardes illisibles", () => {
+  it("texte", () => {
+    expect(texteSauvegardes("illisible", true)).toEqual({
+      titre: "État des sauvegardes illisible",
+      corps: "Impossible de vérifier les sauvegardes ce matin. Ouvrez l'écran Sauvegardes.",
+    });
+    expect(texteSauvegardes("illisible", false).corps).toBe(
+      "Impossible de vérifier les sauvegardes ce matin. Prévenez le patron.",
+    );
+  });
+});
+
+describe("rappel des heures : absent toute la semaine", () => {
+  const lundi = "2026-12-14";
+  it("absence du lundi au vendredi (ou plus) : pas de rappel", () => {
+    expect(absenteToutLaSemaine([{ du: "2026-12-14", au: "2026-12-18" }], lundi)).toBe(true);
+    expect(absenteToutLaSemaine([{ du: "2026-12-01", au: "2027-01-04" }], lundi)).toBe(true);
+  });
+  it("absence partielle ou aucune : rappel", () => {
+    expect(absenteToutLaSemaine([], lundi)).toBe(false);
+    expect(absenteToutLaSemaine([{ du: "2026-12-15", au: "2026-12-18" }], lundi)).toBe(false);
+    expect(absenteToutLaSemaine([{ du: "2026-12-14", au: "2026-12-17" }], lundi)).toBe(false);
+    expect(
+      absenteToutLaSemaine(
+        [
+          { du: "2026-12-10", au: "2026-12-15" },
+          { du: "2026-12-17", au: "2026-12-18" },
+        ],
+        lundi,
+      ),
+    ).toBe(false);
+  });
+  it("deux absences qui se suivent couvrent la semaine : pas de rappel", () => {
+    expect(
+      absenteToutLaSemaine(
+        [
+          { du: "2026-12-10", au: "2026-12-15" },
+          { du: "2026-12-16", au: "2026-12-18" },
+        ],
+        lundi,
+      ),
+    ).toBe(true);
   });
 });

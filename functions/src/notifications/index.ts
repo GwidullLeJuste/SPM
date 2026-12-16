@@ -34,6 +34,7 @@ import {
   notifsFacture,
   notifsHeures,
   notifsRelance,
+  absenteToutLaSemaine,
   texteRappel,
   texteSauvegardes,
   type AbsenceNotif,
@@ -436,6 +437,21 @@ export const rappelHeures = onSchedule(
     for (const uid of techs) {
       const sem = await db.collection("heures").doc(idSemaine(uid, lundi)).get();
       if (sem.exists && sem.get("statut") !== "brouillon") continue;
+      // absent(e) toute la semaine (congés, maladie) : pas de rappel
+      const absences = await db
+        .collection("absences")
+        .where("uid", "==", uid)
+        .get();
+      if (
+        absenteToutLaSemaine(
+          absences.docs.map((d) => ({
+            du: String(d.get("du")),
+            au: String(d.get("au")),
+          })),
+          lundi,
+        )
+      )
+        continue;
       notifs.push({
         uids: [uid],
         theme: "rappels",
@@ -458,9 +474,20 @@ export const alerteSauvegardes = onSchedule(
   { schedule: "0 8 * * *", timeZone: "Europe/Paris" },
   async () => {
     const now = Date.now();
-    const { global } = evaluerSauvegardes(await lireEtatBrut(), now);
+    let pire: "vert" | "gris" | "orange" | "rouge" | "illisible";
+    try {
+      pire = evaluerSauvegardes(await lireEtatBrut(), now).global;
+    } catch (e) {
+      // état impossible à lire : on prévient quand même, comme pour du rouge
+      logger.error("alerteSauvegardes : état illisible", {
+        message: (e as Error).message,
+      });
+      pire = "illisible";
+    }
     const lundi = lundiDe(jourParis(now)) === jourParis(now);
-    if (global !== "rouge" && !(global === "orange" && lundi)) return;
+    if (pire === "vert" || pire === "gris" || (pire === "orange" && !lundi))
+      return;
+    const global = pire;
     const gens = await patronEtSecretaires();
     const notifs: Notif[] = [true, false].flatMap((patron) => {
       const uids = gens

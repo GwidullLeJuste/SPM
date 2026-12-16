@@ -9,7 +9,7 @@ import type {
   ThemeNotification,
   WorkOrder,
 } from "../shared/models";
-import { titreSemaine } from "../partage/heures";
+import { ajouterJours, titreSemaine } from "../partage/heures";
 import type {
   Absence,
   Evenement,
@@ -642,12 +642,33 @@ export function notifsDocument(
   return out;
 }
 
-/** Alerte du matin sur les sauvegardes (le patron a l'écran, la secrétaire non). */
+/**
+ * Rappel des heures du vendredi : personne absente tous les jours du lundi au vendredi
+ * (une ou plusieurs absences, dates yyyy-mm-dd incluses) : pas de rappel.
+ */
+export function absenteToutLaSemaine(
+  absences: Pick<Absence, "du" | "au">[],
+  lundi: string,
+): boolean {
+  return [0, 1, 2, 3, 4]
+    .map((n) => ajouterJours(lundi, n))
+    .every((j) => absences.some((a) => a.du <= j && a.au >= j));
+}
+
+/**
+ * Alerte du matin sur les sauvegardes (le patron a l'écran, la secrétaire non).
+ * « illisible » : l'état n'a pas pu être lu ou calculé.
+ */
 export function texteSauvegardes(
-  pire: "orange" | "rouge",
+  pire: "orange" | "rouge" | "illisible",
   patron: boolean,
 ): { titre: string; corps: string } {
   const fin = patron ? "Ouvrez l'écran Sauvegardes." : "Prévenez le patron.";
+  if (pire === "illisible")
+    return {
+      titre: "État des sauvegardes illisible",
+      corps: `Impossible de vérifier les sauvegardes ce matin. ${fin}`,
+    };
   return pire === "rouge"
     ? {
         titre: "Sauvegardes en échec",
