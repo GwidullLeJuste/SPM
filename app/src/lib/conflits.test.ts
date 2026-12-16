@@ -92,3 +92,12 @@ describe("rebaser", () => {
     expect(conflits).toEqual(["constat"]);
   });
 });
+
+describe("idDuBon", () => {
+  it("même bon = même id, quelle que soit l'écriture", () => {
+    const { idDuBon } = jest.requireActual("./conflits");
+    expect(idDuBon("CDC Habitat", "F01/Y16364")).toBe("bt-cdc-habitat-f01-y16364");
+    expect(idDuBon("cdc habitat ", " f01/y16364")).toBe(idDuBon("CDC Habitat", "F01/Y16364"));
+    expect(idDuBon("Érilia", "123")).toBe("bt-erilia-123");
+  });
+});

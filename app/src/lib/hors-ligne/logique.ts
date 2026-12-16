@@ -18,6 +18,8 @@ export type OpDoc = {
    * (voir lib/conflits).
    */
   garde?: Donnees;
+  /** Création seulement si le document n'existe pas encore (jamais d'écrasement) */
+  nouveau?: boolean;
   /** En cas de conflit, la version perdue est gardée dans `<chemin>/versions` */
   perdu?: { uid: string; nom: string };
 };

@@ -123,7 +123,16 @@ import {
 } from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
 import { champsChanges, choisir, rebaser } from "@/lib/conflits";
-import { ConflitSheet, type Conflit } from "@/components/conflit-sheet";
+import {
+  ConflitSheet,
+  RefusSheet,
+  type Conflit,
+} from "@/components/conflit-sheet";
+import {
+  oublierRefusee,
+  renvoyerRefusee,
+  useRefusees,
+} from "@/services/file-envoi";
 import { findLocataire } from "@/lib/annuaire-auto";
 import { updateContact } from "@/services/contacts";
 import { ChoisirBonDocument } from "@/components/choisir-bon-document";
@@ -395,6 +404,17 @@ function Editor({ report }: { report: Report }) {
   /** La fiche telle qu'elle est sur le serveur (point de départ des modifications d'ici) */
   const baseRef = useRef<Form>(formFrom(report));
   const [conflit, setConflit] = useState<Conflit<Form> | null>(null);
+  // Modification refusée par le serveur et gardée sur le téléphone
+  const refusees = useRefusees(`reports/${report.id}`);
+  const [refusVu, setRefusVu] = useState<string | null>(null);
+  const refus = refusees.find((o) => o.id !== refusVu) ?? null;
+  const textesRefus: [string, string][] | null = refus
+    ? Object.entries(refus.data ?? {}).flatMap(([k, v]) =>
+        typeof v === "string" && v.trim() && !["numeroBon", "updatedBy"].includes(k)
+          ? [[k, v] as [string, string]]
+          : [],
+      )
+    : null;
   const [dateText, setDateText] = useState(isoToFr(report.dateIntervention));
 
   // N° de devis : donné par le compteur dès que le devis est sur le serveur, jamais tapé
@@ -2289,6 +2309,18 @@ function Editor({ report }: { report: Report }) {
             });
             showToast("Ajouté");
           }}
+        />
+        <RefusSheet
+          textes={
+            refus
+              ? textesRefus?.length
+                ? textesRefus
+                : [["modification", "(changement sans texte : lignes, photos ou signature)"]]
+              : null
+          }
+          onRenvoyer={() => refus && renvoyerRefusee(refus.id)}
+          onEffacer={() => refus && oublierRefusee(refus.id)}
+          onFermer={() => refus && setRefusVu(refus.id)}
         />
         <ConflitSheet
           conflit={conflit}

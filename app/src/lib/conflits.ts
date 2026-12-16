@@ -163,3 +163,19 @@ const LIBELLES: Record<string, string> = {
 export function libelles(champs: readonly string[]): string {
   return [...new Set(champs.map((k) => LIBELLES[k] ?? k))].join(", ");
 }
+
+/**
+ * Id d'un bon à partir du bailleur et du n° de BT : le même bon créé deux fois (deux
+ * téléphones, ou hors ligne) donne la même fiche au lieu d'un doublon.
+ */
+export function idDuBon(bailleur: string, numeroBon: string): string {
+  const net = (t: string) =>
+    t
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60);
+  return `bt-${net(bailleur) || "x"}-${net(numeroBon) || "x"}`;
+}

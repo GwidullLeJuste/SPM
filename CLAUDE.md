@@ -50,3 +50,6 @@
   choisit (`components/conflit-sheet.tsx`). Version perdue gardée dans
   `reports/{id}/versions` avec `motif: "conflit"`. Connecteur : `version` (updatedAt) donnée
   par l'aperçu et vérifiée en transaction à l'écriture. Aucun réglage Firebase à faire.
+  Nouveau bon avec n° : id `bt-<bailleur>-<n°>` (`idDuBon`), créé en transaction seulement
+  s'il n'existe pas (pas de doublon). Modification refusée par le serveur : gardée sur le
+  téléphone (`file-refusee`), montrée à la réouverture du document (renvoyer / effacer).

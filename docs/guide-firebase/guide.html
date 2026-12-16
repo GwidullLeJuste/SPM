@@ -416,7 +416,7 @@ firebase deploy --only functions</div>
 <p>Roue dentée → <b>« Sauvegardes des données »</b> (compte administrateur) : chaque copie en <b>vert</b> (à jour), <b>orange</b> (en retard, disque externe débranché, essai du mois à faire) ou <b>rouge</b> (en panne). Si une ligne reste orange ou rouge plus d'un jour, prévenir Ludwig.</p>
 
 <h3>Deux personnes modifient la même fiche en même temps</h3>
-<p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Rien à régler dans Firebase.</p>
+<p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Un même bon créé deux fois en même temps ne fait pas de doublon. Une modification refusée par le serveur reste gardée sur le téléphone. Rien à régler dans Firebase.</p>
 
 <h3>Qui fait quoi</h3>
 <ul>

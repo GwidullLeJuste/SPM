@@ -115,3 +115,52 @@ const styles = StyleSheet.create({
   valeur: { fontSize: Type.body, lineHeight: 24 },
   note: { fontSize: Type.small },
 });
+
+/**
+ * Modification refusée par le serveur (droits) : le texte reste gardé sur le téléphone,
+ * la personne peut le relire, le recopier, renvoyer ou effacer.
+ */
+export function RefusSheet({
+  textes,
+  onRenvoyer,
+  onEffacer,
+  onFermer,
+}: {
+  /** Champs texte de la modification refusée (libellé du champ → texte) */
+  textes: [string, string][] | null;
+  onRenvoyer: () => void;
+  onEffacer: () => void;
+  onFermer: () => void;
+}) {
+  const { colors } = useDesign();
+  return (
+    <Sheet visible={!!textes} onClose={onFermer} title="Pas enregistré">
+      {textes ? (
+        <View style={{ gap: Spacing.three }}>
+          <Text style={[styles.intro, { color: colors.text }]}>
+            Le serveur a refusé une modification de ce document (droits). Rien
+            n&apos;est perdu : la voici, gardée sur ce téléphone.
+          </Text>
+          {textes.map(([k, v]) => (
+            <View
+              key={k}
+              style={[
+                styles.bloc,
+                { borderColor: colors.border, backgroundColor: colors.card },
+              ]}
+            >
+              <Text style={[styles.qui, { color: colors.textSecondary }]}>
+                {libelles([k])}
+              </Text>
+              <Text selectable style={[styles.valeur, { color: colors.text }]}>
+                {v}
+              </Text>
+            </View>
+          ))}
+          <Button title="Réessayer l'envoi" onPress={onRenvoyer} />
+          <Button title="Effacer" variant="secondary" onPress={onEffacer} />
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}

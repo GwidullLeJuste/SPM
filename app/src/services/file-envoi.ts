@@ -43,6 +43,9 @@ import { showToast } from "@/lib/toast";
 import { auth, db, storage } from "./firebase";
 
 const CLE = "file-envoi";
+/** Modifications refusées par le serveur : gardées sur le téléphone pour ne rien perdre */
+const CLE_REFUS = "file-refusee";
+let refusees: OpDoc[] = [];
 
 let ops: Op[] = [];
 let charge: Promise<void> | null = null;
@@ -64,11 +67,19 @@ function retirer(id: string) {
   changer(ops.filter((o) => o.id !== id));
 }
 
+function garderRefusee(op: OpDoc) {
+  if (op.type === "delete" || !op.data) return;
+  refusees = [...refusees.filter((o) => o.id !== op.id), op].slice(-30);
+  void ecrire(CLE_REFUS, refusees);
+  abonnes.forEach((f) => f());
+}
+
 function echec(op: Op) {
+  if (op.type !== "fichier") garderRefusee(op);
   showToast(
     op.type === "fichier"
       ? "Une photo n'a pas pu être envoyée (droits ou fichier refusé)."
-      : "Une modification n'a pas pu être enregistrée sur le serveur (droits ou données refusées).",
+      : "Une modification n'a pas pu être enregistrée sur le serveur (droits ou données refusées). Elle reste gardée sur ce téléphone.",
   );
 }
 
@@ -120,8 +131,26 @@ async function executerAvecGarde(
     );
 }
 
+/** Création sans écrasement : si quelqu'un a déjà créé ce document, rien n'est écrit. */
+async function creerSiAbsent(op: OpDoc): Promise<void> {
+  const r = doc(db, op.chemin);
+  const existait = await runTransaction(db, async (tx) => {
+    if ((await tx.get(r)).exists()) return true;
+    tx.set(r, op.data ?? {});
+    return false;
+  });
+  if (existait)
+    showToast(
+      "Ce bon existait déjà (créé par quelqu'un d'autre) : rien n'a été écrasé, c'est le sien qui reste.",
+    );
+}
+
 async function executerDoc(op: OpDoc): Promise<void> {
   const r = doc(db, op.chemin);
+  if (op.type === "set" && op.nouveau) {
+    await creerSiAbsent(op);
+    return;
+  }
   if (op.type === "update" && op.garde && Object.keys(op.garde).length) {
     await executerAvecGarde({ ...op, garde: op.garde });
     return;
@@ -139,7 +168,7 @@ let suiteVerifiee: Promise<unknown> = Promise.resolve();
 function lancerDoc(op: OpDoc) {
   if (lances.has(op.id)) return;
   lances.add(op.id);
-  const envoi = op.garde
+  const envoi = op.garde || op.nouveau
     ? (suiteVerifiee = suiteVerifiee.catch(() => undefined).then(() => executerDoc(op)))
     : executerDoc(op);
   envoi.then(
@@ -196,7 +225,12 @@ export function vider(): Promise<void> {
 
 /** Charge la file gardée sur le téléphone (au démarrage). */
 export function initialiser(): Promise<void> {
-  charge ??= lire<Op[]>(CLE).then((l) => {
+  charge ??= lire<OpDoc[]>(CLE_REFUS)
+    .then((r) => {
+      if (r?.length) refusees = r;
+    })
+    .then(() => lire<Op[]>(CLE))
+    .then((l) => {
     if (l?.length) {
       ops = [...l, ...ops.filter((o) => !l.some((x) => x.id === o.id))];
       abonnes.forEach((f) => f());
@@ -222,6 +256,7 @@ export async function ecrireDoc(o: {
   merge?: boolean;
   garde?: Donnees;
   perdu?: OpDoc["perdu"];
+  nouveau?: boolean;
 }): Promise<void> {
   if (!stockageDisponible) {
     await executerDoc({ ...o, id: "", cree: 0 });
@@ -288,9 +323,40 @@ export function useEnAttente(): number {
 
 export const surChangementFile = abonner;
 
+/** Modifications refusées par le serveur pour un document (« reports/abc »). */
+export function useRefusees(chemin: string): readonly OpDoc[] {
+  if (stockageDisponible) void initialiser();
+  const tout = useSyncExternalStore(
+    abonner,
+    () => refusees,
+    () => VIDE,
+  );
+  return tout.filter((o) => o.chemin === chemin);
+}
+const VIDE: OpDoc[] = [];
+
+/** Oublie une modification refusée (la personne l'a lue ou recopiée). */
+export function oublierRefusee(id: string): void {
+  refusees = refusees.filter((o) => o.id !== id);
+  void ecrire(CLE_REFUS, refusees);
+  abonnes.forEach((f) => f());
+}
+
+/** Renvoie une modification refusée (droits corrigés entre-temps). */
+export function renvoyerRefusee(id: string): void {
+  const op = refusees.find((o) => o.id === id);
+  if (!op) return;
+  oublierRefusee(id);
+  const { id: _a, cree: _b, ...reste } = op;
+  void _a;
+  void _b;
+  void ecrireDoc(reste);
+}
+
 /** Déconnexion : efface tout ce qui est gardé sur le téléphone. */
 export function oublierTout(): void {
   ops = [];
+  refusees = [];
   lances.clear();
   charge = null;
   effacerTout();
