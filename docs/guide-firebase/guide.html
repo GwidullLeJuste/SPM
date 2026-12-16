@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mettre Firebase en place pour l'appli SPM</h1>
 <div class="sub">Guide pas à pas : ce que fait la secrétaire, ce que fait Ludwig, et ce que Claude peut faire pour lui.</div>
-<div class="meta">Version du 15 décembre 2026 (v4) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v5) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -417,6 +417,9 @@ firebase deploy --only functions</div>
 
 <h3>Deux personnes modifient la même fiche en même temps</h3>
 <p>Rien ne s'efface. Seuls les champs changés sont envoyés. Si le même champ a changé des deux côtés, l'appli montre les deux versions et la personne choisit. Hors ligne, au retour du réseau, le serveur vérifie avant d'écrire : la version non retenue va dans l'<b>historique du document</b>. Un même bon créé deux fois en même temps ne fait pas de doublon. Une modification refusée par le serveur reste gardée sur le téléphone. Rien à régler dans Firebase.</p>
+
+<h3>Supprimer un brouillon d'attestation</h3>
+<p>Un technicien peut supprimer <b>son brouillon d'attestation</b> (bouton « Supprimer le brouillon », avec confirmation) : seulement une attestation <b>pas encore validée</b>, qu'il a créée ou dont il est l'intervenant. Il ne peut pas supprimer un devis (le n° doit rester sans trou), ni une attestation validée ou envoyée, ni celle d'un collègue. Le patron et les secrétaires peuvent toujours tout supprimer. C'est une règle de sécurité de la base : elle part avec la mise en ligne habituelle, <b>rien à régler à la main</b>. Les photos déjà prises restent dans le stockage (corbeille 30 jours).</p>
 
 <h3>Qui fait quoi</h3>
 <ul>

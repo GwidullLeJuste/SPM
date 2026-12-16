@@ -99,11 +99,20 @@ export async function createReport(
   return id;
 }
 
+export async function deleteReport(id: string): Promise<void> {
+  await mutate((s) => {
+    delete s.reports[id];
+  });
+}
+
 export async function updateReport(
   id: string,
   patch: ReportPatch,
   // Démo : une seule personne à la fois, pas de vérification
-  _verif?: { garde: Partial<Record<keyof ReportPatch, unknown>>; by: { uid: string; nom: string } },
+  _verif?: {
+    garde: Partial<Record<keyof ReportPatch, unknown>>;
+    by: { uid: string; nom: string };
+  },
 ): Promise<void> {
   await mutate((s) => {
     const cur = s.reports[id];
@@ -236,7 +245,11 @@ export function subscribeReportVersions(
  */
 (
   globalThis as {
-    __spmModifAilleurs?: (id: string, patch: ReportPatch, uid: string) => Promise<void>;
+    __spmModifAilleurs?: (
+      id: string,
+      patch: ReportPatch,
+      uid: string,
+    ) => Promise<void>;
   }
 ).__spmModifAilleurs = (id, patch, uid) =>
   mutate((s) => {
@@ -251,6 +264,8 @@ export function subscribeReportVersions(
   });
 
 /** Démo : tout est chargé, pas d'archives. */
-export async function getArchivesReports(_type?: ReportType): Promise<Report[]> {
+export async function getArchivesReports(
+  _type?: ReportType,
+): Promise<Report[]> {
   return [];
 }

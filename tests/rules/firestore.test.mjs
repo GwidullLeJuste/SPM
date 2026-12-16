@@ -14,6 +14,9 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'reports/r-envoye'), { type: 'attestation', authorId: 'A', constat: '', status: 'envoye', locataire: { nom: 'X' } });
   await setDoc(doc(f, 'reports/r-fin'), { type: 'attestation', authorId: 'A', constat: '', status: 'finalise', locataire: { nom: 'X' } });
   await setDoc(doc(f, 'reports/r-old'), { type: 'attestation', authorId: 'A', constat: '' });
+  await setDoc(doc(f, 'reports/r-brouillon'), { type: 'attestation', authorId: 'O', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/r-brouillon-a'), { type: 'attestation', authorId: 'A', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/d-brouillon'), { type: 'devis', authorId: 'O', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/d-ouv'), { type: 'devis', authorId: 'O', constat: '', numeroDevis: '' });
   await setDoc(doc(f, 'reports/d-ouv2'), { type: 'devis', authorId: 'O', constat: '' });
   await setDoc(doc(f, 'reports/d-ancien'), { type: 'devis', authorId: 'O', constat: '', numeroDevis: 'D77' });
@@ -73,6 +76,10 @@ await t('avis : note 7 refusée', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLoc
 await t('avis : texte trop long refusé', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 3, texte: 'x'.repeat(501) } }), false);
 await t('avis : champ inconnu refusé', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 3, nom: 'x' } }), false);
 await t('avis retiré', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: null }), true);
+await t("ouvrier ne supprime pas le brouillon d'un autre", deleteDoc(doc(ouv, 'reports/r-brouillon-a')), false);
+await t("ouvrier ne supprime pas une attestation validée", deleteDoc(doc(ouv, 'reports/r-fin')), false);
+await t("ouvrier ne supprime pas un brouillon de devis", deleteDoc(doc(ouv, 'reports/d-brouillon')), false);
+await t("ouvrier supprime son brouillon d'attestation", deleteDoc(doc(ouv, 'reports/r-brouillon')), true);
 // Suite d'un devis
 await t('ouvrier : devis accepté', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'accepte' }), true);
 await t('ouvrier : travaux faits', updateDoc(doc(ouv, 'reports/r-ouv'), { suiteDevis: 'travaux_faits' }), true);

@@ -69,3 +69,7 @@
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire
   seulement). Index existants suffisants. **Reprise de l'Excel : mettre `createdAt` à la
   vraie date du BT**, sinon tout paraît récent pendant un an.
+- Brouillon d'attestation (16/12) : le technicien peut le supprimer (bouton « Supprimer le
+  brouillon ») s'il en est l'auteur ou l'intervenant et qu'il n'est pas validé ; jamais un
+  devis (n° sans trou). Règle `allow delete` de `reports` dans `firestore.rules` (testée dans
+  `tests/rules`). Photos déjà envoyées gardées dans Storage. Guide partie F (v5).

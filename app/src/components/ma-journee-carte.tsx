@@ -1,13 +1,14 @@
 /**
  * Carte « maintenant » de Ma journée : l'intervention en cours ou la suivante, en pleine
  * couleur d'accent, avec UN gros bouton qui change selon l'étape (J'y vais, Je commence,
- * Faire l'attestation, Terminé) et deux boutons secondaires (Appeler, Prévenir).
+ * Faire l'attestation, Terminé) et la rangée de l'agenda : Y aller, Appeler, Prévenir.
+ * La résidence est dans une bulle, juste au-dessus des codes d'accès.
  */
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { appelerRdv, numerosRdv, prevenirRdv } from "@/components/actions-rdv";
+import { ActionsRdv } from "@/components/actions-rdv";
 import { Button } from "@/components/ui/button";
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
@@ -28,8 +29,7 @@ import {
   texteAFaire,
 } from "@/lib/carte-intervention";
 import { openItinerary } from "@/lib/contact-actions";
-import { formatAdresse, formatTime } from "@/lib/format";
-import { destinataireMessage } from "@/lib/message-locataire";
+import { formatTime } from "@/lib/format";
 import {
   changerStatutIntervention,
   heureDebut,
@@ -102,23 +102,16 @@ export function CarteMaintenant({
         ? `À commencer, prévue à ${formatTime(wo.rdv.start)}`
         : "Prochaine intervention";
 
-  const adresse = formatAdresse(wo.adresse);
-  // Résidence, rue et ville (sans code postal) ; bâtiment, appartement… en étiquette
+  // Rue et ville (sans code postal) ; résidence, bâtiment, appartement… en bulles
   const { voie, precisions } = decouperAdresse(wo.adresse?.rue);
-  const lieu = [
-    wo.residence,
-    [voie, wo.adresse?.ville?.trim()].filter(Boolean).join(", "),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const lieu = [voie, wo.adresse?.ville?.trim()].filter(Boolean).join(", ");
+  const residence = wo.residence?.trim() || "";
   // Tout ce qu'il y a à faire : l'objet complet du bon, puis les consignes
   const aFaire = texteAFaire(wo.objet);
   const { codes, notes } = accesDuBon(wo, [...contacts]);
   const aRetenir = consignes(wo.notes, notes);
   const etiquette = avecAlpha(isGlass ? colors.primary : fg, 0.14);
   const accent = isGlass ? colors.primary : fg;
-  const aAppeler = numerosRdv(wo);
-  const dest = destinataireMessage(wo);
 
   const changer = async (action: "commencer" | "terminer") => {
     setOccupe(true);
@@ -232,6 +225,22 @@ export function CarteMaintenant({
         </View>
       ) : null}
 
+      {residence ? (
+        <View
+          style={styles.etiquettes}
+          testID={`maintenant-residence-${wo.id}`}
+        >
+          <View
+            style={[styles.etiquette, { backgroundColor: etiquette }]}
+            accessible
+            accessibilityLabel={`Résidence ${residence}`}
+          >
+            <Icon name={Icons.residence} size={15} color={accent} />
+            <Text style={[styles.residence, { color: fg }]}>{residence}</Text>
+          </View>
+        </View>
+      ) : null}
+
       {codes.length || precisions ? (
         <View style={styles.etiquettes} testID={`maintenant-acces-${wo.id}`}>
           {codes.map((k) => (
@@ -274,26 +283,7 @@ export function CarteMaintenant({
         />
       ) : null}
 
-      {aAppeler.length || dest ? (
-        <View style={styles.secondaires}>
-          {aAppeler.length ? (
-            <Secondaire
-              titre="Appeler"
-              icon={Icons.phone}
-              run={() => appelerRdv(aAppeler)}
-              testID={`appeler-${wo.id}`}
-            />
-          ) : null}
-          {dest ? (
-            <Secondaire
-              titre="Prévenir"
-              icon={Icons.message}
-              run={() => void prevenirRdv(wo, dest)}
-              testID={`prevenir-${wo.id}`}
-            />
-          ) : null}
-        </View>
-      ) : null}
+      <ActionsRdv wo={wo} yAllerSecondaire surAccent={!isGlass} compact />
 
       {etape === "y_aller" ? (
         <View style={styles.secondaires}>
@@ -303,17 +293,6 @@ export function CarteMaintenant({
             run={() => void changer("commencer")}
             loading={occupe}
             testID={`commencer-${wo.id}`}
-          />
-        </View>
-      ) : null}
-
-      {etape === "commencer" && adresse ? (
-        <View style={styles.secondaires}>
-          <Secondaire
-            titre="Itinéraire"
-            icon={Icons.navigate}
-            run={() => void openItinerary(wo.adresse)}
-            testID={`itineraire-${wo.id}`}
           />
         </View>
       ) : null}
@@ -392,6 +371,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one + 2,
   },
   etiquetteTexte: { fontSize: Type.small, fontWeight: "600" },
+  residence: { fontSize: Type.body, fontWeight: "700" },
   code: {
     fontSize: Type.body,
     fontWeight: "800",
