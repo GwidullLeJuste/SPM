@@ -59,8 +59,8 @@ Depuis la racine du dépôt :
 1. Créer le compte du patron (admin) et lui donner le rôle par la fonction
    prévue.
 2. Créer les comptes depuis l'appli (Paramètres → Équipe, `inviteUser`) : Samantha, Justine,
-   Ludwig, Romain. Puis `updateUser` : Samantha `role: admin` + `afficheSecretaire: true`,
-   Ludwig `role: admin` + `technicien: true` (droits admin cachés).
+   Ludwig, Romain. Puis `updateUser` : Samantha `role: admin` + `afficheSecretaire: true`
+   (droits admin cachés). Réglage des autres comptes : voir les consignes de Claude.
    Console Firebase → Authentication → Modèles : langue française (réinitialisation, validation
    et modification de l'adresse e-mail). Fonctions `motDePasseTemporaire`, `motDePasseChoisi`,
    `majMonEmail` déployées avec les autres.

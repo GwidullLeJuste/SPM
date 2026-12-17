@@ -128,7 +128,8 @@
 - Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
   `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
   `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Droits admin
-  cachés partout (`libelleCompte`, `app/src/lib/format.ts`). « Mon compte » (`app/mon-compte.tsx`) :
+  cachés partout ; **ne jamais écrire dans les guides ni la doc que Ludwig a les droits admin**
+  (choix de Ludwig 17/12) ; Claude le règle lui-même (`updateUser` role admin + technicien) (`libelleCompte`, `app/src/lib/format.ts`). « Mon compte » (`app/mon-compte.tsx`) :
   photo (`users/{uid}/photo.jpg`, 256 px JPEG, champ `photo`, montrée dans `AvatarTech` à la place
   des 3 lettres, cercle à la couleur de la personne), mot de passe (ancien retapé), adresse mail
   (`verifyBeforeUpdateEmail`, puis `majMonEmail` recopie l'adresse dans la fiche). « Équipe »
