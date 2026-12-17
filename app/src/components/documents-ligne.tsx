@@ -15,6 +15,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { MinTouchSize, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { objetCourt } from "@/lib/bonLabels";
 import { lieuDocument, titreDocument } from "@/lib/documents-envoi";
 import { formatDateShortFr, formatEuro } from "@/lib/format";
 import type { AppUser, Report } from "@/types/models";
@@ -55,6 +56,12 @@ function infosSecondaires(r: Report, voirPrix: boolean): string[] {
       ? `${formatEuro(r.totalHT)} HT`
       : "",
   ].filter(Boolean);
+}
+
+/** Devis : ce qu'il propose, en une ligne courte (objet, sinon les travaux proposés). */
+export function objetDevis(r: Report): string {
+  if (r.type !== "devis") return "";
+  return objetCourt(r.objet?.trim() || r.travauxRealises, 80);
 }
 
 export function DocumentLigne(props: Props) {
@@ -110,7 +117,10 @@ function LigneMobile({
   const { colors, isGlass } = useDesign();
   const lieu = lieuDocument(r);
   const titre = [titreDocument(r), lieu].filter(Boolean).join(" · ");
-  const sousTitre = infosSecondaires(r, voirPrix).join(" · ");
+  const infos = infosSecondaires(r, voirPrix).join(" · ");
+  // Devis : son objet sous le locataire, en couleur du texte
+  const objet = objetDevis(r);
+  const sousTitre = [objet, infos].filter(Boolean).join(", ");
   if (selection) {
     // Case à cocher : annoncée comme telle par VoiceOver / TalkBack (cochée ou non)
     return (
@@ -142,11 +152,19 @@ function LigneMobile({
           >
             {titre}
           </Text>
+          {objet ? (
+            <Text
+              style={[styles.secondaire, { color: colors.text }]}
+              numberOfLines={2}
+            >
+              {objet}
+            </Text>
+          ) : null}
           <Text
             style={[styles.secondaire, { color: colors.textSecondary }]}
             numberOfLines={2}
           >
-            {sousTitre}
+            {infos}
           </Text>
         </View>
       </PressableScale>
@@ -156,7 +174,8 @@ function LigneMobile({
     <ListRow
       left={<Avatar report={r} equipe={equipe} />}
       title={titre}
-      subtitle={sousTitre}
+      detail={objet}
+      subtitle={infos}
       subtitleSmall
       {...LIGNE_DOCUMENT}
       right={<ActionsDocument report={r} testID={`statut-${r.id}`} />}
@@ -210,6 +229,7 @@ function LigneColonnes({
 }: Props) {
   const { colors, isGlass } = useDesign();
   const titre = titreDocument(r);
+  const objet = objetDevis(r);
   const lieu = lieuDocument(r);
   const technicien = r.intervenant?.nom ?? "";
   const date = formatDateShortFr(r.dateIntervention);
@@ -228,12 +248,19 @@ function LigneColonnes({
           <Avatar report={r} equipe={equipe} />
         )}
       </View>
-      <Text
-        style={[styles.titre, styles.flex2, { color: colors.text }]}
-        numberOfLines={2}
-      >
-        {titre}
-      </Text>
+      <View style={styles.flex2}>
+        <Text style={[styles.titre, { color: colors.text }]} numberOfLines={2}>
+          {titre}
+        </Text>
+        {objet ? (
+          <Text
+            style={[styles.secondaire, { color: colors.text }]}
+            numberOfLines={2}
+          >
+            {objet}
+          </Text>
+        ) : null}
+      </View>
       <Text
         style={[styles.lieu, styles.flex2, { color: colors.text }]}
         numberOfLines={2}
@@ -261,7 +288,7 @@ function LigneColonnes({
       </View>
     </>
   );
-  const etiquette = [titre, lieu, technicien, date, bon, prix]
+  const etiquette = [titre, objet, lieu, technicien, date, bon, prix]
     .filter(Boolean)
     .join(", ");
   return (

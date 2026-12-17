@@ -23,6 +23,8 @@ export type ListRowProps = {
    * commande…) ; peut commencer par un mot d'une autre couleur (« Urgent · »)
    */
   surtitre?: ReactNode;
+  /** Ligne lisible (couleur du texte) entre le titre et le sous-titre gris (objet d'un devis…) */
+  detail?: string;
   subtitle?: string;
   /** Lignes maximum du sous-titre (2 par défaut) */
   subtitleLines?: number;
@@ -100,6 +102,7 @@ export function IconeRonde({
 export function ListRow({
   title,
   surtitre,
+  detail,
   subtitle,
   subtitleLines = 2,
   subtitleStyle,
@@ -142,6 +145,14 @@ export function ListRow({
         >
           {title}
         </Text>
+        {detail ? (
+          <Text
+            style={[styles.detail, { color: colors.text }]}
+            numberOfLines={2}
+          >
+            {detail}
+          </Text>
+        ) : null}
         {subtitle ? (
           <Text
             style={[
@@ -307,6 +318,7 @@ const styles = StyleSheet.create({
   texts: { flex: 1, gap: 2 },
   title: { fontSize: Type.body, fontWeight: "600" },
   surtitre: { fontSize: Type.body, fontWeight: "800" },
+  detail: { fontSize: Type.body, lineHeight: 22 },
   subtitle: { fontSize: Type.body, lineHeight: 22 },
   subtitleSmall: { fontSize: Type.small, lineHeight: 20 },
   separator: {
