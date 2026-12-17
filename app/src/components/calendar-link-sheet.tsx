@@ -69,9 +69,11 @@ export function CalendarLinkSheet({
 
   useEffect(() => {
     if (!visible || link) return;
-    setError(null);
     getCalendarLink()
-      .then(setLink)
+      .then((l) => {
+        setError(null);
+        setLink(l);
+      })
       .catch((e: unknown) =>
         setError(e instanceof Error ? e.message : "Lien indisponible."),
       );

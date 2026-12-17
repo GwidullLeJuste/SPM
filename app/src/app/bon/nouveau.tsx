@@ -553,7 +553,11 @@ export default function SaisieBonScreen() {
                 deposerBonRenvoye(
                   existing.id,
                   file
-                    ? { uri: file.uri, name: file.name, mimeType: file.mimeType }
+                    ? {
+                        uri: file.uri,
+                        name: file.name,
+                        mimeType: file.mimeType,
+                      }
                     : null,
                 );
                 router.replace({

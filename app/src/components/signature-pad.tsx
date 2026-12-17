@@ -2,7 +2,7 @@
  * Pavé de signature au doigt (ou à la souris) : tracé en SVG, rendu en image SVG (data URI).
  * Pendant la signature, `onDrawing(true)` permet de bloquer le défilement de la page.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
@@ -31,13 +31,16 @@ export function SignaturePad({
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const width = useRef(320);
   const heightRef = useRef(height);
-  heightRef.current = height;
+  useEffect(() => {
+    heightRef.current = height;
+  }, [height]);
   const offset = useRef({ x: 0, y: 0 });
   const current = useRef<Stroke>([]);
   const strokesRef = useRef<Stroke[]>([]);
 
   const responder = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs -- PanResponder garde les fonctions sans les appeler : refs lus seulement pendant le geste
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,

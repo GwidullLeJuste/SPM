@@ -125,6 +125,7 @@ export function useSubscription<T>(
           error,
         });
     };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- « chargement » affiché quand l'abonnement Firestore change
     setState((s) => ({ data: s.data, loading: true, error: null }));
 
     if (cle) {

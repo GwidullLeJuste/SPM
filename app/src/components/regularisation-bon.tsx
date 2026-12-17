@@ -79,6 +79,7 @@ export function RegularisationBon({
 
   useEffect(() => {
     if (!visible) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la fiche reste montée : elle est remise à zéro à chaque ouverture
     setFichier(reprendreBonRenvoye(wo.id));
     setSaisies(
       Object.fromEntries(

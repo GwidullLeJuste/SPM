@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
 import { PhotoRonde } from "@/components/avatar-tech";
@@ -68,11 +68,8 @@ export function SettingsSheet({
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond, apparence, setApparence } =
     useAppStyle();
-  const [montreDispo, setMontreDispo] = useState(false);
   const [connexion, setConnexion] = useState(false);
-  useEffect(() => {
-    if (visible) setMontreDispo(montre.disponible());
-  }, [visible]);
+  const montreDispo = visible && montre.disponible();
   const connecter = async () => {
     setConnexion(true);
     try {
@@ -113,23 +110,23 @@ export function SettingsSheet({
               )}
             </Pastille>
           ) : null}
-        <View style={[styles.user, styles.ligneTexte]}>
-          {userName ? (
-            <Text style={[styles.name, { color: colors.text }]}>
-              {userName}
-            </Text>
-          ) : null}
-          {userEmail ? (
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              {userEmail}
-            </Text>
-          ) : null}
-          {roleLabel ? (
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              {roleLabel}
-            </Text>
-          ) : null}
-        </View>
+          <View style={[styles.user, styles.ligneTexte]}>
+            {userName ? (
+              <Text style={[styles.name, { color: colors.text }]}>
+                {userName}
+              </Text>
+            ) : null}
+            {userEmail ? (
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                {userEmail}
+              </Text>
+            ) : null}
+            {roleLabel ? (
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                {roleLabel}
+              </Text>
+            ) : null}
+          </View>
         </Pressable>
       ) : null}
 
@@ -166,7 +163,9 @@ export function SettingsSheet({
             testID="sombre-switch"
             accessibilityLabel="Mode sombre"
             value={apparence === "sombre"}
-            onValueChange={(sombre) => setApparence(sombre ? "sombre" : "clair")}
+            onValueChange={(sombre) =>
+              setApparence(sombre ? "sombre" : "clair")
+            }
             trackColor={{
               true: colors.success,
               false: colors.backgroundSelected,

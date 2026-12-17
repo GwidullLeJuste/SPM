@@ -199,6 +199,8 @@ export function CommandeSheet({
   const cid = useRef("");
   const [essai, setEssai] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Fournisseur choisi à la main : le défaut du type de matériel ne l'écrase plus */
+  const fournisseurTouche = useRef(false);
 
   const majPhotos = (n: EvenementPhoto[]) => {
     photosRef.current = n;
@@ -207,6 +209,7 @@ export function CommandeSheet({
 
   useEffect(() => {
     if (!visible) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la fiche reste montée : elle est remise à zéro à chaque ouverture
     setEssai(false);
     setChoixRdv(false);
     setRdvPlusTard(false);
@@ -280,8 +283,7 @@ export function CommandeSheet({
     ];
   }, [pourModele]);
   // Nouvelle demande : le fournisseur par défaut du type de matériel est pré-choisi,
-  // tant que personne n'a choisi un fournisseur à la main
-  const fournisseurTouche = useRef(false);
+  // tant que personne n'a choisi un fournisseur à la main (fournisseurTouche, plus haut)
   useEffect(() => {
     if (!visible) return;
     if (commande) fournisseurTouche.current = true;

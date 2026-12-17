@@ -82,8 +82,8 @@ export function Verrou() {
         SPM est verrouillé
       </Text>
       <Text style={[styles.texte, { color: colors.textSecondary }]}>
-        Face ID, l'empreinte ou le code du téléphone protège les bons, les
-        adresses et les codes d'accès gardés sur ce téléphone.
+        Face ID, l&apos;empreinte ou le code du téléphone protège les bons, les
+        adresses et les codes d&apos;accès gardés sur ce téléphone.
       </Text>
       <Button
         title="Déverrouiller"

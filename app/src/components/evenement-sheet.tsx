@@ -177,6 +177,7 @@ export function EvenementSheet({
 
   useEffect(() => {
     if (!visible) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la fiche reste montée : elle est remise à zéro à chaque ouverture
     setEssai(false);
     majPhotos(evenement?.photos ?? []);
     evId.current = evenement ? evenement.id : newEvenementId();
@@ -476,7 +477,8 @@ export function EvenementSheet({
             />
             {ouvriers.length ? (
               <Text style={[styles.aide, { color: colors.textSecondary }]}>
-                Personne de coché : l'événement est pour toute l'équipe.
+                Personne de coché : l&apos;événement est pour toute
+                l&apos;équipe.
               </Text>
             ) : null}
             <TextField

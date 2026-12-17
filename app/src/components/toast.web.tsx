@@ -24,6 +24,7 @@ export function ToastHost() {
       pointerEvents: "none",
     });
     document.body.appendChild(el);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- calque créé dans la page web pour chaque message
     setLayer(el);
     const t = setTimeout(() => setMessage(null), 1800);
     return () => {

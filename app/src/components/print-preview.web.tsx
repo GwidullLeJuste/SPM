@@ -36,6 +36,7 @@ export function PrintPreviewHost() {
   useEffect(() => onShowPrint(setDoc), []);
   useEffect(() => {
     if (!doc) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- aperçu remis à zéro et calque créé dans la page web à l'ouverture
     setBlocked(false);
     const el = document.createElement("div");
     Object.assign(el.style, {

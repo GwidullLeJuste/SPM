@@ -68,6 +68,7 @@ export function FicheEdition({
 
   useEffect(() => {
     if (!visible || !fiche) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la fiche reste montée : elle est remise à zéro à chaque ouverture
     setEssai(false);
     setNom(fiche.nom);
     setSub(fiche.sub);

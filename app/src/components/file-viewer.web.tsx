@@ -48,6 +48,7 @@ export function FileViewerHost() {
       display: "flex",
     });
     document.body.appendChild(el);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- calque créé dans la page web à l'ouverture (système extérieur à React)
     setLayer(el);
     // Échap (relâchée) ferme seulement la visionneuse, pas la fiche ouverte en dessous
     const onKey = (e: KeyboardEvent) => {

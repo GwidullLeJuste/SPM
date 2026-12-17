@@ -7,6 +7,7 @@
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 import { deleteDoc, doc, setDoc } from "firebase/firestore";
 import { Platform } from "react-native";
 
@@ -40,7 +41,7 @@ export async function enregistrerAppareil(uid: string): Promise<void> {
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
         name: "SPM",
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: AndroidImportance.HIGH,
       });
     }
     let { status } = await Notifications.getPermissionsAsync();
