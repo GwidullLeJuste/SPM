@@ -7,7 +7,7 @@
  * normalement qui correspond à une urgence (même adresse ou même locataire) le propose aussi.
  */
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Alert,
   Platform,
@@ -19,7 +19,10 @@ import {
 } from "react-native";
 
 import { BonAttachment, type AttachedFile } from "@/components/bon-attachment";
-import { PreremplirUrgence } from "@/components/preremplir-urgence";
+import {
+  PreremplirUrgence,
+  type PreremplirUrgenceHandle,
+} from "@/components/preremplir-urgence";
 import { deposerBonRenvoye } from "@/components/regularisation-bon";
 import { urgencesSansBon } from "@/components/urgences-sans-bon";
 import {
@@ -170,6 +173,8 @@ export default function SaisieBonScreen() {
   const ouvrirLesDetails = () =>
     setDetails((d) => ({ ouvert: true, cle: d.cle + 1 }));
   const [saving, setSaving] = useState(false);
+  /** Urgence : encart « annuaire / mail collé », qui lit aussi la capture jointe */
+  const preremplir = useRef<PreremplirUrgenceHandle>(null);
 
   // Bon d'une urgence : le formulaire reprend l'urgence ; le PDF du bon complète le reste
   // Bon saisi normalement : urgence existante à laquelle le rattacher (facultatif)
@@ -457,8 +462,11 @@ export default function SaisieBonScreen() {
       vide("codePostal", codePostal, l.codePostal, setCodePostal);
       vide("rue", rue, [l.rue, l.batLogt].filter(Boolean).join(", "), setRue);
       vide("locTel", locTel, l.telInconnu, setLocTel);
-      vide("locNom", locNom, l.nomLu, setLocNom);
-      if (l.nomLu || l.telInconnu) setLieu("logement_occupe");
+      if (l.communs && !l.nomLu) setLieu("parties_communes");
+      else {
+        vide("locNom", locNom, l.nomLu, setLocNom);
+        if (l.nomLu || l.telInconnu) setLieu("logement_occupe");
+      }
       if (l.bailleur && !bailleur.trim()) {
         const b = BAILLEURS.find((x) => x.nom === l.bailleur);
         if (b) pickBailleur(b.nom, b.delai);
@@ -734,10 +742,21 @@ export default function SaisieBonScreen() {
       {/* Urgence : retrouver le locataire ou la résidence (annuaire ou SMS collé) */}
       {urgence ? (
         <PreremplirUrgence
+          ref={preremplir}
           contacts={contacts}
           bailleurs={BAILLEURS.map((b) => b.nom)}
           onChoisir={appliquerRemplissage}
           onSms={appliquerSms}
+          piece={
+            <BonAttachment
+              file={file}
+              onRead={(_f, attached) => setFile(attached)}
+              onRemove={removeFile}
+              mode="piece"
+              onTexte={(t) => preremplir.current?.lireCapture(t)}
+              boutonsSeuls
+            />
+          }
         />
       ) : null}
 
@@ -752,13 +771,14 @@ export default function SaisieBonScreen() {
           </Text>
         </View>
       ) : null}
-      <BonAttachment
-        file={file}
-        onRead={urgence ? (_f, attached) => setFile(attached) : applyFields}
-        onRemove={removeFile}
-        summary={summary}
-        mode={urgence ? "piece" : "bon"}
-      />
+      {urgence ? null : (
+        <BonAttachment
+          file={file}
+          onRead={applyFields}
+          onRemove={removeFile}
+          summary={summary}
+        />
+      )}
 
       {/* 2. L'essentiel (obligatoire) */}
       <SectionTitle

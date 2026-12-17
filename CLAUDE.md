@@ -128,10 +128,15 @@
   grise des sauvegardes = « illisible » (alerte chaque jour). Si `notifierBon` était déjà en
   ligne avec l'ancien déclencheur et que le déploiement refuse : la supprimer puis redéployer.
 - Urgence sans bon, pré-remplie (17/12) : sur « Nouvelle urgence », encart « Retrouver dans
-  l'annuaire » (recherche locataire / résidence / téléphone) + « Coller le mail ou le SMS »
+  l'annuaire » (recherche locataire / résidence / téléphone) + boutons « Photos » / « Fichiers »
+  pour la capture du mail ou du SMS (pas de « coller » : choix de Ludwig 17/12)
   (`app/src/lib/urgence-annuaire.ts`, `components/preremplir-urgence.tsx`). Sans IA, sur
   l'appareil : téléphones, n° BT/RT, locataires, résidences (nom ou rue) et gestionnaires connus ;
-  signature du gestionnaire ignorée (`sansSignatures`) ; objet = la demande. Aucun réglage Firebase.
+  signature du gestionnaire ignorée (`sansSignatures`, nom au-dessus compris) ; objet = la demande.
+  La capture jointe est lue et gardée avec l'urgence (`attachAndRead`, même lecture
+  que les bons : ML Kit sur téléphone, Tesseract sur le web) puis passe par les mêmes règles.
+  Limite : le très petit texte d'une capture (signature en 2 colonnes) est mal lu sur le web.
+  Aucun réglage Firebase.
 - Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
   `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
   `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Droits admin

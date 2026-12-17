@@ -4,7 +4,7 @@
  */
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -20,7 +20,11 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { scanFacture } from "@/lib/scan-facture";
-import { attachFile, extractFromFile } from "@/services/extraction";
+import {
+  attachAndRead,
+  attachFile,
+  extractFromFile,
+} from "@/services/extraction";
 import type { ExtractedFields } from "@/types/models";
 
 export interface AttachedFile {
@@ -36,6 +40,8 @@ export function BonAttachment({
   onRemove,
   summary,
   mode = "bon",
+  onTexte,
+  boutonsSeuls = false,
 }: {
   file: AttachedFile | null;
   onRead: (fields: ExtractedFields, file: AttachedFile) => void;
@@ -44,6 +50,10 @@ export function BonAttachment({
   summary?: { filled: number; warnings: string[] } | null;
   /** « piece » : urgence, le fichier (photo, capture, mail) est joint sans être lu */
   mode?: "bon" | "piece";
+  /** « piece » : la capture est aussi lue ; texte reconnu (vide si rien n'a pu être lu) */
+  onTexte?: (texte: string) => void;
+  /** Dans l'encart de l'urgence : seulement les boutons « Photos » et « Fichiers », sans cadre */
+  boutonsSeuls?: boolean;
 }) {
   const piece = mode === "piece";
   const { colors } = useDesign();
@@ -57,8 +67,26 @@ export function BonAttachment({
     pageImages?: string[],
   ) {
     setError(null);
-    setBusy(piece ? "Envoi de la pièce jointe…" : "Lecture du bon…");
+    setBusy(
+      piece
+        ? onTexte
+          ? "Lecture du message…"
+          : "Envoi de la pièce jointe…"
+        : "Lecture du bon…",
+    );
     try {
+      if (piece && onTexte) {
+        const res = await attachAndRead({
+          localUri: uri,
+          fileName: name,
+          mimeType,
+          pageImages,
+          onProgress: setBusy,
+        });
+        onRead({}, { uri, name, mimeType, uploadPath: res.uploadPath });
+        onTexte(res.texte);
+        return;
+      }
       if (piece) {
         const uploadPath = await attachFile({
           localUri: uri,
@@ -126,81 +154,109 @@ export function BonAttachment({
     );
   }
 
+  /** Cadre : une carte, ou rien dans l'encart de l'urgence (déjà une carte) */
+  const cadre = (enfants: ReactNode, accent?: "success" | "warning") =>
+    boutonsSeuls ? (
+      <View>{enfants}</View>
+    ) : (
+      <Card accent={accent}>{enfants}</Card>
+    );
+
   if (busy) {
-    return (
-      <Card>
-        <View style={styles.row}>
-          <ActivityIndicator color={colors.primary} />
-          <View style={styles.flex}>
-            <Text style={[styles.title, { color: colors.text }]}>{busy}</Text>
-            {piece ? null : (
-              <Text style={[styles.sub, { color: colors.textSecondary }]}>
-                Lecture sur l&apos;appareil, rien n&apos;est envoyé à un service
-                extérieur.
-              </Text>
-            )}
-          </View>
+    return cadre(
+      <View style={styles.row}>
+        <ActivityIndicator color={colors.primary} />
+        <View style={styles.flex}>
+          <Text style={[styles.title, { color: colors.text }]}>{busy}</Text>
+          {piece ? null : (
+            <Text style={[styles.sub, { color: colors.textSecondary }]}>
+              Lecture sur l&apos;appareil, rien n&apos;est envoyé à un service
+              extérieur.
+            </Text>
+          )}
         </View>
-      </Card>
+      </View>,
     );
   }
 
   if (file) {
-    return (
-      <Card
-        accent={
-          piece || (summary && summary.filled > 0) ? "success" : "warning"
-        }
-      >
-        <View style={styles.row}>
-          <Icon
-            name={file.mimeType.includes("pdf") ? Icons.pdf : Icons.camera}
-            size={26}
-            color={colors.primary}
-          />
-          <View style={styles.flex}>
-            <Text
-              style={[styles.title, { color: colors.text }]}
-              numberOfLines={1}
-            >
-              {file.name}
+    return cadre(
+      <View style={styles.row}>
+        <Icon
+          name={file.mimeType.includes("pdf") ? Icons.pdf : Icons.camera}
+          size={26}
+          color={colors.primary}
+        />
+        <View style={styles.flex}>
+          <Text
+            style={[styles.title, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            {file.name}
+          </Text>
+          {piece ? (
+            <Text style={[styles.sub, { color: colors.success }]}>
+              Pièce jointe à l&apos;urgence.
             </Text>
-            {piece ? (
-              <Text style={[styles.sub, { color: colors.success }]}>
-                Pièce jointe à l&apos;urgence.
-              </Text>
-            ) : null}
-            {!piece && summary ? (
-              <Text
-                style={[
-                  styles.sub,
-                  {
-                    color: summary.filled > 0 ? colors.success : colors.warning,
-                  },
-                ]}
-              >
-                {summary.filled > 0
-                  ? `${summary.filled} champ${summary.filled > 1 ? "s" : ""} rempli${summary.filled > 1 ? "s" : ""} automatiquement : vérifiez avant d'enregistrer.`
-                  : "Rien de lisible : complétez à la main."}
-              </Text>
-            ) : null}
-            {summary?.warnings.map((w) => (
-              <Text
-                key={w}
-                style={[styles.sub, { color: colors.textSecondary }]}
-              >
-                {w}
-              </Text>
-            ))}
-          </View>
-          <IconButton
-            icon={Icons.close}
-            accessibilityLabel="Retirer le fichier"
-            onPress={onRemove}
-            variant="plain"
+          ) : null}
+          {!piece && summary ? (
+            <Text
+              style={[
+                styles.sub,
+                {
+                  color: summary.filled > 0 ? colors.success : colors.warning,
+                },
+              ]}
+            >
+              {summary.filled > 0
+                ? `${summary.filled} champ${summary.filled > 1 ? "s" : ""} rempli${summary.filled > 1 ? "s" : ""} automatiquement : vérifiez avant d'enregistrer.`
+                : "Rien de lisible : complétez à la main."}
+            </Text>
+          ) : null}
+          {summary?.warnings.map((w) => (
+            <Text key={w} style={[styles.sub, { color: colors.textSecondary }]}>
+              {w}
+            </Text>
+          ))}
+        </View>
+        <IconButton
+          icon={Icons.close}
+          accessibilityLabel="Retirer le fichier"
+          onPress={onRemove}
+          variant="plain"
+        />
+      </View>,
+      piece || (summary && summary.filled > 0) ? "success" : "warning",
+    );
+  }
+
+  if (boutonsSeuls) {
+    return (
+      <View style={styles.inner}>
+        <View style={styles.buttons}>
+          <Button
+            title="Photos"
+            icon={Icons.image}
+            variant="secondary"
+            onPress={pickImage}
+            size="medium"
+            style={styles.flex}
+            testID="joindre-galerie"
+          />
+          <Button
+            title="Fichiers"
+            icon={Icons.attach}
+            variant="secondary"
+            onPress={pickFile}
+            size="medium"
+            style={styles.flex}
+            testID="joindre-piece"
           />
         </View>
-      </Card>
+        {error ? (
+          <Text style={[styles.sub, { color: colors.danger }]}>{error}</Text>
+        ) : null}
+      </View>
     );
   }
 
@@ -219,7 +275,9 @@ export function BonAttachment({
             </Text>
             <Text style={[styles.sub, { color: colors.textSecondary }]}>
               {piece
-                ? "Capture du SMS ou du mail du gestionnaire, ou une photo. Elle est gardée avec l’urgence (elle n’est pas lue : pour remplir, collez le mail ou le SMS plus haut)."
+                ? onTexte
+                  ? "Capture d’écran du mail ou du SMS, ou une photo : l’application la lit et remplit ce qu’elle reconnaît. Elle est gardée avec l’urgence."
+                  : "Capture du SMS ou du mail du gestionnaire, ou une photo. Elle est gardée avec l’urgence."
                 : "Le PDF reçu par mail ou une photo : l’application lit le bon et remplit le formulaire."}
             </Text>
           </View>

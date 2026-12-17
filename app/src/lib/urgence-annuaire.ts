@@ -161,8 +161,10 @@ export type LectureSms = {
   sure: boolean;
   /** Téléphone écrit dans le message mais inconnu de l'annuaire (hors signature) */
   telInconnu: string;
-  /** Nom du locataire écrit dans le message (« M. Fortas »), quand personne n'est reconnu */
+  /** Nom du locataire écrit dans le message (« M. Fortas ») */
   nomLu: string;
+  /** « partie commune » écrit dans le message */
+  communs: boolean;
   /** Lus dans le texte (servent quand aucune fiche n'est reconnue) */
   bailleur: string;
   rue: string;
@@ -248,21 +250,30 @@ const RE_SIGNATURE =
 const RE_DEBUT_MESSAGE =
   /^\s*(bonjour|bonsoir|de\s*:|from\s*:|envoy[ée]|objet\s*:|le .+ a [ée]crit)/i;
 
-/** Efface les signatures (la ligne repérée et les 5 suivantes, jusqu'au message suivant) */
+/**
+ * Efface les signatures : la ligne repérée, celle du dessus (le nom du gestionnaire) et les
+ * 5 suivantes, jusqu'au message suivant.
+ */
 export function sansSignatures(texte: string): string {
   const lignes = texte.split(/\r?\n/);
   let reste = 0;
-  return lignes
-    .map((l) => {
-      if (RE_SIGNATURE.test(l)) reste = 6;
-      else if (RE_DEBUT_MESSAGE.test(l)) reste = 0;
-      if (reste > 0) {
-        reste--;
-        return "";
-      }
-      return l;
-    })
-    .join("\n");
+  const out = lignes.map((l) => {
+    if (RE_SIGNATURE.test(l)) reste = 6;
+    else if (RE_DEBUT_MESSAGE.test(l)) reste = 0;
+    if (reste > 0) {
+      reste--;
+      return "";
+    }
+    return l;
+  });
+  // Nom au-dessus de la fonction (« Vincent VIAZZI » / « Gestionnaire d'immeubles »)
+  lignes.forEach((l, i) => {
+    if (!RE_SIGNATURE.test(l) || i === 0) return;
+    const j = out[i - 1].trim() ? i - 1 : i - 2;
+    if (j >= 0 && out[j].trim().split(/\s+/).length <= 4 && !/\d/.test(out[j]))
+      out[j] = "";
+  });
+  return out.join("\n");
 }
 
 const RE_TEL = /(?:\+33\s?|0033\s?|\b0)[1-9](?:[\s.-]?\d{2}){4}\b/g;
@@ -325,9 +336,20 @@ export function objetDuMessage(texte: string): string {
     const t = s.replace(/\s+/g, " ").trim();
     return t.length > 250 ? `${t.slice(0, 250).replace(/\s+\S*$/, "")}…` : t;
   };
-  const sujet = lignes.find((l) => /^(re|tr|fwd?|fw|objet)\s*:/i.test(l));
-  if (sujet)
-    return court(sujet.replace(/^((re|tr|fwd?|fw|objet)\s*:\s*)+/i, ""));
+  const iSujet = lignes.findIndex((l) => /^(re|tr|fwd?|fw|objet)\s*:/i.test(l));
+  if (iSujet >= 0) {
+    // Objet sur plusieurs lignes (capture d'écran) : la ligne finit par « - » ou « : »,
+    // ou la suivante commence par une minuscule
+    const sujet = [lignes[iSujet]];
+    for (const l of lignes.slice(iSujet + 1, iSujet + 3)) {
+      const avant = sujet[sujet.length - 1];
+      if (/[-:,–]$/.test(avant) || /^[a-zà-ÿ]/.test(l)) sujet.push(l);
+      else break;
+    }
+    return court(
+      sujet.join(" ").replace(/^((re|tr|fwd?|fw|objet)\s*:\s*)+/i, ""),
+    );
+  }
   const debut = lignes.findIndex((l) => /^(bonjour|bonsoir|salut)\b/i.test(l));
   if (debut >= 0) {
     const fin =
@@ -384,6 +406,8 @@ export function lireSms(
   const list = utiles(tous);
   const propre = sansSignatures(sms);
   const texte = mots(sms);
+  /** Sans les signatures : pour les noms (celui du gestionnaire n'est pas un locataire) */
+  const textePropre = mots(propre);
   const texteCle = cle(propre);
   const tels = [...sms.matchAll(RE_TEL)].map((m) => chiffres(m[0]));
   const telsPropres = [...propre.matchAll(RE_TEL)].map((m) => chiffres(m[0]));
@@ -441,16 +465,17 @@ export function lireSms(
     const parts = nameKey(c.nom)
       .split(" ")
       .filter((p) => p.length >= 3 && !CIVILITES.has(p));
-    const vus = parts.filter((p) => contient(texte, p));
+    const vus = parts.filter((p) => contient(textePropre, p));
     if (vus.length) {
       if (vus.length === parts.length && parts.length >= 2) ajouter(c.id, 6);
       else {
         const avecCivilite = vus.some((p) =>
           /\b(m|mr|mme|mlle|monsieur|madame) $/.test(
-            texte.slice(0, texte.indexOf(` ${p} `) + 1),
+            textePropre.slice(0, textePropre.indexOf(` ${p} `) + 1),
           ),
         );
-        ajouter(c.id, avecCivilite ? 4 : 2);
+        // Un nom seul (sans « M. », « Mme ») ne suffit pas : il faut un autre indice
+        ajouter(c.id, avecCivilite ? 4 : 1);
       }
     }
     if (!scores.has(c.id)) continue;
@@ -509,14 +534,24 @@ export function lireSms(
     bailleurDans(texte, bailleurs) || gestionnaire?.bailleur || "";
 
   const rueLue = propre.match(RE_RUE);
+  // Rue coupée en fin de ligne (« 8 rue Boissy » / « d'Anglas afin… ») : on recolle la suite
+  const suiteRue =
+    rueLue?.index != null
+      ? (propre
+          .slice(rueLue.index + rueLue[0].length)
+          .match(
+            /^[ \t]*\n[ \t]*((?:d['’]|de |du |des |l['’])\p{Lu}[\p{L}'’-]*)/u,
+          )?.[1] ?? "")
+      : "";
   return {
     propositions,
     sure,
     telInconnu: telInconnu ? formatTel(telInconnu) : "",
-    nomLu: classes.length ? "" : nomDans(propre),
+    nomLu: nomDans(propre),
+    communs: /\bparties?\s+communes?\b/i.test(propre),
     bailleur,
     rue: rueLue
-      ? `${rueLue[1]}${rueLue[2] ? ` ${rueLue[2]}` : ""} ${rueLue[3]} ${rueLue[4]}`
+      ? `${rueLue[1]}${rueLue[2] ? ` ${rueLue[2]}` : ""} ${rueLue[3]} ${rueLue[4]} ${suiteRue}`
           .replace(/\s+/g, " ")
           .trim()
       : "",
