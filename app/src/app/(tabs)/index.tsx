@@ -373,7 +373,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   );
   /**
    * Technicien : tout ce qui est prévu pour lui. Bureau : seulement les interventions
-   * dont la date est passée sans attestation (pas celles à venir).
+   * d'hier ou d'avant sans attestation (ni aujourd'hui ni à venir).
    */
   const nonFaites = useMemo(
     () =>

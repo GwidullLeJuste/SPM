@@ -193,7 +193,7 @@
   renvoyer l'invitation, désactiver. Console : modèles de mails Authentication en français.
   Partie L du guide.
 - Accueil et bon régularisé (17/12) : bureau, « Interventions programmées non faites » = seulement les
-  rendez-vous dont l'heure de fin est passée, sans attestation (`interventionsPasseesNonFaites`,
+  rendez-vous d'hier ou d'avant (jamais ceux du jour, choix de Ludwig 17/12), sans attestation (`interventionsPasseesNonFaites`,
   `lib/accueil.ts`) ; le technicien garde toutes ses interventions à faire. « Urgences sans bon »
   devient « Interventions sans bon » (faites et pas faites, champ de recherche,
   `components/urgences-sans-bon.tsx`) ; une intervention sans bon s'affiche « Intervention sans bon »
