@@ -8,6 +8,7 @@ export async function lire<T>(_cle: string): Promise<T | undefined> {
 }
 export async function ecrire(_cle: string, _valeur: unknown): Promise<void> {}
 export function effacerTout(_garder?: readonly string[]): void {}
+export function effacerAutresComptes(_uid: string): void {}
 export async function garderFichier(
   uri: string,
   _nom: string,

@@ -18,6 +18,7 @@ import {
   choisir,
 } from "@/lib/hors-ligne/logique";
 import { enLigne } from "@/lib/hors-ligne/reseau";
+import { cleDuCompte } from "@/lib/hors-ligne/compte";
 import { ecrire, lire, stockageDisponible } from "@/lib/hors-ligne/stockage";
 import { signalerErreur } from "@/lib/session";
 import { opsEnAttente, surChangementFile } from "@/services/file-envoi";
@@ -124,6 +125,9 @@ function demarrer<T>(
   let recu = false; // données du serveur déjà reçues
   let brut: T | undefined; // dernières données (serveur ou téléphone), sans les modifications en attente
   let garde: T | undefined; // données gardées sur le téléphone
+  // fichier du compte connecté à l'ouverture : une réponse tardive n'est jamais gardée
+  // sous un autre compte
+  const fichier = cle ? cleDuCompte(cle) : null;
   const montrer = (v: T | undefined, error: Error | null = null) => {
     brut = v;
     if (active)
@@ -133,8 +137,8 @@ function demarrer<T>(
         error,
       });
   };
-  if (cle) {
-    void lire<T>(cle)
+  if (fichier) {
+    void lire<T>(fichier)
       .then(
         async (g) =>
           g ?? (!enLigne() && secours ? await secours() : undefined),
@@ -154,9 +158,9 @@ function demarrer<T>(
       (data) => {
         recu = true;
         const { valeur, aGarder } = choisir(data, garde, enLigne());
-        if (aGarder && cle) {
+        if (aGarder && fichier) {
           garde = data;
-          void ecrire(cle, data);
+          void ecrire(fichier, data);
         }
         montrer(valeur);
       },
@@ -281,15 +285,20 @@ function useSubscriptionPartagee<T>(
   );
 }
 
+/** Liste de bons gardée sur le téléphone pour le compte connecté. */
+async function bonsGardes(cle: string): Promise<WorkOrder[] | undefined> {
+  const fichier = cleDuCompte(cle);
+  return fichier ? lire<WorkOrder[]>(fichier) : undefined;
+}
+
 /** Bons gardés sur le téléphone dont le rendez-vous tombe dans [start, end[ (secours sans réseau). */
 async function bonsGardesPourPeriode(
   start: number,
   end: number,
   assignedTo?: string | null,
 ): Promise<WorkOrder[] | undefined> {
-  const tous =
-    (await lire<WorkOrder[]>("workOrders|tous")) ??
-    (await lire<WorkOrder[]>("workOrders|ouverts"));
+  const tous = (await bonsGardes("workOrders|tous")) ??
+    (await bonsGardes("workOrders|ouverts"));
   return tous?.filter(
     (w) =>
       w.rdv &&
@@ -302,7 +311,7 @@ async function bonsGardesPourPeriode(
 /** Un bon gardé sur le téléphone (dans une liste), sinon undefined. */
 async function bonGarde(id: string): Promise<WorkOrder | null | undefined> {
   for (const cle of ["workOrders|tous", "workOrders|ouverts"]) {
-    const w = (await lire<WorkOrder[]>(cle))?.find((x) => x.id === id);
+    const w = (await bonsGardes(cle))?.find((x) => x.id === id);
     if (w) return w;
   }
   return undefined;
@@ -460,8 +469,12 @@ export function useReport(
     {
       cle: id ? `reports|doc|${id}` : null,
       secours: id
-        ? async () =>
-            (await lire<Report[]>("reports||"))?.find((r) => r.id === id)
+        ? async () => {
+            const liste = cleDuCompte("reports||");
+            return liste
+              ? (await lire<Report[]>(liste))?.find((r) => r.id === id)
+              : undefined;
+          }
         : undefined,
     },
   );
