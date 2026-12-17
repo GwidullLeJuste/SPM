@@ -494,13 +494,23 @@ export default function AgendaScreen() {
       return { couleur: colorOf(wo), moitie: COULEUR_MATERIEL };
     return { couleur: colorOf(wo) };
   };
-  /** Événement sans bon : bleu de base (moitié rouge foncé s'il manque du matériel) */
+  /** Événement : couleur du premier technicien assigné qui en a une, sinon bleu de base */
+  const couleurEv = (e: Evenement) =>
+    e.assignedTo
+      .map((id) => (id === user?.uid ? user.color : users.get(id)?.color))
+      .find(Boolean) ?? COULEUR_BASE;
   /** Couleur d'une fiche de rendez-vous : celle de l'état (attestation, devis…) d'abord, sinon du technicien */
   const couleurFiche = (wo: WorkOrder) => etatBon(wo).moitie ?? colorOf(wo);
-  const moitieEv = (e: Evenement) =>
-    materielDe("evenement", e.id)?.nonFaisable
-      ? COULEUR_NON_FAISABLE
-      : undefined;
+  /**
+   * État d'un événement, prioritaire sur la couleur du technicien (moitié de la bulle et fiche) :
+   * rouge foncé s'il manque du matériel, orange s'il y a du matériel à récupérer
+   */
+  const moitieEv = (e: Evenement) => {
+    const m = materielDe("evenement", e.id);
+    if (m?.nonFaisable) return COULEUR_NON_FAISABLE;
+    if (m?.ton === "warning") return COULEUR_MATERIEL;
+    return undefined;
+  };
   const namesOf = (wo: WorkOrder) =>
     isOuvrier
       ? ""
@@ -772,7 +782,7 @@ export default function AgendaScreen() {
       id: e.id,
       start: e.rdv.start,
       end: e.rdv.end,
-      color: COULEUR_BASE,
+      color: couleurEv(e),
       moitie: moitieEv(e),
       title: e.titre,
       sub: [e.lieu, e.notes].filter(Boolean).join(" · "),
@@ -1148,7 +1158,7 @@ export default function AgendaScreen() {
                             style={[
                               styles.dot,
                               styles.dotEv,
-                              { borderColor: COULEUR_BASE },
+                              { borderColor: couleurEv(e) },
                             ]}
                           />
                         ))}
