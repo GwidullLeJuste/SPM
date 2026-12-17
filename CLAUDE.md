@@ -19,6 +19,9 @@
 - Avant de terminer : `npx tsc --noEmit` et `npx expo lint` dans `app/`.
 - Après **chaque modification** du code (appli, fonctions, règles), lancer le skill
   `security-review` sur les changements et corriger ce qu'il trouve avant de commiter.
+  S'il n'existe pas dans la session (sessions Claude dans le cloud) : `/claude-security` → « Scan
+  changes » sur la branche si l'outil Workflow est disponible ; sinon, revue de sécurité du diff
+  par un sous-agent indépendant (qui n'a pas écrit le code), puis corriger avant de commiter.
 
 ## Guides de mise en place — règle de Ludwig
 
