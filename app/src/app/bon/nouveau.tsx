@@ -511,7 +511,7 @@ export default function SaisieBonScreen() {
         { uid: user.uid, nom: user.displayName },
       );
       showToast(
-        `Bon rattaché à l'urgence${
+        `Bon rattaché à l'intervention${
           r.documents
             ? ` · ${r.documents} document${r.documents > 1 ? "s" : ""} au n° du bon`
             : ""
@@ -598,9 +598,9 @@ export default function SaisieBonScreen() {
     const urgences = urgence ? [] : urgencesPourBon(tousBons ?? [], bonRecu());
     if (urgences.length) {
       askChoice({
-        title: "C'est le bon d'une urgence ?",
+        title: "C'est le bon d'une intervention sans bon ?",
         message:
-          "Même adresse ou même locataire qu'une urgence. Si oui, l'urgence devient ce bon et ses attestations passent au n° du bon.",
+          "Même adresse ou même locataire qu'une intervention sans bon. Si oui, elle devient ce bon et ses attestations passent au n° du bon.",
         choices: [
           ...urgences.slice(0, 3).map((u, k) => ({
             label: `Oui : ${libelleUrgence(u)}`,
@@ -717,16 +717,16 @@ export default function SaisieBonScreen() {
       {urgence ? (
         <Stack.Screen options={{ title: "Nouvelle urgence" }} />
       ) : pourUrgence ? (
-        <Stack.Screen options={{ title: "Bon de l'urgence" }} />
+        <Stack.Screen options={{ title: "Bon reçu" }} />
       ) : null}
       {pourUrgence ? (
         <Card testID="bon-urgence-info">
           <Text style={[styles.titreUrgence, { color: colors.danger }]}>
-            {cible ? libelleUrgence(cible) : "Urgence"}
+            {cible ? libelleUrgence(cible) : "Intervention sans bon"}
           </Text>
           <Text style={[styles.info, { color: colors.textSecondary }]}>
-            Joignez le bon reçu : l&apos;urgence devient ce bon (n°, échéance,
-            PDF) et ses attestations passent au n° du bon.
+            Joignez le bon reçu : l&apos;intervention devient ce bon (n°,
+            échéance, PDF) et ses attestations passent au n° du bon.
           </Text>
         </Card>
       ) : null}
@@ -812,7 +812,7 @@ export default function SaisieBonScreen() {
 
       {urgence ? (
         <Text style={[styles.info, { color: colors.textSecondary }]}>
-          Pas de bon de travaux : elle apparaîtra comme « Urgence » dans
+          Pas de bon de travaux : elle apparaîtra comme « Sans bon » dans
           l&apos;agenda.
         </Text>
       ) : (
@@ -1001,14 +1001,14 @@ export default function SaisieBonScreen() {
           title="Options"
           resume={
             urgenceLiee
-              ? `Urgence liée : ${libelleUrgence(urgenceLiee)}`
-              : "Bon d'une urgence déjà enregistrée"
+              ? `Intervention liée : ${libelleUrgence(urgenceLiee)}`
+              : "Bon d'une intervention sans bon déjà enregistrée"
           }
           initialOpen={!!urgenceChoisie}
           testID="options-bon"
         >
           <Select
-            label="Urgence liée (facultatif)"
+            label="Intervention sans bon liée (facultatif)"
             value={urgenceChoisie ?? AUCUNE}
             options={[
               { value: AUCUNE, label: "Aucune : bon normal" },

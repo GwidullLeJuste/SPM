@@ -2193,7 +2193,7 @@ function Editor({ report }: { report: Report }) {
                   icon={Icons.documents}
                   title={
                     bon.urgence
-                      ? "Urgence"
+                      ? "Intervention sans bon"
                       : /^bt\b/i.test(bon.numeroBon.trim())
                         ? bon.numeroBon.trim()
                         : `BT ${bon.numeroBon.trim()}`

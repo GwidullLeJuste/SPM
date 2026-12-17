@@ -168,7 +168,11 @@ export default function BonScreen() {
   }
 
   const n = wo.numeroBon.trim();
-  const titre = wo.urgence ? "Urgence" : /^bt\b/i.test(n) ? n : `BT ${n}`;
+  const titre = wo.urgence
+    ? "Intervention sans bon"
+    : /^bt\b/i.test(n)
+      ? n
+      : `BT ${n}`;
   const equipe = new Map((users ?? []).map((u) => [u.uid, u]));
   if (user && !equipe.has(user.uid)) equipe.set(user.uid, user);
   const techs = techsDuBon(wo.assignedTo, equipe);
@@ -196,7 +200,7 @@ export default function BonScreen() {
   );
   const texteBonArrive = (
     <Text style={[styles.meta, { color: colors.textSecondary }]}>
-      Le bailleur a envoyé le bon de travaux ? Joignez-le : l&apos;urgence
+      Le bailleur a envoyé le bon de travaux ? Joignez-le : l&apos;intervention
       devient ce bon et ses attestations passent au n° du bon.
     </Text>
   );
@@ -602,13 +606,13 @@ export default function BonScreen() {
           {wo.exUrgence ? (
             <View style={styles.historique} testID="ex-urgence">
               <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                Urgence ({wo.exUrgence.numero}) · bon reçu le{" "}
+                Sans bon ({wo.exUrgence.numero}) · bon reçu le{" "}
                 {formatDateShortFr(new Date(wo.exUrgence.recuLe))}
                 {wo.exUrgence.parNom ? ` par ${wo.exUrgence.parNom}` : ""}
               </Text>
               {wo.exUrgence.piecePath ? (
                 <Button
-                  title="Message de l'urgence"
+                  title="Message reçu (sans bon)"
                   icon={Icons.image}
                   variant="ghost"
                   size="medium"

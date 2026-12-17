@@ -122,6 +122,6 @@ describe("patchBonArrive", () => {
 
 it("libelleUrgence", () => {
   expect(libelleUrgence(urgence())).toBe(
-    "Urgence du 10/12/2026 · Volet bloqué",
+    "Sans bon du 10/12/2026 · Volet bloqué",
   );
 });

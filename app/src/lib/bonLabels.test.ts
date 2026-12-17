@@ -14,7 +14,7 @@ describe("bonLabels", () => {
 
   it("urgence", () => {
     expect(bonRef({ numeroBon: "URG-20261212-143000", urgence: true })).toBe(
-      "Urgence",
+      "Sans bon",
     );
     expect(bonRef({ numeroBon: "2026 1" })).toBe("BT 2026 1");
     expect(numeroUrgence(new Date(2026, 11, 12, 14, 30, 5))).toBe(

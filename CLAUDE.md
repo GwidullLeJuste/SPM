@@ -148,6 +148,7 @@
   rendez-vous dont l'heure de fin est passée, sans attestation (`interventionsPasseesNonFaites`,
   `lib/accueil.ts`) ; le technicien garde toutes ses interventions à faire. « Urgences sans bon »
   devient « Interventions sans bon » (faites et pas faites, champ de recherche,
-  `components/urgences-sans-bon.tsx`). « Ajouter un bon régularisé » sur tout bon fait ; un n° déjà
+  `components/urgences-sans-bon.tsx`) ; une intervention sans bon s'affiche « Intervention sans bon »
+  (fiche) ou « Sans bon » (`bonRef`, agenda, notifications) ; « Nouvelle urgence » garde son nom. « Ajouter un bon régularisé » sur tout bon fait ; un n° déjà
   saisi propose « Ajouter comme bon régularisé » ; un bon facturé ou payé garde son statut.
   Aucun réglage Firebase.
