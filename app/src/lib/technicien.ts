@@ -22,7 +22,7 @@ export const COULEURS_TECH = [
 
 /**
  * Couleurs réservées de l'agenda, jamais proposées à une personne :
- * bleu = couleur de base (événements sans bon, bon non assigné), rouge = non faisable,
+ * bleu = couleur de base (bon ou événement sans technicien), rouge = non faisable,
  * gris = attestation ou devis en brouillon, rose = attestation faite, vert clair = devis fait
  * (sur la moitié de la bulle, l'autre moitié restant à la couleur du technicien) ; rouge foncé =
  * non faisable, orange = matériel à récupérer ; cadre rouge vif = urgence.
