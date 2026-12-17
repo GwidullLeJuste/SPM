@@ -206,6 +206,14 @@ describe("lireSms", () => {
     });
   });
 
+  it("le prénom du gestionnaire (signature) n'est pas un locataire", () => {
+    const r = lireSms(
+      "Bonjour,\nPorte bloquée aux Mimosas.\nBien à toi,\nPaul Martin\nGestionnaire d'immeubles\nAgence de Cannes",
+      contacts,
+    );
+    expect(r.propositions.map((p) => p.contactId)).toEqual(["r1"]);
+  });
+
   it("un nom de famille seul, sans civilité ni autre indice, ne suffit pas", () => {
     expect(lireSms("Fuite chez Martin", contacts).propositions).toEqual([]);
   });
@@ -386,10 +394,31 @@ Mob. 06 00 00 00 99`;
     );
   });
 
+  it("capture : rue coupée en fin de ligne, partie commune", () => {
+    const r = lireSms(
+      "TR: carreau à refixer partie commune 5 e\nBonjour Philippe,\nPourrais-tu intervenir sur la résidence 8 rue Inconnue\nd'Anglas afin de remettre la vitre au 5eme\nétage stp ?",
+      annuaire,
+      B,
+    );
+    expect(r.rue).toBe("8 rue Inconnue d'Anglas");
+    expect(r.communs).toBe(true);
+  });
+
   it("signature effacée jusqu'au message suivant", () => {
     expect(
       sansSignatures("Agence de Nice\nMob. 06 00 00 00 99\nBonjour X"),
     ).toBe("\n\nBonjour X");
     expect(objetDuMessage("Bonjour, fuite\nMerci")).toBe("fuite");
+    // capture d'écran : l'objet du mail est coupé sur plusieurs lignes
+    expect(
+      objetDuMessage(
+        "RE: Demande d'intervention rapide -\nvolet bloqué - M. X - Le Ray H\nBonjour Philippe,\nTexte",
+      ),
+    ).toBe("Demande d'intervention rapide - volet bloqué - M. X - Le Ray H");
+    expect(
+      objetDuMessage(
+        "TR: Important : carreau de fenêtre\nà refixer partie commune 5 e\nBoîte de réception",
+      ),
+    ).toBe("Important : carreau de fenêtre à refixer partie commune 5 e");
   });
 });

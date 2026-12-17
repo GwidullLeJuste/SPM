@@ -131,7 +131,11 @@
   l'annuaire » (recherche locataire / résidence / téléphone) + « Coller le mail ou le SMS »
   (`app/src/lib/urgence-annuaire.ts`, `components/preremplir-urgence.tsx`). Sans IA, sur
   l'appareil : téléphones, n° BT/RT, locataires, résidences (nom ou rue) et gestionnaires connus ;
-  signature du gestionnaire ignorée (`sansSignatures`) ; objet = la demande. Aucun réglage Firebase.
+  signature du gestionnaire ignorée (`sansSignatures`, nom au-dessus compris) ; objet = la demande.
+  La capture d'écran jointe (« Joindre le message ») est aussi lue (`attachAndRead`, même lecture
+  que les bons : ML Kit sur téléphone, Tesseract sur le web) puis passe par les mêmes règles.
+  Limite : le très petit texte d'une capture (signature en 2 colonnes) est mal lu sur le web.
+  Aucun réglage Firebase.
 - Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
   `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
   `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Droits admin

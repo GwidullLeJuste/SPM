@@ -1,9 +1,10 @@
 /**
  * Urgence sans bon : retrouver le locataire ou la résidence dans l'annuaire, ou coller le
- * mail ou le SMS reçu. Ce qui est reconnu remplit la saisie (voir lib/urgence-annuaire, sans IA).
+ * mail ou le SMS reçu, ou lire sa capture d'écran (texte reconnu par BonAttachment).
+ * Ce qui est reconnu remplit la saisie (voir lib/urgence-annuaire, sans IA).
  */
 import * as Clipboard from "expo-clipboard";
-import { useMemo, useState } from "react";
+import { useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,11 @@ import {
 } from "@/lib/urgence-annuaire";
 import type { Contact } from "@/types/models";
 
+/** Pour lire le texte reconnu sur une capture jointe */
+export type PreremplirUrgenceHandle = { lireCapture: (texte: string) => void };
+
 type Props = {
+  ref?: Ref<PreremplirUrgenceHandle>;
   contacts: Contact[] | undefined;
   bailleurs: readonly string[];
   /** Fiche choisie (recherche, ou proposition tirée du SMS) */
@@ -32,6 +37,7 @@ type Props = {
 };
 
 export function PreremplirUrgence({
+  ref,
   contacts,
   bailleurs,
   onChoisir,
@@ -43,6 +49,7 @@ export function PreremplirUrgence({
   const [sms, setSms] = useState("");
   const [lecture, setLecture] = useState<LectureSms | null>(null);
   const [choisi, setChoisi] = useState<Remplissage | null>(null);
+  const [rienLu, setRienLu] = useState(false);
 
   const resultats = useMemo(
     () => chercherDansAnnuaire(q, contacts),
@@ -58,6 +65,7 @@ export function PreremplirUrgence({
 
   function lire(texte: string) {
     const t = texte.trim();
+    setRienLu(false);
     if (!t) return;
     const l = lireSms(t, contacts, bailleurs);
     setZoneSms(false);
@@ -69,6 +77,13 @@ export function PreremplirUrgence({
       setLecture(l);
     }
   }
+
+  useImperativeHandle(ref, () => ({
+    lireCapture: (texte: string) => {
+      if (texte.trim()) lire(texte);
+      else setRienLu(true);
+    },
+  }));
 
   async function coller() {
     let texte = "";
@@ -169,6 +184,13 @@ export function PreremplirUrgence({
             ci-dessous, à vérifier.
           </Text>
         )
+      ) : null}
+
+      {rienLu ? (
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          Rien n&apos;a pu être lu sur la capture : collez le texte du mail, ou
+          remplissez à la main.
+        </Text>
       ) : null}
 
       {choisi ? (

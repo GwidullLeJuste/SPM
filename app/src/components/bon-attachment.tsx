@@ -20,7 +20,11 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { scanFacture } from "@/lib/scan-facture";
-import { attachFile, extractFromFile } from "@/services/extraction";
+import {
+  attachAndRead,
+  attachFile,
+  extractFromFile,
+} from "@/services/extraction";
 import type { ExtractedFields } from "@/types/models";
 
 export interface AttachedFile {
@@ -36,6 +40,7 @@ export function BonAttachment({
   onRemove,
   summary,
   mode = "bon",
+  onTexte,
 }: {
   file: AttachedFile | null;
   onRead: (fields: ExtractedFields, file: AttachedFile) => void;
@@ -44,6 +49,8 @@ export function BonAttachment({
   summary?: { filled: number; warnings: string[] } | null;
   /** « piece » : urgence, le fichier (photo, capture, mail) est joint sans être lu */
   mode?: "bon" | "piece";
+  /** « piece » : la capture est aussi lue ; texte reconnu (vide si rien n'a pu être lu) */
+  onTexte?: (texte: string) => void;
 }) {
   const piece = mode === "piece";
   const { colors } = useDesign();
@@ -57,8 +64,26 @@ export function BonAttachment({
     pageImages?: string[],
   ) {
     setError(null);
-    setBusy(piece ? "Envoi de la pièce jointe…" : "Lecture du bon…");
+    setBusy(
+      piece
+        ? onTexte
+          ? "Lecture du message…"
+          : "Envoi de la pièce jointe…"
+        : "Lecture du bon…",
+    );
     try {
+      if (piece && onTexte) {
+        const res = await attachAndRead({
+          localUri: uri,
+          fileName: name,
+          mimeType,
+          pageImages,
+          onProgress: setBusy,
+        });
+        onRead({}, { uri, name, mimeType, uploadPath: res.uploadPath });
+        onTexte(res.texte);
+        return;
+      }
       if (piece) {
         const uploadPath = await attachFile({
           localUri: uri,
@@ -219,7 +244,9 @@ export function BonAttachment({
             </Text>
             <Text style={[styles.sub, { color: colors.textSecondary }]}>
               {piece
-                ? "Capture du SMS ou du mail du gestionnaire, ou une photo. Elle est gardée avec l’urgence (elle n’est pas lue : pour remplir, collez le mail ou le SMS plus haut)."
+                ? onTexte
+                  ? "Capture d’écran du mail ou du SMS, ou une photo : l’application la lit et remplit ce qu’elle reconnaît. Elle est gardée avec l’urgence."
+                  : "Capture du SMS ou du mail du gestionnaire, ou une photo. Elle est gardée avec l’urgence."
                 : "Le PDF reçu par mail ou une photo : l’application lit le bon et remplit le formulaire."}
             </Text>
           </View>
