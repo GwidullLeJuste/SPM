@@ -12,6 +12,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cascadeEnfants } from "@/components/ui/appear";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
@@ -38,6 +39,7 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
+import { useCompteur } from "@/hooks/use-compteur";
 import { usePop } from "@/hooks/use-pop";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { daysLate, daysUntilDue, toIsoDate } from "@/lib/dates";
@@ -185,6 +187,8 @@ function Bouton({
   const desktop = useIsDesktop();
   // Le chiffre change (un bon traité ailleurs) : petit pop
   const pop = usePop(value);
+  // Le chiffre défile jusqu'à sa valeur
+  const affiche = useCompteur(value);
   return (
     <Card
       style={[styles.stat, desktop ? styles.statDesktop : styles.statPhone]}
@@ -200,7 +204,7 @@ function Bouton({
           pop,
         ]}
       >
-        {value}
+        {affiche}
       </Animated.Text>
       <Text
         style={[styles.statLabel, { color: colors.textSecondary }]}
@@ -1145,7 +1149,11 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         </Card>
       ) : null}
 
-      <View style={styles.stats}>
+      <View
+        style={styles.stats}
+        // Web : les tuiles arrivent l'une après l'autre
+        {...cascadeEnfants}
+      >
         {technicien ? null : (
           <Bouton
             label="Bons non intervenus"

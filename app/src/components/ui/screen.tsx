@@ -26,6 +26,7 @@ import {
   type Edge,
 } from "react-native-safe-area-context";
 
+import { CASCADE_ATTR } from "@/components/ui/appear";
 import {
   AppBackground,
   BackgroundProvidedContext,
@@ -65,6 +66,7 @@ export type ScreenProps = PropsWithChildren<{
  * flottante (en haut) et de la barre d'onglets flottante (en bas) : le contenu défile dessous.
  * Dans un onglet, la page s'ouvre toujours en haut quand on touche l'onglet (au lieu de
  * reprendre là où on l'avait laissée) ; retoucher l'onglet déjà ouvert remonte en haut.
+ * Sur le web, les blocs de la page apparaissent en cascade à l'ouverture.
  */
 export function Screen({
   children,
@@ -125,6 +127,8 @@ export function Screen({
 
   const body = scroll ? (
     <ScrollView
+      // Web : les blocs de la page apparaissent en cascade (règle CSS, voir appear.tsx)
+      {...({ dataSet: { [CASCADE_ATTR]: "1" } } as object)}
       ref={setRef}
       contentContainerStyle={inner}
       keyboardShouldPersistTaps="handled"

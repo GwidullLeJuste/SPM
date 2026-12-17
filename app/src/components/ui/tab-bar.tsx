@@ -21,6 +21,7 @@ import {
   Type,
 } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { usePop } from "@/hooks/use-pop";
 import { useIsPaysage } from "@/hooks/use-layout-format";
 
 export type TabItem = {
@@ -40,6 +41,18 @@ const pillIn = () =>
   FadeIn.duration(Motion.duration.fast)
     .easing(Easing.bezier(...Motion.bezier))
     .reduceMotion(ReduceMotion.System);
+
+/** Icône d'onglet : petit pop quand l'onglet devient actif */
+function IconeOnglet({
+  focused,
+  children,
+}: {
+  focused: boolean;
+  children: ReactNode;
+}) {
+  const pop = usePop(focused ? "actif" : null, 0.6);
+  return <Animated.View style={focused ? pop : null}>{children}</Animated.View>;
+}
 
 export type TabBarProps = {
   items: TabItem[];
@@ -109,14 +122,14 @@ export function TabBar({ items, onHeight }: TabBarProps) {
                   ]}
                 />
               ) : null}
-              <View>
+              <IconeOnglet focused={item.focused}>
                 <Icon name={item.icon} size={paysage ? 20 : 24} color={fg} />
                 {item.dot ? (
                   <View
                     style={[styles.dot, { backgroundColor: colors.danger }]}
                   />
                 ) : null}
-              </View>
+              </IconeOnglet>
               <Text
                 style={[
                   styles.label,
