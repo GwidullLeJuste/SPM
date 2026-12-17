@@ -1,4 +1,3 @@
-import { describe, expect, it } from '@jest/globals';
 import { pickUserColor, roleLabel, USER_COLOR_PALETTE } from './roles';
 
 describe('pickUserColor', () => {

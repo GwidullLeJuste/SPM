@@ -3,7 +3,7 @@
  * Fonctions pures : extraction du tableau, conversion en Contact, dédoublonnage,
  * liaison locataires → résidences. Le script scripts/import-annuaire.ts ne fait que les E/S.
  */
-import type { AccessCode, Contact, ContactCategory, ContactDoc, ContactPhone } from '../shared/models';
+import type { AccessCode, Contact, ContactCategory, ContactDoc, ContactPhone } from '../partage/models';
 import {
   contactIdFor,
   type ContactPatch,
@@ -18,7 +18,7 @@ import {
 /* Format de l'ancien annuaire                                          */
 /* ------------------------------------------------------------------ */
 
-export interface LegacyEntry {
+interface LegacyEntry {
   cat?: string;
   n?: string;
   sub?: string;
@@ -88,7 +88,7 @@ export function extractData(html: string): LegacyEntry[] {
 
 const CATEGORIES: ContactCategory[] = ['Locataires', 'Résidences', 'Gestionnaires', 'Fournisseurs', 'BPU'];
 
-export function mapCategory(cat: string | undefined): ContactCategory | null {
+function mapCategory(cat: string | undefined): ContactCategory | null {
   const k = normaliseKey(cat);
   return CATEGORIES.find((c) => normaliseKey(c) === k) ?? null;
 }
@@ -134,7 +134,7 @@ export function basename(p: string): string {
 }
 
 /** Chemin Storage d'un document importé. */
-export function storagePathFor(contactId: string, file: string): string {
+function storagePathFor(contactId: string, file: string): string {
   return `annuaire/${contactId}/${basename(file)}`;
 }
 
@@ -145,13 +145,13 @@ export interface PlannedUpload {
   storagePath: string;
 }
 
-export interface SkippedItem {
+interface SkippedItem {
   contact: string;
   reason: string;
   detail?: string;
 }
 
-export interface MappedEntry {
+interface MappedEntry {
   id: string;
   patch: ContactPatch;
   uploads: PlannedUpload[];
@@ -228,7 +228,7 @@ function containsWords(haystack: string, needle: string): boolean {
  * Résidence citée dans le `sub` d'un locataire : nom normalisé présent en mots entiers,
  * dans la même ville (homonymes). Le nom le plus long l'emporte ; ambiguïté → null.
  */
-export function findResidenceForTenant(tenant: Pick<Contact, 'sub' | 'ville'>, residences: Contact[]): Contact | null {
+function findResidenceForTenant(tenant: Pick<Contact, 'sub' | 'ville'>, residences: Contact[]): Contact | null {
   const subK = normaliseKey(tenant.sub);
   if (!subK) return null;
   const vk = villeKey(tenant.ville);
@@ -253,7 +253,7 @@ export function findResidenceForTenant(tenant: Pick<Contact, 'sub' | 'ville'>, r
 /* Import complet (pur)                                                 */
 /* ------------------------------------------------------------------ */
 
-export interface ImportResult {
+interface ImportResult {
   contacts: Contact[];
   uploads: PlannedUpload[];
   skipped: SkippedItem[];

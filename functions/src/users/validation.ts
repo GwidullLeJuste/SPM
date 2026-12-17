@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { InviteRequest, UpdateUserRequest } from '../shared/models';
+import type { InviteRequest, UpdateUserRequest } from '../partage/models';
 import { ROLES } from './roles';
 
 const roleSchema = z.enum(ROLES, { error: 'Rôle invalide (admin, ouvrier ou secretaire).' });
@@ -22,7 +22,7 @@ const uidSchema = z
   .min(1, { error: 'Identifiant utilisateur manquant.' })
   .max(128, { error: 'Identifiant utilisateur invalide.' });
 
-export const inviteSchema = z.object({
+const inviteSchema = z.object({
   email: z
     .string({ error: "L'adresse e-mail est obligatoire." })
     .trim()
@@ -33,7 +33,7 @@ export const inviteSchema = z.object({
   phone: phoneSchema.optional(),
 });
 
-export const updateSchema = z
+const updateSchema = z
   .object({
     uid: uidSchema,
     role: roleSchema.optional(),
@@ -65,12 +65,12 @@ export const updateSchema = z
     { error: 'Aucune modification demandée.' },
   );
 
-export const resendSchema = z.object({ uid: uidSchema });
+const resendSchema = z.object({ uid: uidSchema });
 
 export type ValidationResult<T> = { ok: true; data: T } | { ok: false; message: string };
 
 /** Valide une entrée et renvoie le premier message d'erreur (en français). */
-export function validate<T>(schema: z.ZodType<T>, input: unknown): ValidationResult<T> {
+function validate<T>(schema: z.ZodType<T>, input: unknown): ValidationResult<T> {
   const res = schema.safeParse(input ?? {});
   if (res.success) return { ok: true, data: res.data };
   const issue = res.error.issues[0];

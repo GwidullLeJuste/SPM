@@ -9,7 +9,7 @@ import type { Depot } from "./depot";
 import { ModifieEntreTemps } from "./depot";
 import { creerOutils, Refus, type Moi, type Resultat } from "./outils";
 
-export const INSTRUCTIONS = [
+const INSTRUCTIONS = [
   "Connecteur de l'appli SPM Bons (entreprise de dépannage, Nice). Tout est en français, heure de Nice.",
   "Commence par qui_suis_je pour connaître la date du jour et le compte connecté.",
   "Avant toute écriture (rendez-vous, urgence, attestation) : appelle l'outil sans confirmer, montre l'aperçu, " +

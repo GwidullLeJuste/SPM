@@ -17,7 +17,7 @@ const COMPTES: Record<string, { uid: string; role: string }> = {
   "bureau@spm-demo.fr": { uid: DEMO.bureau, role: "secretaire" },
 };
 
-export const comptesDemo: Comptes = {
+const comptesDemo: Comptes = {
   async verifier(email, mdp) {
     const c = COMPTES[email];
     return c && mdp === "demo" ? { uid: c.uid } : { erreur: "E-mail ou mot de passe incorrect." };

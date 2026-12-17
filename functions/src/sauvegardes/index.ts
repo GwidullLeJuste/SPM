@@ -14,7 +14,7 @@ import { getAuth, type UserRecord } from 'firebase-admin/auth';
 import { logger } from 'firebase-functions/v2';
 import { getStorage } from 'firebase-admin/storage';
 import { google } from 'googleapis';
-import type { EtatSauvegardes } from '../shared/models';
+import type { EtatSauvegardes } from '../partage/models';
 import { evaluerSauvegardes, plusRecent, type EtatBrut } from './etat';
 import { fichierComptes, nomFichierComptes } from './comptes';
 

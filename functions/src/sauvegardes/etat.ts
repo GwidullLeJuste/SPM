@@ -4,7 +4,7 @@
  *
  * `undefined` = la lecture a échoué (couleur grise) ; `null` = rien trouvé (jamais fait).
  */
-import type { CouleurSauvegarde, EtatSauvegardes, LigneSauvegarde } from '../shared/models';
+import type { CouleurSauvegarde, EtatSauvegardes, LigneSauvegarde } from '../partage/models';
 
 const HEURE = 3600_000;
 const JOUR = 24 * HEURE;

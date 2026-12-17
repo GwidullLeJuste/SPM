@@ -9,7 +9,7 @@ import type {
   EtatSauvegardes,
   Expense,
   ThemeNotification,
-} from "../shared/models";
+} from "../partage/models";
 import { locataireLabel, numeroBonCourt } from "../partage/bonLabels";
 import { ajouterJours, titreSemaine } from "../partage/heures";
 import type {
@@ -21,7 +21,7 @@ import type {
 } from "../partage/models";
 
 /** Mois chargés en direct par l'appli (app/src/lib/archives.ts, MOIS_EN_DIRECT) */
-export const MOIS_EN_DIRECT = 12;
+const MOIS_EN_DIRECT = 12;
 
 /**
  * Début de la période que l'appli montre en direct (minuit, il y a 12 mois) : le rappel
@@ -77,7 +77,7 @@ export function quandFr(ms: number): string {
   return `${j} à ${heureFr(ms)}`;
 }
 
-export function heureFr(ms: number): string {
+function heureFr(ms: number): string {
   return new Intl.DateTimeFormat("fr-FR", {
     timeZone: TZ,
     hour: "2-digit",
@@ -90,7 +90,7 @@ export function euros(v: number): string {
 }
 
 /** Ce qu'il faut pour décrire un bon (ou un document qui en reprend les infos) */
-export type FicheBonData = Partial<
+type FicheBonData = Partial<
   Pick<
     WorkOrder,
     | "numeroBon"

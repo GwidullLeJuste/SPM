@@ -1,7 +1,7 @@
-import type { Role } from '../shared/models';
+import type { Role } from '../partage/models';
 import { roleLabel } from './roles';
 
-export interface InviteEmailInput {
+interface InviteEmailInput {
   displayName: string;
   email: string;
   role: Role;

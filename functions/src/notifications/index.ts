@@ -30,7 +30,7 @@ import {
 } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
-import type { AppUser, Expense, WorkOrder } from "../shared/models";
+import type { AppUser, Expense, WorkOrder } from "../partage/models";
 import { idSemaine, lundiDe, noteSesHeures } from "../partage/heures";
 import { lireEtatBrut } from "../sauvegardes";
 import { evaluerSauvegardes } from "../sauvegardes/etat";

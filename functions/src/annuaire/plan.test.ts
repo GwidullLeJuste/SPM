@@ -1,4 +1,4 @@
-import type { Report, WorkOrder } from '../shared/models';
+import type { Report, WorkOrder } from '../partage/models';
 import { isReportEligible, planForReport, planForWorkOrder, workOrderDoc } from './plan';
 
 const wo = (over: Partial<WorkOrder> = {}): Partial<WorkOrder> & { id: string } => ({

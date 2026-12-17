@@ -12,7 +12,7 @@
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { getFirestore, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import type { Contact, Report, WorkOrder } from '../shared/models';
+import type { Contact, Report, WorkOrder } from '../partage/models';
 import { contactIdFor, type ContactPatch, findMatch, mergeContact, slugify } from './helpers';
 import { type AnnuairePlan, planForReport, planForWorkOrder } from './plan';
 
@@ -58,7 +58,7 @@ async function resolveContact(db: Firestore, tx: Transaction, patch: ContactPatc
 }
 
 /** Applique un plan dans une transaction (résidence puis locataire lié à la résidence). */
-export async function applyPlan(db: Firestore, plan: AnnuairePlan, label: string): Promise<void> {
+async function applyPlan(db: Firestore, plan: AnnuairePlan, label: string): Promise<void> {
   await db.runTransaction(async (tx) => {
     const res = await resolveContact(db, tx, plan.residence);
     const loc = plan.locataire ? await resolveContact(db, tx, plan.locataire) : null;

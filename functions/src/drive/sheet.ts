@@ -8,10 +8,10 @@ import type { sheets_v4 } from 'googleapis';
 import { EXPENSE_SHEET_HEADERS, EXPENSE_TAB, SHEET_HEADERS, columnLetter, findRowIndex } from './naming';
 
 export type Sheets = sheets_v4.Sheets;
-export type CellValue = string | number;
+type CellValue = string | number;
 
 /** Description d'un onglet tenu par la synchro. */
-export interface TabSpec {
+interface TabSpec {
   /** Nom de l'onglet ; undefined = premier onglet du classeur. */
   title?: string;
   headers: readonly string[];
@@ -21,7 +21,7 @@ export interface TabSpec {
   hiddenCols?: number[];
 }
 
-export const SUIVI_TAB: TabSpec = { headers: SHEET_HEADERS, keyCol: 0 };
+const SUIVI_TAB: TabSpec = { headers: SHEET_HEADERS, keyCol: 0 };
 export const FRAIS_TAB: TabSpec = {
   title: EXPENSE_TAB,
   headers: EXPENSE_SHEET_HEADERS,
@@ -43,7 +43,7 @@ function quote(title: string): string {
  * Nom (entre apostrophes, notation A1) de l'onglet ; crée l'onglet nommé s'il
  * n'existe pas (avec ses colonnes masquées).
  */
-export async function resolveTab(sheets: Sheets, spreadsheetId: string, spec: TabSpec): Promise<string> {
+async function resolveTab(sheets: Sheets, spreadsheetId: string, spec: TabSpec): Promise<string> {
   const cacheKey = `${spreadsheetId}/${spec.title ?? ''}`;
   const cached = tabCache.get(cacheKey);
   if (cached) return cached;
@@ -79,11 +79,6 @@ export async function resolveTab(sheets: Sheets, spreadsheetId: string, spec: Ta
   const quoted = quote(title);
   tabCache.set(cacheKey, quoted);
   return quoted;
-}
-
-/** Nom du premier onglet du classeur (compatibilité). */
-export async function firstTab(sheets: Sheets, spreadsheetId: string): Promise<string> {
-  return resolveTab(sheets, spreadsheetId, SUIVI_TAB);
 }
 
 /**
