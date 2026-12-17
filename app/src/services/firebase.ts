@@ -42,4 +42,7 @@ function createAuth() {
 export const auth = createAuth();
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+// Réseau faible (sous-sol) : le lien d'un fichier (photo, PDF) est abandonné après 20 s
+// au lieu de 2 min. Les envois gardent le délai par défaut (gros PDF sur réseau lent).
+storage.maxOperationRetryTime = 20_000;
 export const functions = getFunctions(app, FUNCTIONS_REGION);

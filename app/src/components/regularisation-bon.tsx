@@ -29,9 +29,9 @@ import {
 import { showToast } from "@/lib/toast";
 import { addReportVersion, updateReport } from "@/services/reports";
 import {
+  envoyerFichierPlusTard,
   guessContentType,
   safeFileName,
-  uploadLocalFile,
 } from "@/services/uploads";
 import { updateWorkOrder } from "@/services/workOrders";
 import type { Report, WorkOrder } from "@/types/models";
@@ -118,7 +118,8 @@ export function RegularisationBon({
         const nom = safeFileName(
           `regularisation-${new Date().toISOString().slice(0, 10)}-${fichier.name}`,
         );
-        fichierPath = await uploadLocalFile(
+        // Sans réseau (sous-sol) : gardé sur le téléphone, envoyé au retour du réseau
+        fichierPath = await envoyerFichierPlusTard(
           fichier.uri,
           `sources/${wo.id}/${nom}`,
           fichier.mimeType,

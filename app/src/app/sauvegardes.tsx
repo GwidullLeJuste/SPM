@@ -147,6 +147,16 @@ export default function SauvegardesScreen() {
           <Text style={{ color: colors.text, fontSize: Type.body }}>{erreur}</Text>
         </Card>
       ) : null}
+      {erreur && !etat ? (
+        <Button
+          title="Réessayer"
+          icon={Icons.retour}
+          variant="secondary"
+          loading={busy}
+          onPress={() => void charger()}
+          fullWidth
+        />
+      ) : null}
 
       {etat ? (
         <>

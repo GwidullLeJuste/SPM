@@ -67,6 +67,7 @@ export function CalendarLinkSheet({
   const [link, setLink] = useState<CalendarLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [essai, setEssai] = useState(0);
 
   // À chaque ouverture sans lien : l'erreur précédente est effacée, puis le lien demandé
   useQuandChange(visible, () => {
@@ -79,7 +80,7 @@ export function CalendarLinkSheet({
       .catch((e: unknown) =>
         setError(e instanceof Error ? e.message : "Lien indisponible."),
       );
-  }, [visible, link]);
+  }, [visible, link, essai]);
 
   const open = (url: string) =>
     Linking.openURL(url).catch(() =>
@@ -125,6 +126,18 @@ export function CalendarLinkSheet({
 
         {error ? (
           <Text style={[styles.text, { color: colors.danger }]}>{error}</Text>
+        ) : null}
+        {error && !link ? (
+          <Button
+            title="Réessayer"
+            icon={Icons.retour}
+            variant="secondary"
+            onPress={() => {
+              setError(null);
+              setEssai((n) => n + 1);
+            }}
+            fullWidth
+          />
         ) : null}
         {!link && !error ? <ActivityIndicator color={colors.primary} /> : null}
 
