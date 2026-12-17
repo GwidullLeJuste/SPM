@@ -58,9 +58,11 @@ function infosSecondaires(r: Report, voirPrix: boolean): string[] {
   ].filter(Boolean);
 }
 
-/** Devis : ce qu'il propose, en une ligne courte (objet, sinon les travaux proposés). */
-export function objetDevis(r: Report): string {
-  if (r.type !== "devis") return "";
+/**
+ * Objet du document en une ligne courte : ce que propose le devis, ce qu'a réglé
+ * l'attestation (objet, sinon les travaux proposés ou réalisés).
+ */
+export function objetDocument(r: Report): string {
   return objetCourt(r.objet?.trim() || r.travauxRealises, 80);
 }
 
@@ -118,8 +120,8 @@ function LigneMobile({
   const lieu = lieuDocument(r);
   const titre = [titreDocument(r), lieu].filter(Boolean).join(" · ");
   const infos = infosSecondaires(r, voirPrix).join(" · ");
-  // Devis : son objet sous le locataire, en couleur du texte
-  const objet = objetDevis(r);
+  // Objet du devis ou de l'attestation sous le locataire, en couleur du texte
+  const objet = objetDocument(r);
   const sousTitre = [objet, infos].filter(Boolean).join(", ");
   if (selection) {
     // Case à cocher : annoncée comme telle par VoiceOver / TalkBack (cochée ou non)
@@ -229,7 +231,7 @@ function LigneColonnes({
 }: Props) {
   const { colors, isGlass } = useDesign();
   const titre = titreDocument(r);
-  const objet = objetDevis(r);
+  const objet = objetDocument(r);
   const lieu = lieuDocument(r);
   const technicien = r.intervenant?.nom ?? "";
   const date = formatDateShortFr(r.dateIntervention);
