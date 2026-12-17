@@ -15,7 +15,7 @@
 | Invitations | Cloud Function `inviteUser` : crée le compte, envoie par e-mail un lien sécurisé pour choisir son mot de passe |
 | PDF attestation/devis | `expo-print` (HTML → PDF) sur le téléphone, envoyé dans Storage puis Drive |
 
-Contrat de données : `app/src/types/models.ts` (copie : `functions/src/shared/models.ts`).
+Contrat de données : `app/src/types/models.ts` (copie : `functions/src/partage/models.ts, générée par functions/scripts/partage.js`).
 
 ## Formats
 

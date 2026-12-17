@@ -14,7 +14,7 @@ const MOIS = [
   "Décembre",
 ];
 
-export type GroupeMois<T> = { key: string; label: string; items: T[] };
+type GroupeMois<T> = { key: string; label: string; items: T[] };
 
 /** Clé « aaaa-mm » d'une date ISO (aaaa-mm-jj) ou d'un horodatage en ms */
 export function cleMois(d: string | number | null | undefined): string {

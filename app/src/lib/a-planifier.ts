@@ -4,7 +4,7 @@
  */
 import type { WorkOrder } from "@/types/models";
 
-export type GroupeVille = {
+type GroupeVille = {
   ville: string;
   total: number;
   secteurs: { gestionnaire: string; bons: WorkOrder[] }[];

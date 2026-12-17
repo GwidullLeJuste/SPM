@@ -6,7 +6,7 @@
 import type { Report } from "@/types/models";
 
 /** Champs à écrire pour marquer un document envoyé (ou annuler l'envoi). */
-export type PatchEnvoi = Pick<Report, "status" | "envoyeLe" | "aRenvoyer">;
+type PatchEnvoi = Pick<Report, "status" | "envoyeLe" | "aRenvoyer">;
 
 /**
  * Marquer envoyé : date d'envoi et plus rien « à renvoyer ».
@@ -23,7 +23,7 @@ export function patchEnvoi(
 
 export type IdGroupe = "brouillons" | "a-envoyer" | "envoyes";
 
-export type GroupeDocuments = {
+type GroupeDocuments = {
   id: IdGroupe;
   titre: string;
   /** Ouvert à l'arrivée sur l'écran */

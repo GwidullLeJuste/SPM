@@ -8,18 +8,18 @@ import { normalizeSearch } from "./annuaire";
 import { bonRef, locataireLabel } from "./bonLabels";
 
 /** Statuts « pas encore fait » */
-export const A_FAIRE: readonly WorkOrder["status"][] = [
+const A_FAIRE: readonly WorkOrder["status"][] = [
   "a_planifier",
   "planifie",
   "en_cours",
   "devis_a_faire",
 ];
 
-export interface ResidenceGroup {
+interface ResidenceGroup {
   residence: string;
   bons: WorkOrder[];
 }
-export interface SecteurGroup {
+interface SecteurGroup {
   ville: string;
   count: number;
   residences: ResidenceGroup[];

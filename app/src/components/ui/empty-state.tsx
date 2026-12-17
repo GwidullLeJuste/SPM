@@ -12,7 +12,7 @@ import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type EmptyStateProps = {
+type EmptyStateProps = {
   title: string;
   message?: string;
   icon?: IconName;

@@ -24,7 +24,7 @@ export type BadgeTone =
   | "success"
   | "warning";
 
-export type BadgeProps = {
+type BadgeProps = {
   label: string;
   tone?: BadgeTone;
   style?: StyleProp<ViewStyle>;

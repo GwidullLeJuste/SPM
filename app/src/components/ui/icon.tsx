@@ -178,7 +178,7 @@ export const Icons = {
   },
 } as const satisfies Record<string, IconName>;
 
-export type IconProps = {
+type IconProps = {
   name: IconName;
   size?: number;
   color?: ColorValue;

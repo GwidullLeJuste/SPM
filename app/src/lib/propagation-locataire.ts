@@ -36,7 +36,7 @@ export function locataireMisAJour(
   return res;
 }
 
-export type MajLocataire = {
+type MajLocataire = {
   bons: { id: string; locataire: Locataire }[];
   docs: { id: string; locataire: Locataire }[];
 };

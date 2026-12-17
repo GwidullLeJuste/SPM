@@ -139,7 +139,7 @@ export type DonneesDecompte = {
 };
 
 /** Remplit la feuille d'un mois. */
-export function remplirFeuille(
+function remplirFeuille(
   xml: string,
   annee: number,
   mois: number,

@@ -3,12 +3,9 @@
  */
 import type { ExtractedFields, LieuType } from "@/types/models";
 
-import type { Doc, DocLine } from "./layout";
 import {
   CIVILITY_RE,
   extractCpVille,
-  findDates,
-  findPhones,
   looksLikeStreet,
   norm,
   trimJunk,
@@ -24,7 +21,7 @@ export function newDraft(bailleur?: string): Draft {
 }
 
 /** Libellés connus : servent à ne pas prendre un libellé pour une valeur. */
-export const KNOWN_LABELS = [
+const KNOWN_LABELS = [
   "TRANCHE",
   "ENSEMBLE",
   "ESCALIER",
@@ -46,7 +43,7 @@ export const KNOWN_LABELS = [
   "BATIMENT",
 ];
 
-export function isLabel(s: string): boolean {
+function isLabel(s: string): boolean {
   const n = norm(s)
     .replace(/[^A-Z ]/g, "")
     .trim();
@@ -153,48 +150,4 @@ export function splitAddressBlock(items: string[]): {
       .replace(/^[-–\s]+/, "")
       .trim() || undefined;
   return { occupant, rue, codePostal: cp?.codePostal, ville: cp?.ville };
-}
-
-/** Premier numéro de téléphone dans un texte, en excluant certains numéros. */
-export function firstPhone(
-  text: string | undefined,
-  exclude: (string | undefined)[] = [],
-): string | undefined {
-  if (!text) return undefined;
-  return findPhones(text).find((p) => !exclude.includes(p));
-}
-
-/** Première date d'un texte. */
-export function firstDate(text: string | undefined): string | undefined {
-  if (!text) return undefined;
-  return findDates(text)[0];
-}
-
-/** Texte d'une liste de lignes, dans l'ordre. */
-export function textOf(lines: DocLine[], sep = " "): string {
-  return lines.map((l) => l.text).join(sep);
-}
-
-/** Valeur courte (un "mot") après un libellé : dans la ligne, sinon la ligne à droite. */
-export function shortValue(
-  doc: Doc,
-  label: string,
-  opts: { from?: number; to?: number; pattern?: RegExp } = {},
-): string | undefined {
-  const hit = doc.findLabel(label, { from: opts.from, to: opts.to });
-  if (!hit) return undefined;
-  const pattern = opts.pattern ?? /^([A-Z0-9][A-Z0-9\-/]{0,7})\b/i;
-  const tryText = (t: string): string | undefined => {
-    const s = trimJunk(t);
-    if (!s || isLabel(s)) return undefined;
-    const m = s.match(pattern);
-    return m ? m[1] : undefined;
-  };
-  const inLine = tryText(hit.rest);
-  if (inLine) return inLine;
-  if (hit.rest.trim()) return undefined; // la suite de la ligne est un autre libellé ou du bruit
-  const right = doc.rightOf(hit.line)[0];
-  if (right && right.x - (hit.line.x + hit.line.w) < doc.lineHeight * 6)
-    return tryText(right.text);
-  return undefined;
 }

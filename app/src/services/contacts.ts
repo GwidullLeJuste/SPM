@@ -20,9 +20,9 @@ import { auth, db } from "./firebase";
 import { ecrireDoc } from "./file-envoi";
 import { type ErrorCallback, stripUndefined } from "./workOrders";
 
-export const CONTACTS = "contacts";
+const CONTACTS = "contacts";
 
-export function contactFromSnapshot(
+function contactFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData>,
 ): Contact {
   return normaliserContact(snap.data(), snap.id);

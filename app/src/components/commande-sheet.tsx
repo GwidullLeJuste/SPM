@@ -116,7 +116,7 @@ type Props = {
 };
 
 /** Mail du fournisseur : fiche de l'annuaire, sinon saisi */
-export function mailFournisseur(
+function mailFournisseur(
   c: Commande,
   fournisseurs: Contact[],
 ): string | undefined {

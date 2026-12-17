@@ -4,8 +4,8 @@
  * quand des rendez-vous se chevauchent.
  */
 
-export type Creneau = { id: string; start: number; end: number };
-export type Place = {
+type Creneau = { id: string; start: number; end: number };
+type Place = {
   id: string;
   debutMin: number;
   dureeMin: number;
@@ -14,8 +14,8 @@ export type Place = {
 };
 
 /** Heures affichées par défaut (élargies si un rendez-vous déborde). */
-export const HEURE_DEBUT = 6;
-export const HEURE_FIN = 22;
+const HEURE_DEBUT = 6;
+const HEURE_FIN = 22;
 
 const minutesDuJour = (ms: number, jour0: number) => (ms - jour0) / 60_000;
 

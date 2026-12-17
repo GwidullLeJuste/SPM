@@ -15,7 +15,7 @@ export interface DocLine extends OcrLine {
   row: number;
 }
 
-export interface Row {
+interface Row {
   page: number;
   y: number;
   h: number;
@@ -26,7 +26,7 @@ export interface Row {
   i: number;
 }
 
-export interface LabelHit {
+interface LabelHit {
   line: DocLine;
   /** Texte situé après le libellé dans la même ligne */
   rest: string;

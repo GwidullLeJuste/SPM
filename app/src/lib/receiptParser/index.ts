@@ -26,23 +26,12 @@ import {
 } from "./normalize";
 import { SUPPLIERS, type SupplierDef } from "./suppliers";
 
-export { SUPPLIERS } from "./suppliers";
-export type { SupplierDef } from "./suppliers";
-export {
-  findAmounts,
-  findDates,
-  findPercents,
-  titleCase,
-  toKey,
-  fixOcrDigits,
-} from "./normalize";
-
 /* ------------------------------------------------------------------ */
 /* Types d'entrée                                                      */
 /* ------------------------------------------------------------------ */
 
 /** Ligne OCR (compatible avec `OcrResult.lines` de services/ocr.ts). */
-export interface ReceiptOcrLine {
+interface ReceiptOcrLine {
   text: string;
   x?: number;
   y?: number;
@@ -52,12 +41,12 @@ export interface ReceiptOcrLine {
 }
 
 /** Résultat OCR (compatible avec `OcrResult` de services/ocr.ts). */
-export interface ReceiptOcrInput {
+interface ReceiptOcrInput {
   lines?: ReceiptOcrLine[];
   fullText?: string;
 }
 
-export interface ParseReceiptOptions {
+interface ParseReceiptOptions {
   /** « Aujourd'hui » (pour écarter les dates futures). Défaut : la date du téléphone. */
   today?: Date | string;
 }
@@ -73,7 +62,7 @@ interface Segment {
   cx?: number;
 }
 
-export interface ReceiptRow {
+interface ReceiptRow {
   index: number;
   /** texte d'origine (morceaux d'une même ligne visuelle joints par 2 espaces) */
   text: string;
@@ -112,7 +101,7 @@ function makeRow(
  * Regroupe les lignes OCR en lignes visuelles du ticket. Avec coordonnées, les morceaux à la
  * même hauteur (« TOTAL » à gauche, « 45,90 » à droite) sont fusionnés, de gauche à droite.
  */
-export function buildRows(input: ReceiptOcrInput | string): ReceiptRow[] {
+function buildRows(input: ReceiptOcrInput | string): ReceiptRow[] {
   const src = typeof input === "string" ? { fullText: input } : input;
   const lines = (src.lines ?? []).filter(
     (l) => l && typeof l.text === "string" && l.text.trim(),
@@ -266,7 +255,7 @@ function mapColumns(
 /* TVA                                                                 */
 /* ------------------------------------------------------------------ */
 
-export const VALID_RATES = [20, 10, 5.5, 2.1, 8.5, 7, 19.6, 13];
+const VALID_RATES = [20, 10, 5.5, 2.1, 8.5, 7, 19.6, 13];
 
 const VAT_KW = /\bT\s?\.?\s?V\s?\.?\s?A\b/;
 const VAT_NOT_AMOUNT =
@@ -743,14 +732,14 @@ const COMPILED: CompiledAlias[] = SUPPLIERS.flatMap((s) => [
   })),
 ]);
 
-export interface SupplierMatch {
+interface SupplierMatch {
   name: string;
   category?: ExpenseCategory;
   known: boolean;
 }
 
 /** Enseigne connue (recherche approchée) ou, à défaut, la ligne en capitales de l'en-tête. */
-export function detectSupplier(rows: ReceiptRow[]): SupplierMatch | undefined {
+function detectSupplier(rows: ReceiptRow[]): SupplierMatch | undefined {
   let best: { s: SupplierDef; score: number } | undefined;
   for (const row of rows) {
     const comp = compact(row.key);
@@ -885,7 +874,7 @@ const CATEGORY_ORDER: Exclude<ExpenseCategory, "autre">[] = [
 ];
 
 /** Catégorie de la dépense d'après les mots du ticket et l'enseigne. */
-export function detectCategory(
+function detectCategory(
   text: string,
   supplierCategory?: ExpenseCategory,
 ): ExpenseCategory {
@@ -1049,5 +1038,3 @@ export function parseReceipt(
   result.warnings = warnings;
   return result;
 }
-
-export default parseReceipt;

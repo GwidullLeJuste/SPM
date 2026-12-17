@@ -4,7 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { avecAlpha as alpha } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
+type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
 
 /**
  * Fond d'écran : uni sans verre ; avec l'effet verre, taches de couleur de l'accent

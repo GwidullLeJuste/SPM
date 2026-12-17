@@ -19,7 +19,7 @@ const FAIT: WorkOrder["status"][] = [
   "paye",
 ];
 
-export type EtatJour = "fait" | "en_cours" | "a_faire";
+type EtatJour = "fait" | "en_cours" | "a_faire";
 
 export function etatDuBon(wo: Pick<WorkOrder, "status">): EtatJour {
   if (FAIT.includes(wo.status)) return "fait";

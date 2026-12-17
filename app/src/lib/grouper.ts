@@ -1,5 +1,5 @@
 /** Découpe une liste en groupes (ordre des éléments conservé), triés par `ordre` puis par libellé. */
-export type Groupe<T> = { key: string; label: string; items: T[] };
+type Groupe<T> = { key: string; label: string; items: T[] };
 
 export function grouper<T>(
   items: readonly T[],

@@ -27,7 +27,7 @@ export function plageAbsence(a: Pick<Absence, "du" | "au">): [number, number] {
 }
 
 /** L'absence couvre-t-elle ce jour (yyyy-mm-dd) ? */
-export function absentLe(a: Pick<Absence, "du" | "au">, iso: string): boolean {
+function absentLe(a: Pick<Absence, "du" | "au">, iso: string): boolean {
   return a.du <= iso && iso <= a.au;
 }
 

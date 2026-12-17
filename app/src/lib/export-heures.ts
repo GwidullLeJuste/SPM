@@ -14,7 +14,7 @@ import {
 import { heuresFileName, heuresHtml } from "@/lib/heures-pdf";
 import { A4_POINTS } from "@/lib/pdf-page";
 
-export const MIME_XLSX =
+const MIME_XLSX =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export async function exporterExcelHeures(

@@ -137,11 +137,6 @@ export function mapsLink(
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
-/** Lien Google Maps universel (navigateur ou application). */
-export function googleMapsLink(adresse: Partial<Adresse> | string): string {
-  return mapsLink(adresse, "web");
-}
-
 // ---------- Libellés ----------
 
 export const STATUS_LABELS: Record<WorkOrderStatus, string> = {
@@ -156,7 +151,7 @@ export const STATUS_LABELS: Record<WorkOrderStatus, string> = {
   annule: "Annulé",
 };
 
-export const STATUS_COLORS: Record<WorkOrderStatus, string> = {
+const STATUS_COLORS: Record<WorkOrderStatus, string> = {
   a_planifier: "#E5484D", // rouge
   planifie: "#0090FF", // bleu
   en_cours: "#F76B15", // orange
@@ -176,7 +171,7 @@ export function statusColor(status: WorkOrderStatus): string {
   return STATUS_COLORS[status] ?? "#60646C";
 }
 
-export const LIEU_TYPE_LABELS: Record<LieuType, string> = {
+const LIEU_TYPE_LABELS: Record<LieuType, string> = {
   logement_occupe: "Logement occupé",
   logement_vide: "Logement vide",
   parties_communes: "Parties communes",
@@ -186,7 +181,7 @@ export function lieuTypeLabel(lieuType: LieuType): string {
   return LIEU_TYPE_LABELS[lieuType] ?? (lieuType ? String(lieuType) : "");
 }
 
-export const ROLE_LABELS: Record<Role, string> = {
+const ROLE_LABELS: Record<Role, string> = {
   admin: "Administrateur",
   ouvrier: "Technicien",
   secretaire: "Secrétaire",
@@ -231,7 +226,7 @@ export function formatEuro(value: number | null | undefined): string {
   return `${negative ? "-" : ""}${grouped},${dec} €`;
 }
 
-export interface Totals {
+interface Totals {
   totalHT: number;
   totalTVA: number;
   totalTTC: number;

@@ -12,7 +12,7 @@ import type { ExtractedFields } from "@/types/models";
 import { guessContentType, safeFileName, uploadLocalFile } from "./uploads";
 import { requireUid } from "./workOrders";
 
-export interface ExtractFileInput {
+interface ExtractFileInput {
   localUri: string;
   mimeType?: string | null;
   fileName?: string | null;
@@ -22,7 +22,7 @@ export interface ExtractFileInput {
   onProgress?: (message: string) => void;
 }
 
-export interface ExtractFileResult {
+interface ExtractFileResult {
   fields: ExtractedFields;
   /** Chemin Storage du fichier envoyé (uploads/{uid}/...), à réutiliser avec moveUploadToSource */
   uploadPath: string;

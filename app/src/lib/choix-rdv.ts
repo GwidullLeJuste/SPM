@@ -6,7 +6,7 @@ import { normalizeSearch } from "@/lib/annuaire";
 import type { PlanningLien } from "@/types/models";
 
 /** Suggestions en tête de liste */
-export const MAX_SUGGESTIONS = 3;
+const MAX_SUGGESTIONS = 3;
 
 /** Texte où l'on cherche : libellé (date, n° de bon, résidence) et référence (locataire) */
 const texteLien = (l: PlanningLien) =>
@@ -88,7 +88,7 @@ export function titreJour(start: number, now: number): string {
   return nom ? `${nom} · ${date}` : date;
 }
 
-export type GroupeRdv = { titre: string; liens: PlanningLien[] };
+type GroupeRdv = { titre: string; liens: PlanningLien[] };
 
 /** Groupes par jour, dans l'ordre reçu ; les bons sans rendez-vous à part. */
 export function grouperParJour(

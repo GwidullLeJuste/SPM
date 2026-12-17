@@ -8,8 +8,6 @@ import type { Contact, ContactSurPlace, WorkOrder } from "@/types/models";
 
 import { normalizeSearch } from "./annuaire";
 
-export type { ContactSurPlace };
-
 type Bon = Pick<
   WorkOrder,
   "lieuType" | "locataire" | "objet" | "residence" | "bailleur" | "adresse"

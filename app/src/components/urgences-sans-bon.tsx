@@ -27,7 +27,7 @@ const FAITE: WorkOrder["status"][] = [
   "paye",
 ];
 
-export const interventionFaite = (w: WorkOrder) => FAITE.includes(w.status);
+const interventionFaite = (w: WorkOrder) => FAITE.includes(w.status);
 
 /**
  * Interventions encore sans bon (hors annulées) : d'abord celles pas encore faites,
@@ -44,7 +44,7 @@ export function urgencesSansBon(bons: readonly WorkOrder[]): WorkOrder[] {
 }
 
 /** Filtre par mots (tous présents) sur locataire, résidence, adresse, téléphone, objet… */
-export function filtrerSansBon(
+function filtrerSansBon(
   liste: readonly WorkOrder[],
   recherche: string,
 ): WorkOrder[] {

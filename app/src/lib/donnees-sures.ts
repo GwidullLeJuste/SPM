@@ -47,7 +47,7 @@ export function nombre(v: unknown, defaut = 0): number {
   return nombreOuNull(v) ?? defaut;
 }
 
-export function nombreOuNull(v: unknown): number | null {
+function nombreOuNull(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v === "string") {
     const s = v.trim().replace(/\s/g, "").replace(",", ".");
@@ -59,7 +59,7 @@ export function nombreOuNull(v: unknown): number | null {
 }
 
 /** Liste : tableau gardé (sans les éléments vides), sinon []. */
-export function liste<T = unknown>(v: unknown): T[] {
+function liste<T = unknown>(v: unknown): T[] {
   return Array.isArray(v) ? (v.filter((x) => x != null) as T[]) : [];
 }
 
@@ -69,7 +69,7 @@ function listeTextes(v: unknown): string[] {
 }
 
 /** Valeur d'une liste fermée (statut, rôle…) ; inconnue → `defaut`. */
-export function choix<T extends string>(
+function choix<T extends string>(
   v: unknown,
   valeurs: readonly T[],
   defaut: T,
@@ -104,7 +104,7 @@ export function epochMsOuNull(v: unknown): number | null {
   return null;
 }
 
-export function epochMs(v: unknown, defaut = 0): number {
+function epochMs(v: unknown, defaut = 0): number {
   return epochMsOuNull(v) ?? defaut;
 }
 
@@ -142,7 +142,7 @@ function sansVides<T extends Brut>(o: T): T {
   ) as T;
 }
 
-export function adresse(v: unknown): Adresse {
+function adresse(v: unknown): Adresse {
   if (typeof v === "string") return { rue: v, ville: "" };
   const a = estObjet(v) ? v : {};
   return sansVides({
@@ -181,7 +181,7 @@ const LIEUX: readonly LieuType[] = [
   "parties_communes",
 ];
 
-export const STATUTS_BON: readonly WorkOrderStatus[] = [
+const STATUTS_BON: readonly WorkOrderStatus[] = [
   "a_planifier",
   "planifie",
   "en_cours",

@@ -18,7 +18,7 @@ export function safeFileName(name: string): string {
 }
 
 /** Lit un fichier local en Blob (fetch fonctionne avec les URI locales en React Native). */
-export async function readLocalFile(localUri: string): Promise<Blob> {
+async function readLocalFile(localUri: string): Promise<Blob> {
   const res = await fetch(localUri);
   if (!res.ok && res.status !== 0)
     throw new Error("Impossible de lire le fichier sur le téléphone.");
@@ -41,7 +41,7 @@ export async function uploadLocalFile(
 }
 
 /** Envoie un Blob à `storagePath`. Retourne le chemin Storage. */
-export async function uploadBlob(
+async function uploadBlob(
   blob: Blob,
   storagePath: string,
   contentType: string,

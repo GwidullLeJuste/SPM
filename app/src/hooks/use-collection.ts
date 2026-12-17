@@ -56,19 +56,19 @@ import type {
  * Fonction d'abonnement : reçoit les callbacks données / erreur et retourne la
  * fonction de désabonnement. Retourner `null` pour ne pas s'abonner (ex. id pas encore connu).
  */
-export type SubscribeFn<T> = (
+type SubscribeFn<T> = (
   onData: (data: T) => void,
   onError: (error: Error) => void,
 ) => (() => void) | null | undefined;
 
-export interface SubscriptionState<T> {
+interface SubscriptionState<T> {
   data: T | undefined;
   loading: boolean;
   error: Error | null;
 }
 
 /** Clé des données gardées sur le téléphone : « collection|… » ; « collection|doc|id » pour un document. */
-export type CleCache = string;
+type CleCache = string;
 
 type Options<T> = {
   /** Garder les données sur le téléphone sous cette clé (travail sans réseau) */
@@ -101,7 +101,7 @@ function avecAttente<T>(cle: string | null | undefined, v: T): T {
  * affichées tout de suite au démarrage, puis sans réseau.
  * Exemple : useSubscription((ok, ko) => subscribeWorkOrder(id, ok, ko), [id], { cle: `workOrders|doc|${id}` })
  */
-export function useSubscription<T>(
+function useSubscription<T>(
   subscribeFn: SubscribeFn<T>,
   deps: DependencyList,
   options: Options<T> = {},

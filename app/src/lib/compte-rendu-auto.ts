@@ -11,7 +11,7 @@ import type { Bpu, ModeleCompteRendu, ReportLine } from "@/types/models";
 
 type Equipement = "volet" | "fenetre" | "porte" | "autre";
 
-export interface TexteType {
+interface TexteType {
   /** Étapes des travaux ; « {q} » = quantité, « {s} » = « s » si plus d'une. */
   travaux: string[];
   /** Essai final (mis une seule fois, à la fin des étapes). */
@@ -76,7 +76,7 @@ const remiseEnJeuOuvrant = (quoi: string): TexteType => ({
 });
 
 /** Textes types par code BPU (Erilia nouveau et ancien BPU, CDC Habitat, Batigère). */
-export const TEXTES_TYPES: Record<string, TexteType> = {
+const TEXTES_TYPES: Record<string, TexteType> = {
   // ---- Erilia : volets
   "ME2-7": VR_REMISE_EN_JEU,
   "SE2-6": {
@@ -562,7 +562,7 @@ const TABLIERS_VOLETS = [
   "ME5-37",
 ];
 /** Seuil du déplacement Erilia (€ HT, sans le déplacement). */
-export const SEUIL_DEPLACEMENT = 300;
+const SEUIL_DEPLACEMENT = 300;
 
 const codeOf = (l: Pick<ReportLine, "code">) =>
   (l.code ?? "").trim().toUpperCase();
@@ -613,7 +613,7 @@ const RESULTAT: Record<Equipement, string> = {
   autre: "Équipement remis en état de fonctionnement.",
 };
 
-export interface CompteRenduEntree {
+interface CompteRenduEntree {
   lignes: ReportLine[];
   /** Objet du bon (« volet roulant de la chambre ») ; vide = à compléter */
   objet?: string;
@@ -701,7 +701,7 @@ export function versModeleCR(texte: string, e: CompteRenduEntree): string {
 }
 
 /** Modèle → texte de ce bon (objet et phrase de fin de ce bon). */
-export function depuisModeleCR(texte: string, e: CompteRenduEntree): string {
+function depuisModeleCR(texte: string, e: CompteRenduEntree): string {
   return texte
     .split("{objet}")
     .join(objetCR(e.objet))
@@ -762,7 +762,7 @@ export function compteRenduAuto(
 /* Contrôles des codes (Erilia)                                         */
 /* ------------------------------------------------------------------ */
 
-export interface Controle {
+interface Controle {
   id: string;
   message: string;
   /** Code à ajouter (pris dans le BPU) ou à retirer pour corriger */
@@ -777,7 +777,7 @@ const isAncien = (bpu: Pick<Bpu, "id" | "nom"> | null | undefined) =>
   !!bpu && /ancien/.test(normalizeSearch(bpu.id, bpu.nom));
 
 /** Total HT des lignes, sans le déplacement. */
-export function totalSansDeplacement(lignes: ReportLine[]): number {
+function totalSansDeplacement(lignes: ReportLine[]): number {
   return lignes
     .filter((l) => !DEPLACEMENTS.includes(codeOf(l)))
     .reduce((s, l) => s + lineTotalHT(l), 0);

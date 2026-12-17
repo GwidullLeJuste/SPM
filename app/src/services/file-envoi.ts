@@ -354,7 +354,7 @@ export function vider(): Promise<void> {
 }
 
 /** Charge la file gardée sur le téléphone (au démarrage). */
-export function initialiser(): Promise<void> {
+function initialiser(): Promise<void> {
   charge ??= Promise.all([
     lire<OpDoc[]>(CLE_REFUS),
     lire<Op[]>(CLE),

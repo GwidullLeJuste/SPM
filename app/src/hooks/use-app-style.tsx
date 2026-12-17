@@ -23,9 +23,9 @@ import {
   type PropsWithChildren,
 } from "react";
 
-export const APP_STYLE_STORAGE_KEY = "spm-style";
-export const FOND_STORAGE_KEY = "spm-fond";
-export const APPARENCE_STORAGE_KEY = "spm-apparence";
+const APP_STYLE_STORAGE_KEY = "spm-style";
+const FOND_STORAGE_KEY = "spm-fond";
+const APPARENCE_STORAGE_KEY = "spm-apparence";
 
 type Affichage = { verre: boolean; fond: FondId; apparence: Apparence };
 

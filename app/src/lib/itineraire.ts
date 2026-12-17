@@ -6,10 +6,10 @@
  * - Web : choix dans l'app ; les liens universels ouvrent l'appli si elle est installée.
  * L'ouverture est dans lib/contact-actions.
  */
-export type GpsApp = "plans" | "google" | "waze";
-export type ItineraryChoice = { app: GpsApp; label: string; url: string };
+type GpsApp = "plans" | "google" | "waze";
+type ItineraryChoice = { app: GpsApp; label: string; url: string };
 
-export const GPS_LABELS: Record<GpsApp, string> = {
+const GPS_LABELS: Record<GpsApp, string> = {
   plans: "Plans",
   google: "Google Maps",
   waze: "Waze",

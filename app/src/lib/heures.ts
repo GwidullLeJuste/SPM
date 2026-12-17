@@ -11,10 +11,10 @@ import type {
 } from "@/types/models";
 
 /** Durée normale d'une semaine, en minutes (39 h) */
-export const SEMAINE_NORMALE = 39 * 60;
+const SEMAINE_NORMALE = 39 * 60;
 
 /** Plages d'un jour : 3 au plus (colonnes du décompte : arrivée, 2 pauses, départ) */
-export const PLAGES_MAX = 3;
+const PLAGES_MAX = 3;
 
 /** Horaire normal par jour de la semaine (1 = lundi … 7 = dimanche) */
 export const HORAIRE_NORMAL: Record<number, PlageHoraire[]> = {
@@ -151,12 +151,12 @@ export function idSemaine(uid: string, lundi: string): string {
 
 const HEURE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export function heureValide(h: string): boolean {
+function heureValide(h: string): boolean {
   return HEURE.test(h);
 }
 
 /** « 07:30 » → 450 */
-export function enMinutes(h: string): number {
+function enMinutes(h: string): number {
   const m = HEURE.exec(h);
   if (!m) return NaN;
   return Number(m[1]) * 60 + Number(m[2]);
@@ -178,7 +178,7 @@ export function texteDuree(min: number): string {
 }
 
 /** Durée d'une plage (si la fin passe minuit, compte jusqu'au lendemain) */
-export function dureePlage(p: PlageHoraire): number {
+function dureePlage(p: PlageHoraire): number {
   const d = enMinutes(p.debut);
   const f = enMinutes(p.fin);
   if (Number.isNaN(d) || Number.isNaN(f)) return 0;
@@ -212,7 +212,7 @@ export function journeeNormale(iso: string): PlageHoraire[] {
 }
 
 /** Jour de travail habituel : ni samedi, ni dimanche, ni jour férié */
-export function estJourTravaille(iso: string): boolean {
+function estJourTravaille(iso: string): boolean {
   return HORAIRE_NORMAL[jourSemaine(iso)].length > 0 && !jourFerie(iso);
 }
 
@@ -236,7 +236,7 @@ export function paques(annee: number): string {
 }
 
 /** Jours fériés en France (métropole) : yyyy-mm-dd -> nom */
-export function joursFeries(annee: number): Record<string, string> {
+function joursFeries(annee: number): Record<string, string> {
   const p = paques(annee);
   return {
     [`${annee}-01-01`]: "Jour de l'an",
@@ -399,7 +399,7 @@ export function textePlages(plages: PlageHoraire[]): string {
   return plages.map((p) => `${h(p.debut)}–${h(p.fin)}`).join(" · ");
 }
 
-export type ResumeMois = {
+type ResumeMois = {
   /** Semaines du mois (entières), dans l'ordre */
   semaines: {
     lundi: string;

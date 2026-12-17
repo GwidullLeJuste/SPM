@@ -16,7 +16,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { MinTouchSize, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type ListRowProps = {
+type ListRowProps = {
   title: string;
   subtitle?: string;
   /** Lignes maximum du sous-titre (2 par défaut) */
@@ -226,7 +226,7 @@ export function ListRow({
 }
 
 /** Trait de séparation entre deux lignes (ItemSeparatorComponent d'une FlatList). */
-export function ListSeparator({ inset = Spacing.three }: { inset?: number }) {
+function ListSeparator({ inset = Spacing.three }: { inset?: number }) {
   const { colors } = useDesign();
   return (
     <View
@@ -239,7 +239,7 @@ export function ListSeparator({ inset = Spacing.three }: { inset?: number }) {
   );
 }
 
-export type ListGroupProps = {
+type ListGroupProps = {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 };

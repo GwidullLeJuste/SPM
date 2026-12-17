@@ -20,10 +20,10 @@ import { db } from "./firebase";
 import { ecrireDoc } from "./file-envoi";
 import { type ErrorCallback, stripUndefined } from "./workOrders";
 
-export const EXPENSES = "expenses";
+const EXPENSES = "expenses";
 
-export type ExpenseDraft = Omit<Expense, "id" | "createdAt" | "updatedAt">;
-export type ExpensePatch = Partial<
+type ExpenseDraft = Omit<Expense, "id" | "createdAt" | "updatedAt">;
+type ExpensePatch = Partial<
   Omit<
     Expense,
     | "id"
@@ -72,17 +72,6 @@ export function subscribeExpense(
       ),
     (e: FirestoreError) => onError?.(e),
   );
-}
-
-export async function createExpense(draft: ExpenseDraft): Promise<string> {
-  const now = Date.now();
-  const ref = doc(collection(db, EXPENSES));
-  await ecrireDoc({
-    type: "set",
-    chemin: `${EXPENSES}/${ref.id}`,
-    data: stripUndefined({ ...draft, createdAt: now, updatedAt: now }),
-  });
-  return ref.id;
 }
 
 export async function updateExpense(

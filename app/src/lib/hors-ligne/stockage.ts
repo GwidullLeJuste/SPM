@@ -20,7 +20,7 @@ function dossier(): Directory {
 }
 
 /** Dossier des photos et fichiers en attente d'envoi */
-export function dossierFichiers(): Directory {
+function dossierFichiers(): Directory {
   const d = new Directory(Paths.document, "hors-ligne", "fichiers");
   if (!d.exists) d.create({ intermediates: true, idempotent: true });
   return d;

@@ -5,7 +5,7 @@
  */
 import { getDownloadUrl, uploadLocalFile } from "./uploads";
 
-export const CACHET_PATH = "parametres/cachet.jpg";
+const CACHET_PATH = "parametres/cachet.jpg";
 export const CACHET_MAX_OCTETS = 2 * 1024 * 1024;
 
 /** Adresse de l'image du cachet, ou null s'il n'a pas encore été déposé. */

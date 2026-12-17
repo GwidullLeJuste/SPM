@@ -19,7 +19,7 @@ import type { AppUser } from "@/types/models";
 type Equipier = Pick<AppUser, "uid" | "displayName" | "color">;
 
 /** Pastilles de couleur d'une personne ; celles trop proches d'un collègue ne se choisissent pas. */
-export function ChoixCouleur({
+function ChoixCouleur({
   personne,
   equipe,
   actuelle,

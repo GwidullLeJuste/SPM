@@ -11,7 +11,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { MinTouchSize, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type SectionTitleProps = {
+type SectionTitleProps = {
   title: string;
   /** Nombre d'éléments, affiché en pastille à droite du titre */
   count?: number;

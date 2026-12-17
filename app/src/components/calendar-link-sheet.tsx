@@ -29,12 +29,12 @@ import {
 } from "@/services/calendarFeed";
 
 /** https://… → webcal://… (abonnement direct sur iPhone / Mac) */
-export function webcalUrl(url: string): string {
+function webcalUrl(url: string): string {
   return url.replace(/^https?:\/\//, "webcal://");
 }
 
 /** Page Google Agenda qui propose d'ajouter l'abonnement. */
-export function googleCalendarUrl(url: string): string {
+function googleCalendarUrl(url: string): string {
   return `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalUrl(url))}`;
 }
 

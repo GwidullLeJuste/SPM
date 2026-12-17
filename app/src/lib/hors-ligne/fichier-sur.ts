@@ -19,7 +19,7 @@ export async function ecrireSur(fs: FsSimple, nom: string, texte: string): Promi
   fs.deplacer(tmp, nom);
 }
 
-export type Lecture<T> = {
+type Lecture<T> = {
   valeur: T | undefined;
   /**
    * ok : lu ; absent : rien de gardé ; secours : lu dans la copie d'avant ;

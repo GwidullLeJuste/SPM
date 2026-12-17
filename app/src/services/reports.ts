@@ -23,7 +23,6 @@ import { debutEnDirect } from "@/lib/archives";
 import { toIsoDate, todayIso } from "@/lib/dates";
 import { computeTotals } from "@/lib/format";
 import type {
-  ExtractedFields,
   Report,
   ReportType,
   ReportVersion,
@@ -34,12 +33,12 @@ import { db } from "./firebase";
 import { ecrireDoc } from "./file-envoi";
 import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
-export const REPORTS = "reports";
+const REPORTS = "reports";
 
 export const DEFAULT_TAUX_TVA = 10;
 
 /** Brouillon / données de création (sans id). */
-export type ReportDraft = Omit<Report, "id">;
+type ReportDraft = Omit<Report, "id">;
 
 /** Champs modifiables (les champs Drive sont réservés aux Cloud Functions). */
 export type ReportPatch = Partial<
@@ -54,7 +53,7 @@ export type ReportPatch = Partial<
   >
 >;
 
-export function reportFromSnapshot(
+function reportFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): Report {
   return normaliserDocument(snap.data(), snap.id);
@@ -116,7 +115,7 @@ export function subscribeReport(
   );
 }
 
-export async function getReport(id: string): Promise<Report | null> {
+async function getReport(id: string): Promise<Report | null> {
   const snap = await getDoc(doc(db, REPORTS, id));
   return snap.exists() ? reportFromSnapshot(snap) : null;
 }
@@ -229,47 +228,6 @@ export function reportFromWorkOrder(
     locataire: wo.locataire ? { ...wo.locataire } : null,
     objet: wo.objet,
     dateIntervention: wo.rdv ? toIsoDate(wo.rdv.start) : todayIso(),
-    constat: "",
-    travauxRealises: "",
-    lignes: [],
-    tauxTVA: DEFAULT_TAUX_TVA,
-    totalHT: 0,
-    totalTTC: 0,
-    photoPaths: [],
-    status: "brouillon",
-    authorId,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-/** Brouillon pré-rempli à partir de champs extraits d'un PDF / d'une photo (sans bon lié). */
-export function reportFromExtracted(
-  fields: ExtractedFields,
-  type: ReportType,
-  authorId: string,
-): ReportDraft {
-  const now = Date.now();
-  const locataire = fields.locataire ? { ...fields.locataire } : null;
-  return {
-    type,
-    workOrderId: null,
-    numeroBon: fields.numeroBon ?? "",
-    bailleur: fields.bailleur ?? "",
-    residence: fields.residence ?? "",
-    adresse: {
-      rue: fields.adresse?.rue ?? "",
-      ville: fields.adresse?.ville ?? "",
-      ...(fields.adresse?.codePostal
-        ? { codePostal: fields.adresse.codePostal }
-        : {}),
-    },
-    lieuType:
-      fields.lieuType ??
-      (fields.locataire === null ? "logement_vide" : "logement_occupe"),
-    locataire,
-    objet: fields.objet ?? "",
-    dateIntervention: todayIso(),
     constat: "",
     travauxRealises: "",
     lignes: [],

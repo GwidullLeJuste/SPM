@@ -6,9 +6,9 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Layout, MinTouchSize, teinteDouce } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type IconButtonVariant = "glass" | "tinted" | "filled" | "plain";
+type IconButtonVariant = "glass" | "tinted" | "filled" | "plain";
 
-export type IconButtonProps = {
+type IconButtonProps = {
   icon: IconName;
   /** Obligatoire : lu par VoiceOver / TalkBack (pas de texte visible) */
   accessibilityLabel: string;

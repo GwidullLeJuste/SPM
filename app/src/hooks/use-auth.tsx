@@ -39,7 +39,7 @@ import {
   surAccesRefuse,
 } from "@/lib/session";
 
-export interface AuthContextValue {
+interface AuthContextValue {
   /** Profil applicatif (users/{uid}) ; null si déconnecté */
   user: AppUser | null;
   firebaseUser: FirebaseUser | null;

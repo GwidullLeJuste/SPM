@@ -26,14 +26,14 @@ export const WEEKDAYS = [
   "dim.",
 ] as const;
 
-export interface MonthCell {
+interface MonthCell {
   iso: string;
   day: number;
   inMonth: boolean;
 }
 
 /** Lundi de la semaine contenant `date` (yyyy-mm-dd). */
-export function weekStart(date: DateInput): string {
+function weekStart(date: DateInput): string {
   return toIsoDate(startOfWeek(toDate(date), { weekStartsOn: 1 }));
 }
 

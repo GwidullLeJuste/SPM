@@ -44,10 +44,6 @@ export function canEditWorkOrder(
   return role === "ouvrier" && !!uid && wo.createdBy === uid;
 }
 
-/** Rendez-vous du calendrier : tout le monde (l'ouvrier crée, déplace et retire les siens comme les autres). */
-export const canEditRdv = (role: Role | null | undefined) =>
-  role === "admin" || role === "secretaire" || role === "ouvrier";
-
 /** Prix (lignes, totaux, BPU, PDF du devis) : patron et secrétaires ; jamais les techniciens. */
 export const canSeePrices = (role: Role | null | undefined) =>
   isEditorRole(role);

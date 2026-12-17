@@ -6,10 +6,10 @@
  */
 import type { DetailsPlantage, SourcePlantage } from "@/types/models";
 
-export const PLANTAGE_MESSAGE_MAX = 500;
-export const PLANTAGE_PILE_LIGNES = 15;
-export const PLANTAGE_PILE_MAX = 3000;
-export const PLANTAGE_ECRAN_MAX = 200;
+const PLANTAGE_MESSAGE_MAX = 500;
+const PLANTAGE_PILE_LIGNES = 15;
+const PLANTAGE_PILE_MAX = 3000;
+const PLANTAGE_ECRAN_MAX = 200;
 /** Même plantage : au plus un envoi par jour et par téléphone */
 export const PLANTAGE_DELAI_MS = 24 * 3600 * 1000;
 /** Au plus 10 envois par jour et par téléphone */
@@ -51,8 +51,6 @@ export interface EtatEnvois {
   envois: number[];
 }
 
-export const ETAT_VIDE: EtatEnvois = { derniers: {}, envois: [] };
-
 const couper = (s: string, max: number) =>
   s.length > max ? `${s.slice(0, max - 1)}…` : s;
 
@@ -85,7 +83,7 @@ function ligneDePile(l: string): string {
 }
 
 /** Lignes de la pile (sans la première, qui répète le message). */
-export function nettoyerPile(
+function nettoyerPile(
   stack: string | undefined,
   message: string,
 ): string {

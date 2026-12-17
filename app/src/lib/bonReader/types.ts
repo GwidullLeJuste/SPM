@@ -1,6 +1,4 @@
 /** Lecture du texte d'un bon (PDF ou photo), 100 % sur l'appareil. */
-import type { OcrResult } from "@/lib/bonParser/types";
-
 export interface ReadInput {
   /** URI locale (file://, content://, blob:, data:) */
   uri: string;
@@ -14,8 +12,6 @@ export interface ReadInput {
   /** Message d'avancement en français (« Lecture de la page 1/2… ») */
   onProgress?: (message: string) => void;
 }
-
-export type ReadDocument = (input: ReadInput) => Promise<OcrResult>;
 
 export function isPdf(input: ReadInput): boolean {
   return (

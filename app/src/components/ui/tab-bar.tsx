@@ -54,7 +54,7 @@ function IconeOnglet({
   return <Animated.View style={focused ? pop : null}>{children}</Animated.View>;
 }
 
-export type TabBarProps = {
+type TabBarProps = {
   items: TabItem[];
   /** Reçoit la place à réserver en bas des écrans (barre + marges + zone sûre) */
   onHeight?: (height: number) => void;
@@ -152,7 +152,7 @@ export function TabBar({ items, onHeight }: TabBarProps) {
   );
 }
 
-export type SidebarProps = {
+type SidebarProps = {
   items: TabItem[];
   /** Réduite aux icônes (web entre 700 et 1024 px) */
   compact?: boolean;

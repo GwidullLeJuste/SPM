@@ -15,7 +15,7 @@ const NON_INTERVENU: WorkOrder["status"][] = [
 ];
 
 /** Rang de priorité : 0 urgence, 1 en retard, 2 le reste */
-export function rangPriorite(wo: WorkOrder, todayIso: string): number {
+function rangPriorite(wo: WorkOrder, todayIso: string): number {
   if (wo.urgence) return 0;
   if (isOverdue(wo, todayIso)) return 1;
   return 2;

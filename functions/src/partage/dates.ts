@@ -15,7 +15,7 @@ import { epochMsOuNull } from "./donnees-sures";
 import type { WorkOrder, WorkOrderStatus } from "./models";
 
 /** Statuts pour lesquels un bon n'est plus « ouvert » (ni en retard). */
-export const CLOSED_STATUSES: readonly WorkOrderStatus[] = [
+const CLOSED_STATUSES: readonly WorkOrderStatus[] = [
   "termine",
   "a_regulariser",
   "facture",

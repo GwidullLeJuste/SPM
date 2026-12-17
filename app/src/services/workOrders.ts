@@ -36,7 +36,7 @@ export const WORK_ORDERS = "workOrders";
 export type ErrorCallback = (error: Error) => void;
 
 /** Champs fournis à la création (le reste est calculé). */
-export type WorkOrderInput = Omit<
+type WorkOrderInput = Omit<
   WorkOrder,
   | "id"
   | "createdAt"
@@ -47,7 +47,7 @@ export type WorkOrderInput = Omit<
 >;
 
 /** Champs modifiables après création. */
-export type WorkOrderPatch = Partial<
+type WorkOrderPatch = Partial<
   Omit<
     WorkOrder,
     | "id"
@@ -87,7 +87,7 @@ export function requireUid(): string {
   return uid;
 }
 
-export function workOrderFromSnapshot(
+function workOrderFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): WorkOrder {
   // Données de l'Excel, d'anciennes versions ou du connecteur : ramenées au bon type

@@ -12,10 +12,10 @@
  */
 import { computeTotals } from "./format";
 
-export type Donnees = Record<string, unknown>;
+type Donnees = Record<string, unknown>;
 
 /** Listes fusionnées élément par élément (ajouts et retraits des deux côtés). */
-export const LISTES_FUSIONNEES = new Set(["photos", "photoPaths"]);
+const LISTES_FUSIONNEES = new Set(["photos", "photoPaths"]);
 
 /** Comparaison par valeur (ordre des clés et champs vides sans importance). */
 export function egal(a: unknown, b: unknown): boolean {
@@ -68,7 +68,7 @@ export function fusionnerListe(
   return [...s.filter((x) => !dans(retiresIci, x)), ...ajoutsIci];
 }
 
-export type Resolution = {
+type Resolution = {
   /** Valeurs à écrire (celles d'ici, fusionnées si besoin) */
   aEcrire: Donnees;
   /** Champs changés des deux côtés, différemment : rien n'est écrit pour eux */

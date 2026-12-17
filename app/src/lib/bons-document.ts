@@ -11,7 +11,7 @@ export type ProximiteBon = "locataire" | "residence" | "autre";
 
 const cle = (s?: string | null) => normalizeSearch(s ?? "").trim();
 
-export function proximite(
+function proximite(
   doc: Pick<Report, "locataire" | "residence">,
   w: Pick<WorkOrder, "locataire" | "residence">,
 ): ProximiteBon {

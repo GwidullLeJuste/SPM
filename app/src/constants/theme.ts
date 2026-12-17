@@ -8,7 +8,7 @@
 
 import "@/global.css";
 
-import { Platform, type TextStyle } from "react-native";
+import type { TextStyle } from "react-native";
 
 export const Colors = {
   light: {
@@ -671,17 +671,8 @@ export const SurfacesMarine: {
   },
 };
 
-/** Couleurs de marque fixes (indépendantes du thème), ex. logo. */
-export const Brand = {
-  primary: "#1F3A93",
-  danger: "#C62828",
-  success: "#2E7D32",
-} as const;
-
 export type ColorScheme = "light" | "dark";
 type ThemeColorsBase = { [K in keyof typeof Colors.light]: string };
-export type ThemeColors = { [K in keyof typeof Colors.light]: string };
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 /** Ombres (syntaxe CSS `boxShadow`, prise en charge par React Native et le web). */
 export const Elevation = {
@@ -700,32 +691,6 @@ export const Elevation = {
     accent: "0px 4px 12px rgba(0, 0, 0, 0.35)",
   },
 } as const;
-
-/** Police système moderne uniquement (pas d'empattement). */
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: "system-ui",
-    /** iOS `UIFontDescriptorSystemDesignSerif` (non utilisé dans l'interface) */
-    serif: "ui-serif",
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: "ui-rounded",
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: "ui-monospace",
-  },
-  default: {
-    sans: "normal",
-    serif: "serif",
-    rounded: "normal",
-    mono: "monospace",
-  },
-  web: {
-    sans: "var(--font-display)",
-    serif: "var(--font-serif)",
-    rounded: "var(--font-rounded)",
-    mono: "var(--font-mono)",
-  },
-});
 
 /** Tailles de texte (px). Texte courant : 17 minimum (lecture en extérieur). */
 export const Type = {
@@ -762,7 +727,6 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 
 /** Hauteur minimale des zones tactiles (gants, chantier) */

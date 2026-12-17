@@ -9,10 +9,6 @@ import { type ErrorCallback, requireUid } from "./workOrders";
 
 export const HEURES = "heures";
 
-export function cheminDecompte(uid: string, debut: number): string {
-  return `heures/${uid}/decompte-${debut}-${debut + 1}.xlsx`;
-}
-
 const choisir = (
   s: SemaineHeures[],
   uid: string | null,

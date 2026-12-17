@@ -53,7 +53,7 @@ export const COULEURS_RESERVEES = [
 export const PALETTE_TECH = COULEURS_TECH.map((c) => c.hex);
 
 /** Écart minimal entre les couleurs de deux personnes de l'équipe (distance CIE76). */
-export const ECART_MIN = 30;
+const ECART_MIN = 30;
 
 function lab(hex: string): [number, number, number] {
   const h = hex.replace("#", "");

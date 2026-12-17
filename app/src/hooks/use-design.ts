@@ -49,7 +49,7 @@ export function CouleurLocale({
 
 type Palette = { [K in keyof (typeof Colors)["light"]]: string };
 
-export type Design = {
+type Design = {
   /** Couche verre (surfaces translucides) par-dessus le style iOS */
   isGlass: boolean;
   /** Style iOS : listes groupées, couleurs système d'Apple (toujours vrai) */

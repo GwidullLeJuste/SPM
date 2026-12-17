@@ -9,7 +9,7 @@ import type { WorkOrder } from "@/types/models";
 type BonLieu = Pick<WorkOrder, "id" | "residence" | "adresse">;
 type BonPasse = BonLieu & Pick<WorkOrder, "assignedTo" | "rdv">;
 
-export type SuggestionTechnicien = {
+type SuggestionTechnicien = {
   uid: string;
   /** Même résidence ou même adresse, sinon même ville */
   raison: "residence" | "ville";

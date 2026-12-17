@@ -1,7 +1,7 @@
 /**
  * Utilisateurs (collection users) et Cloud Functions d'administration.
  * Note règles Firestore : un ouvrier ne peut lire que sa propre fiche ;
- * subscribeUsers / listOuvriers sont réservés à l'admin et aux secrétaires.
+ * subscribeUsers est réservé à l'admin et aux secrétaires.
  */
 import {
   appelAvecDelai,
@@ -17,13 +17,10 @@ import {
   type DocumentData,
   type DocumentSnapshot,
   type FirestoreError,
-  getDocs,
   onSnapshot,
-  query,
   type QueryDocumentSnapshot,
   type Unsubscribe,
   updateDoc,
-  where,
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 
@@ -38,9 +35,9 @@ import {
 import { db, functions } from "./firebase";
 import type { ErrorCallback } from "./workOrders";
 
-export const USERS = "users";
+const USERS = "users";
 
-export function userFromSnapshot(
+function userFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): AppUser {
   return normaliserUtilisateur(snap.data(), snap.id);
@@ -63,33 +60,8 @@ export function subscribeUsers(
   );
 }
 
-/** Fiche d'un utilisateur en temps réel (ex. sa propre fiche). */
-export function subscribeUser(
-  uid: string,
-  cb: (user: AppUser | null) => void,
-  onError?: ErrorCallback,
-): Unsubscribe {
-  return onSnapshot(
-    doc(db, USERS, uid),
-    (snap) => cb(snap.exists() ? userFromSnapshot(snap) : null),
-    (e: FirestoreError) => onError?.(e),
-  );
-}
-
-/** Ouvriers actifs, triés par nom. */
-export async function listOuvriers(): Promise<AppUser[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, USERS),
-      where("role", "==", "ouvrier"),
-      where("active", "==", true),
-    ),
-  );
-  return snap.docs.map(userFromSnapshot).sort(byName);
-}
-
 /** Traduit les erreurs des Cloud Functions en messages français. */
-export function callableErrorMessage(e: unknown): string {
+function callableErrorMessage(e: unknown): string {
   const code = (e as { code?: string })?.code ?? "";
   const message = (e as { message?: string })?.message ?? "";
   switch (code.replace(/^functions\//, "")) {

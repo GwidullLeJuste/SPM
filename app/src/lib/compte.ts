@@ -1,6 +1,6 @@
 /** Règles simples du compte (mot de passe, adresse mail), partagées par l'appli et la démo. */
 
-export const MDP_MIN = 8;
+const MDP_MIN = 8;
 
 /** Message d'erreur du nouveau mot de passe, ou null s'il convient. */
 export function erreurNouveauMotDePasse(

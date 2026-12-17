@@ -12,7 +12,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type ChipProps = {
+type ChipProps = {
   label: string;
   /** Filtre actif : rempli en accent doux */
   selected?: boolean;

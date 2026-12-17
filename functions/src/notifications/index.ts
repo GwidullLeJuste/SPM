@@ -185,7 +185,7 @@ async function patrons(): Promise<string[]> {
     .map((d) => d.id);
 }
 
-/** Comptes actifs au jeton « voitPlantages » (Ludwig seul ; voir scripts/voit-plantages.js). */
+/** Comptes actifs au jeton « voitPlantages » (Ludwig seul ; voir scripts/voit-plantages.ts). */
 async function voientPlantages(): Promise<string[]> {
   const uids: string[] = [];
   let page: string | undefined;

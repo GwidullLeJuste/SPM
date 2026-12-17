@@ -5,7 +5,7 @@ import { normalizeSearch } from "./annuaire";
 import { STATUS_LABELS } from "./format";
 
 /** Texte de recherche d'un bon : n°, bailleur, résidence, adresse, locataire (nom et tél.), objet, statut, notes. */
-export function texteBon(w: WorkOrder): string {
+function texteBon(w: WorkOrder): string {
   const tel = (w.locataire?.telephone ?? "").replace(/\D/g, "");
   return normalizeSearch(
     w.numeroBon,

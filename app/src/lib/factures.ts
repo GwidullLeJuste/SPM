@@ -10,7 +10,7 @@ export const CATEGORIE_LABELS: Record<ExpenseCategory, string> = {
   autre: "Autre",
 };
 
-export const STATUT_FACTURE: Record<ExpenseStatus, string> = {
+const STATUT_FACTURE: Record<ExpenseStatus, string> = {
   a_traiter: "À traiter",
   valide: "Validée",
   rembourse: "Remboursée",

@@ -753,7 +753,7 @@ service cloud.firestore {
 
     // ---------- Plantages (erreurs non rattrapées, envoyées tout seules par l'appli) ----------
     // plantages/{id} : chacun en envoie (à son nom), personne ne les relit sauf Ludwig, seul
-    // compte au jeton « voitPlantages » (posé par functions/scripts/voit-plantages.js, jamais
+    // compte au jeton « voitPlantages » (posé par functions/scripts/voit-plantages.ts, jamais
     // depuis l'appli ; ni le patron ni les autres comptes admin). Détails techniques seulement.
     // supprimeLe (effacement automatique à 90 j, règle TTL) : posé par le serveur.
     function voitPlantages() {

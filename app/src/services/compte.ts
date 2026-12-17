@@ -24,7 +24,7 @@ import { auth, db, storage } from "./firebase";
 import { getDownloadUrl, uploadLocalFile } from "./uploads";
 import { appelServeur } from "./users";
 
-export const cheminPhoto = (uid: string) => `users/${uid}/photo.jpg`;
+const cheminPhoto = (uid: string) => `users/${uid}/photo.jpg`;
 
 function moi() {
   const u = auth.currentUser;
@@ -116,14 +116,6 @@ export async function changerEmail(
       throw new AuthError(code, "Adresse e-mail invalide.");
     throw new AuthError(code, authErrorMessage(e));
   }
-}
-
-/** Adresse confirmée : la fiche users/{uid} reprend celle du compte (fait par le serveur). */
-export async function synchroniserEmail(): Promise<void> {
-  await appelServeur<Record<string, never>, { email: string }>(
-    FUNCTIONS.majMonEmail,
-    {},
-  );
 }
 
 /** Patron : mot de passe temporaire pour un collègue, montré une seule fois. */
