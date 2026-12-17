@@ -62,9 +62,10 @@ export function interventionsNonFaites(bons: WorkOrder[]): WorkOrder[] {
 }
 
 /**
- * Bureau : interventions dont l'heure de fin est passée sans qu'on soit intervenu
- * (bon toujours au planning, aucune attestation). Une intervention reportée a un
- * nouveau rendez-vous : elle n'y est plus tant que sa nouvelle date n'est pas passée.
+ * Bureau : interventions d'hier ou d'avant sans qu'on soit intervenu (bon toujours
+ * au planning, aucune attestation) ; celles d'aujourd'hui n'y sont jamais (choix de
+ * Ludwig 17/12). Une intervention reportée a un nouveau rendez-vous : elle n'y est
+ * plus tant que sa nouvelle date n'est pas passée.
  * Les plus anciennes d'abord.
  */
 export function interventionsPasseesNonFaites(
@@ -72,9 +73,12 @@ export function interventionsPasseesNonFaites(
   reports: Report[],
   now: number,
 ): WorkOrder[] {
+  const minuit = new Date(now);
+  minuit.setHours(0, 0, 0, 0);
+  const debutDuJour = minuit.getTime();
   return interventionsNonFaites(bons).filter(
     (w) =>
-      (w.rdv!.end ?? w.rdv!.start) <= now &&
+      (w.rdv!.end ?? w.rdv!.start) < debutDuJour &&
       !documentsDuBon(w, reports).some((r) => r.type === "attestation"),
   );
 }

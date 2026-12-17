@@ -1,14 +1,14 @@
 /**
- * Export PDF d'une attestation (téléphone) : PDF créé sur l'appareil, rangé avec
- * l'attestation (pdfPath), puis feuille de partage (Mail, Messages, Fichiers…).
+ * Export PDF d'une attestation ou d'un devis (téléphone) : PDF créé sur l'appareil (même
+ * hors ligne) seulement pour le partager tout de suite (Mail, Messages, Fichiers…).
+ * Le PDF officiel (pdfPath, copie Drive) est fait par le serveur dès que le document est
+ * validé, et refait quand son contenu change (functions/src/pdf).
  */
 import { A4_POINTS } from "@/lib/pdf-page";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 
-import { updateReport } from "@/services/reports";
-import { envoyerFichierPlusTard } from "@/services/uploads";
 import type { Report } from "@/types/models";
 
 import { attestationFileName, attestationHtml } from "./attestation-pdf";
@@ -33,15 +33,6 @@ export async function exportAttestation(
   const file = new File(Paths.cache, `${name}.pdf`);
   if (file.exists) file.delete();
   new File(uri).move(file);
-  const path = `reports/${r.id}/${name}.pdf`;
-  // Le devis sans prix (technicien) n'est que partagé : le PDF officiel reste celui avec les prix
-  if (!(devis && opts.sansPrix))
-    try {
-      await envoyerFichierPlusTard(file.uri, path, "application/pdf");
-      await updateReport(r.id, { pdfPath: path });
-    } catch {
-      // hors ligne : le partage reste possible
-    }
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, {
       mimeType: "application/pdf",

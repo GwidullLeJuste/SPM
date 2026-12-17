@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 17 décembre 2026 (v16) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 17 décembre 2026 (v17) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -216,6 +216,11 @@ firebase deploy --only functions</div>
 <div class="box info"><p><b>Ensuite (applis iPhone, Android, montre) :</b> une fois les comptes Apple et Google Play ouverts, Claude prépare les builds avec EAS (Expo) et guide Ludwig pour les clés de notifications (Apple et Firebase), à saisir dans EAS. Les notifications passent par le service gratuit d'Expo.</p></div>
 
 <!-- ============ PARTIE C ============ -->
+<h3>PDF officiels des attestations et devis (17/12)</h3>
+<p>Le PDF officiel de chaque attestation et devis terminé (« finalisé » ou « envoyé ») est fabriqué par le <b>serveur</b> (fonction <span class="mono">genererPdfDocument</span>, 2 Go, une seule à la fois), avec la même mise en page que l'appli, puis rangé dans le stockage et copié dans le Drive. Il est refait seulement si le contenu du document change ensuite. Que le document soit fait sur téléphone ou sur ordinateur, le résultat est le même ; le téléphone fabrique encore son PDF, mais seulement pour le partager tout de suite (mail, SMS), même sans réseau. Le navigateur caché du serveur n'a aucun accès à Internet. Garde-fou : <b>200 PDF par jour au plus</b> (au-delà, il s'arrête et le note dans les journaux).</p>
+<p><b>À faire une fois : une alerte de budget</b> (aucun coût attendu, c'est une sécurité) — console Google Cloud du projet › <b>Facturation</b> › <b>Budgets et alertes</b> › <b>Créer un budget</b> : nom « SPM », montant <b>5 €</b> par mois, alertes à 50 %, 90 % et 100 %, envoyées aux administrateurs de la facturation. Une alerte ne bloque rien : elle prévient par mail.</p>
+<p class="small">À vérifier au premier PDF fait par le serveur : l'étoile ★ de l'avis du locataire s'affiche bien (polices limitées sur le serveur).</p>
+
 <h2>Partie C · Comment faire faire le travail par Claude</h2>
 
 <h3>Façon conseillée : Claude travaille sur l'ordinateur de Ludwig</h3>
@@ -269,7 +274,7 @@ firebase deploy --only functions</div>
 <tr><th>Service</th><th>Gratuit chaque mois (forfait Blaze)</th><th>Usage SPM estimé</th><th class="num">Coût</th></tr>
 <tr><td>Forfait Blaze</td><td>Pas d'abonnement</td><td>—</td><td class="num">0 €</td></tr>
 <tr><td>Base Firestore</td><td>50 000 lectures et 20 000 écritures par jour, 1 Go</td><td>Quelques milliers par jour, bien moins de 1 Go</td><td class="num">0 €</td></tr>
-<tr><td>Fonctions du serveur</td><td>2 millions d'appels par mois</td><td>Quelques milliers</td><td class="num">0 €</td></tr>
+<tr><td>Fonctions du serveur</td><td>2 millions d'appels, 180 000 s de processeur et 360 000 Go-s par mois</td><td>Quelques milliers d'appels ; PDF officiels : ~900 par mois (600 documents + corrections) × ~10 s à 2 Go ≈ 5 % du gratuit</td><td class="num">0 €</td></tr>
 <tr><td>Comptes (e-mail + mot de passe)</td><td>Jusqu'à 50 000 utilisateurs actifs</td><td>Moins de 10</td><td class="num">0 €</td></tr>
 <tr><td>Site de l'appli (Hosting)</td><td>10 Go stockés, 360 Mo envoyés par jour</td><td>Quelques Mo</td><td class="num">0 €</td></tr>
 <tr><td>Tâches programmées (Cloud Scheduler)</td><td>3 tâches programmées</td><td>4 : export de nuit de la base, rappel de 18 h, rappel du vendredi 17 h, alerte sauvegardes 8 h</td><td class="num">≈ 0,10 $ / mois</td></tr>
