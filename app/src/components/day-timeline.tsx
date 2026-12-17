@@ -9,7 +9,7 @@
  * Aujourd'hui : heure en cours surlignée, trait rouge avec l'heure exacte, rendez-vous en cours
  * encadrés, rendez-vous passés estompés ; un appui sur une heure libre propose d'y planifier un bon.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, Icons } from "@/components/ui/icon";
@@ -52,6 +52,8 @@ export type TimelineItem = {
   libre?: boolean;
   /** Bailleur du bon : son logo à côté de l'heure */
   bailleur?: string;
+  /** Intervenant (photo ou initiale), juste à côté du logo du bailleur */
+  intervenant?: ReactNode;
   /** Matériel commandé pour ce rendez-vous : non faisable (rouge), à récupérer (surligné), prêt */
   materiel?: {
     ton: "danger" | "warning" | "success";
@@ -236,7 +238,10 @@ export function DayTimeline({
             </View>
           ) : null;
           const pastille =
-            it.urgence || pastilleEtat || it.bailleur?.trim() ? (
+            it.urgence ||
+            pastilleEtat ||
+            it.bailleur?.trim() ||
+            it.intervenant ? (
               <View style={styles.pastilles}>
                 {it.bailleur?.trim() ? (
                   <BulleBailleur
@@ -245,6 +250,7 @@ export function DayTimeline({
                     testID={`rdv-bailleur-${it.id}`}
                   />
                 ) : null}
+                {it.intervenant}
                 {it.urgence ? (
                   <View
                     style={[

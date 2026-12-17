@@ -79,6 +79,7 @@ import { exportBon } from "@/lib/export-bon";
 import { couleurBon, techsDuBon } from "@/lib/technicien";
 import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
+import { PastillesBon } from "@/components/pastilles-bon";
 import type { Commande, WorkOrder } from "@/types/models";
 
 /** Suite administrative d'un bon terminé (patron et secrétaires) */
@@ -175,6 +176,9 @@ export default function BonScreen() {
       ? n
       : `BT ${n}`;
   const equipe = new Map((users ?? []).map((u) => [u.uid, u]));
+  // Pastilles : soi-même aussi (un technicien ne lit pas les fiches de ses collègues)
+  const equipeEtMoi = new Map(equipe);
+  if (user) equipeEtMoi.set(user.uid, user);
   if (user && !equipe.has(user.uid)) equipe.set(user.uid, user);
   const techs = techsDuBon(wo.assignedTo, equipe);
   const noms = techs.map((u) => u.displayName);
@@ -270,9 +274,13 @@ export default function BonScreen() {
             </Text>
           ) : null}
         </PressableScale>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {[titre, wo.bailleur].filter(Boolean).join(" · ")}
-        </Text>
+        <PastillesBon
+          bailleur={wo.bailleur}
+          assignedTo={wo.assignedTo}
+          users={equipeEtMoi}
+          texte={[titre, wo.bailleur].filter(Boolean).join(" · ")}
+          testID="pastilles-bon"
+        />
       </Card>
 
       <AccesBon wo={wo} contacts={contacts} />

@@ -523,6 +523,17 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
     <LigneBon
       key={r.id}
       wo={{ ...r, urgence: false } as unknown as WorkOrder}
+      // Bureau : intervenant (photo ou 3 lettres) avec le logo du bailleur dessous ;
+      // technicien : ce sont ses propres documents, le logo du bailleur suffit
+      left={
+        technicien ? undefined : (
+          <AvatarTech
+            assignedTo={r.intervenant?.uid ? [r.intervenant.uid] : [r.authorId]}
+            users={equipe}
+            testID={`tech-${r.id}`}
+          />
+        )
+      }
       marque={
         r.status === "brouillon"
           ? { label: "Brouillon", tone: "warning" }
@@ -1364,9 +1375,14 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                 testID={`moment-${t.uid}`}
               >
                 <View style={styles.momentTete}>
-                  <View
-                    style={[styles.momentPoint, { backgroundColor: couleur }]}
-                  />
+                  {technicien ? (
+                    <View
+                      style={[styles.momentPoint, { backgroundColor: couleur }]}
+                    />
+                  ) : (
+                    // Bureau : pastille de la personne (photo ou 3 lettres)
+                    <AvatarTech assignedTo={[t.uid]} users={equipe} size={28} />
+                  )}
                   <Text style={[styles.momentNom, { color: colors.text }]}>
                     {technicien ? "Mon intervention" : t.displayName}
                   </Text>

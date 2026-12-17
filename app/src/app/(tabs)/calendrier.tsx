@@ -16,6 +16,8 @@ import {
   View,
 } from "react-native";
 
+import { AvatarTech } from "@/components/avatar-tech";
+import { PastillesBon } from "@/components/pastilles-bon";
 import { BonPicker } from "@/components/bon-picker";
 import {
   AssigneePicker,
@@ -755,6 +757,19 @@ export default function AgendaScreen() {
       .join(", ");
   const peutModifier = (e: Evenement) =>
     !isOuvrier || e.createdBy === user?.uid;
+  // L'équipe lisible + soi-même (un technicien ne lit pas les fiches de ses collègues)
+  const avecMoi = new Map(users);
+  if (user) avecMoi.set(user.uid, user);
+  /** Intervenant du rendez-vous (photo ou 3 lettres), à côté du logo du bailleur */
+  const avatarRdv = (id: string, assignedTo: readonly string[]) =>
+    assignedTo.length ? (
+      <AvatarTech
+        assignedTo={assignedTo}
+        users={avecMoi}
+        size={20}
+        testID={`rdv-intervenant-${id}`}
+      />
+    ) : undefined;
   const itemsDuJour = (iso: string): TimelineItem[] => [
     ...(byDay.get(iso) ?? []).map((wo) => ({
       id: wo.id,
@@ -775,6 +790,7 @@ export default function AgendaScreen() {
         .join(" · "),
       who: namesOf(wo),
       bailleur: wo.bailleur,
+      intervenant: avatarRdv(wo.id, wo.assignedTo),
       materiel: materielDe("bon", wo.id) ?? undefined,
       onPress: () => setDetails(wo),
     })),
@@ -787,6 +803,9 @@ export default function AgendaScreen() {
       title: e.titre,
       sub: [e.lieu, e.notes].filter(Boolean).join(" · "),
       who: e.assignedTo.length ? nomsDe(e.assignedTo) : "Toute l'équipe",
+      intervenant: e.assignedTo.length
+        ? avatarRdv(e.id, e.assignedTo)
+        : undefined,
       libre: true,
       materiel: materielDe("evenement", e.id) ?? undefined,
       onPress: () => setEvOuvert(e),
@@ -1548,6 +1567,15 @@ export default function AgendaScreen() {
           >
             {details ? (
               <View style={styles.sheet}>
+                <PastillesBon
+                  bailleur={details.bailleur}
+                  assignedTo={details.assignedTo}
+                  users={avecMoi}
+                  texte={[namesOf(details), details.bailleur]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  testID="details-pastilles"
+                />
                 <Text style={[styles.objet, { color: colors.text }]}>
                   {objetCourt(details.objet, 80)}
                 </Text>

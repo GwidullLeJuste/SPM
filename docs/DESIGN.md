@@ -144,6 +144,7 @@ Conventions : « en retard » = `danger` (Card `accent="danger"`, seul liseré d
 - Chargement (`LoadingView`) : cartes grises qui respirent (squelette, défaut) ; `forme="roue"` pour la connexion, l'itinéraire et les chargements dans une page.
 - Agenda : le jour (et le titre, et le mois de « Aller à une date ») arrive par le côté quand on change de date (`Glisse`, 420 ms, 60 px ; de la droite si on avance).
 - Réussite : coche au centre (`montrerCoche`, `CocheHost`) — rond vert 0,25 → 1, coche puis message, effacée après 1,1 s, ne bloque pas l'écran. Utilisée pour attestation / devis validé, bon fait / facturé / payé, semaine signée, bon / urgence / facture enregistré ; les autres messages restent des toasts.
+- Pastilles bailleur + technicien : agenda (à côté du logo du bailleur, `AvatarTech size={20}` : rond, initiale ou photo, contour blanc), fenêtre d'un rendez-vous et fiche du bon (`PastillesBon`), bons d'un contact de l'annuaire, attestations / devis de l'accueil (bureau), « En ce moment » (photo ou lettres de la personne). Jamais dans Ma journée (sa propre journée). Capture : `docs/animations/pastilles.png`.
 - Variantes comparées (17/12) : `docs/animations/variante-A|B|C.png` ; A (discrète) retenue.
 
 ## 7. Accessibilité

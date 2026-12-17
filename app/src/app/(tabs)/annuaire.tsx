@@ -397,6 +397,9 @@ export default function AnnuaireScreen() {
                     <LigneBon
                       key={w.id}
                       wo={w}
+                      left={
+                        <AvatarTech assignedTo={w.assignedTo} users={equipe} />
+                      }
                       infos={
                         w.dateEmission ? formatDateShortFr(w.dateEmission) : ""
                       }
