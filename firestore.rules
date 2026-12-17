@@ -530,9 +530,16 @@ service cloud.firestore {
     }
 
     // Anciennes versions des attestations / devis : gardées à chaque modification,
-    // lisibles par le patron et les secrétaires seulement, jamais modifiées ni supprimées.
+    // jamais modifiées ni supprimées. Partout ailleurs seule la dernière version se voit ;
+    // l'historique est lisible par le patron, les secrétaires et le technicien qui a fait
+    // le document (auteur ou intervenant), pas par les autres techniciens.
     match /reports/{reportId}/versions/{versionId} {
-      allow read: if isAdmin() || isSecretaire();
+      function aFaitLeDocument() {
+        let r = get(/databases/$(database)/documents/reports/$(reportId)).data;
+        return isOuvrier() && (r.authorId == request.auth.uid
+                               || r.get('intervenant', {}).get('uid', '') == request.auth.uid);
+      }
+      allow read: if isAdmin() || isSecretaire() || aFaitLeDocument();
       // Seul quelqu'un qui peut modifier le document en garde une version
       function peutModifierParent() {
         let r = get(/databases/$(database)/documents/reports/$(reportId)).data;

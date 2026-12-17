@@ -158,6 +158,12 @@
 - Brouillon d'attestation ou de devis (16/12) : le technicien peut le supprimer (bouton
   « Supprimer le brouillon ») s'il en est l'auteur ou l'intervenant et qu'il n'est pas validé.
   N° du devis supprimé jamais repris (trou accepté par Ludwig).
+- Versions des documents (17/12, choix de Ludwig) : une attestation / un devis modifié (secrétaire,
+  patron, régularisation…) reste **un seul document** ; partout (Classeur, à traiter, Drive : même
+  fichier remplacé) seule la dernière version se voit. Les anciennes sont seulement dans « Historique
+  des versions » (`reports/{id}/versions`), lisible par le patron, les secrétaires et **le technicien
+  qui a fait le document** (auteur ou intervenant ; `canSeeVersions`, règle `aFaitLeDocument`), pas
+  par les autres techniciens. Aucun réglage Firebase (règles déployées automatiquement).
 - Deux techniciens sur un bon (16/12) : tout technicien de `assignedTo` du bon (`workOrderId`)
   modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien
   (fonction `ouvrierDuBon` de `firestore.rules`, `canEditReport(…, bon)` côté appli), sans

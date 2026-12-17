@@ -30,9 +30,19 @@ export function canEditReport(
   );
 }
 
-/** Historique des versions : patron et secrétaires seulement. */
-export const canSeeVersions = (role: Role | null | undefined) =>
-  isEditorRole(role);
+/**
+ * Historique des versions : patron, secrétaires et le technicien qui a fait le document
+ * (auteur ou intervenant). Partout ailleurs, seule la dernière version se voit.
+ */
+export function canSeeVersions(
+  role: Role | null | undefined,
+  uid: string | null | undefined,
+  r: Pick<Report, "authorId" | "intervenant">,
+): boolean {
+  if (isEditorRole(role)) return true;
+  if (role !== "ouvrier" || !uid) return false;
+  return r.authorId === uid || r.intervenant?.uid === uid;
+}
 
 /** Modifier le contenu d'un bon (hors rendez-vous). */
 export function canEditWorkOrder(

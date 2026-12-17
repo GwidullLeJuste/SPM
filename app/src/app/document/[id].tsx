@@ -3,7 +3,7 @@
  * compte-rendu, état (terminée / à reprendre), pièces du BPU, mesures, signatures
  * (intervenant + personne présente), export PDF avec le cachet.
  * Enregistrement automatique ; chaque modification garde la version précédente
- * (historique visible par le patron et les secrétaires).
+ * (historique visible par le patron, les secrétaires et le technicien qui l'a fait).
  */
 import {
   detailsCommande,
@@ -349,7 +349,9 @@ function Editor({ report }: { report: Report }) {
   const uid = user?.uid ?? null;
   // Un document validé est verrouillé ; on le déverrouille à la main pour le modifier
   const verrouille = report.status !== "brouillon";
-  const showVersions = canSeeVersions(role);
+  // Historique (anciennes versions) : bureau et technicien qui a fait le document ;
+  // ailleurs, seule la dernière version se voit
+  const showVersions = canSeeVersions(role, uid, report);
   const voitPrix = canSeePrices(role);
   const devis = report.type === "devis";
   const { data: bpus } = useBpus();

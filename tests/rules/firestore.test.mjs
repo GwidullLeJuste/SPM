@@ -108,6 +108,10 @@ await t('ouvrier intervenant modifie l\'attestation', updateDoc(doc(ouv2, 'repor
 await t('ouvrier NE modifie PAS celle d\'un autre', updateDoc(doc(ouv, 'reports/r-old'), { constat: 'a' }), false);
 await t('ouvrier NE lit PAS l\'historique', getDoc(doc(ouv, 'reports/r-old/versions/v1')), false);
 await t('secrétaire lit l\'historique', getDoc(doc(sec, 'reports/r-old/versions/v1')), true);
+await t('technicien auteur lit l\'historique de son attestation', getDocs(collection(ouv, 'reports/r-ouv/versions')), true);
+await t('technicien intervenant lit l\'historique', getDocs(collection(ouv2, 'reports/r-inter/versions')), true);
+await t('autre technicien NE lit PAS l\'historique', getDocs(collection(ouv2, 'reports/r-ouv/versions')), false);
+await t('collègue prévu sur le bon NE lit PAS l\'historique', getDocs(collection(ouv, 'reports/r-duo-fixe/versions')), false);
 await t('ouvrier crée une version (en modifiant)', addDoc(collection(ouv, 'reports/r-ouv/versions'), { savedBy: 'O' }), true);
 await t('ouvrier NE crée PAS de version sur le document d’un autre', addDoc(collection(ouv2, 'reports/r-ouv/versions'), { savedBy: 'O2' }), false);
 await t('intervenant crée une version', addDoc(collection(ouv2, 'reports/r-inter/versions'), { savedBy: 'O2' }), true);
