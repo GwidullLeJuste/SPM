@@ -117,7 +117,7 @@ function MotDePasse() {
       />
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
         Mot de passe oublié ? Sur l&apos;écran de connexion, « Mot de passe
-        oublié » envoie un lien à votre adresse mail. Sinon, un patron peut vous
+        oublié » envoie un lien à votre adresse mail. Sinon, un administrateur peut vous
         donner un mot de passe temporaire.
       </Text>
     </Card>

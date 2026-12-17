@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 16 décembre 2026 (v11) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 16 décembre 2026 (v12) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -197,7 +197,7 @@ firebase deploy --only functions</div>
 <h3>Créer les comptes et les données de départ <span class="tag t-cla">Claude</span> + <span class="tag t-lud">Ludwig</span></h3>
 <ul>
 <li><b>Claude</b> crée le premier compte administrateur (celui du patron) avec le script prévu <span class="mono">functions/scripts/bootstrap-admin.ts</span>. Le script affiche un lien (valable 1 h) pour choisir le mot de passe : il est remis au patron.</li>
-<li>Depuis l'appli (Paramètres → <b>Équipe</b> → « Créer un compte »), le patron crée les autres comptes avec leur <b>adresse mail personnelle</b> : chacun reçoit un mail pour choisir son mot de passe. Les 5 comptes : <b>Phillipe</b> (patron), <b>Samantha</b> (droits de patron, affichée « Secrétaire »), <b>Ludwig</b> (droits de patron, affiché « Technicien »), <b>Justine</b> (secrétaire), <b>Romain</b> (technicien). Claude règle ensuite l'affichage de Samantha et de Ludwig (voir partie L).</li>
+<li>Depuis l'appli (Paramètres → <b>Équipe</b> → « Créer un compte »), un administrateur crée les autres comptes avec leur <b>adresse mail personnelle</b> : chacun reçoit un mail pour choisir son mot de passe. Les 5 comptes : <b>Phillipe</b> (patron), <b>Samantha</b> (droits admin cachés, affichée « Secrétaire »), <b>Ludwig</b> (droits admin cachés, affiché « Technicien »), <b>Justine</b> (secrétaire), <b>Romain</b> (technicien). Claude règle ensuite l'affichage de Samantha et de Ludwig (voir partie L).</li>
 <li>Dans l'appli : paramètres de l'entreprise, cachet, BPU, et <b>prochain n° de devis</b> (sans lui, les devis n'ont pas de numéro).</li>
 <li><b>Claude</b> importe l'Annuaire SPM depuis la copie privée sur l'ordinateur (jamais par le dépôt), d'abord en essai à blanc.</li>
 </ul>
@@ -515,15 +515,15 @@ firebase deploy --only functions</div>
 <table>
 <tr><th>Qui</th><th>Ce qu'il ou elle peut faire</th></tr>
 <tr><td>Tout le monde</td><td>Paramètres → <b>« Mon compte »</b> : mettre une <b>photo de profil</b> (prise ou galerie, recadrée en rond), <b>changer son mot de passe</b> (en tapant l'ancien), <b>changer son adresse mail</b> (un lien de confirmation part à la nouvelle adresse ; elle ne change qu'une fois le lien ouvert, puis on se reconnecte avec la nouvelle). <b>Mot de passe oublié</b> : le lien de l'écran de connexion envoie un mail, la personne le fait seule.</td></tr>
-<tr><td>Les patrons : Phillipe, Samantha, Ludwig</td><td>Paramètres → <b>« Équipe »</b> : <b>créer un compte</b> (prénom, adresse mail, rôle), <b>donner un mot de passe temporaire</b> à quelqu'un qui a perdu le sien (ex. <span class="mono">K7PQ-M3XR</span>, affiché une seule fois, à lui transmettre ; ses sessions sont coupées et l'appli l'oblige à choisir le sien à la connexion suivante), <b>renvoyer le mail d'invitation</b>, <b>désactiver</b> le compte de quelqu'un qui part.</td></tr>
+<tr><td>Les administrateurs : Phillipe, Samantha, Ludwig</td><td>Paramètres → <b>« Équipe »</b> : <b>créer un compte</b> (prénom, adresse mail, rôle), <b>donner un mot de passe temporaire</b> à quelqu'un qui a perdu le sien (ex. <span class="mono">K7PQ-M3XR</span>, affiché une seule fois, à lui transmettre ; ses sessions sont coupées et l'appli l'oblige à choisir le sien à la connexion suivante), <b>renvoyer le mail d'invitation</b>, <b>désactiver</b> le compte de quelqu'un qui part.</td></tr>
 </table>
 <div class="box"><p><b>Photo dans les pastilles :</b> partout où il y avait les 3 lettres du prénom (bons, attestations, devis, agenda, heures, commandes), la photo les remplace, entourée de la couleur de la personne. Sans photo, les 3 lettres restent.</p>
-<p><b>Droits cachés (choix de Ludwig, 16/12) :</b> Samantha et Ludwig ont tous les droits du patron, mais l'appli les affiche « Secrétaire » et « Technicien ». Samantha n'a pas l'onglet « Ma journée ».</p></div>
+<p><b>Droits cachés (choix de Ludwig, 16/12) :</b> Samantha et Ludwig ont les droits admin, mais l'appli les affiche « Secrétaire » et « Technicien ». Samantha n'a pas l'onglet « Ma journée ».</p></div>
 <table>
 <tr><th>Quoi</th><th>Comment</th></tr>
-<tr><td>Mise en place</td><td>Mettre en ligne règles, stockage et fonctions (<span class="mono">firebase deploy --only firestore:rules,storage,functions</span>). 3 fonctions de plus : <span class="mono">motDePasseTemporaire</span> (patron seul, jamais pour son propre compte), <span class="mono">motDePasseChoisi</span> et <span class="mono">majMonEmail</span>.</td></tr>
+<tr><td>Mise en place</td><td>Mettre en ligne règles, stockage et fonctions (<span class="mono">firebase deploy --only firestore:rules,storage,functions</span>). 3 fonctions de plus : <span class="mono">motDePasseTemporaire</span> (administrateurs seulement, jamais pour son propre compte), <span class="mono">motDePasseChoisi</span> et <span class="mono">majMonEmail</span>.</td></tr>
 <tr><td>Dans la console Firebase</td><td>Authentication → <b>Modèles</b> : choisir la <b>langue française</b> (mails « Réinitialisation du mot de passe », « Validation de la nouvelle adresse e-mail » et « Modification de l'adresse e-mail »). Rien d'autre.</td></tr>
-<tr><td>Après la création des comptes</td><td>Claude passe Samantha et Ludwig en patron avec l'affichage caché (fonction <span class="mono">updateUser</span> : <span class="mono">role: admin</span> + <span class="mono">afficheSecretaire</span> pour Samantha, <span class="mono">technicien</span> pour Ludwig).</td></tr>
+<tr><td>Après la création des comptes</td><td>Claude donne à Samantha et Ludwig les droits admin, cachés à l'affichage (fonction <span class="mono">updateUser</span> : <span class="mono">role: admin</span> + <span class="mono">afficheSecretaire</span> pour Samantha, <span class="mono">technicien</span> pour Ludwig).</td></tr>
 <tr><td>Où c'est gardé</td><td>Photo : <span class="mono">users/&lt;compte&gt;/photo.jpg</span> dans le stockage (256 px, sauvegardée avec les fichiers). Lue par l'équipe, changée par la personne seule.</td></tr>
 <tr><td>Coût</td><td>Négligeable (une petite image par personne).</td></tr>
 </table>

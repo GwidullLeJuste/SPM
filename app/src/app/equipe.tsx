@@ -1,5 +1,5 @@
 /**
- * Équipe (patrons seulement) : les comptes de l'entreprise, création d'un compte (mail pour
+ * Équipe (administrateurs seulement) : les comptes de l'entreprise, création d'un compte (mail pour
  * choisir son mot de passe), mot de passe temporaire pour qui a perdu le sien, renvoi de
  * l'invitation, désactivation de quelqu'un qui part. Personne ne voit jamais un vrai mot de passe.
  */
@@ -49,7 +49,7 @@ export default function EquipeScreen() {
         <Stack.Screen options={{ title: "Équipe" }} />
         <Card accent="danger">
           <Text style={{ color: colors.text, fontSize: Type.body }}>
-            Cet écran est réservé au patron.
+            Cet écran est réservé aux administrateurs.
           </Text>
         </Card>
         <Button title="Retour" variant="secondary" onPress={() => router.back()} />

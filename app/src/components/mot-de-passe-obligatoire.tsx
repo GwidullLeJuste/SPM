@@ -1,5 +1,5 @@
 /**
- * Connexion avec un mot de passe temporaire donné par un patron : la personne choisit le sien
+ * Connexion avec un mot de passe temporaire donné par un administrateur : la personne choisit le sien
  * avant d'utiliser l'appli. Rien d'autre n'est accessible tant que ce n'est pas fait.
  */
 import { useState } from "react";

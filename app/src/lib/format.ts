@@ -191,7 +191,7 @@ export function roleLabel(role: Role): string {
 }
 
 /**
- * Libellé affiché d'un compte : les droits de patron de Ludwig (« Technicien ») et de Samantha
+ * Libellé affiché d'un compte : les droits admin de Ludwig (« Technicien ») et de Samantha
  * (« Secrétaire ») restent cachés.
  */
 export function libelleCompte(u: {

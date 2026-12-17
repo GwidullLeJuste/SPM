@@ -60,7 +60,7 @@ Depuis la racine du dépôt :
    prévue.
 2. Créer les comptes depuis l'appli (Paramètres → Équipe, `inviteUser`) : Samantha, Justine,
    Ludwig, Romain. Puis `updateUser` : Samantha `role: admin` + `afficheSecretaire: true`,
-   Ludwig `role: admin` + `technicien: true` (droits de patron cachés).
+   Ludwig `role: admin` + `technicien: true` (droits admin cachés).
    Console Firebase → Authentication → Modèles : langue française (réinitialisation, validation
    et modification de l'adresse e-mail). Fonctions `motDePasseTemporaire`, `motDePasseChoisi`,
    `majMonEmail` déployées avec les autres.
