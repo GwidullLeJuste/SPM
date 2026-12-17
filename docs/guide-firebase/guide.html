@@ -273,6 +273,8 @@ firebase deploy --only functions</div>
 <h3>Publier l'appli d'ordinateur (version web) <span class="tag t-cla">Claude</span></h3>
 <div class="cmd">cd app && npx expo export -p web && cd .. && firebase deploy --only hosting</div>
 <p>L'appli est alors à l'adresse <span class="mono">https://&lt;identifiant&gt;.web.app</span>. Elle deviendra plus tard une appli installable Windows et Mac. La démo GitHub Pages reste à part, avec des données inventées.</p>
+<p>Le site envoie aussi deux protections réglées dans <span class="mono">firebase.json</span> (il ne peut pas être affiché dans une page d'un autre site, et le navigateur ne devine pas le type des fichiers) : rien à faire, elles partent avec <span class="mono">firebase deploy --only hosting</span>.</p>
+<p>Le site est aussi reconstruit automatiquement (version normale, jamais la démo) juste avant chaque <span class="mono">firebase deploy --only hosting</span>, et les navigateurs revérifient toujours la dernière version (pas d'ancienne page gardée en cache après une mise en ligne).</p>
 </div></div>
 
 <div class="step"><div class="n">11</div><div>

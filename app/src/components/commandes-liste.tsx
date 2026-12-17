@@ -3,7 +3,7 @@
  * à récupérer, récupérées) et préparent le mail au fournisseur ; un technicien voit ses
  * demandes et celles qu'il doit aller chercher.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AvatarTech } from "@/components/avatar-tech";
@@ -26,6 +26,7 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import {
   bonsAvecAttestation,
   commandePosee,
@@ -105,15 +106,14 @@ export function CommandesContenu({
     return m;
   }, [users, user]);
   // Ouverture directe (notification, Accueil)
-  useEffect(() => {
+  useQuandChange(`${idParam ?? ""}|${toutes.length}`, () => {
     if (!idParam) return;
     const c = toutes.find((x) => x.id === idParam);
     if (c) {
       setFiltre(commandePosee(c, attestees) ? "posee" : c.statut);
       setOuverte(c);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idParam, toutes.length]);
+  });
 
   const groupes =
     editeur && filtre === "a_commander" ? parFournisseur(listeEtape) : [];

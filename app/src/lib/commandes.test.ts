@@ -1,14 +1,40 @@
 import type { Commande } from "@/types/models";
 
 import {
+  bonsAvecAttestation,
+  champsCreation,
   champsEtape,
+  champsRecuperation,
+  cleLien,
+  commandePosee,
+  commandesParRdv,
   compterCommandes,
+  dansFiltre,
+  equipeRdv,
   etapeSuivante,
+  etatMateriel,
   evenementRecuperation,
+  fournisseursPour,
+  libelleBon,
+  lienBon,
+  lienEvenement,
+  lienMail,
+  ligneMateriel,
   lireQuantite,
+  mailCommande,
+  parFournisseur,
+  referenceBon,
   resumeCommande,
   trierCommandes,
+  trierLiens,
 } from "./commandes";
+import {
+  champsManquants,
+  detailsAGarder,
+  modeleParId,
+  MODELES_COMMANDE,
+  resumeDetails,
+} from "./commande-modeles";
 
 const c = (o: Partial<Commande>): Commande => ({
   id: "c",
@@ -84,14 +110,6 @@ it("lit la quantité", () => {
   expect(lireQuantite("0")).toBeNull();
   expect(lireQuantite("abc")).toBeNull();
 });
-
-import {
-  champsManquants,
-  detailsAGarder,
-  modeleParId,
-  MODELES_COMMANDE,
-  resumeDetails,
-} from "./commande-modeles";
 
 it("modèles : liste et tablier", () => {
   expect(MODELES_COMMANDE.map((m) => m.id)).toEqual([
@@ -184,14 +202,6 @@ it("cylindre ou verrou ; cylindre à bouton", () => {
   );
 });
 
-import {
-  bonsAvecAttestation,
-  commandePosee,
-  dansFiltre,
-  lienMail,
-  mailCommande,
-  parFournisseur,
-} from "./commandes";
 
 it("prépare le mail de commande sans infos du locataire", () => {
   const f = { nom: "Fournisseur Test", mail: "contact@fournisseur.test" };
@@ -325,7 +335,6 @@ it("porte de garage basculante et fenêtre : cotes hors tout ou de l’existant"
   ).toContain("1 partie fixe · Fixe en haut (imposte)");
 });
 
-import { libelleBon } from "./commandes";
 
 it("ne double pas le « BT »", () => {
   expect(libelleBon("BT 2026 128027")).toBe("BT 2026 128027");
@@ -334,15 +343,6 @@ it("ne double pas le « BT »", () => {
   expect(libelleBon("")).toBe("");
 });
 
-import {
-  cleLien,
-  commandesParRdv,
-  etatMateriel,
-  lienBon,
-  lienEvenement,
-  referenceBon,
-  trierLiens,
-} from "./commandes";
 
 it("rendez-vous du planning à rattacher", () => {
   const now = Date.UTC(2026, 11, 14, 9);
@@ -448,7 +448,6 @@ test("référence de commande : locataire ou endroit, et résidence", () => {
   ).toBe("Mme Test · Les Pins");
 });
 
-import { fournisseursPour } from "./commandes";
 test("fournisseurs conseillés par type de matériel", () => {
   type F = {
     id: string;
@@ -476,7 +475,6 @@ test("fournisseurs conseillés par type de matériel", () => {
   expect(fournisseursPour("autre", f).defaut).toBeNull();
 });
 
-import { champsCreation, champsRecuperation, ligneMateriel } from "./commandes";
 test("disponibilité, récupération et où est le matériel", () => {
   const nom = (u?: string | null) =>
     ({ R: "Romain", L: "Ludwig" })[u ?? ""] ?? "";
@@ -597,7 +595,6 @@ test("disponibilité, récupération et où est le matériel", () => {
   ).toBe("Matériel : Romain");
 });
 
-import { equipeRdv } from "./commandes";
 
 describe("equipeRdv", () => {
   it("les techniciens du rendez-vous, sans doublon", () => {

@@ -181,7 +181,7 @@ const Journee = createWidget<PropsRdv>(
           </Text>
         ) : liste.length === 0 ? (
           <Text color={gris} style={{ fontSize: 13 }}>
-            Plus rien de prévu aujourd'hui.
+            Plus rien de prévu aujourd&apos;hui.
           </Text>
         ) : null}
         {liste.map((r) => (

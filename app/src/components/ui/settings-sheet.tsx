@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
 import { MaCouleur } from "@/components/couleurs-equipe";
@@ -9,6 +9,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { FONDS, FOND_IDS, Spacing, Type } from "@/constants/theme";
 import { useAppStyle } from "@/hooks/use-app-style";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import { connecterMontre } from "@/lib/montre-connexion";
 import { showToast } from "@/lib/toast";
 import { montre } from "@/montre";
@@ -55,9 +56,10 @@ export function SettingsSheet({
     useAppStyle();
   const [montreDispo, setMontreDispo] = useState(false);
   const [connexion, setConnexion] = useState(false);
-  useEffect(() => {
+  // Montre : vérifiée à chaque ouverture
+  useQuandChange(visible, () => {
     if (visible) setMontreDispo(montre.disponible());
-  }, [visible]);
+  });
   const connecter = async () => {
     setConnexion(true);
     try {

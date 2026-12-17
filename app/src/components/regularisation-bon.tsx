@@ -5,7 +5,7 @@
  */
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useBpus } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import { bpuPourBon } from "@/lib/bpu";
 import {
   ligneBpu,
@@ -62,7 +63,8 @@ export function RegularisationBon({
   const [saisies, setSaisies] = useState<Record<string, SaisieLigne[]>>({});
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // À chaque ouverture : les lignes des attestations, sans fichier choisi
+  useQuandChange(visible, () => {
     if (!visible) return;
     setFichier(null);
     setSaisies(
@@ -70,8 +72,7 @@ export function RegularisationBon({
         attestations.map((r) => [r.id, (r.lignes ?? []).map(saisieDe)]),
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  });
 
   const bpuDe = useMemo(
     () => (r: Report) =>

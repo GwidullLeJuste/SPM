@@ -21,6 +21,7 @@ import { Icon, Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import {
   getCalendarLink,
   resetCalendarLink,
@@ -67,9 +68,12 @@ export function CalendarLinkSheet({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // À chaque ouverture sans lien : l'erreur précédente est effacée, puis le lien demandé
+  useQuandChange(visible, () => {
+    if (visible && !link) setError(null);
+  });
   useEffect(() => {
     if (!visible || link) return;
-    setError(null);
     getCalendarLink()
       .then(setLink)
       .catch((e: unknown) =>

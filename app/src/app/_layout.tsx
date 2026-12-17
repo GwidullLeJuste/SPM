@@ -5,8 +5,8 @@ import {
   Stack,
   ThemeProvider,
   type Href,
+  type NativeStackHeaderProps,
 } from "expo-router";
-import type { NativeStackHeaderProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";

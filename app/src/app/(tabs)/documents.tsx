@@ -34,7 +34,7 @@ import { reunir, trouveDansArchives } from "@/lib/archives";
 import { filtrerBons } from "@/lib/bons-recherche";
 import { BoutonArchives } from "@/components/bouton-archives";
 import { useArchives } from "@/hooks/use-archives";
-import { getArchivesReports } from "@/services/reports";
+import { getArchivesReports, updateReport } from "@/services/reports";
 import { getArchivesWorkOrders } from "@/services/workOrders";
 import { scanAuto } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
@@ -73,7 +73,6 @@ import {
   patchEnvoi,
   type IdGroupe,
 } from "@/lib/documents-envoi";
-import { updateReport } from "@/services/reports";
 import { Spacing } from "@/constants/theme";
 import { ETATS_BON, statutBon, statutFactureVisuel } from "@/lib/statut-visuel";
 import { exportBon } from "@/lib/export-bon";

@@ -23,6 +23,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import {
   champsManquants,
   champsVisibles,
@@ -199,10 +200,22 @@ export function CommandeSheet({
     setPhotos(n);
   };
 
+  // Nouvelle demande : le fournisseur par défaut du type de matériel est pré-choisi,
+  // tant que personne n'a choisi un fournisseur à la main
+  const fournisseurTouche = useRef(false);
+  // À chaque ouverture (ou autre demande) : les refs (lues par les actions) remises…
+  const ouverture = visible ? `c:${commande?.id ?? ""}` : null;
   useEffect(() => {
     if (!visible) return;
-    setEssai(false);
     fournisseurTouche.current = false;
+    cid.current = commande ? commande.id : newCommandeId();
+    photosRef.current = commande?.photos ?? [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ouverture]);
+  // … et les champs, avant le premier affichage
+  useQuandChange(ouverture, () => {
+    if (!visible) return;
+    setEssai(false);
     setDispo(commande?.dispo ?? "commander");
     setDetenteurChoisi(commande?.detenteur ?? uid);
     setLivree(false);
@@ -218,7 +231,6 @@ export function CommandeSheet({
           ? "bureau"
           : (commande?.recuperateur ?? uid),
     );
-    cid.current = commande ? commande.id : newCommandeId();
     const propose = commande ? undefined : contexte?.propose;
     setModele(
       commande?.modele ??
@@ -243,9 +255,8 @@ export function CommandeSheet({
         ? (commande.reference ?? "")
         : (l0?.reference ?? contexte?.reference ?? ""),
     );
-    majPhotos(commande?.photos ?? []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, commande?.id]);
+    setPhotos(commande?.photos ?? []);
+  });
 
   const m = modeleParId(modele) ?? MODELES_COMMANDE[0];
   const demandeur = commande ? commande.demandePar === uid : true;
@@ -271,9 +282,6 @@ export function CommandeSheet({
       { value: AUTRE, label: "Autre fournisseur (saisir)" },
     ];
   }, [pourModele]);
-  // Nouvelle demande : le fournisseur par défaut du type de matériel est pré-choisi,
-  // tant que personne n'a choisi un fournisseur à la main
-  const fournisseurTouche = useRef(false);
   useEffect(() => {
     if (!visible) return;
     if (commande) fournisseurTouche.current = true;

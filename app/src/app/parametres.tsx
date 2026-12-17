@@ -8,7 +8,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { Stack, router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -74,20 +74,30 @@ export default function ParametresScreen() {
   const [mdp, setMdp] = useState("");
   const [mdpErreur, setMdpErreur] = useState<string | null>(null);
 
-  const recharger = async () => {
-    const [e, c, j] = await Promise.all([
+  const lire = () =>
+    Promise.all([
       getEntreprise(),
       getCachetUrl(),
       getJournalParametres().catch(() => []),
     ]);
+  const montrer = ([e, c, j]: Awaited<ReturnType<typeof lire>>) => {
     setAvant(e);
     setF(e);
     setCachet(c);
     setJournal(j);
   };
+  const recharger = async () => montrer(await lire());
 
   useEffect(() => {
-    if (patron) recharger();
+    if (!patron) return;
+    let actif = true;
+    void lire().then((r) => {
+      if (actif) montrer(r);
+    });
+    return () => {
+      actif = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patron]);
 
   if (!patron) {

@@ -3,7 +3,7 @@
  * codes d'accès. Patron et secrétaires : toutes les fiches ; technicien : les fiches
  * locataires et celles qu'il a créées (règles Firestore).
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import { MODELES_COMMANDE } from "@/lib/commande-modeles";
 import { contactSearchText, villeOf } from "@/lib/annuaire";
 import { showToast } from "@/lib/toast";
@@ -66,7 +67,8 @@ export function FicheEdition({
   const [saving, setSaving] = useState(false);
   const [essai, setEssai] = useState(false);
 
-  useEffect(() => {
+  // À chaque ouverture (ou autre fiche) : les champs de la fiche
+  useQuandChange(visible ? (fiche?.id ?? null) : null, () => {
     if (!visible || !fiche) return;
     setEssai(false);
     setNom(fiche.nom);
@@ -89,8 +91,7 @@ export function FicheEdition({
     setBatiment(fiche.batiment ?? "");
     setLogement(fiche.logement ?? "");
     setPourCommandes(fiche.commande ?? {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, fiche?.id]);
+  });
 
   if (!fiche) return null;
   const locataire = fiche.cat === "Locataires";

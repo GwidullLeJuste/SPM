@@ -3,3 +3,12 @@ app/public/ocr/
 # Tests des règles (émulateur)
 tests/rules/node_modules/
 *-debug.log
+
+# Secrets et clés (ne jamais les mettre dans le dépôt)
+.secret.local
+*.secret.local
+.runtimeconfig.json
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.key.json

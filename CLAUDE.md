@@ -80,6 +80,12 @@
   Nouveau bon avec n° : id `bt-<bailleur>-<n°>` (`idDuBon`), créé en transaction seulement
   s'il n'existe pas (pas de doublon). Modification refusée par le serveur : gardée sur le
   téléphone (`file-refusee`), montrée à la réouverture du document (renvoyer / effacer).
+- Hosting (17/12) : en-têtes `X-Content-Type-Options: nosniff` et `X-Frame-Options: DENY` sur
+  tout le site (`firebase.json`, partie B étape 10 du guide). Appli Android : `allowBackup` à
+  false (les données gardées hors ligne ne partent pas dans la sauvegarde Google du téléphone).
+- Hosting (17/12) : `predeploy` reconstruit le site (`npm --prefix app run build:web`, jamais la
+  démo), en-têtes `nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-cache`. `app/.env`
+  ignoré par git : valeurs `EXPO_PUBLIC_FIREBASE_*` dans EAS (`eas env`) pour les builds.
 - Volume (16/12) : l'appli ne charge en direct que 12 mois de bons et de documents
   (`createdAt >= debutEnDirect()`, `app/src/lib/archives.ts`) + les bons encore ouverts ;
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire

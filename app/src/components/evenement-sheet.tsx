@@ -31,6 +31,7 @@ import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import { DURATION_OPTIONS } from "@/lib/calendar";
 import { codesAvecNouveau, fichesPourCode } from "@/lib/acces";
 import { absentsSur, libelleAbsence, periodeAbsence } from "@/lib/absences";
@@ -175,11 +176,19 @@ export function EvenementSheet({
     setPhotos(next);
   };
 
+  // À chaque ouverture (ou autre événement) : les champs remis avant le premier affichage…
+  const ouverture = visible ? `ev:${evenement?.id ?? ""}` : null;
   useEffect(() => {
+    // … et les refs (lues seulement par les actions) juste après
+    if (!visible) return;
+    photosRef.current = evenement?.photos ?? [];
+    evId.current = evenement ? evenement.id : newEvenementId();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ouverture]);
+  useQuandChange(ouverture, () => {
     if (!visible) return;
     setEssai(false);
-    majPhotos(evenement?.photos ?? []);
-    evId.current = evenement ? evenement.id : newEvenementId();
+    setPhotos(evenement?.photos ?? []);
     setFicheId(evenement?.codeAcces?.contactId ?? null);
     setCodeLabel(evenement?.codeAcces?.label ?? "");
     setCode(evenement?.codeAcces?.code ?? "");
@@ -205,8 +214,7 @@ export function EvenementSheet({
         assignedTo: defaultAssigned,
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, evenement?.id]);
+  });
 
   const enregistrer = async () => {
     setEssai(true);
@@ -476,7 +484,7 @@ export function EvenementSheet({
             />
             {ouvriers.length ? (
               <Text style={[styles.aide, { color: colors.textSecondary }]}>
-                Personne de coché : l'événement est pour toute l'équipe.
+                Personne de coché : l&apos;événement est pour toute l&apos;équipe.
               </Text>
             ) : null}
             <TextField

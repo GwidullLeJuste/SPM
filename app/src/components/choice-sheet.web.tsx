@@ -9,25 +9,26 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { Spacing, Type } from "@/constants/theme";
+import { nouveauCalque, useCalque } from "@/hooks/use-calque";
 import { useDesign } from "@/hooks/use-design";
 import { type ChoiceRequest, closeChoice, onChoice } from "@/lib/choices";
 
 export function ChoiceHost() {
   const { colors } = useDesign();
-  const [req, setReq] = useState<ChoiceRequest | null>(null);
-  const [layer, setLayer] = useState<HTMLElement | null>(null);
-  useEffect(() => onChoice(setReq), []);
+  const [ouvert, setOuvert] = useState<{
+    req: ChoiceRequest;
+    layer: HTMLElement;
+  } | null>(null);
+  const req = ouvert?.req ?? null;
+  const layer = ouvert?.layer ?? null;
+  useEffect(
+    () =>
+      onChoice((r) => setOuvert(r ? { req: r, layer: nouveauCalque() } : null)),
+    [],
+  );
+  useCalque(layer);
   useEffect(() => {
     if (!req) return;
-    const el = document.createElement("div");
-    Object.assign(el.style, {
-      position: "fixed",
-      inset: "0",
-      zIndex: "2147483000",
-      display: "flex",
-    });
-    document.body.appendChild(el);
-    setLayer(el);
     // Échap ferme seulement ce choix, pas la fiche ouverte en dessous
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -36,11 +37,7 @@ export function ChoiceHost() {
       closeChoice();
     };
     window.addEventListener("keyup", onKey, true);
-    return () => {
-      window.removeEventListener("keyup", onKey, true);
-      el.remove();
-      setLayer(null);
-    };
+    return () => window.removeEventListener("keyup", onKey, true);
   }, [req]);
   if (!req || !layer) return null;
 

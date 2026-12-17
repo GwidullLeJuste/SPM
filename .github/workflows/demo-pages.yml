@@ -7,10 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Droits minimum : lecture du dépôt par défaut ; publication seulement dans « deploy »
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -23,8 +22,8 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -42,16 +41,19 @@ jobs:
           B="/${{ github.event.repository.name }}"
           sed -i "s|</head>|<link rel=\"apple-touch-icon\" href=\"$B/apple-touch-icon.png\"/><meta name=\"apple-mobile-web-app-title\" content=\"SPM\"/><meta name=\"apple-mobile-web-app-capable\" content=\"yes\"/><meta name=\"mobile-web-app-capable\" content=\"yes\"/><meta name=\"theme-color\" content=\"#000000\"/></head>|" dist-pages/index.html
       - run: cp dist-pages/index.html dist-pages/404.html && touch dist-pages/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: app/dist-pages
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

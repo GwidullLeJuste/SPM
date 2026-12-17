@@ -13,7 +13,8 @@ secret se saisit dans la console Firebase, la console Apple ou EAS, jamais ici.
 3. Ajouter les applications iOS (`fr.spm.bons`), Android (`fr.spm.bons`) et Web.
 4. Remplir `app/.env` à partir de `app/.env.example` (les six valeurs
    `EXPO_PUBLIC_FIREBASE_*`). Ce fichier reste sur l'ordinateur, il n'est pas
-   enregistré dans le dépôt.
+   enregistré dans le dépôt (ignoré par git) : pour les builds EAS, mettre les mêmes
+   valeurs dans EAS (`eas env:create --environment production`, visibilité « plain text »).
 5. Si la clé d'API est restreinte, autoriser aussi les identifiants
    `fr.spm.bons.watchkitapp` (montre) et le site web.
 
@@ -38,7 +39,8 @@ Depuis la racine du dépôt :
 1. `node functions/scripts/partage.js` (recopie le code partagé avec l'appli),
    puis `npm --prefix functions test`.
 2. `firebase deploy --only firestore:rules,firestore:indexes,storage`
-3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude).
+3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude ;
+   le site est reconstruit avant l'envoi par `npm --prefix app run build:web`, version normale).
    Deux fonctions sont déclenchées par Storage ou par la base (`onReportFileFinalized` : PDF et
    photos d'un document copiés dans Drive dès leur arrivée ; `onAbsencePriveEcrite` : arrêt de
    travail effacé de Storage quand l'absence est supprimée ou l'arrêt retiré). Au premier

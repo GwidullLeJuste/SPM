@@ -10,14 +10,20 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icons } from "@/components/ui/icon";
 import { Spacing, Type } from "@/constants/theme";
+import { nouveauCalque, useCalque } from "@/hooks/use-calque";
 import { useDesign } from "@/hooks/use-design";
 import { A4_PX } from "@/lib/pdf-page";
 import { type PrintDoc, onShowPrint } from "@/lib/print-preview";
 
 export function PrintPreviewHost() {
   const { colors } = useDesign();
-  const [doc, setDoc] = useState<PrintDoc | null>(null);
-  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  const [ouvert, setOuvert] = useState<{
+    doc: PrintDoc;
+    layer: HTMLElement;
+  } | null>(null);
+  const doc = ouvert?.doc ?? null;
+  const layer = ouvert?.layer ?? null;
+  const fermer = () => setOuvert(null);
   const [blocked, setBlocked] = useState(false);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const zone = useRef<HTMLDivElement | null>(null);
@@ -25,6 +31,7 @@ export function PrintPreviewHost() {
   const [largeur, setLargeur] = useState(A4_PX);
   // Sur petit écran, la feuille A4 est réduite pour tenir en largeur (l'impression n'est pas touchée)
   const echelle = Math.min(1, largeur / A4_PX);
+  useCalque(layer);
   useEffect(() => {
     const el = zone.current;
     if (!el) return;
@@ -33,30 +40,23 @@ export function PrintPreviewHost() {
     window.addEventListener("resize", maj);
     return () => window.removeEventListener("resize", maj);
   }, [layer]);
-  useEffect(() => onShowPrint(setDoc), []);
+  useEffect(
+    () =>
+      onShowPrint((d) => {
+        setOuvert(d ? { doc: d, layer: nouveauCalque() } : null);
+        if (d) setBlocked(false);
+      }),
+    [],
+  );
   useEffect(() => {
     if (!doc) return;
-    setBlocked(false);
-    const el = document.createElement("div");
-    Object.assign(el.style, {
-      position: "fixed",
-      inset: "0",
-      zIndex: "2147483000",
-      display: "flex",
-    });
-    document.body.appendChild(el);
-    setLayer(el);
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
-      setDoc(null);
+      setOuvert(null);
     };
     window.addEventListener("keyup", onKey, true);
-    return () => {
-      window.removeEventListener("keyup", onKey, true);
-      el.remove();
-      setLayer(null);
-    };
+    return () => window.removeEventListener("keyup", onKey, true);
   }, [doc]);
 
   const print = () => {
@@ -99,7 +99,7 @@ export function PrintPreviewHost() {
         <IconButton
           icon={Icons.close}
           accessibilityLabel="Fermer l'aperçu"
-          onPress={() => setDoc(null)}
+          onPress={fermer}
         />
       </View>
       {blocked ? (
