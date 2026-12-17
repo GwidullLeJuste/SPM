@@ -11,9 +11,22 @@ export async function ecrireDoc(_o: {
   garde?: Donnees;
   perdu?: { uid: string; nom: string };
   nouveau?: boolean;
+  aussi?: OpDoc["aussi"];
+  totaux?: boolean;
+  condition?: Donnees;
 }): Promise<void> {}
+export type IssueCreation =
+  | { etat: "cree" }
+  | { etat: "existait"; chemin: string }
+  | { etat: "inconnu" };
+export async function issueCreation(
+  _chemin: string,
+  _ms: number,
+): Promise<IssueCreation> {
+  return { etat: "cree" };
+}
 const VIDE: OpDoc[] = [];
-export function useRefusees(_chemin: string): readonly OpDoc[] {
+export function useRefusees(_chemin?: string): readonly OpDoc[] {
   return VIDE;
 }
 export function oublierRefusee(_id: string): void {}
@@ -33,4 +46,4 @@ export function useEnAttente(): number {
   return 0;
 }
 export const surChangementFile = (_f: () => void) => () => undefined;
-export function oublierTout(): void {}
+export function oublierTout(_uid?: string): void {}

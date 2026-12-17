@@ -1,7 +1,8 @@
 # Copie de nuit sur l'ordinateur du bureau
 
 Chaque nuit, ce petit programme copie **toutes les données SPM** (photos, PDF, tickets, cachet,
-et le dernier export complet de la base) sur l'ordinateur du bureau **et** sur un disque dur
+le dernier export complet de la base, et les copies des comptes de connexion `comptes/…`
+déposées par la fonction `exportComptes`) sur l'ordinateur du bureau **et** sur un disque dur
 externe. C'est la copie **hors de Google** : si le compte Google ou Internet ne marche plus,
 les données restent au bureau.
 
@@ -75,6 +76,8 @@ node restaurer.mjs E:\ C:\SPM\restauration --date 2027-03-14
 ```
 
 - `fichiers/` : les photos et PDF, à leur chemin d'origine, directement lisibles.
+- `fichiers/comptes/` : les comptes de connexion, à remettre avec `firebase auth:import`
+  (voir `docs/SAUVEGARDES.md` ; paramètres de hachage au coffre).
 - `base/<export>/` : l'export de la base. Pour le remettre en ligne (dans une base séparée
   d'abord) : le déposer dans un bucket puis
   `gcloud firestore import gs://<bucket>/<export> --database=<base-de-restauration>`.

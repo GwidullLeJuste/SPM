@@ -11,6 +11,7 @@
  * racine (dans un Drive partagé) et la Google Sheet doivent être partagés avec lui.
  */
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { onObjectFinalized } from 'firebase-functions/v2/storage';
 import type { CloudEvent } from 'firebase-functions/v2';
 import { defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
@@ -26,8 +27,10 @@ import {
   WorkOrderData,
   syncExpense,
   syncReport,
+  syncReportFile,
   syncWorkOrder,
 } from './sync';
+import type { VerrouDossiers } from './driveApi';
 
 export const DRIVE_ROOT_FOLDER_ID = defineString('DRIVE_ROOT_FOLDER_ID', {
   description: 'ID du dossier racine "SPM Interventions" (Drive partagé, partagé avec le compte de service)',
@@ -72,6 +75,33 @@ function storedFile(path: string): StoredFile {
   };
 }
 
+/** Réservations des créations de dossiers Drive (fermée aux règles, serveur seul) */
+const VERROUS = 'driveVerrous';
+/** Réservation abandonnée (fonction arrêtée en cours de création) : reprise après 2 min */
+const VERROU_PERIME_MS = 2 * 60 * 1000;
+
+function verrouFirestore(): VerrouDossiers {
+  const db = getFirestore();
+  const ref = (cle: string) => db.collection(VERROUS).doc(cle);
+  return {
+    prendre: (cle) =>
+      db.runTransaction(async (tx) => {
+        const d = (await tx.get(ref(cle))).data() as { id?: string; depuis?: number } | undefined;
+        if (d?.id) return { id: d.id };
+        if (d?.depuis && Date.now() - d.depuis < VERROU_PERIME_MS) return 'occupe' as const;
+        tx.set(ref(cle), { depuis: Date.now() });
+        return 'pris' as const;
+      }),
+    poser: async (cle, id) => {
+      await ref(cle).set({ id, le: Date.now() });
+    },
+    oublier: async (cle) => {
+      await ref(cle).delete();
+    },
+    attendre: (ms) => new Promise((r) => setTimeout(r, ms)),
+  };
+}
+
 let driveAbsentSignale = false;
 
 function buildDeps(): SyncDeps | null {
@@ -90,6 +120,7 @@ function buildDeps(): SyncDeps | null {
     rootFolderId,
     sheetId: SUIVI_SHEET_ID.value().trim(),
     file: storedFile,
+    verrou: verrouFirestore(),
     async getWorkOrder(id) {
       const snap = await db.collection('workOrders').doc(id).get();
       return snap.exists ? (snap.data() as WorkOrderData) : null;
@@ -200,3 +231,19 @@ export const onExpenseWritten = onDocumentWritten(
     });
   },
 );
+
+/**
+ * PDF ou photo d'un document arrivé dans Storage (reports/{id}/…) : le téléphone envoie
+ * ses fichiers par une file d'attente, parfois après le document lui-même.
+ */
+export const onReportFileFinalized = onObjectFinalized(TRIGGER_OPTS, async (event) => {
+  const path = event.data.name ?? '';
+  const id = /^reports\/([^/]+)\//.exec(path)?.[1];
+  if (!id) return;
+  await runSafely('onReportFileFinalized', event, { reportId: id, path }, async () => {
+    const deps = buildDeps();
+    if (!deps) return 'disabled';
+    const snap = await getFirestore().collection('reports').doc(id).get();
+    return syncReportFile(deps, id, snap.exists ? (snap.data() as ReportData) : null, path);
+  });
+});

@@ -96,8 +96,48 @@ describe("rebaser", () => {
 describe("idDuBon", () => {
   it("même bon = même id, quelle que soit l'écriture", () => {
     const { idDuBon } = jest.requireActual("./conflits");
-    expect(idDuBon("CDC Habitat", "F01/Y16364")).toBe("bt-cdc-habitat-f01-y16364");
+    expect(idDuBon("CDC Habitat", "F01/Y16364")).toBe("bt-cdc-habitat-f01_2fy16364");
     expect(idDuBon("cdc habitat ", " f01/y16364")).toBe(idDuBon("CDC Habitat", "F01/Y16364"));
     expect(idDuBon("Érilia", "123")).toBe("bt-erilia-123");
+  });
+
+  it("n° simple (lettres, chiffres) : id inchangé", () => {
+    const { idDuBon, idDuBonAncien } = jest.requireActual("./conflits");
+    for (const n of ["123", "BT2024A", "f01y16364", "12 345"])
+      expect(idDuBon("Erilia", n)).toBe(idDuBonAncien("Erilia", n));
+  });
+
+  it("ponctuation différente = bons différents", () => {
+    const { idDuBon, idDuBonAncien } = jest.requireActual("./conflits");
+    expect(idDuBon("Erilia", "12/345")).not.toBe(idDuBon("Erilia", "12-345"));
+    expect(idDuBon("Erilia", "12.345")).not.toBe(idDuBon("Erilia", "12/345"));
+    expect(idDuBon("Erilia", "12 345")).not.toBe(idDuBon("Erilia", "12-345"));
+    expect(idDuBon("Erilia", "12-345")).toBe("bt-erilia-12_2d345");
+    // l'ancien id les confondait (encore vérifié à la création)
+    expect(idDuBonAncien("Erilia", "12/345")).toBe(idDuBonAncien("Erilia", "12-345"));
+    // autre bailleur = autre bon
+    expect(idDuBon("Erilia", "123")).not.toBe(idDuBon("CDC Habitat", "123"));
+  });
+});
+
+describe("totauxApres", () => {
+  it("recalcule avec les lignes et le taux du serveur après fusion", () => {
+    const { totauxApres } = jest.requireActual("./conflits");
+    const lignes = [{ quantite: 2, prixUnitaireHT: 50 }];
+    // Le taux a changé ailleurs (20 %) ; ici seules les lignes changent
+    expect(totauxApres({ lignes: [], tauxTVA: 20 }, { lignes })).toEqual({
+      totalHT: 100,
+      totalTTC: 120,
+    });
+    // Ici le taux change, les lignes viennent du serveur
+    expect(totauxApres({ lignes, tauxTVA: 10 }, { tauxTVA: 5.5 })).toEqual({
+      totalHT: 100,
+      totalTTC: 105.5,
+    });
+    // Totaux calculés sur le téléphone à l'ancien taux : remplacés
+    expect(
+      totauxApres({ lignes, tauxTVA: 20 }, { lignes, totalHT: 100, totalTTC: 110 }),
+    ).toEqual({ totalHT: 100, totalTTC: 120 });
+    expect(totauxApres({}, { constat: "x" })).toEqual({});
   });
 });

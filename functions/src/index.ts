@@ -9,8 +9,9 @@ initializeApp();
 setGlobalOptions({ region: "europe-west1" });
 
 export { inviteUser, updateUser, resendInvite } from "./users";
-export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from "./drive";
+export { onWorkOrderWritten, onReportWritten, onExpenseWritten, onReportFileFinalized } from "./drive";
 export { onWorkOrderForAnnuaire, onReportForAnnuaire } from "./annuaire";
+export { onAbsencePriveEcrite } from "./absences";
 export { getCalendarLink, resetCalendarLink, calendarFeed } from "./calendar";
 export {
   notifierBon,
@@ -21,5 +22,5 @@ export {
 } from "./notifications";
 export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
 export { montreJeton, montreTournee, montreAction } from "./montre";
-export { etatSauvegardes } from "./sauvegardes";
+export { etatSauvegardes, exportComptes } from "./sauvegardes";
 export { connecteur, connecteurCouper } from "./connecteur";

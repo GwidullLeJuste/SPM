@@ -167,23 +167,29 @@ export async function updateReport(
     updatedAt: Date.now(),
     updatedBy: requireUid(),
   };
-  if (patch.lignes !== undefined || patch.tauxTVA !== undefined) {
+  const avecTotaux = patch.lignes !== undefined || patch.tauxTVA !== undefined;
+  if (avecTotaux) {
     let lignes = patch.lignes;
     let taux = patch.tauxTVA;
     if (lignes === undefined || taux === undefined) {
-      // sans réseau : taux et lignes par défaut si le document n'est pas lisible
       const current = await getReport(id).catch(() => null);
-      lignes ??= current?.lignes ?? [];
-      taux ??= current?.tauxTVA ?? DEFAULT_TAUX_TVA;
+      lignes ??= current?.lignes;
+      taux ??= current?.tauxTVA;
     }
-    const { totalHT, totalTTC } = computeTotals(lignes, taux);
-    data.totalHT = totalHT;
-    data.totalTTC = totalTTC;
+    // Totaux provisoires (affichés tout de suite) ; sans le document (pas de réseau),
+    // aucun taux par défaut : le serveur les calcule. Dans tous les cas, ils sont
+    // recalculés à l'envoi (transaction) avec les lignes et le taux enregistrés.
+    if (lignes !== undefined && typeof taux === "number") {
+      const { totalHT, totalTTC } = computeTotals(lignes, taux);
+      data.totalHT = totalHT;
+      data.totalTTC = totalTTC;
+    }
   }
   await ecrireDoc({
     type: "update",
     chemin: `${REPORTS}/${id}`,
     data: stripUndefined(data),
+    ...(avecTotaux ? { totaux: true } : {}),
     ...(verif
       ? { garde: { ...verif.garde } as Record<string, unknown>, perdu: verif.by }
       : {}),

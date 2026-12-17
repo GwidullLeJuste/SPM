@@ -18,12 +18,19 @@ import { useSyncExternalStore } from "react";
 import {
   champsChanges,
   choisir,
+  egal,
   libelles,
   resoudre,
   sansDependants,
+  totauxApres,
 } from "@/lib/conflits";
 import {
+  adopterAnciennes,
+  doitAttendre,
   erreurDefinitive,
+  memeValeur,
+  opsDe,
+  verifiee,
   type Donnees,
   type Op,
   type OpDoc,
@@ -33,6 +40,7 @@ import { enLigne, surChangementReseau } from "@/lib/hors-ligne/reseau";
 import {
   ecrire,
   effacerTout,
+  fichierLocal,
   garderFichier,
   lire,
   stockageDisponible,
@@ -57,6 +65,38 @@ let relance: ReturnType<typeof setTimeout> | null = null;
 const nouvelId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+/** Compte connecté maintenant (chaque envoi part avec le compte qui l'a fait) */
+const uidActuel = () => auth.currentUser?.uid ?? null;
+
+/**
+ * Compte resté connecté au démarrage de l'appli (session rouverte) : les envois d'avant
+ * cette version, sans compte noté, sont les siens (voir adopterAnciennes).
+ */
+const uidAuDemarrage: Promise<string | null> = stockageDisponible
+  ? auth
+      .authStateReady()
+      .then(() => auth.currentUser?.uid ?? null)
+      .catch(() => null)
+  : Promise.resolve(null);
+
+/** Filtre par compte, gardé tant que la liste et le compte ne changent pas (même tableau). */
+function memoParCompte<T extends Op>(): (liste: readonly T[]) => readonly T[] {
+  let src: readonly T[] | null = null;
+  let qui: string | null = null;
+  let res: readonly T[] = [];
+  return (liste) => {
+    const uid = uidActuel();
+    if (liste !== src || uid !== qui) {
+      src = liste;
+      qui = uid;
+      res = opsDe(liste, uid);
+    }
+    return res;
+  };
+}
+const mesOps = memoParCompte<Op>();
+const mesRefusees = memoParCompte<OpDoc>();
+
 function changer(next: Op[]) {
   ops = next;
   void ecrire(CLE, ops);
@@ -69,17 +109,20 @@ function retirer(id: string) {
 
 function garderRefusee(op: OpDoc) {
   if (op.type === "delete" || !op.data) return;
-  refusees = [...refusees.filter((o) => o.id !== op.id), op].slice(-30);
+  // Rien n'est jeté sans le dire : la liste complète est dans « Modifications refusées »
+  refusees = [...refusees.filter((o) => o.id !== op.id), op];
   void ecrire(CLE_REFUS, refusees);
   abonnes.forEach((f) => f());
 }
 
-function echec(op: Op) {
+function echec(op: Op, fichierAbsent = false) {
   if (op.type !== "fichier") garderRefusee(op);
   showToast(
     op.type === "fichier"
-      ? "Une photo n'a pas pu être envoyée (droits ou fichier refusé)."
-      : "Une modification n'a pas pu être enregistrée sur le serveur (droits ou données refusées). Elle reste gardée sur ce téléphone.",
+      ? fichierAbsent
+        ? "Une photo en attente n'est plus sur ce téléphone : elle n'a pas pu être envoyée. Les autres envois continuent."
+        : "Une photo n'a pas pu être envoyée (droits ou fichier refusé)."
+      : "Une modification n'a pas pu être enregistrée sur le serveur (droits ou données refusées). Elle reste gardée sur ce téléphone (Réglages › Modifications refusées).",
   );
 }
 
@@ -88,11 +131,9 @@ function echec(op: Op) {
  * que la personne a ouvert la fiche ne sont pas écrasés ; sa version de ces champs est
  * gardée dans l'historique du document.
  */
-async function executerAvecGarde(
-  op: OpDoc & { garde: Donnees },
-): Promise<void> {
+async function executerAvecGarde(op: OpDoc): Promise<void> {
   const r = doc(db, op.chemin);
-  const garde = op.garde;
+  const garde = op.garde ?? {};
   const champs = Object.keys(garde);
   const conflits = await runTransaction(db, async (tx) => {
     const snap = await tx.get(r);
@@ -101,6 +142,12 @@ async function executerAvecGarde(
         code: "not-found",
       });
     const serveur = snap.data() as Donnees;
+    // Suite d'une création : seulement si le document est bien celui créé ici
+    if (
+      op.condition &&
+      !Object.entries(op.condition).every(([k, v]) => egal(serveur[k], v))
+    )
+      return [];
     const data = op.data ?? {};
     // Champs gardés mais pas modifiés ici : rien à écrire pour eux
     const ici = champsChanges(garde, choisir(data, champs));
@@ -108,7 +155,10 @@ async function executerAvecGarde(
     const reste = Object.fromEntries(
       Object.entries(data).filter(([k]) => !champs.includes(k)),
     );
-    tx.update(r, { ...sansDependants(reste, conflits), ...aEcrire });
+    const ecrit = { ...sansDependants(reste, conflits), ...aEcrire };
+    // Totaux recalculés ici, à partir des lignes et du taux qui seront sur le serveur
+    if (op.totaux) Object.assign(ecrit, totauxApres(serveur, ecrit));
+    tx.update(r, ecrit);
     if (conflits.length && op.perdu) {
       const { id: _id, ...actuel } = serveur;
       void _id;
@@ -131,18 +181,65 @@ async function executerAvecGarde(
     );
 }
 
-/** Création sans écrasement : si quelqu'un a déjà créé ce document, rien n'est écrit. */
+export type IssueCreation =
+  | { etat: "cree" }
+  /** `chemin` : le document déjà là (peut avoir l'id d'une version d'avant) */
+  | { etat: "existait"; chemin: string }
+  | { etat: "inconnu" };
+/** Résultat des créations sans écrasement de cette session (chemin → créé ici ou non) */
+const creations = new Map<string, IssueCreation>();
+const attenteCreation = new Map<string, Set<(i: IssueCreation) => void>>();
+
+/**
+ * Création sans écrasement : si quelqu'un a déjà créé ce document (ou l'un des `aussi`,
+ * même document sous un autre id), rien n'est écrit.
+ */
 async function creerSiAbsent(op: OpDoc): Promise<void> {
   const r = doc(db, op.chemin);
-  const existait = await runTransaction(db, async (tx) => {
-    if ((await tx.get(r)).exists()) return true;
+  const existant = await runTransaction(db, async (tx) => {
+    if ((await tx.get(r)).exists()) return op.chemin;
+    for (const { chemin, si } of op.aussi ?? []) {
+      const d = await tx.get(doc(db, chemin));
+      const v = d.data() as Donnees | undefined;
+      if (v && Object.entries(si).every(([k, x]) => memeValeur(v[k], x)))
+        return chemin;
+    }
     tx.set(r, op.data ?? {});
-    return false;
+    return null;
   });
-  if (existait)
+  const existait = existant !== null;
+  const issue: IssueCreation = existait
+    ? { etat: "existait", chemin: existant }
+    : { etat: "cree" };
+  creations.set(op.chemin, issue);
+  const attente = attenteCreation.get(op.chemin);
+  attenteCreation.delete(op.chemin);
+  attente?.forEach((f) => f(issue));
+  // Écran qui attend la réponse : c'est lui qui prévient la personne
+  if (existait && !attente?.size)
     showToast(
       "Ce bon existait déjà (créé par quelqu'un d'autre) : rien n'a été écrasé, c'est le sien qui reste.",
     );
+}
+
+/**
+ * Création demandée par ce téléphone (`nouveau`) : faite ici, ou le document existait déjà.
+ * « inconnu » si la réponse n'arrive pas dans le délai (sans réseau : décidé à l'envoi).
+ */
+export function issueCreation(chemin: string, ms: number): Promise<IssueCreation> {
+  const connue = creations.get(chemin);
+  if (connue) return Promise.resolve(connue);
+  return new Promise((resolve) => {
+    const fin = (i: IssueCreation) => {
+      clearTimeout(t);
+      attenteCreation.get(chemin)?.delete(fin);
+      resolve(i);
+    };
+    const t = setTimeout(() => fin({ etat: "inconnu" }), ms);
+    const set = attenteCreation.get(chemin) ?? new Set();
+    set.add(fin);
+    attenteCreation.set(chemin, set);
+  });
 }
 
 async function executerDoc(op: OpDoc): Promise<void> {
@@ -151,8 +248,8 @@ async function executerDoc(op: OpDoc): Promise<void> {
     await creerSiAbsent(op);
     return;
   }
-  if (op.type === "update" && op.garde && Object.keys(op.garde).length) {
-    await executerAvecGarde({ ...op, garde: op.garde });
+  if (op.type === "update" && verifiee(op)) {
+    await executerAvecGarde(op);
     return;
   }
   if (op.type === "delete") await deleteDoc(r);
@@ -167,36 +264,60 @@ let suiteVerifiee: Promise<unknown> = Promise.resolve();
 
 function lancerDoc(op: OpDoc) {
   if (lances.has(op.id)) return;
+  // Seulement avec le compte qui l'a faite (jamais avec le jeton de quelqu'un d'autre)
+  const uid = uidActuel();
+  if (!uid || op.uid !== uid) return;
+  // Une op attend qu'une création / mise à jour vérifiée du même document, plus ancienne,
+  // soit arrivée au serveur (sinon elle arriverait avant la création : not-found, perdue).
+  // Elle partira quand celle-ci sera finie (relancerSuite).
+  if (doitAttendre(opsDe(ops, uid), op)) return;
   lances.add(op.id);
-  // Une op simple attend aussi si une création / mise à jour vérifiée du même document
-  // est encore en file avant elle (sinon elle arriverait avant la création : not-found)
-  const avant = ops.slice(0, Math.max(0, ops.findIndex((o) => o.id === op.id)));
-  const attend = avant.some(
-    (o) => o.type !== "fichier" && o.chemin === op.chemin && (o.garde || o.nouveau),
-  );
-  const envoi = op.garde || op.nouveau || attend
+  const transaction = verifiee(op);
+  const envoi = transaction
     ? (suiteVerifiee = suiteVerifiee.catch(() => undefined).then(() => executerDoc(op)))
     : executerDoc(op);
   envoi.then(
-    () => retirer(op.id),
+    () => {
+      retirer(op.id);
+      relancerSuite(op.chemin);
+    },
     (e: { code?: string }) => {
-      if (erreurDefinitive(e?.code)) {
+      const essais = (op.essais ?? 0) + 1;
+      if (erreurDefinitive(e?.code, { transaction, essais })) {
         retirer(op.id);
         echec(op);
-      } else lances.delete(op.id); // réessayée au prochain passage
+        relancerSuite(op.chemin);
+        return;
+      }
+      lances.delete(op.id); // réessayée au prochain passage
+      if (transaction && e?.code === "failed-precondition")
+        changer(ops.map((o) => (o.id === op.id ? { ...o, essais } : o)));
     },
   );
 }
 
+/** Lance les opérations du même document qui attendaient celle qui vient de finir. */
+function relancerSuite(chemin: string) {
+  for (const o of ops)
+    if (o.type !== "fichier" && o.chemin === chemin) lancerDoc(o);
+}
+
 async function envoyerFichier(op: OpFichier): Promise<boolean> {
+  const local = fichierLocal(op.local);
+  if (!local) {
+    // Fichier disparu du téléphone : définitif, signalé, et la suite de la file continue
+    retirer(op.id);
+    echec(op, true);
+    return true;
+  }
   try {
-    const blob = await (await fetch(op.local)).blob();
+    const blob = await (await fetch(local)).blob();
     await uploadBytes(ref(storage, op.chemin), blob, {
       contentType: op.contentType,
       customMetadata: { uploadedBy: auth.currentUser?.uid ?? "" },
     });
     retirer(op.id);
-    supprimerFichier(op.local);
+    supprimerFichier(local);
     return true;
   } catch (e) {
     if (erreurDefinitive((e as { code?: string })?.code)) {
@@ -213,34 +334,39 @@ export function vider(): Promise<void> {
   if (!stockageDisponible) return Promise.resolve();
   vidage ??= (async () => {
     await initialiser();
-    for (const op of [...ops]) {
+    // Seulement les envois du compte connecté ; ceux d'un autre compte restent de côté
+    for (const op of opsDe(ops, uidActuel())) {
       if (op.type !== "fichier") {
         lancerDoc(op);
         continue;
       }
-      if (!enLigne() || !auth.currentUser) break;
+      if (!enLigne() || !auth.currentUser || op.uid !== auth.currentUser.uid) break;
       if (!(await envoyerFichier(op))) break;
     }
   })().finally(() => {
     vidage = null;
     if (relance) clearTimeout(relance);
-    relance = ops.length ? setTimeout(() => void vider(), 60_000) : null;
+    relance = opsDe(ops, uidActuel()).length
+      ? setTimeout(() => void vider(), 60_000)
+      : null;
   });
   return vidage;
 }
 
 /** Charge la file gardée sur le téléphone (au démarrage). */
 export function initialiser(): Promise<void> {
-  charge ??= lire<OpDoc[]>(CLE_REFUS)
-    .then((r) => {
-      if (r?.length) refusees = r;
-    })
-    .then(() => lire<Op[]>(CLE))
-    .then((l) => {
+  charge ??= Promise.all([
+    lire<OpDoc[]>(CLE_REFUS),
+    lire<Op[]>(CLE),
+    uidAuDemarrage,
+  ]).then(([r, l, uid0]) => {
+    if (r?.length) refusees = adopterAnciennes(r, uid0);
     if (l?.length) {
-      ops = [...l, ...ops.filter((o) => !l.some((x) => x.id === o.id))];
-      abonnes.forEach((f) => f());
+      const gardees = adopterAnciennes(l, uid0);
+      ops = [...gardees, ...ops.filter((o) => !l.some((x) => x.id === o.id))];
+      if (gardees.some((o, i) => o !== l[i])) void ecrire(CLE, ops);
     }
+    if (r?.length || l?.length) abonnes.forEach((f) => f());
   });
   return charge;
 }
@@ -263,13 +389,21 @@ export async function ecrireDoc(o: {
   garde?: Donnees;
   perdu?: OpDoc["perdu"];
   nouveau?: boolean;
+  aussi?: OpDoc["aussi"];
+  totaux?: boolean;
+  condition?: Donnees;
 }): Promise<void> {
   if (!stockageDisponible) {
     await executerDoc({ ...o, id: "", cree: 0 });
     return;
   }
   await initialiser();
-  const op: OpDoc = { ...o, id: nouvelId(), cree: Date.now() };
+  const op: OpDoc = {
+    ...o,
+    id: nouvelId(),
+    cree: Date.now(),
+    uid: auth.currentUser?.uid,
+  };
   changer([...ops, op]);
   lancerDoc(op);
 }
@@ -297,7 +431,15 @@ export async function envoyerFichierPlusTard(
   const local = await garderFichier(localUri, `${id}.${ext}`);
   changer([
     ...ops,
-    { id, cree: Date.now(), type: "fichier", chemin, local, contentType },
+    {
+      id,
+      cree: Date.now(),
+      type: "fichier",
+      chemin,
+      local,
+      contentType,
+      uid: auth.currentUser?.uid,
+    },
   ]);
   void vider();
   return chemin;
@@ -305,13 +447,14 @@ export async function envoyerFichierPlusTard(
 
 /** Copie locale d'un fichier pas encore envoyé (pour l'afficher), sinon null. */
 export function fichierEnAttente(chemin: string): string | null {
-  const op = ops.find(
+  const op = mesOps(ops).find(
     (o): o is OpFichier => o.type === "fichier" && o.chemin === chemin,
   );
-  return op?.local ?? null;
+  return op ? fichierLocal(op.local) : null;
 }
 
-export const opsEnAttente = (): readonly Op[] => ops;
+/** Modifications pas encore envoyées du compte connecté */
+export const opsEnAttente = (): readonly Op[] => mesOps(ops);
 
 function abonner(f: () => void) {
   abonnes.add(f);
@@ -322,22 +465,25 @@ function abonner(f: () => void) {
 export function useEnAttente(): number {
   return useSyncExternalStore(
     abonner,
-    () => ops.length,
+    () => mesOps(ops).length,
     () => 0,
   );
 }
 
 export const surChangementFile = abonner;
 
-/** Modifications refusées par le serveur pour un document (« reports/abc »). */
-export function useRefusees(chemin: string): readonly OpDoc[] {
+/**
+ * Modifications refusées par le serveur, du compte connecté : pour un document
+ * (« reports/abc »), ou toutes (sans chemin).
+ */
+export function useRefusees(chemin?: string): readonly OpDoc[] {
   if (stockageDisponible) void initialiser();
   const tout = useSyncExternalStore(
     abonner,
-    () => refusees,
+    () => mesRefusees(refusees),
     () => VIDE,
   );
-  return tout.filter((o) => o.chemin === chemin);
+  return chemin === undefined ? tout : tout.filter((o) => o.chemin === chemin);
 }
 const VIDE: OpDoc[] = [];
 
@@ -353,18 +499,31 @@ export function renvoyerRefusee(id: string): void {
   const op = refusees.find((o) => o.id === id);
   if (!op) return;
   oublierRefusee(id);
-  const { id: _a, cree: _b, ...reste } = op;
+  const { id: _a, cree: _b, uid: _c, essais: _d, ...reste } = op;
   void _a;
   void _b;
+  void _c;
+  void _d;
   void ecrireDoc(reste);
 }
 
-/** Déconnexion : efface tout ce qui est gardé sur le téléphone. */
-export function oublierTout(): void {
-  ops = [];
-  refusees = [];
+/**
+ * Déconnexion : efface tout ce qui est gardé sur le téléphone pour ce compte (`uid`).
+ * Les envois pas encore faits d'un autre compte restent (ils partiront quand il se
+ * reconnectera) ; sans `uid`, tout est effacé.
+ */
+export function oublierTout(uid?: string): void {
+  const autres = <T extends Op>(l: readonly T[]) =>
+    uid ? l.filter((o) => o.uid && o.uid !== uid) : [];
+  ops = autres(ops);
+  refusees = autres(refusees);
   lances.clear();
   charge = null;
-  effacerTout();
+  creations.clear();
+  effacerTout(
+    ops.flatMap((o) => (o.type === "fichier" ? [o.local] : [])),
+  );
+  if (ops.length) void ecrire(CLE, ops);
+  if (refusees.length) void ecrire(CLE_REFUS, refusees);
   abonnes.forEach((f) => f());
 }

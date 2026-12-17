@@ -132,7 +132,16 @@ export function RegularisationBon({
           uid: user.uid,
           nom: user.displayName,
         });
-        await updateReport(r.id, { lignes: apres });
+        // Vérifié au serveur : des lignes changées ailleurs entre-temps ne sont pas écrasées,
+        // et les totaux sont recalculés avec le taux enregistré (jamais un taux par défaut)
+        await updateReport(
+          r.id,
+          { lignes: apres },
+          {
+            garde: { lignes: avant },
+            by: { uid: user.uid, nom: user.displayName },
+          },
+        );
         modifies.push(r.id);
       }
       await updateWorkOrder(wo.id, {

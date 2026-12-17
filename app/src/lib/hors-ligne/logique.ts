@@ -20,8 +20,21 @@ export type OpDoc = {
   garde?: Donnees;
   /** Création seulement si le document n'existe pas encore (jamais d'écrasement) */
   nouveau?: boolean;
+  /** Création : autres chemins du même document (id d'une version d'avant) à vérifier aussi */
+  aussi?: { chemin: string; si: Donnees }[];
   /** En cas de conflit, la version perdue est gardée dans `<chemin>/versions` */
   perdu?: { uid: string; nom: string };
+  /** Totaux HT / TTC recalculés sur le serveur (transaction) à partir des lignes et du taux */
+  totaux?: boolean;
+  /**
+   * Écrite seulement si le document a encore ces valeurs sur le serveur (ex. créé par ce
+   * téléphone) ; sinon rien n'est écrit.
+   */
+  condition?: Donnees;
+  /** Compte qui a fait la modification : seul ce compte l'envoie */
+  uid?: string;
+  /** Essais déjà faits (transaction gênée par d'autres écritures) */
+  essais?: number;
 };
 
 export type OpFichier = {
@@ -30,9 +43,14 @@ export type OpFichier = {
   type: "fichier";
   /** chemin dans le stockage en ligne */
   chemin: string;
-  /** copie locale (dossier privé de l'application) */
+  /**
+   * copie locale : chemin relatif au dossier Documents de l'application (anciennes
+   * entrées : adresse complète, qui change sur iPhone après une mise à jour de l'appli)
+   */
   local: string;
   contentType: string;
+  /** Compte qui a ajouté le fichier : seul ce compte l'envoie */
+  uid?: string;
 };
 
 export type Op = OpDoc | OpFichier;
@@ -137,8 +155,20 @@ export function choisir<T>(
   return { valeur: serveur, aGarder: true };
 }
 
-/** Erreur définitive (droits, document disparu, données refusées) : on n'essaie plus. */
-export function erreurDefinitive(code: string | undefined): boolean {
+/** Essais d'une transaction gênée (failed-precondition) avant de la juger refusée */
+export const ESSAIS_TRANSACTION = 5;
+
+/**
+ * Erreur définitive (droits, document disparu, données refusées) : on n'essaie plus.
+ * Une transaction qui a épuisé ses essais parce que d'autres écrivaient en même temps
+ * finit aussi en `failed-precondition` : passagère, réessayée (au plus ESSAIS_TRANSACTION fois).
+ */
+export function erreurDefinitive(
+  code: string | undefined,
+  o?: { transaction?: boolean; essais?: number },
+): boolean {
+  if (code === "failed-precondition" && o?.transaction)
+    return (o.essais ?? 0) >= ESSAIS_TRANSACTION;
   return [
     "permission-denied",
     "not-found",
@@ -147,6 +177,77 @@ export function erreurDefinitive(code: string | undefined): boolean {
     "storage/unauthorized",
     "storage/invalid-argument",
   ].includes(code ?? "");
+}
+
+/** Même valeur, sans tenir compte des majuscules ni des espaces autour (n° de bon…). */
+export function memeValeur(a: unknown, b: unknown): boolean {
+  const n = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v);
+  return n(a) === n(b);
+}
+
+/** Opération écrite par une transaction (création sans écrasement, mise à jour vérifiée…). */
+export function verifiee(o: Op): boolean {
+  return (
+    o.type !== "fichier" &&
+    !!(
+      o.nouveau ||
+      o.totaux ||
+      o.condition ||
+      (o.garde && Object.keys(o.garde).length)
+    )
+  );
+}
+
+/**
+ * L'opération doit attendre qu'une opération plus ancienne du même document soit arrivée
+ * au serveur : sinon une mise à jour partirait avant la création (« not-found », perdue),
+ * ou une transaction lirait le serveur sans les changements d'avant.
+ */
+export function doitAttendre(ops: readonly Op[], op: OpDoc): boolean {
+  const i = ops.findIndex((o) => o.id === op.id);
+  const avant = i < 0 ? ops : ops.slice(0, i);
+  return avant.some(
+    (o) =>
+      o.type !== "fichier" &&
+      o.chemin === op.chemin &&
+      (verifiee(o) || verifiee(op)),
+  );
+}
+
+/** Opérations du compte connecté (celles d'un autre compte restent de côté, ni envoyées ni montrées). */
+export function opsDe<T extends Op>(ops: readonly T[], uid: string | null | undefined): T[] {
+  return uid ? ops.filter((o) => o.uid === uid) : [];
+}
+
+/**
+ * Opérations d'avant cette version (sans compte) : rattachées au compte resté connecté au
+ * démarrage de l'appli (la session qui les a faites). Si personne n'était connecté, elles
+ * restent de côté : jamais envoyées avec le compte de quelqu'un d'autre.
+ */
+export function adopterAnciennes<T extends Op>(
+  ops: readonly T[],
+  uidAuDemarrage: string | null,
+): T[] {
+  if (!uidAuDemarrage) return [...ops];
+  return ops.map((o) => (o.uid ? o : { ...o, uid: uidAuDemarrage }));
+}
+
+/** Chemin à garder pour un fichier en attente : relatif au dossier Documents de l'appli. */
+export function cheminRelatif(uri: string, dossierDocuments: string): string {
+  const base = dossierDocuments.endsWith("/") ? dossierDocuments : `${dossierDocuments}/`;
+  return uri.startsWith(base) ? uri.slice(base.length) : uri;
+}
+
+/**
+ * Adresses où chercher un fichier en attente. Chemin relatif : sous le dossier Documents
+ * actuel. Adresse complète (anciennes entrées) : telle quelle, puis le même nom dans le
+ * dossier des fichiers en attente actuel (sur iPhone, le dossier change après une mise à jour).
+ */
+export function candidatsFichier(local: string, dossierDocuments: string): string[] {
+  const base = dossierDocuments.endsWith("/") ? dossierDocuments : `${dossierDocuments}/`;
+  if (!/^[a-z][a-z0-9+.-]*:|^\//i.test(local)) return [`${base}${local}`];
+  const nom = local.split("/").pop() ?? "";
+  return [local, ...(nom ? [`${base}hors-ligne/fichiers/${nom}`] : [])];
 }
 
 /** Texte du bandeau : null quand tout est envoyé et qu'on est en ligne. */

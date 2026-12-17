@@ -2,6 +2,7 @@
  * Fonctions pures de nommage / formatage pour la synchronisation Google Drive
  * et la Google Sheet "Suivi SPM". Aucune dépendance réseau : testées unitairement.
  */
+import { createHash } from "crypto";
 import { DRIVE_LAYOUT } from "../shared/models";
 import type {
   Report,
@@ -190,13 +191,17 @@ export function reportPdfName(
 }
 
 /**
- * `<Type>_<date>_<n>.jpg` (n commence à 1). Pour un devis sans bon, le dossier
- * Photos est partagé par tous les devis de l'année : on insère la résidence
- * (`Devis_<Résidence>_<date>_<n>.jpg`) pour éviter les collisions de noms.
+ * `<Type>_<date>_<doc>_<photo>.jpg` : `<doc>` = début de l'id du document, `<photo>` =
+ * empreinte courte du chemin Storage de la photo. Le nom est unique (deux documents du
+ * même type le même jour, photo retirée puis ajoutée) et stable d'une synchro à l'autre :
+ * une photo déjà copiée est reconnue à son nom, une nouvelle n'est jamais sautée.
+ * Pour un devis sans bon, le dossier Photos est partagé par tous les devis de l'année :
+ * on insère la résidence (`Devis_<Résidence>_<date>_<doc>_<photo>.jpg`).
  */
 export function photoFileName(
   report: ReportNameSource,
-  index: number,
+  reportId: string,
+  photoPath: string,
   now: Date = new Date(),
 ): string {
   const date = isoDateOrToday(report.dateIntervention, now);
@@ -204,7 +209,9 @@ export function photoFileName(
   const prefix = isSansBon(report)
     ? `${label}_${sanitizeName(report.residence, "sans-residence")}`
     : label;
-  return sanitizeName(`${prefix}_${date}_${index + 1}.jpg`);
+  const doc = sanitizeName(reportId.slice(0, 6), "doc");
+  const photo = createHash("sha1").update(photoPath).digest("hex").slice(0, 8);
+  return sanitizeName(`${prefix}_${date}_${doc}_${photo}.jpg`);
 }
 
 export function driveFolderUrl(folderId: string): string {

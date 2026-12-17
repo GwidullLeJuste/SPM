@@ -118,6 +118,19 @@ export async function copierFichiers(source, destinations, maintenant = new Date
   return bilan;
 }
 
+/**
+ * Source limitée à un dossier : copies des comptes de connexion (comptes/…, déposées chaque
+ * nuit par la fonction exportComptes dans le bucket de la base), recopiées comme des fichiers.
+ */
+export function sourceDossier(source, prefixe) {
+  return {
+    async lister() {
+      return (await source.lister()).filter((o) => o.nom.startsWith(prefixe));
+    },
+    telecharger: (nom) => source.telecharger(nom),
+  };
+}
+
 /** Dernier export complet de la base (dossier qui contient son fichier « overall_export_metadata »). */
 export function dernierExportComplet(objets) {
   const complets = objets

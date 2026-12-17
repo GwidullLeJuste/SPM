@@ -30,6 +30,9 @@ export type SettingsSheetProps = {
   onSauvegardes?: () => void;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
+  /** Modifications refusées par le serveur, gardées sur le téléphone (bouton si > 0) */
+  refusees?: number;
+  onRefusees?: () => void;
 };
 
 /** Feuille « Paramètres » ouverte depuis le bouton de compte de l'en-tête : style d'affichage, déconnexion. */
@@ -44,6 +47,8 @@ export function SettingsSheet({
   maCouleur,
   onParametres,
   onSauvegardes,
+  refusees = 0,
+  onRefusees,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond, apparence, setApparence } =
@@ -218,6 +223,17 @@ export function SettingsSheet({
       </Deroulant>
 
       {maCouleur ? <MaCouleur /> : null}
+
+      {onRefusees && refusees > 0 ? (
+        <Button
+          title={`Modifications refusées (${refusees})`}
+          icon={Icons.warning}
+          variant="secondary"
+          onPress={onRefusees}
+          fullWidth
+          testID="ouvrir-refusees"
+        />
+      ) : null}
 
       {onParametres ? (
         <Button

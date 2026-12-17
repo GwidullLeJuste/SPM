@@ -720,6 +720,10 @@ service cloud.firestore {
     match /connecteurJetons/{id} { allow read, write: if false; }
     match /connecteurEssais/{id} { allow read, write: if false; }
 
+    // ---------- Synchro Google Drive : réservations des créations de dossiers ----------
+    // Écrites uniquement par les Cloud Functions (drive/index.ts, verrou des dossiers).
+    match /driveVerrous/{id} { allow read, write: if false; }
+
     match /{document=**} {
       allow read, write: if false;
     }

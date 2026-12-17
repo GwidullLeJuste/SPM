@@ -1,11 +1,19 @@
 import {
+  adopterAnciennes,
   avecEnAttenteDoc,
   avecEnAttenteListe,
+  candidatsFichier,
+  cheminRelatif,
   choisir,
+  doitAttendre,
   erreurDefinitive,
+  ESSAIS_TRANSACTION,
   fusionner,
+  memeValeur,
+  opsDe,
   texteBandeau,
   type Op,
+  type OpDoc,
 } from "./logique";
 
 const op = (o: Partial<Op> & Pick<Op, "type" | "chemin">): Op =>
@@ -98,5 +106,78 @@ describe("hors connexion", () => {
     expect(texteBandeau(true, 1)).toBe(
       "Envoi en cours · 1 modification en attente d'envoi",
     );
+  });
+});
+
+describe("file d'envoi", () => {
+  it("une mise à jour attend la création du même document", () => {
+    const creation = op({ type: "set", chemin: "workOrders/b1", nouveau: true, data: {} });
+    const maj = op({ type: "update", chemin: "workOrders/b1", data: { a: 1 } }) as OpDoc;
+    const autre = op({ type: "update", chemin: "workOrders/b2", data: { a: 1 } }) as OpDoc;
+    expect(doitAttendre([creation, maj, autre], maj)).toBe(true);
+    expect(doitAttendre([creation, maj, autre], autre)).toBe(false);
+    // création arrivée (retirée de la file) : la mise à jour part
+    expect(doitAttendre([maj, autre], maj)).toBe(false);
+  });
+
+  it("une mise à jour vérifiée attend un document créé hors ligne", () => {
+    const set = op({ type: "set", chemin: "reports/r1", data: {} });
+    const garde = op({
+      type: "update",
+      chemin: "reports/r1",
+      data: { constat: "b" },
+      garde: { constat: "a" },
+    }) as OpDoc;
+    const simple = op({ type: "update", chemin: "reports/r1", data: { x: 1 } }) as OpDoc;
+    expect(doitAttendre([set, garde], garde)).toBe(true);
+    // deux écritures simples : Firestore garde l'ordre, pas besoin d'attendre
+    expect(doitAttendre([set, simple], simple)).toBe(false);
+    const totaux = op({ type: "update", chemin: "reports/r1", data: {}, totaux: true }) as OpDoc;
+    expect(doitAttendre([set, totaux], totaux)).toBe(true);
+  });
+
+  it("transaction gênée : réessayée, puis refusée après plusieurs essais", () => {
+    expect(erreurDefinitive("failed-precondition", { transaction: true, essais: 1 })).toBe(false);
+    expect(
+      erreurDefinitive("failed-precondition", { transaction: true, essais: ESSAIS_TRANSACTION }),
+    ).toBe(true);
+    // écriture simple : vraie condition non remplie, définitive
+    expect(erreurDefinitive("failed-precondition")).toBe(true);
+    expect(erreurDefinitive("permission-denied", { transaction: true, essais: 0 })).toBe(true);
+  });
+
+  it("chaque envoi ne part qu'avec le compte qui l'a fait", () => {
+    const a = op({ type: "update", chemin: "reports/r1", uid: "A" });
+    const b = op({ type: "update", chemin: "reports/r2", uid: "B" });
+    const ancien = op({ type: "update", chemin: "reports/r3" });
+    expect(opsDe([a, b, ancien], "A")).toEqual([a]);
+    expect(opsDe([a, b, ancien], null)).toEqual([]);
+    // anciennes : au compte resté connecté au démarrage, sinon de côté
+    expect(adopterAnciennes([a, ancien], "A").map((o) => o.uid)).toEqual(["A", "A"]);
+    expect(adopterAnciennes([b, ancien], null).map((o) => o.uid)).toEqual(["B", undefined]);
+  });
+
+  it("n° comparés sans majuscules ni espaces autour", () => {
+    expect(memeValeur(" F01/Y1 ", "f01/y1")).toBe(true);
+    expect(memeValeur("12/345", "12-345")).toBe(false);
+  });
+});
+
+describe("photos en attente", () => {
+  const avant = "file:///var/mobile/Containers/Data/Application/AAA/Documents/";
+  const apres = "file:///var/mobile/Containers/Data/Application/BBB/Documents/";
+  it("chemin gardé relatif au dossier Documents", () => {
+    expect(cheminRelatif(`${avant}hors-ligne/fichiers/x.jpg`, avant)).toBe(
+      "hors-ligne/fichiers/x.jpg",
+    );
+    expect(candidatsFichier("hors-ligne/fichiers/x.jpg", apres)).toEqual([
+      `${apres}hors-ligne/fichiers/x.jpg`,
+    ]);
+  });
+  it("ancienne adresse complète : retrouvée dans le dossier actuel après une mise à jour", () => {
+    expect(candidatsFichier(`${avant}hors-ligne/fichiers/x.jpg`, apres)).toEqual([
+      `${avant}hors-ligne/fichiers/x.jpg`,
+      `${apres}hors-ligne/fichiers/x.jpg`,
+    ]);
   });
 });

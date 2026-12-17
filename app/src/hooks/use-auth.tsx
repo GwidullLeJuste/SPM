@@ -111,9 +111,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     );
     if (cles.length)
       await AsyncStorage.multiRemove(cles).catch(() => undefined);
+    const uid = auth.currentUser?.uid;
     await signOutService();
-    // rien ne reste sur le téléphone : données gardées, envois en attente, session
-    oublierTout();
+    // rien ne reste sur le téléphone de ce compte : données gardées, envois en attente,
+    // session. Déconnexions forcées (compte désactivé, profil absent) : rien n'est effacé,
+    // mais chaque envoi en attente ne part qu'avec le compte qui l'a fait (file-envoi).
+    oublierTout(uid);
   }, []);
 
   const refresh = useCallback(async () => {

@@ -257,13 +257,15 @@ firebase functions:secrets:set SMTP_PASSWORD   ← le mot de passe d'application
 <div class="cmd">node functions/scripts/partage.js && npm --prefix functions test
 firebase deploy --only firestore:rules,firestore:indexes,storage
 firebase deploy --only functions</div>
-<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (21, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
+<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (25, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) et la copie des comptes de 1 h 45 sont bien programmés. S'il manque une autorisation Google (première mise en ligne, en particulier pour les fonctions déclenchées par le stockage), Claude l'active.</p>
+<p>Fonctions ajoutées le 17/12 : <span class="mono">onReportFileFinalized</span> (un PDF ou une photo arrivé du téléphone après le document est copié dans le Drive à son arrivée), <span class="mono">onAbsencePriveEcrite</span> (l'arrêt de travail est effacé du stockage quand l'absence est supprimée ou l'arrêt retiré) et <span class="mono">exportComptes</span> (copie des comptes, partie F). Deux index de plus (notes de frais par personne ; brouillons du rappel du soir, limités aux 12 derniers mois comme l'appli). La copie Drive réserve la création de chaque dossier dans la base (collection fermée <span class="mono">driveVerrous</span>) et marque chaque fichier copié : plus de dossier ni de fichier en double.</p>
 </div></div>
 
 <div class="step"><div class="n">9</div><div>
 <h3>Activer les sauvegardes <span class="tag t-cla">Claude</span></h3>
 <div class="cmd">scripts/sauvegardes.sh &lt;identifiant-du-projet&gt;</div>
 <p>Met en place toutes les copies en ligne (Belgique et secours aux Pays-Bas), puis la copie de nuit sur l'ordinateur du bureau, puis un premier <b>essai de restauration</b>. Détail en partie F.</p>
+<p>Il donne aussi au compte du serveur le droit de lire les comptes de connexion et de déposer leur copie dans le bucket de secours. <b>Ludwig</b> note au coffre, sur papier, les <b>paramètres de hachage des mots de passe</b> (console Firebase → Authentication → Utilisateurs → ⋮ → « Paramètres de hachage du mot de passe ») : sans eux, la copie des comptes ne peut pas être remise. Jamais dans le dépôt ni dans le fil.</p>
 <p>Le même script règle aussi le <b>ménage du stockage</b> : les envois temporaires (dossier <span class="mono">uploads/</span>, quand on fait lire un PDF de bon) s'effacent tout seuls après <b>7 jours</b> et ne sont pas copiés au secours.</p>
 </div></div>
 
@@ -390,8 +392,9 @@ firebase deploy --only functions</div>
 <tr><td>Base de données</td><td>Google, Belgique</td><td>Chaque dimanche</td><td>14 semaines</td></tr>
 <tr><td>Retour en arrière à la minute près</td><td>Google, Belgique</td><td>En continu</td><td>7 jours</td></tr>
 <tr><td>Photos et PDF effacés ou remplacés</td><td>Google, Belgique (corbeille)</td><td>En continu</td><td>30 jours</td></tr>
-<tr><td><b>Secours</b> : base + photos + PDF</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 6 mois, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
-<tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers toujours (toutes les versions), base 30 nuits</td></tr>
+<tr><td><b>Secours</b> : base + photos + PDF</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 30 jours, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
+<tr><td><b>Comptes de connexion</b> (e-mails, rôles, mots de passe chiffrés)</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit, 1 h 45</td><td>30 jours, ineffaçables pendant 30 jours</td></tr>
+<tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers et comptes toujours (toutes les versions), base 30 nuits</td></tr>
 </table>
 
 <h3>Et si ça bugge ?</h3>
@@ -402,6 +405,7 @@ firebase deploy --only functions</div>
 <tr><td>Un fichier abîmé sur le disque du bureau</td><td>Chaque fichier porte un sceau : la vérification le repère. On reprend la même copie sur l'autre disque ou chez Google.</td></tr>
 <tr><td>Problème chez Google en Belgique</td><td>La copie de secours aux Pays-Bas prend le relais.</td></tr>
 <tr><td>Compte Google bloqué, Internet coupé</td><td>La copie du bureau se déchiffre dans un dossier lisible : PDF et photos tout de suite.</td></tr>
+<tr><td>Comptes de connexion perdus</td><td>On remet la dernière copie des comptes (<span class="mono">firebase auth:import</span>, avec les paramètres de hachage du coffre) : chacun garde son mot de passe et son rôle.</td></tr>
 <tr><td>Ordinateur du bureau volé ou en panne</td><td>Les copies Google sont intactes. Le disque volé ne montre rien : tout est chiffré.</td></tr>
 </table>
 
@@ -410,9 +414,9 @@ firebase deploy --only functions</div>
 <li><b>Chiffrement</b> partout : chez Google (sur disque et pendant les transferts) et au bureau (AES-256, avec un <b>mot de passe de sauvegarde</b> noté sur papier, au coffre).</li>
 <li><b>Accès</b> : seulement le compte de l'appli et Ludwig, avec validation en deux étapes. L'ordinateur du bureau peut seulement <b>lire</b>, jamais effacer.</li>
 <li><b>Rien sur les téléphones</b> : un téléphone perdu ne laisse rien fuiter.</li>
-<li><b>Essai une fois par mois</b> : on restaure une copie pour prouver qu'elle marche.</li>
+<li><b>Essai une fois par mois</b> : on restaure la sauvegarde et la copie de secours dans des bases séparées, on relit la copie des comptes et quelques fichiers, pour prouver que tout marche.</li>
 <li><b>Compte désactivé ou rôle retiré</b> : l'accès est coupé tout de suite (la base relit la fiche de la personne à chaque demande) et la personne doit se reconnecter.</li>
-<li><b>Congés ou maladie</b> : le motif, les notes et l'arrêt de travail sont rangés à part (<span class="mono">absencesPrive</span>) ; seuls le patron, les secrétaires et la personne elle-même les voient. Les collègues voient seulement « absent ». Rien à régler dans Firebase.</li>
+<li><b>Congés ou maladie</b> : le motif, les notes et l'arrêt de travail sont rangés à part (<span class="mono">absencesPrive</span>) ; seuls le patron, les secrétaires et la personne elle-même les voient. Les collègues voient seulement « absent ». L'arrêt est effacé du stockage quand l'absence est supprimée ou l'arrêt retiré (fonction <span class="mono">onAbsencePriveEcrite</span>) ; pour changer la personne d'une absence, il faut d'abord retirer l'arrêt.</li>
 </ul>
 
 <h3>Dans l'appli</h3>

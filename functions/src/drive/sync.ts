@@ -18,6 +18,7 @@ import {
   moveFolder,
   trashFile,
   uploadFile,
+  VerrouDossiers,
 } from './driveApi';
 import {
   COL,
@@ -78,6 +79,13 @@ export interface SyncDeps {
   userNames(uids: string[]): Promise<string[]>;
   log: Log;
   now?: () => Date;
+  /** Réservation des créations de dossiers (pas de doublon si deux déclenchements se croisent) */
+  verrou?: VerrouDossiers;
+}
+
+/** Contexte Drive + verrou des dossiers */
+async function scopeOf(deps: SyncDeps): Promise<DriveScope> {
+  return { ...(await getDriveScope(deps.drive, deps.rootFolderId)), verrou: deps.verrou };
 }
 
 function nowOf(deps: SyncDeps): Date {
@@ -155,7 +163,7 @@ export async function syncWorkOrder(
   if (before && changed.length === 0) return 'skipped'; // écriture de nos propres champs
 
   const wo: WorkOrderData = { ...after, id };
-  const scope = await getDriveScope(deps.drive, deps.rootFolderId);
+  const scope = await scopeOf(deps);
   const updates: WorkOrderDriveFields = {};
 
   // --- Dossier
@@ -189,6 +197,8 @@ export async function syncWorkOrder(
           mimeType: meta.contentType || 'application/octet-stream',
           body: stored.open(),
           existingFileId: after.driveSourceFileId,
+          cle: `bt:${id}:${src}`,
+          scope,
         },
         () => stored.open(),
       );
@@ -255,7 +265,7 @@ export async function syncReport(
   // les photos si la liste a changé.
   if (!pdfChanged && !changed.includes('photoPaths')) return 'skipped';
 
-  const scope = await getDriveScope(deps.drive, deps.rootFolderId);
+  const scope = await scopeOf(deps);
   const now = nowOf(deps);
 
   // --- Dossier cible
@@ -304,6 +314,8 @@ export async function syncReport(
         mimeType: 'application/pdf',
         body: pdf.open(),
         existingFileId: after.driveFileId,
+        cle: `pdf:${id}`,
+        scope,
       },
       () => pdf.open(),
     );
@@ -320,7 +332,7 @@ export async function syncReport(
     const existing = await listChildNames(deps.drive, scope, photosId);
     let copied = 0;
     for (let i = 0; i < photoPaths.length; i++) {
-      const name = photoFileName(after, i, now);
+      const name = photoFileName(after, id, photoPaths[i], now);
       if (existing.has(name)) continue;
       const photo = deps.file(photoPaths[i]);
       const pmeta = await photo.metadata();
@@ -333,6 +345,8 @@ export async function syncReport(
         parentId: photosId,
         mimeType: pmeta.contentType || 'image/jpeg',
         body: photo.open(),
+        cle: `photo:${id}:${photoPaths[i]}`,
+        scope,
       });
       existing.add(name);
       copied++;
@@ -354,6 +368,24 @@ export async function syncReport(
     if (!ok) deps.log.warn('Ligne du bon absente du Suivi SPM', { id, numeroBon: numero });
   }
   return 'synced';
+}
+
+/**
+ * Fichier d'un document (PDF ou photo) arrivé dans Storage après l'écriture du document :
+ * le téléphone envoie le fichier par sa file d'attente, souvent après le document, et la
+ * synchro du document l'avait alors trouvé absent. On refait la copie pour ce fichier.
+ */
+export async function syncReportFile(
+  deps: SyncDeps,
+  id: string,
+  report: ReportData | null,
+  path: string,
+): Promise<SyncResult> {
+  if (!report || !cheminDuDocument(path, id)) return 'skipped';
+  // « Avant » fictif sans ce fichier : syncReport le voit comme nouveau
+  if (report.pdfPath === path) return syncReport(deps, id, { ...report, pdfPath: undefined }, report);
+  if ((report.photoPaths ?? []).includes(path)) return syncReport(deps, id, { ...report, photoPaths: [] }, report);
+  return 'skipped';
 }
 
 /**
@@ -399,7 +431,7 @@ export async function syncExpense(
     const ids: string[] = [];
     let firstUrl: string | undefined;
     if (photoPaths.length) {
-      const scope = await getDriveScope(deps.drive, deps.rootFolderId);
+      const scope = await scopeOf(deps);
       const folderId = await ensureFolderPath(deps.drive, scope, deps.rootFolderId, expenseFolderPath(after.date, now));
       for (let i = 0; i < photoPaths.length; i++) {
         const stored = deps.file(photoPaths[i]);

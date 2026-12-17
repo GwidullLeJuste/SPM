@@ -10,6 +10,8 @@
  * Un même champ changé des deux côtés, différemment, est un conflit : la personne choisit
  * (à l'écran), ou la version du serveur reste et l'autre est gardée dans l'historique.
  */
+import { computeTotals } from "./format";
+
 export type Donnees = Record<string, unknown>;
 
 /** Listes fusionnées élément par élément (ajouts et retraits des deux côtés). */
@@ -130,6 +132,24 @@ export function sansDependants(data: Donnees, conflits: readonly string[]): Donn
   );
 }
 
+/**
+ * Totaux d'un document tels qu'ils seront sur le serveur après l'écriture (lignes et taux
+ * fusionnés) : recalculés dans la transaction, jamais un total à l'ancien taux avec le
+ * nouveau taux. Vide si le document n'a pas de lignes ou de taux lisibles.
+ */
+export function totauxApres(
+  serveur: Donnees,
+  ecrit: Donnees,
+): { totalHT: number; totalTTC: number } | Record<string, never> {
+  const fin = { ...serveur, ...ecrit };
+  if (!Array.isArray(fin.lignes) || typeof fin.tauxTVA !== "number") return {};
+  const { totalHT, totalTTC } = computeTotals(
+    fin.lignes as { quantite: number; prixUnitaireHT: number }[],
+    fin.tauxTVA,
+  );
+  return { totalHT, totalTTC };
+}
+
 /** Noms des champs pour les messages. */
 const LIBELLES: Record<string, string> = {
   dateIntervention: "date d'intervention",
@@ -164,18 +184,44 @@ export function libelles(champs: readonly string[]): string {
   return [...new Set(champs.map((k) => LIBELLES[k] ?? k))].join(", ");
 }
 
+/** Texte simplifié (sans accents, minuscules) : « CDC Habitat » → « cdc-habitat ». */
+const net = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+/**
+ * N° de bon dans l'id : lettres et chiffres inchangés (les id des bons déjà créés avec un
+ * n° simple ne changent pas), espaces → « - », toute autre ponctuation codée (« / » → « _2f »,
+ * « - » → « _2d ») : « 12/345 » et « 12-345 » restent deux bons différents.
+ */
+const netNumero = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[^a-z0-9 ]/g, (c) => `_${c.charCodeAt(0).toString(16)}`)
+    .replace(/ /g, "-")
+    .slice(0, 60);
+
 /**
  * Id d'un bon à partir du bailleur et du n° de BT : le même bon créé deux fois (deux
  * téléphones, ou hors ligne) donne la même fiche au lieu d'un doublon.
  */
 export function idDuBon(bailleur: string, numeroBon: string): string {
-  const net = (t: string) =>
-    t
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60);
+  return `bt-${net(bailleur) || "x"}-${netNumero(numeroBon) || "x"}`;
+}
+
+/**
+ * Id donné par les versions d'avant (ponctuation remplacée par « - ») : encore vérifié
+ * pour ne pas recréer un bon déjà saisi avec un n° ponctué.
+ */
+export function idDuBonAncien(bailleur: string, numeroBon: string): string {
   return `bt-${net(bailleur) || "x"}-${net(numeroBon) || "x"}`;
 }

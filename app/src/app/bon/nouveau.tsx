@@ -71,7 +71,8 @@ import { showToast } from "@/lib/toast";
 import {
   createWorkOrder,
   findByNumeroBon,
-  updateWorkOrder,
+  issueCreationBon,
+  joindreSourceSiCree,
 } from "@/services/workOrders";
 import type { ExtractedFields, LieuType, WorkOrder } from "@/types/models";
 
@@ -459,7 +460,7 @@ export default function SaisieBonScreen() {
     }
     setSaving(true);
     try {
-      const existing = urgence ? null : await findByNumeroBon(numero);
+      const existing = urgence ? null : await findByNumeroBon(bailleur.trim(), numero);
       if (existing) {
         notify(
           "Bon déjà saisi",
@@ -536,6 +537,20 @@ export default function SaisieBonScreen() {
         assignedTo: slot ? rdv.assignedTo : [],
         rdv: slot,
       });
+      // Bon avec n° : quelqu'un a pu le saisir entre-temps (création sans écrasement). Si
+      // c'est le cas, on n'y touche pas (ni fichier, ni annuaire) et on l'ouvre.
+      // Sans réseau, la réponse vient à l'envoi : le fichier n'est joint que si ce
+      // téléphone a bien créé le bon (vérifié au serveur).
+      const issue = urgence ? null : await issueCreationBon(id);
+      if (issue?.etat === "existait") {
+        fermer();
+        router.push(`/bon/${issue.chemin}`);
+        notify(
+          "Bon déjà saisi",
+          `Le bon ${numero.trim()} (${bailleur.trim()}) existait déjà : rien n'a été modifié, le voici.`,
+        );
+        return;
+      }
       let sourceFilePath: string | undefined;
       if (file) {
         try {
@@ -545,7 +560,7 @@ export default function SaisieBonScreen() {
             file.name,
             file.uri,
           );
-          await updateWorkOrder(id, { sourceFilePath });
+          await joindreSourceSiCree(id, sourceFilePath);
         } catch {
           notify(
             urgence ? "Urgence enregistrée" : "Bon enregistré",

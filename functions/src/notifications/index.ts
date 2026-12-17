@@ -16,6 +16,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import type { AppUser, Expense, WorkOrder } from "../shared/models";
 
 import {
+  debutEnDirect,
   notifsBon,
   notifsCommande,
   notifsFacture,
@@ -240,6 +241,8 @@ export const rappelDuSoir = onSchedule(
         .collection("reports")
         .where("authorId", "==", uid)
         .where("status", "==", "brouillon")
+        // Comme l'appli : les 12 derniers mois (les plus anciens sont aux archives)
+        .where("createdAt", ">=", debutEnDirect(now))
         .get();
       const attestations = brouillons.docs.filter(
         (d) => d.get("type") === "attestation",

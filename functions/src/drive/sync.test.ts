@@ -1,7 +1,16 @@
 import { Readable } from 'stream';
-import { clearDriveCaches, ensureFolderPath } from './driveApi';
+import { VerrouDossiers, clearDriveCaches, ensureFolder, ensureFolderPath, uploadFile } from './driveApi';
 import { clearSheetCaches, setCell, upsertRow } from './sheet';
-import { ExpenseData, ReportData, SyncDeps, WorkOrderData, syncExpense, syncReport, syncWorkOrder } from './sync';
+import {
+  ExpenseData,
+  ReportData,
+  SyncDeps,
+  WorkOrderData,
+  syncExpense,
+  syncReport,
+  syncReportFile,
+  syncWorkOrder,
+} from './sync';
 import { FOLDER_MIME } from './naming';
 
 // ---------------------------------------------------------------------------
@@ -15,6 +24,7 @@ interface FakeFile {
   parents: string[];
   trashed?: boolean;
   content?: string;
+  appProperties?: Record<string, string>;
 }
 
 async function readAll(body: unknown): Promise<string> {
@@ -66,12 +76,14 @@ class FakeDrive {
         let res = [...this.files.values()].filter((f) => !f.trashed);
         if (parent) res = res.filter((f) => f.parents.includes(unescapeQ(parent)));
         if (name !== undefined) res = res.filter((f) => f.name === unescapeQ(name));
+        const prop = /appProperties has \{ key='([^']*)' and value='([^']*)' \}/.exec(p.q);
+        if (prop) res = res.filter((f) => f.appProperties?.[prop[1]] === prop[2]);
         if (p.q.includes(`mimeType = '${FOLDER_MIME}'`)) res = res.filter((f) => f.mimeType === FOLDER_MIME);
         if (p.q.includes(`mimeType != '${FOLDER_MIME}'`)) res = res.filter((f) => f.mimeType !== FOLDER_MIME);
         return { data: { files: res.map((f) => ({ id: f.id, name: f.name })) } };
       },
       create: async (p: {
-        requestBody: { name: string; mimeType?: string; parents: string[] };
+        requestBody: { name: string; mimeType?: string; parents: string[]; appProperties?: Record<string, string> };
         media?: { mimeType: string; body: unknown };
         supportsAllDrives?: boolean;
       }) => {
@@ -82,6 +94,7 @@ class FakeDrive {
           name: p.requestBody.name,
           mimeType: p.requestBody.mimeType ?? p.media?.mimeType ?? 'application/octet-stream',
           parents: [...p.requestBody.parents],
+          appProperties: p.requestBody.appProperties,
         };
         if (p.media) f.content = await readAll(p.media.body);
         this.files.set(id, f);
@@ -273,6 +286,88 @@ describe('ensureFolderPath', () => {
   });
 });
 
+/** Faux verrou (transaction Firestore en production) */
+function fauxVerrou(): VerrouDossiers & { docs: Map<string, { id?: string; pris?: boolean }> } {
+  const docs = new Map<string, { id?: string; pris?: boolean }>();
+  return {
+    docs,
+    prendre: async (cle) => {
+      const d = docs.get(cle);
+      if (d?.id) return { id: d.id };
+      if (d?.pris) return 'occupe';
+      docs.set(cle, { pris: true });
+      return 'pris';
+    },
+    poser: async (cle, id) => {
+      docs.set(cle, { id });
+    },
+    oublier: async (cle) => {
+      docs.delete(cle);
+    },
+    attendre: () => new Promise((r) => setImmediate(r)),
+  };
+}
+
+describe('créations concurrentes (verrou, clé de fichier)', () => {
+  it('deux déclenchements en même temps : un seul dossier', async () => {
+    const { deps, drive } = makeDeps();
+    const scope = { verrou: fauxVerrou() };
+    const ids = await Promise.all([
+      ensureFolder(deps.drive, scope, 'ROOT', 'Erilia'),
+      ensureFolder(deps.drive, scope, 'ROOT', 'Erilia'),
+      ensureFolder(deps.drive, scope, 'ROOT', 'Erilia'),
+    ]);
+    expect(new Set(ids).size).toBe(1);
+    expect(drive.children('ROOT').filter((f) => f.name === 'Erilia')).toHaveLength(1);
+  });
+
+  it('sans verrou, le doublon existe (ce que le verrou empêche)', async () => {
+    const { deps, drive } = makeDeps();
+    await Promise.all([ensureFolder(deps.drive, {}, 'ROOT', 'X'), ensureFolder(deps.drive, {}, 'ROOT', 'X')]);
+    expect(drive.children('ROOT').filter((f) => f.name === 'X')).toHaveLength(2);
+  });
+
+  it('dossier retenu mais supprimé du Drive : recréé', async () => {
+    const { deps, drive } = makeDeps();
+    const verrou = fauxVerrou();
+    const id1 = await ensureFolder(deps.drive, { verrou }, 'ROOT', 'Y');
+    drive.files.get(id1)!.trashed = true;
+    const id2 = await ensureFolder(deps.drive, { verrou }, 'ROOT', 'Y');
+    expect(id2).not.toBe(id1);
+    expect(drive.children('ROOT').filter((f) => f.name === 'Y')).toHaveLength(1);
+  });
+
+  it('fichier : un nouvel essai avec la même clé met à jour au lieu de recréer', async () => {
+    const { deps, drive } = makeDeps();
+    const up = (c: string) =>
+      uploadFile(deps.drive, { name: 'BT_1.pdf', parentId: 'ROOT', mimeType: 'application/pdf', body: Readable.from([c]), cle: 'bt:w1' });
+    const a = await up('V1');
+    const b = await up('V2');
+    expect(b.id).toBe(a.id);
+    expect(drive.children('ROOT').filter((f) => f.name === 'BT_1.pdf')).toHaveLength(1);
+    expect(drive.files.get(a.id)!.content).toBe('V2');
+  });
+
+  it('bon : échec après la copie du BT puis relance → un seul dossier et un seul BT', async () => {
+    const { deps, drive } = makeDeps({ storage: { 'sources/w1/bon.pdf': { content: 'BT', contentType: 'application/pdf' } } });
+    deps.verrou = fauxVerrou();
+    const update = deps.updateWorkOrder;
+    let echec = true;
+    deps.updateWorkOrder = async (id, data) => {
+      if (echec) {
+        echec = false;
+        throw Object.assign(new Error('indisponible'), { code: 503 });
+      }
+      return update(id, data);
+    };
+    await expect(syncWorkOrder(deps, 'w1', null, baseWo)).rejects.toThrow('indisponible');
+    expect(await syncWorkOrder(deps, 'w1', null, baseWo)).toBe('synced');
+    const dossiers = drive.children(drive.byPath('Erilia', '2026')!.id);
+    expect(dossiers).toHaveLength(1);
+    expect(drive.children(dossiers[0].id).map((f) => f.name).sort()).toEqual(['BT_123.pdf', 'Photos']);
+  });
+});
+
 describe('sheet', () => {
   it('crée l’en-tête, ajoute puis met à jour une ligne sans toucher O/P', async () => {
     const { deps, sheets } = makeDeps();
@@ -376,10 +471,9 @@ describe('syncReport', () => {
     const dir = ['Erilia', '2026', "123 - L'Oasis - Cannes"];
     const pdf = drive.byPath(...dir, 'Attestation_123_2026-03-10.pdf')!;
     expect(pdf.content).toBe('V1');
-    expect(drive.children(drive.byPath(...dir, 'Photos')!.id).map((f) => f.name).sort()).toEqual([
-      'Attestation_2026-03-10_1.jpg',
-      'Attestation_2026-03-10_2.jpg',
-    ]);
+    const photos = drive.children(drive.byPath(...dir, 'Photos')!.id).map((f) => f.name);
+    expect(photos).toHaveLength(2);
+    for (const n of photos) expect(n).toMatch(/^Attestation_2026-03-10_r1_[0-9a-f]{8}\.jpg$/);
     expect(reports.get('r1')).toMatchObject({ driveFileId: pdf.id, drivePdfMd5: 'm1' });
     expect(workOrders.get('w1')!.driveFolderId).toBeDefined();
     // ligne créée (le bon n'était pas encore dans le Suivi) avec le lien en colonne O
@@ -428,6 +522,45 @@ describe('syncReport', () => {
     expect(contenus).not.toContain('AUTRE');
     // PDF hors du dossier : rien n'est copié
     expect(await syncReport(deps, 'r5', null, { ...report, pdfPath: 'absences/u1/a1/arret.pdf' })).toBe('skipped');
+  });
+
+  it('photo retirée puis nouvelle photo, deux documents le même jour : chaque photo copiée une fois', async () => {
+    const storage = {
+      'reports/r1/report.pdf': { content: 'V1', md5: 'm1' },
+      'reports/r1/photos/1.jpg': { content: 'P1', contentType: 'image/jpeg' },
+      'reports/r1/photos/2.jpg': { content: 'P2', contentType: 'image/jpeg' },
+      'reports/r1/photos/3.jpg': { content: 'P3', contentType: 'image/jpeg' },
+      'reports/r9/report.pdf': { content: 'W1', md5: 'w1' },
+      'reports/r9/photos/1.jpg': { content: 'Q1', contentType: 'image/jpeg' },
+    };
+    const { deps, drive, workOrders, reports } = makeDeps({ storage });
+    workOrders.set('w1', { ...baseWo, sourceFilePath: undefined });
+    await syncReport(deps, 'r1', null, report);
+    const synced = { ...report, ...reports.get('r1') };
+    // photo 1 retirée, photo 3 ajoutée
+    const after = { ...synced, photoPaths: ['reports/r1/photos/2.jpg', 'reports/r1/photos/3.jpg'], updatedAt: 2 };
+    await syncReport(deps, 'r1', synced, after);
+    // autre attestation du même bon, même jour
+    await syncReport(deps, 'r9', null, { ...report, pdfPath: 'reports/r9/report.pdf', photoPaths: ['reports/r9/photos/1.jpg'] });
+    const dossier = drive.byPath('Erilia', '2026', "123 - L'Oasis - Cannes", 'Photos')!;
+    const contenus = drive.children(dossier.id).map((f) => f.content).sort();
+    expect(contenus).toEqual(['P1', 'P2', 'P3', 'Q1']);
+    // nouvelle synchro : aucun doublon
+    await syncReport(deps, 'r1', { ...after, photoPaths: [] }, after);
+    expect(drive.children(dossier.id)).toHaveLength(4);
+  });
+
+  it('PDF arrivé dans Storage après le document : copié à son arrivée', async () => {
+    const storage: Record<string, { content: string; md5?: string; contentType?: string }> = {};
+    const { deps, drive, workOrders } = makeDeps({ storage });
+    workOrders.set('w1', { ...baseWo, sourceFilePath: undefined });
+    const doc = { ...report, photoPaths: [] };
+    expect(await syncReport(deps, 'r1', null, doc)).toBe('skipped'); // PDF pas encore là
+    storage['reports/r1/report.pdf'] = { content: 'V1', md5: 'm1' };
+    expect(await syncReportFile(deps, 'r1', doc, 'reports/r1/autre.pdf')).toBe('skipped');
+    expect(await syncReportFile(deps, 'r1', doc, 'reports/r1/report.pdf')).toBe('synced');
+    expect(drive.byPath('Erilia', '2026', "123 - L'Oasis - Cannes", 'Attestation_123_2026-03-10.pdf')?.content).toBe('V1');
+    expect(await syncReportFile(deps, 'r1', null, 'reports/r1/report.pdf')).toBe('skipped');
   });
 
   it('brouillon sans PDF : rien', async () => {

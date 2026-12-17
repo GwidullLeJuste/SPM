@@ -32,9 +32,16 @@
 - Sauvegardes (`docs/SAUVEGARDES.md`) : 3 copies à 2 endroits — Google Belgique (base chaque
   nuit 30 j + dimanche 14 sem., retour à la minute 7 j, corbeille fichiers 30 j), secours
   Google Pays-Bas `europe-west4` (buckets `<projet>-secours-base` et `-secours-fichiers`,
-  rétention 30 j), copie chiffrée de nuit sur l'ordinateur du bureau + disque externe
-  (`sauvegarde-locale/`). Mise en place : `scripts/sauvegardes.sh`, essai mensuel :
-  `scripts/essai-restauration.sh`. Écran « Sauvegardes » (patron, modèle « résumé ») lu par
+  rétention 30 j ; exports de la base effacés après 30 j ; `-secours-fichiers` = copie des
+  fichiers en service, jamais écrasée, **sans** règle d'effacement par âge ni versionnage,
+  incompatible avec la rétention), copie chiffrée de nuit sur l'ordinateur du bureau + disque
+  externe (`sauvegarde-locale/`, recopie aussi `comptes/`). Comptes Firebase Auth : fonction
+  `exportComptes` (chaque nuit 1 h 45) → `<projet>-secours-base/comptes/<date>.json` au format
+  `firebase auth:import` (rôle `firebaseauth.viewer` + dépôt limité à `comptes/` pour le compte
+  du serveur, posés par `scripts/sauvegardes.sh` étape 9) ; paramètres de hachage au coffre,
+  jamais dans le dépôt. Mise en place : `scripts/sauvegardes.sh`, essai mensuel :
+  `scripts/essai-restauration.sh` (base, export de secours dans une base séparée, comptes,
+  échantillon de fichiers). Écran « Sauvegardes » (patron, modèle « résumé ») lu par
   la fonction `etatSauvegardes`. Rien n'est gardé sur les téléphones.
 - Reprise des données actuelles (Excel + BT du Drive) : partie G du guide ; le script
   d'import reste à écrire quand l'Excel sera disponible, en local, jamais via le dépôt.
@@ -51,9 +58,18 @@
   (`active` != false, `role` et `droitsSecretaire` = ceux du jeton) ; `updateUser` révoque les
   sessions sur désactivation ou changement de rôle/droits. Motif, notes et arrêt d'une absence :
   collection `absencesPrive/{id}` (bureau + la personne ; `absences/{id}` n'a plus ni motif ni
-  notes ; données déjà en base à migrer si l'appli tournait). Chemins Storage suivis par le
+  notes ; données déjà en base à migrer si l'appli tournait). Arrêt de travail effacé de
+  Storage par la fonction `onAbsencePriveEcrite` (absence supprimée, arrêt retiré ou
+  remplacé) ; changer la personne d'une absence avec arrêt est bloqué dans l'appli. Chemins Storage suivis par le
   serveur (connecteur, Drive) filtrés par `functions/src/shared/chemins.ts`. Bucket : règle de
   cycle de vie `uploads/` effacé après 7 j (posée par `scripts/sauvegardes.sh`).
+- Copie Drive (17/12) : fonction Storage `onReportFileFinalized` (PDF / photo `reports/{id}/…`
+  arrivé après le document → copié à son arrivée ; le PDF est écrit par l'appli téléphone à
+  l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`
+  (collection fermée, transaction) ; fichiers copiés marqués `appProperties.spmCle` (pas de
+  doublon après une relance). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
+- Index (17/12) : `expenses` (authorId, createdAt desc) ; `reports` (authorId, status,
+  createdAt) pour `rappelDuSoir`, qui ne compte que les brouillons des 12 derniers mois.
 - Modifications en même temps (`app/src/lib/conflits.ts`) : seuls les champs changés partent,
   avec leur valeur d'avant (`garde`) ; au serveur, une **transaction** Firestore n'écrase pas
   un champ changé ailleurs entre-temps (file hors ligne `services/file-envoi.ts`). Fiche

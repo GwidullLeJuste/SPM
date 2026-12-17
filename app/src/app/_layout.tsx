@@ -162,6 +162,10 @@ function RootNavigator() {
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}
           />
+          <Stack.Screen
+            name="modifications-refusees"
+            options={{ title: "Modifications refusées" }}
+          />
         </Stack.Protected>
 
         {/* Connecté sur /login → l'écran disparaît et on revient sur (tabs) */}

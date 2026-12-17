@@ -285,6 +285,10 @@ await t('ancien n° (tapé avant) gardé tel quel', updateDoc(doc(ouv, 'reports/
 await t('devis numéroté encore modifiable (constat)', updateDoc(doc(ouv, 'reports/d-ouv'), { constat: 'c' }), true);
 await t('attestation NE reçoit PAS de n° de devis', numeroter(sec, 'r-old', 502, { uid: 'S' }), false);
 
+// Réservations des dossiers Drive : serveur seul
+await t('patron NE lit PAS les verrous Drive', getDoc(doc(admin, 'driveVerrous/x')), false);
+await t('patron N’écrit PAS les verrous Drive', setDoc(doc(admin, 'driveVerrous/x'), { id: 'F1' }), false);
+
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

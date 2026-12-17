@@ -38,8 +38,15 @@ Depuis la racine du dépôt :
 1. `node functions/scripts/partage.js` (recopie le code partagé avec l'appli),
    puis `npm --prefix functions test`.
 2. `firebase deploy --only firestore:rules,firestore:indexes,storage`
-3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude)
-4. Vérifier dans la console que les index Firestore sont tous « Activés ».
+3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude).
+   Deux fonctions sont déclenchées par Storage ou par la base (`onReportFileFinalized` : PDF et
+   photos d'un document copiés dans Drive dès leur arrivée ; `onAbsencePriveEcrite` : arrêt de
+   travail effacé de Storage quand l'absence est supprimée ou l'arrêt retiré). Au premier
+   déploiement d'un déclencheur Storage, Firebase peut demander d'accorder un rôle à l'agent
+   de service Storage : accepter (sinon relancer le déploiement quelques minutes plus tard).
+4. Vérifier dans la console que les index Firestore sont tous « Activés » (dont
+   `expenses` auteur + date de création, et `reports` auteur + statut + date de création
+   pour le rappel du soir).
 
 ## 4. Sauvegardes
 
@@ -50,7 +57,13 @@ Depuis la racine du dépôt :
    Vérifier : `gcloud storage buckets describe gs://<bucket> --format="default(lifecycle_config)"`.
 2. Copie chiffrée de nuit sur l'ordinateur du bureau et le disque externe :
    `sauvegarde-locale/README.md`.
-3. Premier essai de restauration : `scripts/essai-restauration.sh <projet>`, puis un par mois.
+   La fonction `exportComptes` copie chaque nuit les comptes de connexion dans le bucket de
+   secours (`comptes/`) ; le script lui donne les droits (étape 9). Noter au coffre, sur
+   papier, les **paramètres de hachage des mots de passe** (console Firebase →
+   Authentication → Utilisateurs → ⋮ → « Paramètres de hachage du mot de passe ») : sans eux
+   la copie des comptes ne peut pas être réimportée. Jamais dans le dépôt.
+3. Premier essai de restauration : `scripts/essai-restauration.sh <projet>`, puis un par mois
+   (base, copie de secours, comptes et un échantillon de fichiers).
 4. Vérifier l'écran « Sauvegardes » de l'appli : tout en vert.
 
 ## 5. Comptes et données de départ

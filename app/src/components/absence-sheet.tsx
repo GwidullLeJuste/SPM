@@ -292,6 +292,14 @@ export function AbsenceSheet({
   const enregistrer = async () => {
     setEssai(true);
     if (!qui || !periode || doublon) return;
+    // L'arrêt est rangé dans le dossier de la personne : on ne le déplace pas d'une
+    // personne à l'autre (donnée de santé). Il faut d'abord le retirer.
+    if (absence?.justificatif && qui !== absence.uid) {
+      showToast(
+        `Un arrêt de travail est joint pour ${namesOf([absence.uid])} : remettez cette personne, retirez l'arrêt, puis changez de personne.`,
+      );
+      return;
+    }
     setSaving(true);
     try {
       const data = {

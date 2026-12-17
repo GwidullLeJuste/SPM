@@ -3,6 +3,7 @@
  */
 import type { Unsubscribe } from "firebase/firestore";
 
+import { idDuBon } from "@/lib/conflits";
 import { computeDateEcheance, OPEN_STATUSES } from "@/lib/dates";
 import type { CalendarSlot, ContactSurPlace, WorkOrder } from "@/types/models";
 
@@ -216,15 +217,31 @@ export async function setRdv(
 }
 
 export async function findByNumeroBon(
+  bailleur: string,
   numeroBon: string,
 ): Promise<WorkOrder | null> {
   const n = numeroBon.trim();
   if (!n) return null;
   await ready;
   const found = Object.values(getState().workOrders).find(
-    (w) => w.numeroBon === n,
+    (w) => idDuBon(w.bailleur ?? "", w.numeroBon ?? "") === idDuBon(bailleur, n),
   );
   return found ? clone(found) : null;
+}
+
+/** Démo : la création se fait toujours ici. */
+export async function issueCreationBon(
+  _id: string,
+  _ms?: number,
+): Promise<{ etat: "cree" }> {
+  return { etat: "cree" };
+}
+
+export async function joindreSourceSiCree(
+  id: string,
+  sourceFilePath: string,
+): Promise<void> {
+  await updateWorkOrder(id, { sourceFilePath });
 }
 
 /** Démo : tout est chargé, pas d'archives. */
