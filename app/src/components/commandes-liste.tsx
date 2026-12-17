@@ -3,7 +3,7 @@
  * à récupérer, récupérées) et préparent le mail au fournisseur ; un technicien voit ses
  * demandes et celles qu'il doit aller chercher.
  */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AvatarTech } from "@/components/avatar-tech";
@@ -69,32 +69,51 @@ export function CommandesContenu({
   const [q, setQ] = useState("");
 
   const toutes = useMemo(() => trierCommandes(data ?? []), [data]);
-  const nomDe = (id?: string | null) =>
-    (users ?? []).find((u) => u.uid === id)?.displayName ?? "";
+  const parUid = useMemo(
+    () => new Map((users ?? []).map((u) => [u.uid, u])),
+    [users],
+  );
+  const nomDe = useCallback(
+    (id?: string | null) => (id ? parUid.get(id)?.displayName : "") ?? "",
+    [parUid],
+  );
   // Recherche : matériel, détails, réf., fournisseur, bon, notes, personnes
-  const mots = normalizeSearch(q).split(/\s+/).filter(Boolean);
-  const trouvees = mots.length
-    ? toutes.filter((c) => {
-        const t = normalizeSearch(
-          c.materiel,
-          detailsCommande(c),
-          c.dimensions,
-          c.reference,
-          c.fournisseur?.nom,
-          c.pour,
-          c.notes,
-          nomDe(c.demandePar),
-          nomDe(c.recuperateur),
-          nomDe(c.recupereePar),
-        );
-        return mots.every((w) => t.includes(w));
-      })
-    : toutes;
+  const mots = useMemo(
+    () => normalizeSearch(q).split(/\s+/).filter(Boolean),
+    [q],
+  );
+  const trouvees = useMemo(
+    () =>
+      mots.length
+        ? toutes.filter((c) => {
+            const t = normalizeSearch(
+              c.materiel,
+              detailsCommande(c),
+              c.dimensions,
+              c.reference,
+              c.fournisseur?.nom,
+              c.pour,
+              c.notes,
+              nomDe(c.demandePar),
+              nomDe(c.recuperateur),
+              nomDe(c.recupereePar),
+            );
+            return mots.every((w) => t.includes(w));
+          })
+        : toutes,
+    [mots, toutes, nomDe],
+  );
   const compte = (f: FiltreCommande) =>
     trouvees.filter((c) => dansFiltre(c, f, attestees)).length;
-  const liste = trouvees.filter((c) => dansFiltre(c, filtre, attestees));
+  const liste = useMemo(
+    () => trouvees.filter((c) => dansFiltre(c, filtre, attestees)),
+    [trouvees, filtre, attestees],
+  );
   /** Mails par fournisseur : toute l'étape, quelle que soit la recherche */
-  const listeEtape = toutes.filter((c) => dansFiltre(c, filtre, attestees));
+  const listeEtape = useMemo(
+    () => toutes.filter((c) => dansFiltre(c, filtre, attestees)),
+    [toutes, filtre, attestees],
+  );
   const fournisseurs = useMemo(
     () => (contacts ?? []).filter((c) => c.cat === "Fournisseurs"),
     [contacts],

@@ -32,6 +32,7 @@ import { oublierTout } from "@/services/file-envoi";
 import { oublierAppareil } from "@/services/notifications";
 import { auth } from "@/services/firebase";
 import type { AppUser, Role } from "@/types/models";
+import { abonnementsPartages, cleCompte } from "@/lib/abonnements-partages";
 import {
   MESSAGE_FIN_SESSION,
   codeErreur,
@@ -129,6 +130,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (cles.length)
       await AsyncStorage.multiRemove(cles).catch(() => undefined);
     const uid = auth.currentUser?.uid;
+    // plus rien d'ouvert en attente de fermeture n'écrit sur le téléphone après l'effacement
+    abonnementsPartages.fermerInutilises();
     try {
       await signOutService();
     } finally {
@@ -172,6 +175,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const clearError = useCallback(() => setError(null), []);
+
+  // Abonnements partagés (use-collection) : ceux d'un autre compte que plus personne ne
+  // suit sont fermés tout de suite, sans attendre le délai de fermeture
+  const compte = cleCompte(session?.user, session?.role);
+  useEffect(() => abonnementsPartages.changerCompte(compte), [compte]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
