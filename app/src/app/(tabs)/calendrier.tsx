@@ -761,6 +761,7 @@ export default function AgendaScreen() {
         .filter(Boolean)
         .join(" · "),
       who: namesOf(wo),
+      bailleur: wo.bailleur,
       materiel: materielDe("bon", wo.id) ?? undefined,
       onPress: () => setDetails(wo),
     })),

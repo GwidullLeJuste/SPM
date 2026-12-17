@@ -11,7 +11,7 @@ export const COULEURS_TECH = [
   { nom: "Turquoise", hex: "#00A89D" },
   { nom: "Vert foncé", hex: "#1B5E20" },
   { nom: "Olive", hex: "#7A7414" },
-  { nom: "Jaune", hex: "#F2C200" },
+  { nom: "Jaune", hex: "#FEBD17" },
   { nom: "Lavande", hex: "#B39DDB" },
   { nom: "Bordeaux", hex: "#7B1035" },
   { nom: "Prune", hex: "#6A1B6A" },

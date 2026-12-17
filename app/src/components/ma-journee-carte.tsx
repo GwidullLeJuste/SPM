@@ -1,6 +1,6 @@
 /**
  * Carte « maintenant » de Ma journée : l'intervention en cours ou la suivante, en pleine
- * couleur d'accent, avec UN gros bouton qui change selon l'étape (J'y vais, Je commence,
+ * couleur de la personne (celle choisie dans son compte, sinon l'accent de l'appli), avec UN gros bouton qui change selon l'étape (J'y vais, Je commence,
  * Faire l'attestation, Terminé) et la rangée de l'agenda : Y aller, Appeler, Prévenir.
  * La résidence est dans une bulle, juste au-dessus des codes d'accès.
  */
@@ -9,6 +9,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { ActionsRdv } from "@/components/actions-rdv";
+import { BulleBailleur } from "@/components/bulle-bailleur";
 import { Button } from "@/components/ui/button";
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
@@ -20,6 +21,7 @@ import {
   teinteDouce,
   Type,
 } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
 import { useDesign } from "@/hooks/use-design";
 import { accesDuBon } from "@/lib/acces";
 import { quiOuOu } from "@/lib/bonLabels";
@@ -36,6 +38,7 @@ import {
   prochaineEtape,
   type Etape,
 } from "@/lib/statut-intervention";
+import { texteSur } from "@/lib/technicien";
 import { showToast } from "@/lib/toast";
 import type { Contact, Report, WorkOrder } from "@/types/models";
 
@@ -84,11 +87,14 @@ export function CarteMaintenant({
   onCommence,
 }: Props) {
   const { colors, isGlass, scheme } = useDesign();
-  // Style verre : carte vitrée teintée de l'accent ; sinon carte pleine de l'accent
+  // Couleur choisie par la personne (Romain : violet…), sinon l'accent de l'appli
+  const { user } = useAuth();
+  const base = user?.color || colors.primary;
+  // Style verre : carte vitrée teintée de cette couleur ; sinon carte pleine de cette couleur
   const surface = useSurface({ variant: "card", radius: Radius.large });
   const [occupe, setOccupe] = useState(false);
   const { etape, attestationId } = prochaineEtape(wo, reports, { now, parti });
-  const fg = isGlass ? colors.text : colors.onPrimary;
+  const fg = isGlass ? colors.text : texteSur(base);
   const doux = isGlass
     ? { color: colors.textSecondary }
     : { color: fg, opacity: 0.82 };
@@ -110,8 +116,8 @@ export function CarteMaintenant({
   const aFaire = texteAFaire(wo.objet);
   const { codes, notes } = accesDuBon(wo, [...contacts]);
   const aRetenir = consignes(wo.notes, notes);
-  const etiquette = avecAlpha(isGlass ? colors.primary : fg, 0.14);
-  const accent = isGlass ? colors.primary : fg;
+  const etiquette = avecAlpha(isGlass ? base : fg, 0.14);
+  const accent = isGlass ? base : fg;
 
   const changer = async (action: "commencer" | "terminer") => {
     setOccupe(true);
@@ -163,10 +169,10 @@ export function CarteMaintenant({
         isGlass
           ? [
               surface.style,
-              teinteDouce(colors.primary, scheme),
+              teinteDouce(base, scheme),
               { borderWidth: 1.5 },
             ]
-          : { backgroundColor: colors.primary },
+          : { backgroundColor: base },
       ]}
       testID={`maintenant-${wo.id}`}
     >
@@ -181,7 +187,12 @@ export function CarteMaintenant({
         pressedScale={0.99}
         testID={`maintenant-ouvrir-${wo.id}`}
       >
-        <Text style={[styles.etat, doux]}>{etat}</Text>
+        <View style={styles.ligneEtat}>
+          <Text style={[styles.etat, styles.flex, doux]}>{etat}</Text>
+          {wo.bailleur?.trim() ? (
+            <BulleBailleur bailleur={wo.bailleur} size={32} />
+          ) : null}
+        </View>
         <Text style={[styles.qui, { color: fg }]}>{quiOuOu(wo)}</Text>
         {lieu ? <Text style={[styles.texte, doux]}>{lieu}</Text> : null}
       </PressableScale>
@@ -337,6 +348,8 @@ const styles = StyleSheet.create({
   },
   infos: { gap: Spacing.one },
   etat: { fontSize: Type.small, fontWeight: "700" },
+  ligneEtat: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  flex: { flex: 1 },
   qui: { fontSize: Type.header, fontWeight: "800" },
   texte: { fontSize: Type.body, lineHeight: 23 },
   encadre: {

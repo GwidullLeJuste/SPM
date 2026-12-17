@@ -19,6 +19,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Sheet } from "@/components/ui/sheet";
 import { MAX_BULLES_FLOUES, verreRdv } from "@/components/ui/verre-rdv";
 import { Motion, Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
+import { BulleBailleur } from "@/components/bulle-bailleur";
 import { useDesign } from "@/hooks/use-design";
 import { formatTime } from "@/lib/format";
 import { COULEUR_URGENCE, texteSur } from "@/lib/technicien";
@@ -49,6 +50,8 @@ export type TimelineItem = {
   who: string;
   /** Événement sans bon */
   libre?: boolean;
+  /** Bailleur du bon : son logo à côté de l'heure */
+  bailleur?: string;
   /** Matériel commandé pour ce rendez-vous : non faisable (rouge), à récupérer (surligné), prêt */
   materiel?: {
     ton: "danger" | "warning" | "success";
@@ -233,8 +236,15 @@ export function DayTimeline({
             </View>
           ) : null;
           const pastille =
-            it.urgence || pastilleEtat ? (
+            it.urgence || pastilleEtat || it.bailleur?.trim() ? (
               <View style={styles.pastilles}>
+                {it.bailleur?.trim() ? (
+                  <BulleBailleur
+                    bailleur={it.bailleur}
+                    size={20}
+                    testID={`rdv-bailleur-${it.id}`}
+                  />
+                ) : null}
                 {it.urgence ? (
                   <View
                     style={[
@@ -444,7 +454,13 @@ export function DayTimeline({
                   .filter(Boolean)
                   .join(" · ")}
                 left={
-                  <View style={[styles.carre, { backgroundColor: it.color }]} />
+                  it.bailleur?.trim() ? (
+                    <BulleBailleur bailleur={it.bailleur} size={28} />
+                  ) : (
+                    <View
+                      style={[styles.carre, { backgroundColor: it.color }]}
+                    />
+                  )
                 }
                 onPress={() => {
                   setAOuvrir(it);

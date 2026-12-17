@@ -198,7 +198,7 @@
   Aucun réglage Firebase.
 - Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
   `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
-  `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Droits admin
+  `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Couleur de Ludwig : « Jaune » (#FEBD17, le jaune DeWalt, nommé juste « Jaune » ; aussi un thème de l'appli) ; la carte de « Ma journée » prend la couleur de la personne. Droits admin
   cachés partout ; **ne jamais écrire dans les guides ni la doc que Ludwig a les droits admin**
   (choix de Ludwig 17/12) ; Claude le règle lui-même (`updateUser` role admin + technicien) (`libelleCompte`, `app/src/lib/format.ts`). « Mon compte » (`app/mon-compte.tsx`) :
   photo (`users/{uid}/photo.jpg`, 256 px JPEG, champ `photo`, montrée dans `AvatarTech` à la place
@@ -208,6 +208,9 @@
   jamais pour soi, sessions coupées, `mdpTemporaire` → écran obligatoire, `motDePasseChoisi`),
   renvoyer l'invitation, désactiver. Console : modèles de mails Authentication en français.
   Partie L du guide.
+- Logos des bailleurs (17/12) : `app/assets/images/bailleurs/` (Erilia, CDC Habitat, Batigère, Fac-Habitat,
+  Crous, Régie Parcs d'Azur, Enedis, Métropole), montrés dans `BulleBailleur` (bons, agenda, Ma journée) ;
+  liste des bailleurs proposés : `app/src/lib/bailleurs.ts` (Côte d'Azur Habitat retiré, choix de Ludwig).
 - Accueil et bon régularisé (17/12) : bureau, « Interventions programmées non faites » = seulement les
   rendez-vous d'hier ou d'avant (jamais ceux du jour, choix de Ludwig 17/12), sans attestation (`interventionsPasseesNonFaites`,
   `lib/accueil.ts`) ; le technicien garde toutes ses interventions à faire. « Urgences sans bon »

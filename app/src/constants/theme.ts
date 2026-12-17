@@ -178,6 +178,7 @@ export type FondId =
   | "menthe"
   | "olive"
   | "moutarde"
+  | "jaune"
   | "orange"
   | "terracotta"
   | "rouge"
@@ -194,6 +195,8 @@ type Fond = {
   primary: string;
   primaryPressed: string;
   primarySoft: string;
+  /** Texte sur l'accent, quand l'accent est clair (Jaune) */
+  onPrimary?: string;
 };
 export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
   {
@@ -444,6 +447,27 @@ export const FONDS: Record<FondId, { label: string; light: Fond; dark: Fond }> =
         primary: "#E8B83C",
         primaryPressed: "#CCA235",
         primarySoft: "#413411",
+      },
+    },
+    // Jaune des outils de chantier ; en clair, un jaune plus foncé pour rester lisible en texte
+    jaune: {
+      label: "Jaune",
+      light: {
+        background: "#FAF6E6",
+        bgTint1: "rgba(254, 189, 23, 0.28)",
+        bgTint2: "rgba(254, 189, 23, 0.16)",
+        primary: "#9C6F00",
+        primaryPressed: "#7F5A00",
+        primarySoft: "#FFF0C2",
+      },
+      dark: {
+        background: "#121212",
+        bgTint1: "rgba(254, 189, 23, 0.24)",
+        bgTint2: "rgba(254, 189, 23, 0.12)",
+        primary: "#FEBD17",
+        primaryPressed: "#E5A800",
+        primarySoft: "#3D3110",
+        onPrimary: "#111111",
       },
     },
     orange: {
