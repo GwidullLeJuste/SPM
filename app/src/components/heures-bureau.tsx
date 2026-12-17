@@ -27,6 +27,7 @@ import { useDesign } from "@/hooks/use-design";
 import { exporterExcelHeures, exporterPdfHeures } from "@/lib/export-heures";
 import {
   aujourdhuiIso,
+  debutExercice,
   decalerMois,
   joursAffiches,
   lundiDe,
@@ -38,7 +39,7 @@ import {
   titreMois,
   titreSemaine,
 } from "@/lib/heures";
-import { debutExercice, type DonneesDecompte } from "@/lib/heures-excel";
+import type { DonneesDecompte } from "@/lib/heures-excel";
 import { getEntreprise } from "@/services/entreprise";
 import { changerStatutSemaine, getSemaines } from "@/services/heures";
 import type { Absence, AppUser, SemaineHeures } from "@/types/models";

@@ -1,9 +1,6 @@
 /** Export du décompte des heures (web) : l'Excel se télécharge, le PDF s'ouvre en aperçu. */
-import {
-  type DonneesDecompte,
-  fichierDecompte,
-  nomFichierDecompte,
-} from "@/lib/heures-excel";
+// Le modèle Excel (gros) n'est chargé qu'à l'export : import(…) plus bas
+import type { DonneesDecompte } from "@/lib/heures-excel";
 import { heuresFileName, heuresHtml } from "@/lib/heures-pdf";
 
 import { showPrint } from "./print-preview";
@@ -16,6 +13,9 @@ export async function exporterExcelHeures(
   annee: number,
   mois: number,
 ): Promise<void> {
+  const { fichierDecompte, nomFichierDecompte } = await import(
+    "@/lib/heures-excel"
+  );
   const octets = fichierDecompte(d, annee, mois);
   const url = URL.createObjectURL(
     new Blob([octets as BlobPart], { type: MIME_XLSX }),

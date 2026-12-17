@@ -2,8 +2,8 @@
 /**
  * Formatage (français) et calculs d'affichage — logique pure, sans React Native.
  */
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { format } from "date-fns/format";
+import { fr } from "date-fns/locale/fr";
 
 import type {
   Adresse,

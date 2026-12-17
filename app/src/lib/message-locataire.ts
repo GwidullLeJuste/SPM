@@ -2,8 +2,10 @@
  * Message de rendez-vous préparé pour le locataire (ou le gardien en parties communes),
  * envoyé par SMS depuis le téléphone : le technicien le relit et l'envoie lui-même.
  */
-import { format, isSameDay, addDays } from "date-fns";
-import { fr } from "date-fns/locale";
+import { format } from "date-fns/format";
+import { isSameDay } from "date-fns/isSameDay";
+import { addDays } from "date-fns/addDays";
+import { fr } from "date-fns/locale/fr";
 
 import type { WorkOrder } from "@/types/models";
 

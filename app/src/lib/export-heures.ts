@@ -6,11 +6,8 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 
-import {
-  type DonneesDecompte,
-  fichierDecompte,
-  nomFichierDecompte,
-} from "@/lib/heures-excel";
+// Le modèle Excel (gros) n'est chargé qu'à l'export : import(…) plus bas
+import type { DonneesDecompte } from "@/lib/heures-excel";
 import { heuresFileName, heuresHtml } from "@/lib/heures-pdf";
 import { A4_POINTS } from "@/lib/pdf-page";
 
@@ -22,6 +19,9 @@ export async function exporterExcelHeures(
   annee: number,
   mois: number,
 ): Promise<void> {
+  const { fichierDecompte, nomFichierDecompte } = await import(
+    "@/lib/heures-excel"
+  );
   const nom = nomFichierDecompte(d.nom, annee, mois);
   const f = new File(Paths.cache, nom);
   if (f.exists) f.delete();

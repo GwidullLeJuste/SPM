@@ -3,7 +3,8 @@
  * Absences (congés, maladie) : qui est absent quand, et à qui passent ses rendez-vous.
  * Une absence couvre des journées entières, du jour `du` au jour `au` inclus.
  */
-import { addDays, format } from "date-fns";
+import { addDays } from "date-fns/addDays";
+import { format } from "date-fns/format";
 
 import { toDate, toIsoDate } from "./dates";
 import type { Absence, AbsenceMotif, CalendarSlot } from "./models";

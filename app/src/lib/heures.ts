@@ -105,6 +105,11 @@ export function lundiDe(iso: string): string {
   return ajouterJours(iso, 1 - jourSemaine(iso));
 }
 
+/** Année d'octobre de l'exercice qui contient ce mois (octobre → septembre) */
+export function debutExercice(annee: number, mois: number): number {
+  return mois >= 10 ? annee : annee - 1;
+}
+
 /** Les 7 jours de la semaine, du lundi au dimanche */
 export function joursDeLaSemaine(lundi: string): string[] {
   return Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));
