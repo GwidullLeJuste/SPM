@@ -3,6 +3,7 @@
  * Note règles Firestore : un ouvrier ne peut lire que sa propre fiche ;
  * subscribeUsers / listOuvriers sont réservés à l'admin et aux secrétaires.
  */
+import { normaliserUtilisateur } from "@/lib/donnees-sures";
 import {
   collection,
   doc,
@@ -35,8 +36,7 @@ export const USERS = "users";
 export function userFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): AppUser {
-  const data: DocumentData = snap.data() ?? {};
-  return { active: true, ...data, uid: snap.id } as AppUser;
+  return normaliserUtilisateur(snap.data(), snap.id);
 }
 
 const byName = (a: AppUser, b: AppUser) =>

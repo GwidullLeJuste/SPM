@@ -27,13 +27,15 @@ function cle(v: unknown): string {
 }
 
 function normaliser(v: unknown): unknown {
-  if (v === undefined || v === null) return null;
-  if (Array.isArray(v)) return v.map(normaliser);
+  // Champ vide ("" / []) = champ absent : les documents lus sont complétés à la lecture
+  // (lib/donnees-sures.ts), ce qui ne doit pas passer pour un changement fait ailleurs
+  if (v === undefined || v === null || v === "") return null;
+  if (Array.isArray(v)) return v.length ? v.map(normaliser) : null;
   if (typeof v === "object") {
     const o = v as Donnees;
     return Object.fromEntries(
       Object.keys(o)
-        .filter((k) => o[k] !== undefined && o[k] !== null)
+        .filter((k) => normaliser(o[k]) !== null)
         .sort()
         .map((k) => [k, normaliser(o[k])]),
     );

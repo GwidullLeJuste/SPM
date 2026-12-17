@@ -2,6 +2,7 @@
  * Accès Firestore aux bons de travaux (collection workOrders).
  * Horodatages en epoch ms ; l'id du bon est l'id du document.
  */
+import { normaliserBon } from "@/lib/donnees-sures";
 import {
   collection,
   doc,
@@ -89,16 +90,8 @@ export function requireUid(): string {
 export function workOrderFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): WorkOrder {
-  const data: DocumentData = snap.data() ?? {};
-  return {
-    assignedTo: [],
-    rdv: null,
-    locataire: null,
-    delaiJours: null,
-    dateEcheance: null,
-    ...data,
-    id: snap.id,
-  } as unknown as WorkOrder;
+  // Données de l'Excel, d'anciennes versions ou du connecteur : ramenées au bon type
+  return normaliserBon(snap.data(), snap.id);
 }
 
 function byEcheance(a: WorkOrder, b: WorkOrder): number {

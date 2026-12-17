@@ -1,6 +1,7 @@
 /**
  * Accès Firestore aux attestations / devis (collection reports).
  */
+import { normaliserDocument } from "@/lib/donnees-sures";
 import {
   collection,
   doc,
@@ -56,15 +57,7 @@ export type ReportPatch = Partial<
 export function reportFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): Report {
-  const data: DocumentData = snap.data() ?? {};
-  return {
-    lignes: [],
-    photoPaths: [],
-    locataire: null,
-    workOrderId: null,
-    ...data,
-    id: snap.id,
-  } as unknown as Report;
+  return normaliserDocument(snap.data(), snap.id);
 }
 
 /**
