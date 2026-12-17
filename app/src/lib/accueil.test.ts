@@ -73,17 +73,22 @@ describe("interventionsNonFaites", () => {
 });
 
 describe("interventionsPasseesNonFaites", () => {
-  it("garde seulement les rendez-vous passés sans attestation", () => {
-    const slot = (start: number) => ({ start, end: start + 10 });
-    const now = 1000;
+  it("garde seulement les rendez-vous d'hier ou d'avant, sans attestation", () => {
+    const h = (jour: number, heure: number) =>
+      new Date(2026, 11, jour, heure).getTime();
+    const slot = (jour: number, heure: number) => ({
+      start: h(jour, heure),
+      end: h(jour, heure + 1),
+    });
+    const now = h(17, 15);
     const l = interventionsPasseesNonFaites(
       [
-        bon("demain", { status: "planifie", rdv: slot(5000) }),
-        bon("en-cours", { status: "planifie", rdv: slot(995) }),
-        bon("hier", { status: "planifie", rdv: slot(100) }),
-        bon("avant-hier", { status: "en_cours", rdv: slot(50) }),
-        bon("atteste", { status: "planifie", rdv: slot(60) }),
-        bon("fait", { status: "termine", rdv: slot(70) }),
+        bon("demain", { status: "planifie", rdv: slot(18, 9) }),
+        bon("ce-matin", { status: "planifie", rdv: slot(17, 8) }),
+        bon("hier-soir", { status: "planifie", rdv: slot(16, 22) }),
+        bon("avant-hier", { status: "en_cours", rdv: slot(15, 9) }),
+        bon("atteste", { status: "planifie", rdv: slot(14, 9) }),
+        bon("fait", { status: "termine", rdv: slot(14, 10) }),
       ],
       [
         {
@@ -96,7 +101,7 @@ describe("interventionsPasseesNonFaites", () => {
       ],
       now,
     ).map((w) => w.id);
-    expect(l).toEqual(["avant-hier", "hier"]);
+    expect(l).toEqual(["avant-hier", "hier-soir"]);
   });
 });
 
