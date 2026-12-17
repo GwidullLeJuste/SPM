@@ -226,7 +226,7 @@ export function SettingsSheet({
 
       {onRefusees && refusees > 0 ? (
         <Button
-          title={`Modifications refusées (${refusees})`}
+          title={`Changements pas enregistrés (${refusees})`}
           icon={Icons.warning}
           variant="secondary"
           onPress={onRefusees}

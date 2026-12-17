@@ -164,7 +164,7 @@ function RootNavigator() {
           />
           <Stack.Screen
             name="modifications-refusees"
-            options={{ title: "Modifications refusées" }}
+            options={{ title: "Pas enregistré" }}
           />
         </Stack.Protected>
 

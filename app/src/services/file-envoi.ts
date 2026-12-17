@@ -122,7 +122,7 @@ function echec(op: Op, fichierAbsent = false) {
       ? fichierAbsent
         ? "Une photo en attente n'est plus sur ce téléphone : elle n'a pas pu être envoyée. Les autres envois continuent."
         : "Une photo n'a pas pu être envoyée (droits ou fichier refusé)."
-      : "Une modification n'a pas pu être enregistrée sur le serveur (droits ou données refusées). Elle reste gardée sur ce téléphone (Réglages › Modifications refusées).",
+      : "Une modification n'a pas pu être enregistrée sur le serveur (droits ou données refusées). Elle reste gardée sur ce téléphone (Réglages › Changements pas enregistrés).",
   );
 }
 
