@@ -141,7 +141,7 @@ export default function SauvegardesScreen() {
   return (
     <Screen testID="sauvegardes">
       <Stack.Screen options={{ title: "Sauvegardes" }} />
-      {!etat && !erreur ? <LoadingView /> : null}
+      {!etat && !erreur ? <LoadingView forme="roue" /> : null}
       {erreur ? (
         <Card accent="danger">
           <Text style={{ color: colors.text, fontSize: Type.body }}>{erreur}</Text>

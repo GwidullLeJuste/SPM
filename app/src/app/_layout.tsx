@@ -123,7 +123,7 @@ function RootNavigator() {
     return ecouterOuvertures((url) => router.push(url as Href));
   }, [uid]);
 
-  if (loading) return <LoadingView message="Connexion…" />;
+  if (loading) return <LoadingView message="Connexion…" forme="roue" />;
 
   const signedIn = user !== null;
   // Mot de passe temporaire donné par un patron : la personne choisit le sien d'abord

@@ -15,7 +15,7 @@ export default function YAller() {
     const a = (adresse ?? "").slice(0, 300);
     if (a.trim()) setTimeout(() => void openItinerary(a), 400);
   }, [adresse]);
-  return <LoadingView message="Itinéraire…" />;
+  return <LoadingView message="Itinéraire…" forme="roue" />;
 }
 
 export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

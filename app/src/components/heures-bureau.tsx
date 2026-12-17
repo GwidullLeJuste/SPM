@@ -168,7 +168,7 @@ export function HeuresBureau() {
         Les semaines à cheval sur deux mois comptent en entier.
       </Text>
 
-      {loading && !semaines ? <LoadingView /> : null}
+      {loading && !semaines ? <LoadingView forme="roue" /> : null}
 
       {techniciens.length ? (
         <ListGroup>
