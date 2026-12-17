@@ -1,10 +1,19 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ColorValue, StyleProp, ViewStyle } from "react-native";
+import {
+  Platform,
+  type ColorValue,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { useTheme } from "@/hooks/use-theme";
 
 /** Nom d'icône multiplateforme : SF Symbol (iOS) + Material Symbol (Android / web). */
 export type IconName = Extract<SymbolViewProps["name"], object>;
+
+/** iOS 18 ou plus (symboles SF Symbols 6) */
+const IOS_18 =
+  Platform.OS === "ios" && parseInt(String(Platform.Version), 10) >= 18;
 
 /**
  * Icônes courantes de l'app (icônes au trait, jamais d'emoji) : <Icon name={Icons.add} />
@@ -79,9 +88,12 @@ export const Icons = {
     web: "account_circle",
   },
   person: { ios: "person", android: "person", web: "person" },
-  /** Gestionnaire (annuaire) : casque */
+  /**
+   * Gestionnaire (annuaire) : bonhomme avec casque. Sur iPhone, « headset » n'existe
+   * qu'à partir d'iOS 18 : avant, le bonhomme qui parle (« person.wave.2 »).
+   */
   casque: {
-    ios: "headphones",
+    ios: IOS_18 ? "headset" : "person.wave.2",
     android: "support_agent",
     web: "support_agent",
   },
