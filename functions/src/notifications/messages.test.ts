@@ -10,6 +10,12 @@ import {
   notifsFacture,
   notifsRelance,
   notifsRetour,
+  avisDuJour,
+  avisPlantage,
+  PLANTAGE_AVIS_PAR_JOUR,
+  empreintePlantage,
+  notifsPlantage,
+  PLANTAGE_AVIS_MS,
   quandFr,
   texteRappel,
   texteSauvegardes,
@@ -976,4 +982,47 @@ describe("notifsRetour", () => {
       },
     ]);
   });
+});
+
+describe("plantages", () => {
+  const t0 = 1_800_000_000_000;
+  it("avis au plus une fois par jour pour la même empreinte", () => {
+    const a = avisPlantage(undefined, t0);
+    expect(a).toEqual({ notifier: true, nombre: 1, dernierAvis: t0 });
+    const b = avisPlantage(a, t0 + 3600_000);
+    expect(b).toEqual({ notifier: false, nombre: 2, dernierAvis: t0 });
+    expect(avisPlantage(b, t0 + PLANTAGE_AVIS_MS).notifier).toBe(true);
+    expect(avisPlantage({ nombre: "x", dernierAvis: null }, t0).nombre).toBe(1);
+  });
+  it("empreinte : 16 caractères hexadécimaux seulement", () => {
+    expect(empreintePlantage("0123456789abcdef")).toBe("0123456789abcdef");
+    expect(empreintePlantage("../x")).toBeNull();
+    expect(empreintePlantage(12)).toBeNull();
+  });
+  it("avis pour Ludwig seul, pas à l'auteur", () => {
+    const p = { texte: "TypeError: x", auteurUid: "O", plantage: { ecran: "/bons/:id" } };
+    expect(notifsPlantage(p, ["LW"], 3)).toEqual([
+      {
+        uids: ["LW"],
+        theme: "signalements",
+        titre: "L'appli a planté (3e fois)",
+        corps: "/bons/:id : TypeError: x",
+        url: "/plantages",
+      },
+    ]);
+    expect(notifsPlantage({ ...p, auteurUid: "LW" }, ["LW"], 1)).toEqual([]);
+    expect(notifsPlantage(p, [], 1)).toEqual([]);
+  });
+});
+
+it("plantages : 20 avis par jour au plus en tout", () => {
+  const t0 = Date.UTC(2026, 11, 17, 10);
+  let total: { jour?: unknown; nombre?: unknown } | undefined;
+  for (let i = 0; i < PLANTAGE_AVIS_PAR_JOUR; i++) {
+    const j = avisDuJour(total, t0);
+    expect(j.ok).toBe(true);
+    total = j;
+  }
+  expect(avisDuJour(total, t0).ok).toBe(false);
+  expect(avisDuJour(total, t0 + 24 * 3600_000).ok).toBe(true);
 });

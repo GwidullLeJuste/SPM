@@ -35,6 +35,8 @@ export type SettingsSheetProps = {
   onHeures?: { titre: string; ouvrir: () => void };
   /** « Signaler un bug ou proposer une modification » */
   onRetours?: () => void;
+  /** Ludwig seul (jeton « voitPlantages ») : « Plantages de l'appli » */
+  onPlantages?: () => void;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
   /** Modifications refusées par le serveur, gardées sur le téléphone (bouton si > 0) */
@@ -61,6 +63,7 @@ export function SettingsSheet({
   maCouleur,
   onParametres,
   onSauvegardes,
+  onPlantages,
   refusees = 0,
   onRefusees,
   onHeures,
@@ -372,6 +375,17 @@ export function SettingsSheet({
           onPress={onRetours}
           fullWidth
           testID="ouvrir-retours"
+        />
+      ) : null}
+
+      {onPlantages ? (
+        <Button
+          title="Plantages de l'appli"
+          icon={Icons.warning}
+          variant="secondary"
+          onPress={onPlantages}
+          fullWidth
+          testID="ouvrir-plantages"
         />
       ) : null}
 

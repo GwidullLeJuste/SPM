@@ -127,6 +127,15 @@
   Jours fériés (France) calculés dans `lib/heures.ts` (aussi dans l'agenda).
   Le comptable garde son modèle avec « au-delà de 35 h » : ne jamais changer ses formules ;
   vérifié : les 1 788 formules recalculées = valeurs écrites par l'appli.
+- Plantages (17/12) : suivi des erreurs sans service extérieur. L'appli envoie (file hors ligne)
+  `plantages/{id}` (nom + message nettoyé, 15 lignes de pile, écran sans id, appareil, version,
+  `empreinte`) depuis l'écran d'erreur et les gestionnaires globaux (`services/plantages.ts`) ;
+  1 fois / 24 h par empreinte, 10 / jour par téléphone. **Lus par Ludwig seul** : custom claim
+  `voitPlantages` posé uniquement par `functions/scripts/voit-plantages.ts` (ni l'appli ni
+  `updateUser`, qui garde les claims existants) ; patron, Samantha, bureau : aucun accès. Écran
+  `/plantages` (Paramètres, Ludwig seul). Fonction `notifierPlantage` : `supprimeLe` (+90 j,
+  **règle TTL** sur `plantages` et `plantagesAvis`), compteur `plantagesAvis/{empreinte}` (fermée),
+  avis à Ludwig 1 / jour / empreinte, 20 / jour en tout. Hors connecteur et agent du matin.
 - Volume (16/12) : l'appli ne charge en direct que 12 mois de bons et de documents
   (`createdAt >= debutEnDirect()`, `app/src/lib/archives.ts`) + les bons encore ouverts ;
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire
