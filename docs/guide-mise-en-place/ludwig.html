@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 16 décembre 2026 (v13) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 17 décembre 2026 (v14) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -179,6 +179,7 @@ firebase functions:secrets:set SMTP_PASSWORD   ← le mot de passe d'application
 firebase deploy --only firestore:rules,firestore:indexes,storage
 firebase deploy --only functions</div>
 <p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (24, dont <span class="mono">decompteHeures</span> et <span class="mono">decompteHeuresAbsence</span> pour le fichier Excel des heures, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
+<p><b>Ensuite, c'est automatique :</b> une fois la clé enregistrée dans GitHub (partie M), chaque mise à jour de la version principale de l'appli remet le serveur à jour toute seule.</p>
 </div></div>
 
 <div class="step"><div class="n">9</div><div>
@@ -190,7 +191,7 @@ firebase deploy --only functions</div>
 <div class="step"><div class="n">10</div><div>
 <h3>Publier l'appli d'ordinateur (version web) <span class="tag t-cla">Claude</span></h3>
 <div class="cmd">cd app && npx expo export -p web && cd .. && firebase deploy --only hosting</div>
-<p>L'appli est alors à l'adresse <span class="mono">https://&lt;identifiant&gt;.web.app</span>. Elle deviendra plus tard une appli installable Windows et Mac. La démo GitHub Pages reste à part, avec des données inventées.</p>
+<p>L'appli est alors à l'adresse <span class="mono">https://&lt;identifiant&gt;.web.app</span>. Ensuite, elle aussi est remise à jour automatiquement (partie M). Elle deviendra plus tard une appli installable Windows et Mac. La démo GitHub Pages reste à part, avec des données inventées.</p>
 </div></div>
 
 <div class="step"><div class="n">11</div><div>
@@ -526,6 +527,51 @@ firebase deploy --only functions</div>
 <tr><td>Après la création des comptes</td><td>Claude donne à Samantha les droits admin, cachés à l'affichage (fonction <span class="mono">updateUser</span> : <span class="mono">role: admin</span> + <span class="mono">afficheSecretaire</span>).</td></tr>
 <tr><td>Où c'est gardé</td><td>Photo : <span class="mono">users/&lt;compte&gt;/photo.jpg</span> dans le stockage (256 px, sauvegardée avec les fichiers). Lue par l'équipe, changée par la personne seule.</td></tr>
 <tr><td>Coût</td><td>Négligeable (une petite image par personne).</td></tr>
+</table>
+
+<h2 class="pb">Partie M · Mise à jour automatique de Firebase par GitHub</h2>
+<p>Comme pour la démo, GitHub remet Firebase à jour <b>tout seul</b> à chaque mise à jour de la version principale de l'appli (<span class="mono">main</span>) : règles et index de la base, stockage, fonctions du serveur, et le site web. Avant, il vérifie le code du serveur (tous ses tests). Si un test échoue, rien n'est mis en ligne. Une fonction retirée du code est aussi retirée du serveur. Fichier : <span class="mono">.github/workflows/firebase-deploy.yml</span> (aucune clé dedans). Tant que la clé n'est pas enregistrée, GitHub ne fait rien et le note dans le résumé.</p>
+
+<div class="step"><div class="n">1</div><div>
+<h3>Créer le « robot » de mise à jour <span class="tag t-lud">Ludwig</span></h3>
+<p>Console Google Cloud, projet de l'appli → <b>IAM et administration</b> → <b>Comptes de service</b> → <b>Créer</b>, nom <span class="mono">github-deploy</span>. Lui donner ces rôles :</p>
+<ul>
+<li>Administrateur Firebase</li>
+<li>Administrateur Cloud Functions</li>
+<li>Utilisateur du compte de service</li>
+<li>Administrateur Cloud Scheduler (rappels programmés : heures du vendredi, sauvegardes)</li>
+<li>Administrateur Secret Manager (mots de passe du serveur)</li>
+<li>Lecteur des clés API</li>
+</ul>
+<p>Si la première mise à jour s'arrête sur une <b>autorisation manquante</b>, le message dit laquelle : l'ajouter au robot (Claude dit laquelle).</p>
+</div></div>
+
+<div class="step"><div class="n">2</div><div>
+<h3>Prendre sa clé <span class="tag t-lud">Ludwig</span></h3>
+<p>Sur le compte <span class="mono">github-deploy</span> → <b>Clés</b> → <b>Ajouter une clé</b> → <b>JSON</b>. Un fichier se télécharge : c'est un secret, ne jamais l'envoyer par mail ni le mettre dans le dépôt.</p>
+</div></div>
+
+<div class="step"><div class="n">3</div><div>
+<h3>L'enregistrer dans GitHub <span class="tag t-lud">Ludwig</span></h3>
+<p>GitHub, dépôt SPM → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>New repository secret</b>, trois fois :</p>
+<table>
+<tr><th>Nom</th><th>Ce qu'on y colle</th></tr>
+<tr><td><span class="mono">FIREBASE_SERVICE_ACCOUNT</span></td><td>Tout le contenu du fichier JSON de l'étape 2. Puis <b>supprimer le fichier</b> de l'ordinateur.</td></tr>
+<tr><td><span class="mono">FUNCTIONS_ENV</span></td><td>Les paramètres du serveur, une ligne <span class="mono">NOM=valeur</span> chacun : <span class="mono">SMTP_HOST</span>, <span class="mono">SMTP_PORT</span>, <span class="mono">MAIL_FROM</span>, <span class="mono">APP_LOGIN_URL</span>, <span class="mono">DRIVE_ROOT_FOLDER_ID</span>, <span class="mono">SUIVI_SHEET_ID</span>, <span class="mono">SPM_WEB_API_KEY</span>, <span class="mono">CONNECTEUR_URL</span>, <span class="mono">CONNECTEUR_PAGE</span> (les mêmes qu'à l'étape « Régler les paramètres du serveur »).</td></tr>
+<tr><td><span class="mono">APP_ENV</span></td><td>Le contenu du fichier <span class="mono">app/.env</span> (les six lignes <span class="mono">EXPO_PUBLIC_FIREBASE_*</span>). Sans lui, le serveur est mis à jour mais pas le site web.</td></tr>
+</table>
+<p>Les mots de passe du serveur (<span class="mono">SMTP_USER</span>, <span class="mono">SMTP_PASSWORD</span>) restent enregistrés une seule fois dans Firebase (étape « Enregistrer les mots de passe du serveur ») : GitHub ne les voit jamais.</p>
+</div></div>
+
+<div class="step"><div class="n">4</div><div>
+<h3>Premier essai <span class="tag t-lud">Ludwig</span> ou <span class="tag t-cla">Claude</span></h3>
+<p>GitHub → onglet <b>Actions</b> → <b>« Mise à jour de Firebase »</b> → <b>Run workflow</b>. Coche verte : Firebase est à jour. Croix rouge : ouvrir le détail et le donner à Claude.</p>
+</div></div>
+
+<table>
+<tr><th>Quoi</th><th>Comment</th></tr>
+<tr><td>Quand</td><td>À chaque mise à jour de <span class="mono">main</span> qui touche l'appli, le serveur, les règles ou les réglages Firebase ; ou à la main (Run workflow). Une mise à jour à la fois, jamais coupée au milieu.</td></tr>
+<tr><td>Coût</td><td>Gratuit dans le quota GitHub (environ 5 à 10 minutes par mise à jour).</td></tr>
 </table>
 
 </body>

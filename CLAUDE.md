@@ -36,6 +36,13 @@
 
 ## Firebase (serveur)
 
+- Mise à jour automatique (17/12) : `.github/workflows/firebase-deploy.yml`, à chaque push sur `main`
+  (chemins appli, serveur, règles) ou à la main. Ne fait rien sans le secret GitHub
+  `FIREBASE_SERVICE_ACCOUNT` (clé JSON du compte de service `github-deploy` : Administrateur Firebase,
+  Administrateur Cloud Functions, Utilisateur du compte de service, Administrateur Cloud Scheduler,
+  Administrateur Secret Manager, Lecteur des clés API). `FUNCTIONS_ENV` → `functions/.env.<projet>` ;
+  `APP_ENV` → `app/.env` (sans lui, pas de Hosting). Vérifie `partage.js` + tests avant ; `--force`.
+  Partie M du guide Ludwig.
 - Mise en service réelle : `docs/DEPLOIEMENT.md`. Le compte Google de l'appli est un
   **compte neuf dédié** créé par la secrétaire (pas son compte actuel, qui garde l'Excel et
   les BT dans Drive). Projet Firebase en forfait Blaze, base et stockage en `europe-west1`.
