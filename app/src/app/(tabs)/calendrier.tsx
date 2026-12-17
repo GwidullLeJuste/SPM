@@ -53,6 +53,7 @@ import {
 import { DocumentsLies } from "@/components/documents-lies";
 import { MaterielRdv } from "@/components/materiel-rdv";
 import {
+  attestationsFaites,
   cleLien,
   commandesParRdv,
   etatMateriel,
@@ -272,9 +273,16 @@ export default function AgendaScreen() {
   // Matériel commandé par rendez-vous : non faisable tant qu'il n'est pas arrivé
   const { data: commandes } = useCommandes(user?.uid, !isOuvrier);
   const parRdv = useMemo(() => commandesParRdv(commandes ?? []), [commandes]);
+  // Attestation faite après la commande : le rendez-vous n'est plus « non faisable »
+  const faites = useMemo(
+    () => attestationsFaites(allReports ?? []),
+    [allReports],
+  );
   const materielDe = (type: "bon" | "evenement", id: string) =>
-    etatMateriel(parRdv.get(cleLien({ type, id })), (u) =>
-      u ? nomsDe([u]) : "",
+    etatMateriel(
+      parRdv.get(cleLien({ type, id })),
+      (u) => (u ? nomsDe([u]) : ""),
+      faites,
     );
   const { data: userList } = useUsers();
   const { data: contacts } = useContacts();

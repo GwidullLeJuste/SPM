@@ -18,7 +18,12 @@ import {
   interventionsSansAttestation,
 } from "./accueil";
 import { bonRef } from "./bonLabels";
-import { cleLien, commandesParRdv, etatMateriel } from "./commandes";
+import {
+  attestationsFaites,
+  cleLien,
+  commandesParRdv,
+  etatMateriel,
+} from "./commandes";
 
 /** Un rendez-vous tel que les widgets l'affichent */
 export type RdvWidget = {
@@ -194,6 +199,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
   const editeur = e.role === "admin" || e.role === "secretaire";
   const fin = e.now + 7 * 86_400_000;
   const parRdv = commandesParRdv(e.commandes);
+  const faites = attestationsFaites(e.reports);
   const aMoi = (assignedTo: readonly string[]) => assignedTo.includes(e.uid);
   const bonsVisibles = e.bons.filter(
     (w) =>
@@ -221,7 +227,11 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
           .join(", ")
       : "";
   const materielDe = (type: "bon" | "evenement", id: string) =>
-    etatMateriel(parRdv.get(cleLien({ type, id })), (u) => e.nomDe(u));
+    etatMateriel(
+      parRdv.get(cleLien({ type, id })),
+      (u) => e.nomDe(u),
+      faites,
+    );
 
   const rdvs: RdvWidget[] = [
     ...bons.map((w): RdvWidget => {
@@ -361,6 +371,7 @@ function interventionEnCours(
   const m = etatMateriel(
     commandesParRdv(e.commandes).get(cleLien({ type: "bon", id: w.id })),
     (u) => e.nomDe(u),
+    attestationsFaites(e.reports),
   );
   const finJour = new Date(e.now);
   finJour.setHours(23, 59, 59, 999);

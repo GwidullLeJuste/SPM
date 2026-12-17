@@ -8,6 +8,7 @@ import type {
   CommandeStatut,
   Evenement,
   PlanningLien,
+  Report,
   WorkOrder,
 } from "./models";
 
@@ -75,6 +76,45 @@ export function bonsAvecAttestation(
     if (r.workOrderId) s.add(r.workOrderId);
   }
   return s;
+}
+
+/**
+ * Attestations faites (pas brouillon), par bon et par attestation (« r:<id> ») : date de
+ * validation (sinon de dernière modification), la plus récente.
+ */
+export function attestationsFaites(
+  reports: readonly Pick<
+    Report,
+    "id" | "type" | "status" | "workOrderId" | "valideLe" | "updatedAt"
+  >[],
+): Map<string, number> {
+  const m = new Map<string, number>();
+  const noter = (k: string, t: number) => m.set(k, Math.max(m.get(k) ?? 0, t));
+  for (const r of reports) {
+    if (r.type !== "attestation" || r.status === "brouillon") continue;
+    const t = r.valideLe ?? r.updatedAt;
+    noter(`r:${r.id}`, t);
+    if (r.workOrderId) noter(r.workOrderId, t);
+  }
+  return m;
+}
+
+/**
+ * Intervention faite malgré la commande : une attestation du bon (ou celle liée à la
+ * commande) a été validée après la demande de matériel. Une attestation plus ancienne
+ * (premier passage, avant la commande) ne compte pas : le retour reste à faire.
+ */
+export function interventionFaite(
+  c: Pick<Commande, "workOrderId" | "planning" | "reportId" | "createdAt">,
+  faites: ReadonlyMap<string, number> | undefined,
+): boolean {
+  if (!faites?.size) return false;
+  const bon = bonDeCommande(c);
+  const t = Math.max(
+    (c.reportId && faites.get(`r:${c.reportId}`)) || 0,
+    (bon && faites.get(bon)) || 0,
+  );
+  return t > 0 && t >= c.createdAt;
 }
 
 /** Matériel récupéré et posé : l'attestation liée (ou celle du bon lié) est faite */
@@ -451,6 +491,9 @@ export type EtatMateriel = {
   nonFaisable: boolean;
 };
 
+/** Toutes les commandes du rendez-vous ont leur attestation faite */
+const FAITE = "Intervention faite";
+
 type NomDe = (uid: string | null | undefined) => string;
 
 /** Où est le matériel récupéré : « au bureau », ou le nom de la personne qui l'a (« Romain ») */
@@ -503,14 +546,20 @@ export function ligneMateriel(c: Commande, nomDe: NomDe): string {
  * État du matériel d'un rendez-vous : non faisable tant qu'une commande n'est pas arrivée
  * (à commander ou commandée), mis en avant quand le matériel est à récupérer (ou disponible
  * chez un fournisseur), sinon où il est (au bureau, avec une personne).
+ * Une commande dont l'intervention est faite (attestation validée après la demande,
+ * `faites` : voir `attestationsFaites`) ne rend plus le rendez-vous non faisable.
  */
 export function etatMateriel(
-  l: readonly Commande[] | undefined,
+  tout: readonly Commande[] | undefined,
   nomDe: NomDe = () => "",
+  faites?: ReadonlyMap<string, number>,
 ): EtatMateriel | null {
-  if (!l?.length) return null;
-  const lignes = l.map((c) => ligneMateriel(c, nomDe));
+  if (!tout?.length) return null;
+  const lignes = tout.map((c) => ligneMateriel(c, nomDe));
   const texte = lignes.join("\n");
+  const l = tout.filter((c) => !interventionFaite(c, faites));
+  if (!l.length)
+    return { ton: "success", court: FAITE, texte, lignes, nonFaisable: false };
   const de = (s: CommandeStatut) => l.filter((c) => c.statut === s);
   if (de("a_commander").length)
     return {

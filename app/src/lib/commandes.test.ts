@@ -1,6 +1,7 @@
 import type { Commande } from "@/types/models";
 
 import {
+  attestationsFaites,
   bonsAvecAttestation,
   champsCreation,
   champsEtape,
@@ -13,6 +14,7 @@ import {
   equipeRdv,
   etapeSuivante,
   etatMateriel,
+  interventionFaite,
   evenementRecuperation,
   fournisseursPour,
   libelleBon,
@@ -603,5 +605,81 @@ describe("equipeRdv", () => {
   it("un événement sans personne concerne toute l'équipe", () => {
     expect(equipeRdv([], "evenement")).toEqual(["tous"]);
     expect(equipeRdv(undefined, "bon")).toEqual([]);
+  });
+});
+
+test("attestation faite après la commande : le rendez-vous n'est plus non faisable", () => {
+  const att = (
+    id: string,
+    o: {
+      workOrderId?: string | null;
+      status?: "brouillon" | "finalise" | "envoye";
+      valideLe?: number | null;
+      updatedAt?: number;
+      type?: "attestation" | "devis";
+    } = {},
+  ) => ({
+    id,
+    type: o.type ?? "attestation",
+    status: o.status ?? "finalise",
+    workOrderId: o.workOrderId ?? "w1",
+    valideLe: o.valideLe ?? null,
+    updatedAt: o.updatedAt ?? 0,
+  });
+  const cmd = c({
+    id: "1",
+    statut: "commandee",
+    createdAt: 1000,
+    planning: { type: "bon", id: "w1", libelle: "x" },
+  });
+  // Pas d'attestation, brouillon, devis : toujours non faisable
+  expect(etatMateriel([cmd])).toMatchObject({ nonFaisable: true });
+  for (const r of [
+    att("a", { status: "brouillon", updatedAt: 2000 }),
+    att("b", { type: "devis", updatedAt: 2000 }),
+  ])
+    expect(
+      etatMateriel([cmd], undefined, attestationsFaites([r])),
+    ).toMatchObject({ nonFaisable: true });
+  // Attestation validée après la commande (rendez-vous reprogrammé puis fait)
+  const faites = attestationsFaites([att("r1", { valideLe: 2000 })]);
+  expect(interventionFaite(cmd, faites)).toBe(true);
+  expect(etatMateriel([cmd], undefined, faites)).toMatchObject({
+    ton: "success",
+    nonFaisable: false,
+    court: "Intervention faite",
+  });
+  // Attestation d'un premier passage, avant la commande : le retour reste à faire
+  expect(
+    etatMateriel(
+      [cmd],
+      undefined,
+      attestationsFaites([att("r0", { valideLe: 500, updatedAt: 3000 })]),
+    ),
+  ).toMatchObject({ nonFaisable: true });
+  // Par l'attestation liée à la commande (retour sur un événement)
+  const sav = c({
+    id: "2",
+    statut: "a_commander",
+    createdAt: 1000,
+    reportId: "r2",
+    planning: { type: "evenement", id: "e1", libelle: "x" },
+  });
+  expect(
+    etatMateriel(
+      [sav],
+      undefined,
+      attestationsFaites([att("r2", { workOrderId: null, updatedAt: 1500 })]),
+    ),
+  ).toMatchObject({ nonFaisable: false });
+  // Une autre commande du même rendez-vous, non couverte, bloque encore
+  const autre = c({
+    id: "3",
+    statut: "a_commander",
+    createdAt: 1000,
+    planning: { type: "bon", id: "w9", libelle: "x" },
+  });
+  expect(etatMateriel([cmd, autre], undefined, faites)).toMatchObject({
+    nonFaisable: true,
   });
 });
