@@ -1,8 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated from "react-native-reanimated";
 
-import { appearAnimation } from "@/components/ui/appear";
+import { Appear } from "@/components/ui/appear";
 import { useSurface } from "@/components/ui/glass-surface";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Spacing } from "@/constants/theme";
@@ -46,24 +45,19 @@ export function Card({
 
   // Liseré : couleur libre (technicien assigné) ou alerte uniquement
   const lisere = accentColor ?? (accent === "danger" ? colors.danger : null);
-  const stripe =
-    lisere ? (
-      <View
-        pointerEvents="none"
-        style={[
-          styles.stripe,
-          isIos && styles.stripeIos,
-          {
-            backgroundColor: lisere,
-          },
-        ]}
-      />
-    ) : null;
-  const base = [
-    styles.card,
-    surface.style,
-    lisere ? styles.withStripe : null,
-  ];
+  const stripe = lisere ? (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.stripe,
+        isIos && styles.stripeIos,
+        {
+          backgroundColor: lisere,
+        },
+      ]}
+    />
+  ) : null;
+  const base = [styles.card, surface.style, lisere ? styles.withStripe : null];
 
   const content = onPress ? (
     <PressableScale
@@ -95,9 +89,7 @@ export function Card({
   );
 
   if (index === undefined) return content;
-  return (
-    <Animated.View entering={appearAnimation(index)}>{content}</Animated.View>
-  );
+  return <Appear index={index}>{content}</Appear>;
 }
 
 const styles = StyleSheet.create({

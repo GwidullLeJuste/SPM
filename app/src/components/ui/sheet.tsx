@@ -15,12 +15,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { webStyles } from "@/components/ui/appear";
 import { GlassSurface } from "@/components/ui/glass-surface";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icons } from "@/components/ui/icon";
 import { Layout, Motion, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
+import { useReduceMotion } from "@/hooks/use-reduce-motion";
 
 export type SheetProps = {
   visible: boolean;
@@ -44,6 +46,7 @@ export function Sheet({
 }: SheetProps) {
   const { colors } = useDesign();
   const insets = useSafeAreaInsets();
+  const reduce = useReduceMotion();
   const desktop = useIsDesktop();
   // Téléphone : toujours plein écran (plus lisible) ; ordinateur : grand panneau seulement si demandé
   const plein = !desktop || pleinDemande === true;
@@ -81,7 +84,9 @@ export function Sheet({
                   })
                   .reduceMotion(ReduceMotion.System)
           }
-          style={
+          style={[
+            // Web : la feuille monte en CSS (Reanimated fausse la mise en page sur le web)
+            Platform.OS === "web" && !reduce ? webStyles.sheetIn : null,
             plein
               ? [
                   styles.wrap,
@@ -94,8 +99,8 @@ export function Sheet({
                       ? 0
                       : Math.max(insets.bottom, Layout.chromeMargin),
                   },
-                ]
-          }
+                ],
+          ]}
         >
           <GlassSurface
             variant="sheet"

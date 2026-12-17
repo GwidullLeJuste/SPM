@@ -3,11 +3,14 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { StyleSheet, Text, View } from "react-native";
 
+import { appearWebStyle } from "@/components/ui/appear";
 import { Spacing, Type } from "@/constants/theme";
 import { nouveauCalque, useCalque } from "@/hooks/use-calque";
+import { useReduceMotion } from "@/hooks/use-reduce-motion";
 import { onToast } from "@/lib/toast";
 
 export function ToastHost() {
+  const reduce = useReduceMotion();
   const [toast, setToast] = useState<{
     message: string;
     layer: HTMLElement;
@@ -44,7 +47,13 @@ export function ToastHost() {
   if (!toast) return null;
   const { message, layer } = toast;
   return createPortal(
-    <View style={styles.toast} testID="toast" accessibilityRole="alert">
+    <View
+      // Monte en fondu ; la clé relance l'animation pour chaque nouveau message
+      key={message}
+      style={[styles.toast, appearWebStyle(0, reduce)]}
+      testID="toast"
+      accessibilityRole="alert"
+    >
       <Text style={styles.text}>{message}</Text>
     </View>,
     layer,

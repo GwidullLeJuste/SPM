@@ -9,6 +9,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import Animated from "react-native-reanimated";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,7 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
+import { usePop } from "@/hooks/use-pop";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { daysLate, daysUntilDue, toIsoDate } from "@/lib/dates";
 import {
@@ -181,6 +183,8 @@ function Bouton({
 }) {
   const { colors } = useDesign();
   const desktop = useIsDesktop();
+  // Le chiffre change (un bon traité ailleurs) : petit pop
+  const pop = usePop(value);
   return (
     <Card
       style={[styles.stat, desktop ? styles.statDesktop : styles.statPhone]}
@@ -189,14 +193,15 @@ function Bouton({
       accessibilityLabel={`${label} : ${value}, voir la liste`}
       testID={testID}
     >
-      <Text
+      <Animated.Text
         style={[
           styles.statValue,
           { color: value > 0 ? colors[tone] : colors.text },
+          pop,
         ]}
       >
         {value}
-      </Text>
+      </Animated.Text>
       <Text
         style={[styles.statLabel, { color: colors.textSecondary }]}
         numberOfLines={3}
