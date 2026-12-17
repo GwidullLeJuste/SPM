@@ -711,6 +711,16 @@ export default function SaisieBonScreen() {
           bailleurs={BAILLEURS.map((b) => b.nom)}
           onChoisir={appliquerRemplissage}
           onSms={appliquerSms}
+          piece={
+            <BonAttachment
+              file={file}
+              onRead={(_f, attached) => setFile(attached)}
+              onRemove={removeFile}
+              mode="piece"
+              onTexte={(t) => preremplir.current?.lireCapture(t)}
+              boutonsSeuls
+            />
+          }
         />
       ) : null}
 
@@ -725,16 +735,14 @@ export default function SaisieBonScreen() {
           </Text>
         </View>
       ) : null}
-      <BonAttachment
-        file={file}
-        onRead={urgence ? (_f, attached) => setFile(attached) : applyFields}
-        onRemove={removeFile}
-        summary={summary}
-        mode={urgence ? "piece" : "bon"}
-        onTexte={
-          urgence ? (t) => preremplir.current?.lireCapture(t) : undefined
-        }
-      />
+      {urgence ? null : (
+        <BonAttachment
+          file={file}
+          onRead={applyFields}
+          onRemove={removeFile}
+          summary={summary}
+        />
+      )}
 
       {/* 2. L'essentiel (obligatoire) */}
       <SectionTitle

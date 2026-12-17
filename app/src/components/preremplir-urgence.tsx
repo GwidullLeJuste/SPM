@@ -1,18 +1,21 @@
 /**
- * Urgence sans bon : retrouver le locataire ou la résidence dans l'annuaire, ou coller le
- * mail ou le SMS reçu, ou lire sa capture d'écran (texte reconnu par BonAttachment).
+ * Urgence sans bon : retrouver le locataire ou la résidence dans l'annuaire, ou joindre la
+ * capture d'écran du mail ou du SMS (photos ou fichiers), lue par BonAttachment.
  * Ce qui est reconnu remplit la saisie (voir lib/urgence-annuaire, sans IA).
  */
-import * as Clipboard from "expo-clipboard";
-import { useImperativeHandle, useMemo, useState, type Ref } from "react";
+import {
+  useImperativeHandle,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { SearchField } from "@/components/ui/search-field";
-import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import {
@@ -28,6 +31,8 @@ export type PreremplirUrgenceHandle = { lireCapture: (texte: string) => void };
 
 type Props = {
   ref?: Ref<PreremplirUrgenceHandle>;
+  /** Boutons « Photos » / « Fichiers » (BonAttachment) : la capture jointe est lue */
+  piece?: ReactNode;
   contacts: Contact[] | undefined;
   bailleurs: readonly string[];
   /** Fiche choisie (recherche, ou proposition tirée du SMS) */
@@ -38,6 +43,7 @@ type Props = {
 
 export function PreremplirUrgence({
   ref,
+  piece,
   contacts,
   bailleurs,
   onChoisir,
@@ -45,8 +51,6 @@ export function PreremplirUrgence({
 }: Props) {
   const { colors } = useDesign();
   const [q, setQ] = useState("");
-  const [zoneSms, setZoneSms] = useState(false);
-  const [sms, setSms] = useState("");
   const [lecture, setLecture] = useState<LectureSms | null>(null);
   const [choisi, setChoisi] = useState<Remplissage | null>(null);
   const [rienLu, setRienLu] = useState(false);
@@ -68,8 +72,6 @@ export function PreremplirUrgence({
     setRienLu(false);
     if (!t) return;
     const l = lireSms(t, contacts, bailleurs);
-    setZoneSms(false);
-    setSms("");
     onSms(l);
     if (l.sure) choisir(l.propositions[0], "sms");
     else {
@@ -85,17 +87,6 @@ export function PreremplirUrgence({
     },
   }));
 
-  async function coller() {
-    let texte = "";
-    try {
-      texte = await Clipboard.getStringAsync();
-    } catch {
-      texte = "";
-    }
-    if (texte.trim()) lire(texte);
-    else setZoneSms(true);
-  }
-
   return (
     <View style={styles.bloc} testID="preremplir-urgence">
       <Card style={styles.carte}>
@@ -108,15 +99,10 @@ export function PreremplirUrgence({
           placeholder="Locataire, résidence ou téléphone"
           testID="urgence-recherche"
         />
-        <Text style={[styles.ou, { color: colors.textSecondary }]}>ou</Text>
-        <Button
-          title="Coller le mail ou le SMS"
-          icon={Icons.message}
-          variant="secondary"
-          size="medium"
-          onPress={coller}
-          testID="urgence-coller-sms"
-        />
+        <Text style={[styles.ou, { color: colors.textSecondary }]}>
+          ou la capture d&apos;écran du mail ou du SMS
+        </Text>
+        {piece}
       </Card>
 
       {q.trim() && resultats.length ? (
@@ -137,26 +123,6 @@ export function PreremplirUrgence({
         <Text style={[styles.info, { color: colors.textSecondary }]}>
           Pas dans l&apos;annuaire : remplissez à la main, la fiche sera créée.
         </Text>
-      ) : null}
-
-      {zoneSms ? (
-        <View style={styles.zone}>
-          <TextField
-            label="Message reçu"
-            value={sms}
-            onChangeText={setSms}
-            multiline
-            placeholder="Collez ici le mail ou le SMS (appui long, Coller)"
-            testID="urgence-sms"
-          />
-          <Button
-            title="Lire le message"
-            icon={Icons.check}
-            size="medium"
-            onPress={() => lire(sms)}
-            disabled={!sms.trim()}
-          />
-        </View>
       ) : null}
 
       {lecture ? (

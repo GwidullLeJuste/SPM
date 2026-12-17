@@ -4,7 +4,7 @@
  */
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -41,6 +41,7 @@ export function BonAttachment({
   summary,
   mode = "bon",
   onTexte,
+  boutonsSeuls = false,
 }: {
   file: AttachedFile | null;
   onRead: (fields: ExtractedFields, file: AttachedFile) => void;
@@ -51,6 +52,8 @@ export function BonAttachment({
   mode?: "bon" | "piece";
   /** « piece » : la capture est aussi lue ; texte reconnu (vide si rien n'a pu être lu) */
   onTexte?: (texte: string) => void;
+  /** Dans l'encart de l'urgence : seulement les boutons « Photos » et « Fichiers », sans cadre */
+  boutonsSeuls?: boolean;
 }) {
   const piece = mode === "piece";
   const { colors } = useDesign();
@@ -151,81 +154,109 @@ export function BonAttachment({
     );
   }
 
+  /** Cadre : une carte, ou rien dans l'encart de l'urgence (déjà une carte) */
+  const cadre = (enfants: ReactNode, accent?: "success" | "warning") =>
+    boutonsSeuls ? (
+      <View>{enfants}</View>
+    ) : (
+      <Card accent={accent}>{enfants}</Card>
+    );
+
   if (busy) {
-    return (
-      <Card>
-        <View style={styles.row}>
-          <ActivityIndicator color={colors.primary} />
-          <View style={styles.flex}>
-            <Text style={[styles.title, { color: colors.text }]}>{busy}</Text>
-            {piece ? null : (
-              <Text style={[styles.sub, { color: colors.textSecondary }]}>
-                Lecture sur l&apos;appareil, rien n&apos;est envoyé à un service
-                extérieur.
-              </Text>
-            )}
-          </View>
+    return cadre(
+      <View style={styles.row}>
+        <ActivityIndicator color={colors.primary} />
+        <View style={styles.flex}>
+          <Text style={[styles.title, { color: colors.text }]}>{busy}</Text>
+          {piece ? null : (
+            <Text style={[styles.sub, { color: colors.textSecondary }]}>
+              Lecture sur l&apos;appareil, rien n&apos;est envoyé à un service
+              extérieur.
+            </Text>
+          )}
         </View>
-      </Card>
+      </View>,
     );
   }
 
   if (file) {
-    return (
-      <Card
-        accent={
-          piece || (summary && summary.filled > 0) ? "success" : "warning"
-        }
-      >
-        <View style={styles.row}>
-          <Icon
-            name={file.mimeType.includes("pdf") ? Icons.pdf : Icons.camera}
-            size={26}
-            color={colors.primary}
-          />
-          <View style={styles.flex}>
-            <Text
-              style={[styles.title, { color: colors.text }]}
-              numberOfLines={1}
-            >
-              {file.name}
+    return cadre(
+      <View style={styles.row}>
+        <Icon
+          name={file.mimeType.includes("pdf") ? Icons.pdf : Icons.camera}
+          size={26}
+          color={colors.primary}
+        />
+        <View style={styles.flex}>
+          <Text
+            style={[styles.title, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            {file.name}
+          </Text>
+          {piece ? (
+            <Text style={[styles.sub, { color: colors.success }]}>
+              Pièce jointe à l&apos;urgence.
             </Text>
-            {piece ? (
-              <Text style={[styles.sub, { color: colors.success }]}>
-                Pièce jointe à l&apos;urgence.
-              </Text>
-            ) : null}
-            {!piece && summary ? (
-              <Text
-                style={[
-                  styles.sub,
-                  {
-                    color: summary.filled > 0 ? colors.success : colors.warning,
-                  },
-                ]}
-              >
-                {summary.filled > 0
-                  ? `${summary.filled} champ${summary.filled > 1 ? "s" : ""} rempli${summary.filled > 1 ? "s" : ""} automatiquement : vérifiez avant d'enregistrer.`
-                  : "Rien de lisible : complétez à la main."}
-              </Text>
-            ) : null}
-            {summary?.warnings.map((w) => (
-              <Text
-                key={w}
-                style={[styles.sub, { color: colors.textSecondary }]}
-              >
-                {w}
-              </Text>
-            ))}
-          </View>
-          <IconButton
-            icon={Icons.close}
-            accessibilityLabel="Retirer le fichier"
-            onPress={onRemove}
-            variant="plain"
+          ) : null}
+          {!piece && summary ? (
+            <Text
+              style={[
+                styles.sub,
+                {
+                  color: summary.filled > 0 ? colors.success : colors.warning,
+                },
+              ]}
+            >
+              {summary.filled > 0
+                ? `${summary.filled} champ${summary.filled > 1 ? "s" : ""} rempli${summary.filled > 1 ? "s" : ""} automatiquement : vérifiez avant d'enregistrer.`
+                : "Rien de lisible : complétez à la main."}
+            </Text>
+          ) : null}
+          {summary?.warnings.map((w) => (
+            <Text key={w} style={[styles.sub, { color: colors.textSecondary }]}>
+              {w}
+            </Text>
+          ))}
+        </View>
+        <IconButton
+          icon={Icons.close}
+          accessibilityLabel="Retirer le fichier"
+          onPress={onRemove}
+          variant="plain"
+        />
+      </View>,
+      piece || (summary && summary.filled > 0) ? "success" : "warning",
+    );
+  }
+
+  if (boutonsSeuls) {
+    return (
+      <View style={styles.inner}>
+        <View style={styles.buttons}>
+          <Button
+            title="Photos"
+            icon={Icons.image}
+            variant="secondary"
+            onPress={pickImage}
+            size="medium"
+            style={styles.flex}
+            testID="joindre-galerie"
+          />
+          <Button
+            title="Fichiers"
+            icon={Icons.attach}
+            variant="secondary"
+            onPress={pickFile}
+            size="medium"
+            style={styles.flex}
+            testID="joindre-piece"
           />
         </View>
-      </Card>
+        {error ? (
+          <Text style={[styles.sub, { color: colors.danger }]}>{error}</Text>
+        ) : null}
+      </View>
     );
   }
 
