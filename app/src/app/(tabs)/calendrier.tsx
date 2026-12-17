@@ -62,7 +62,7 @@ import {
 } from "@/lib/commandes";
 import { CommandeFlux } from "@/components/commande-flux";
 import { documentsDuBon } from "@/lib/liens";
-import { useDesign } from "@/hooks/use-design";
+import { CouleurLocale, useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import {
   WEEKDAYS,
@@ -495,6 +495,8 @@ export default function AgendaScreen() {
     return { couleur: colorOf(wo) };
   };
   /** Événement sans bon : bleu de base (moitié rouge foncé s'il manque du matériel) */
+  /** Couleur d'une fiche de rendez-vous : celle de l'état (attestation, devis…) d'abord, sinon du technicien */
+  const couleurFiche = (wo: WorkOrder) => etatBon(wo).moitie ?? colorOf(wo);
   const moitieEv = (e: Evenement) =>
     materielDe("evenement", e.id)?.nonFaisable
       ? COULEUR_NON_FAISABLE
@@ -1401,6 +1403,9 @@ export default function AgendaScreen() {
           visible={evOuvert !== null}
           onClose={() => setEvOuvert(null)}
           evenement={evOuvert === "nouveau" ? null : evOuvert}
+          couleurEtat={
+            evOuvert && evOuvert !== "nouveau" ? moitieEv(evOuvert) : undefined
+          }
           onCommander={(wo) => {
             setEvOuvert(null);
             setCommandeBon(wo);
@@ -1524,255 +1529,266 @@ export default function AgendaScreen() {
         />
 
         {/* ---------- fiche d'un rendez-vous ---------- */}
-        <Sheet
-          visible={details !== null}
-          onClose={() => setDetails(null)}
-          title={details ? bonLabel(details) : ""}
-        >
-          {details ? (
-            <View style={styles.sheet}>
-              <Text style={[styles.objet, { color: colors.text }]}>
-                {objetCourt(details.objet, 80)}
-              </Text>
-              {objetCourt(details.objet, 80) !== details.objet.trim() ? (
-                <Text
-                  style={[styles.objetLong, { color: colors.textSecondary }]}
-                >
-                  {details.objet.trim()}
+        {/* Couleur de l'état (attestation faite, devis fait, brouillon…), sinon du technicien */}
+        <CouleurLocale couleur={details ? couleurFiche(details) : undefined}>
+          <Sheet
+            visible={details !== null}
+            onClose={() => setDetails(null)}
+            title={details ? bonLabel(details) : ""}
+          >
+            {details ? (
+              <View style={styles.sheet}>
+                <Text style={[styles.objet, { color: colors.text }]}>
+                  {objetCourt(details.objet, 80)}
                 </Text>
-              ) : null}
-              {details.rdv ? (
-                <Badge
-                  label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`}
-                  tone="primary"
+                {objetCourt(details.objet, 80) !== details.objet.trim() ? (
+                  <Text
+                    style={[styles.objetLong, { color: colors.textSecondary }]}
+                  >
+                    {details.objet.trim()}
+                  </Text>
+                ) : null}
+                {details.rdv ? (
+                  <Badge
+                    label={`${formatDateLongFr(details.rdv.start)} · ${formatTime(details.rdv.start)}–${formatTime(details.rdv.end)}`}
+                    tone="primary"
+                  />
+                ) : null}
+                {isOverdue(details) ? (
+                  <Badge
+                    label={`${daysLate(details)} j de retard`}
+                    tone="danger"
+                  />
+                ) : null}
+                <MaterielRdv
+                  etat={materielDe("bon", details.id)}
+                  onOpen={() => setDetails(null)}
                 />
-              ) : null}
-              {isOverdue(details) ? (
-                <Badge
-                  label={`${daysLate(details)} j de retard`}
-                  tone="danger"
-                />
-              ) : null}
-              <MaterielRdv
-                etat={materielDe("bon", details.id)}
-                onOpen={() => setDetails(null)}
-              />
-              <AccesBon wo={details} contacts={contacts} />
-              <ActionsRdv wo={details} />
-              <Button
-                title={
-                  details.sourceFilePath && details.urgence
-                    ? "Voir la pièce jointe"
-                    : "PDF du bon"
-                }
-                icon={
-                  details.sourceFilePath &&
-                  !/\.pdf$/i.test(details.sourceFilePath)
-                    ? Icons.image
-                    : Icons.pdf
-                }
-                variant="secondary"
-                fullWidth
-                testID="voir-fichier"
-                onPress={() =>
-                  exportBon(details, {
-                    noms: details.assignedTo
-                      .map((u) =>
-                        u === user?.uid
-                          ? user.displayName
-                          : users.get(u)?.displayName,
-                      )
-                      .filter((n): n is string => !!n),
-                  }).catch((e: unknown) =>
-                    notify(
-                      "Fichier",
-                      e instanceof Error && e.message
-                        ? e.message
-                        : "Le fichier n'a pas pu être ouvert.",
-                    ),
-                  )
-                }
-              />
-              {details.urgence ? (
+                <AccesBon wo={details} contacts={contacts} />
+                <ActionsRdv wo={details} />
                 <Button
-                  title="Le bon est arrivé"
+                  title={
+                    details.sourceFilePath && details.urgence
+                      ? "Voir la pièce jointe"
+                      : "PDF du bon"
+                  }
+                  icon={
+                    details.sourceFilePath &&
+                    !/\.pdf$/i.test(details.sourceFilePath)
+                      ? Icons.image
+                      : Icons.pdf
+                  }
+                  variant="secondary"
+                  fullWidth
+                  testID="voir-fichier"
+                  onPress={() =>
+                    exportBon(details, {
+                      noms: details.assignedTo
+                        .map((u) =>
+                          u === user?.uid
+                            ? user.displayName
+                            : users.get(u)?.displayName,
+                        )
+                        .filter((n): n is string => !!n),
+                    }).catch((e: unknown) =>
+                      notify(
+                        "Fichier",
+                        e instanceof Error && e.message
+                          ? e.message
+                          : "Le fichier n'a pas pu être ouvert.",
+                      ),
+                    )
+                  }
+                />
+                {details.urgence ? (
+                  <Button
+                    title="Le bon est arrivé"
+                    icon={Icons.documents}
+                    variant="secondary"
+                    fullWidth
+                    testID="rdv-bon-arrive"
+                    onPress={() => {
+                      const id = details.id;
+                      setDetails(null);
+                      router.push({
+                        pathname: "/bon/nouveau",
+                        params: { urgenceId: id },
+                      });
+                    }}
+                  />
+                ) : null}
+                <ListGroup>
+                  <ListRow
+                    icon={Icons.location}
+                    title={details.residence || details.adresse.ville}
+                    subtitle={formatAdresse(details.adresse)}
+                    onPress={() => openItinerary(details.adresse)}
+                    onLongPress={() => copyAdresse(details.adresse)}
+                    accessibilityHint="Ouvre l'itinéraire"
+                  />
+                  {details.locataire ? (
+                    <ListRow
+                      icon={Icons.phone}
+                      title={details.locataire.nom}
+                      subtitle={[
+                        "Locataire",
+                        details.locataire.telephone
+                          ? formatPhoneFr(details.locataire.telephone)
+                          : "pas de téléphone",
+                      ].join(" · ")}
+                      onPress={
+                        details.locataire.telephone
+                          ? () =>
+                              contactPhone(
+                                details.locataire!.telephone,
+                                details.locataire!.nom,
+                              )
+                          : undefined
+                      }
+                      onLongPress={
+                        details.locataire.telephone
+                          ? () => copyPhone(details.locataire!.telephone)
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <ListRow
+                      icon={Icons.person}
+                      title={
+                        details.lieuType === "parties_communes"
+                          ? "Parties communes"
+                          : "Logement vide"
+                      }
+                      subtitle="Pas de locataire"
+                    />
+                  )}
+                  {(() => {
+                    const g = contactOf(details);
+                    if (!g) return null;
+                    return (
+                      <>
+                        <ListRow
+                          icon={Icons.phone}
+                          title={g.nom}
+                          subtitle={[
+                            `${g.role} de la résidence`,
+                            g.telephone
+                              ? formatPhoneFr(g.telephone)
+                              : "Pas de téléphone",
+                          ].join(" · ")}
+                          onPress={
+                            g.telephone
+                              ? () => contactPhone(g.telephone, g.nom)
+                              : undefined
+                          }
+                          onLongPress={
+                            g.telephone
+                              ? () => copyPhone(g.telephone)
+                              : undefined
+                          }
+                          testID="contact-gestionnaire"
+                        />
+                        {g.mail ? (
+                          <ListRow
+                            icon={Icons.mail}
+                            title={g.mail}
+                            subtitle="E-mail · appui long pour copier"
+                            onPress={() => contactMail(g.mail, g.nom)}
+                            onLongPress={() => copyMail(g.mail)}
+                            testID="mail-gestionnaire"
+                          />
+                        ) : null}
+                      </>
+                    );
+                  })()}
+                  {!isOuvrier ? (
+                    <ListRow
+                      icon={Icons.account}
+                      title="Assigné à"
+                      subtitle={namesOf(details)}
+                      onPress={() => openAssign(details)}
+                      accessibilityHint="Changer l'ouvrier assigné"
+                    />
+                  ) : null}
+                </ListGroup>
+                {(() => {
+                  const docs = documentsDuBon(details, allReports ?? []);
+                  return docs.length ? (
+                    <View
+                      style={{ gap: Spacing.one }}
+                      testID="agenda-docs-lies"
+                    >
+                      <Text
+                        style={[styles.info, { color: colors.textSecondary }]}
+                      >
+                        Attestations et devis associés
+                      </Text>
+                      <DocumentsLies
+                        reports={docs}
+                        onOpen={() => setDetails(null)}
+                      />
+                    </View>
+                  ) : null;
+                })()}
+                {details.dateEcheance ? (
+                  <Text style={[styles.info, { color: colors.textSecondary }]}>
+                    Échéance : {formatDateLongFr(details.dateEcheance)}
+                  </Text>
+                ) : null}
+                {!isOuvrier ? (
+                  <Button
+                    title={
+                      details.assignedTo.length
+                        ? "Changer l'assignation"
+                        : "Assigner à un ouvrier"
+                    }
+                    icon={Icons.account}
+                    variant="secondary"
+                    fullWidth
+                    onPress={() => openAssign(details)}
+                  />
+                ) : null}
+                <BoutonsDocuments
+                  woId={details.id}
+                  avant={() => setDetails(null)}
+                  onCommander={() => {
+                    setCommandeBon(details);
+                    setDetails(null);
+                  }}
+                  testID="fiche-docs"
+                />
+                <Button
+                  title="Fiche du bon"
                   icon={Icons.documents}
                   variant="secondary"
                   fullWidth
-                  testID="rdv-bon-arrive"
                   onPress={() => {
-                    const id = details.id;
+                    const woId = details.id;
                     setDetails(null);
                     router.push({
-                      pathname: "/bon/nouveau",
-                      params: { urgenceId: id },
+                      pathname: "/bon/[id]",
+                      params: { id: woId },
                     });
                   }}
+                  testID="ouvrir-fiche-bon"
                 />
-              ) : null}
-              <ListGroup>
-                <ListRow
-                  icon={Icons.location}
-                  title={details.residence || details.adresse.ville}
-                  subtitle={formatAdresse(details.adresse)}
-                  onPress={() => openItinerary(details.adresse)}
-                  onLongPress={() => copyAdresse(details.adresse)}
-                  accessibilityHint="Ouvre l'itinéraire"
-                />
-                {details.locataire ? (
-                  <ListRow
-                    icon={Icons.phone}
-                    title={details.locataire.nom}
-                    subtitle={[
-                      "Locataire",
-                      details.locataire.telephone
-                        ? formatPhoneFr(details.locataire.telephone)
-                        : "pas de téléphone",
-                    ].join(" · ")}
-                    onPress={
-                      details.locataire.telephone
-                        ? () =>
-                            contactPhone(
-                              details.locataire!.telephone,
-                              details.locataire!.nom,
-                            )
-                        : undefined
-                    }
-                    onLongPress={
-                      details.locataire.telephone
-                        ? () => copyPhone(details.locataire!.telephone)
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <ListRow
-                    icon={Icons.person}
-                    title={
-                      details.lieuType === "parties_communes"
-                        ? "Parties communes"
-                        : "Logement vide"
-                    }
-                    subtitle="Pas de locataire"
-                  />
-                )}
-                {(() => {
-                  const g = contactOf(details);
-                  if (!g) return null;
-                  return (
-                    <>
-                      <ListRow
-                        icon={Icons.phone}
-                        title={g.nom}
-                        subtitle={[
-                          `${g.role} de la résidence`,
-                          g.telephone
-                            ? formatPhoneFr(g.telephone)
-                            : "Pas de téléphone",
-                        ].join(" · ")}
-                        onPress={
-                          g.telephone
-                            ? () => contactPhone(g.telephone, g.nom)
-                            : undefined
-                        }
-                        onLongPress={
-                          g.telephone ? () => copyPhone(g.telephone) : undefined
-                        }
-                        testID="contact-gestionnaire"
-                      />
-                      {g.mail ? (
-                        <ListRow
-                          icon={Icons.mail}
-                          title={g.mail}
-                          subtitle="E-mail · appui long pour copier"
-                          onPress={() => contactMail(g.mail, g.nom)}
-                          onLongPress={() => copyMail(g.mail)}
-                          testID="mail-gestionnaire"
-                        />
-                      ) : null}
-                    </>
-                  );
-                })()}
-                {!isOuvrier ? (
-                  <ListRow
-                    icon={Icons.account}
-                    title="Assigné à"
-                    subtitle={namesOf(details)}
-                    onPress={() => openAssign(details)}
-                    accessibilityHint="Changer l'ouvrier assigné"
-                  />
-                ) : null}
-              </ListGroup>
-              {(() => {
-                const docs = documentsDuBon(details, allReports ?? []);
-                return docs.length ? (
-                  <View style={{ gap: Spacing.one }} testID="agenda-docs-lies">
-                    <Text
-                      style={[styles.info, { color: colors.textSecondary }]}
-                    >
-                      Attestations et devis associés
-                    </Text>
-                    <DocumentsLies
-                      reports={docs}
-                      onOpen={() => setDetails(null)}
-                    />
-                  </View>
-                ) : null;
-              })()}
-              {details.dateEcheance ? (
-                <Text style={[styles.info, { color: colors.textSecondary }]}>
-                  Échéance : {formatDateLongFr(details.dateEcheance)}
-                </Text>
-              ) : null}
-              {!isOuvrier ? (
                 <Button
-                  title={
-                    details.assignedTo.length
-                      ? "Changer l'assignation"
-                      : "Assigner à un ouvrier"
-                  }
-                  icon={Icons.account}
+                  title="Déplacer le rendez-vous"
+                  icon={Icons.calendar}
                   variant="secondary"
                   fullWidth
-                  onPress={() => openAssign(details)}
+                  onPress={() => openPlanning(details)}
                 />
-              ) : null}
-              <BoutonsDocuments
-                woId={details.id}
-                avant={() => setDetails(null)}
-                onCommander={() => {
-                  setCommandeBon(details);
-                  setDetails(null);
-                }}
-                testID="fiche-docs"
-              />
-              <Button
-                title="Fiche du bon"
-                icon={Icons.documents}
-                variant="secondary"
-                fullWidth
-                onPress={() => {
-                  const woId = details.id;
-                  setDetails(null);
-                  router.push({ pathname: "/bon/[id]", params: { id: woId } });
-                }}
-                testID="ouvrir-fiche-bon"
-              />
-              <Button
-                title="Déplacer le rendez-vous"
-                icon={Icons.calendar}
-                variant="secondary"
-                fullWidth
-                onPress={() => openPlanning(details)}
-              />
-              <Button
-                title="Retirer du planning"
-                variant="ghost"
-                fullWidth
-                onPress={() => removeRdv(details)}
-              />
-            </View>
-          ) : null}
-        </Sheet>
+                <Button
+                  title="Retirer du planning"
+                  variant="ghost"
+                  fullWidth
+                  onPress={() => removeRdv(details)}
+                />
+              </View>
+            ) : null}
+          </Sheet>
+        </CouleurLocale>
 
         {/* ---------- assigner / désassigner ---------- */}
         <Sheet

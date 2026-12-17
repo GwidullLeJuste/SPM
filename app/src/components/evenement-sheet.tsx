@@ -29,8 +29,10 @@ import { libelleBon } from "@/lib/commandes";
 import { toIsoDate } from "@/lib/dates";
 import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
-import { Radius, Spacing, Type } from "@/constants/theme";
-import { useDesign } from "@/hooks/use-design";
+import { avecAlpha, Radius, Spacing, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
+import { CouleurLocale, useDesign } from "@/hooks/use-design";
+import { accentLisible, COULEUR_BASE } from "@/lib/technicien";
 import { useQuandChange } from "@/hooks/use-quand-change";
 import { DURATION_OPTIONS } from "@/lib/calendar";
 import { codesAvecNouveau, fichesPourCode } from "@/lib/acces";
@@ -74,6 +76,8 @@ type Props = {
   time?: string | null;
   /** Personnes proposées (vide pour un technicien) */
   ouvriers: AppUser[];
+  /** Couleur d'un état (non faisable…) : passe avant celle du technicien */
+  couleurEtat?: string;
   /** Nouveau : personnes cochées d'office */
   defaultAssigned: string[];
   canEdit: boolean;
@@ -144,10 +148,12 @@ export function EvenementSheet({
   onCommander,
   contacts,
   absences,
+  couleurEtat,
 }: Props) {
   // SAV : le bon du retour (adresse, téléphones, documents)
   const { data: bonSav } = useWorkOrder(evenement?.workOrderId);
-  const { colors } = useDesign();
+  const { colors: systeme, scheme } = useDesign();
+  const { user } = useAuth();
   /** Code d'accès : fiche de l'annuaire, libellé et code */
   const [ficheId, setFicheId] = useState<string | null>(null);
   const [rechFiche, setRechFiche] = useState("");
@@ -166,6 +172,23 @@ export function EvenementSheet({
     duration: "60",
     assignedTo: [],
   });
+  // Couleur de la fiche : l'état (non faisable…) d'abord, puis le premier technicien choisi
+  // qui a une couleur, sinon le bleu de l'agenda
+  const couleurEv =
+    couleurEtat ??
+    rdv.assignedTo
+      .map((id) =>
+        id === user?.uid
+          ? user.color
+          : ouvriers.find((o) => o.uid === id)?.color,
+      )
+      .find(Boolean) ??
+    COULEUR_BASE;
+  const colors = {
+    ...systeme,
+    primary: accentLisible(couleurEv, scheme),
+    primarySoft: avecAlpha(couleurEv, scheme === "dark" ? 0.26 : 0.16),
+  };
   const [saving, setSaving] = useState(false);
   const [essai, setEssai] = useState(false);
   const [photos, setPhotos] = useState<EvenementPhoto[]>([]);
@@ -352,253 +375,193 @@ export function EvenementSheet({
     : "Nouvel événement";
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={titreSheet}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.body}
-        testID="evenement-sheet"
-      >
-        <MaterielRdv etat={materiel} onOpen={onClose} />
-        {evenement?.workOrderId && bonSav ? (
-          <>
-            <Badge
-              label={`SAV · ${bonSav.urgence ? "urgence" : libelleBon(bonSav.numeroBon)}`}
-              tone="warning"
-            />
-            <ActionsRdv wo={bonSav} />
-          </>
-        ) : null}
-        {evenement && !evenement.commandeId ? (
-          <BoutonsDocuments
-            woId={evenement.workOrderId}
-            retourLe={
-              evenement.workOrderId ? toIsoDate(evenement.rdv.start) : undefined
-            }
-            avant={onClose}
-            onCommander={
-              bonSav && onCommander ? () => onCommander(bonSav) : undefined
-            }
-            testID="evenement-docs"
-          />
-        ) : null}
-        {evenement?.workOrderId ? (
-          <Button
-            title="Fiche du bon"
-            icon={Icons.documents}
-            variant="secondary"
-            onPress={() => {
-              onClose();
-              router.push({
-                pathname: "/bon/[id]",
-                params: { id: evenement.workOrderId! },
-              });
-            }}
-            testID="evenement-fiche-bon"
-          />
-        ) : null}
-        {evenement && !canEdit ? (
-          <>
-            <Badge
-              label={`${formatDateLongFr(evenement.rdv.start)} · ${formatTime(evenement.rdv.start)}–${formatTime(evenement.rdv.end)}`}
-              tone="primary"
-            />
-            {evenement.lieu ? (
-              <Text style={[styles.info, { color: colors.text }]}>
-                Lieu : {evenement.lieu}
-              </Text>
-            ) : null}
-            <Text style={[styles.info, { color: colors.text }]}>
-              {evenement.assignedTo.length
-                ? `Pour : ${namesOf(evenement.assignedTo)}`
-                : "Pour toute l’équipe"}
-            </Text>
-            {evenement.notes ? (
-              <Text style={[styles.info, { color: colors.textSecondary }]}>
-                {evenement.notes}
-              </Text>
-            ) : null}
-            {evenement.codeAcces ? (
-              <View
-                style={[
-                  styles.codeLu,
-                  {
-                    backgroundColor: colors.warning + "1F",
-                    borderColor: colors.warning + "66",
-                  },
-                ]}
-                testID="evenement-code-lu"
-              >
-                <Icon name={Icons.key} size={18} color={colors.text} />
-                <Text style={[styles.info, { color: colors.textSecondary }]}>
-                  {evenement.codeAcces.label}
-                </Text>
-                <Text
-                  style={[styles.codeValeur, { color: colors.text }]}
-                  selectable
-                >
-                  {evenement.codeAcces.code}
-                </Text>
-              </View>
-            ) : null}
-            {photos.length ? (
-              <PhotoSection
-                kind="defaut"
-                title={`Photos (${photos.length})`}
-                photos={photos.map(enMiniature)}
-                onAdd={ajouterPhoto}
-                onRemove={retirerPhoto}
-                readOnly
+    <CouleurLocale couleur={couleurEv}>
+      <Sheet visible={visible} onClose={onClose} title={titreSheet}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.body}
+          testID="evenement-sheet"
+        >
+          <MaterielRdv etat={materiel} onOpen={onClose} />
+          {evenement?.workOrderId && bonSav ? (
+            <>
+              <Badge
+                label={`SAV · ${bonSav.urgence ? "urgence" : libelleBon(bonSav.numeroBon)}`}
+                tone="warning"
               />
-            ) : null}
-          </>
-        ) : (
-          <>
-            <Text style={[styles.info, { color: colors.textSecondary }]}>
-              {evenement?.workOrderId || preRempli?.workOrderId
-                ? "Retour chez le client (SAV) : la nouvelle attestation se range sur le même bon."
-                : "Événement sans bon de travaux : réunion, livraison, rendez-vous fournisseur…"}
-            </Text>
-            <TextField
-              label="Titre"
-              value={titre}
-              onChangeText={setTitre}
-              placeholder="Ex. Réunion d'équipe"
-              required
-              error={
-                essai && !titre.trim() ? "Donnez un titre à l’événement." : null
+              <ActionsRdv wo={bonSav} />
+            </>
+          ) : null}
+          {evenement && !evenement.commandeId ? (
+            <BoutonsDocuments
+              woId={evenement.workOrderId}
+              retourLe={
+                evenement.workOrderId
+                  ? toIsoDate(evenement.rdv.start)
+                  : undefined
               }
-              testID="evenement-titre"
+              avant={onClose}
+              onCommander={
+                bonSav && onCommander ? () => onCommander(bonSav) : undefined
+              }
+              testID="evenement-docs"
             />
-            <TextField
-              label="Lieu (facultatif)"
-              value={lieu}
-              onChangeText={setLieu}
-              placeholder="Adresse ou nom du lieu"
-              testID="evenement-lieu"
+          ) : null}
+          {evenement?.workOrderId ? (
+            <Button
+              title="Fiche du bon"
+              icon={Icons.documents}
+              variant="secondary"
+              onPress={() => {
+                onClose();
+                router.push({
+                  pathname: "/bon/[id]",
+                  params: { id: evenement.workOrderId! },
+                });
+              }}
+              testID="evenement-fiche-bon"
             />
-            <RdvPicker
-              value={rdv}
-              onChange={setRdv}
-              ouvriers={ouvriers}
-              absences={absences}
-            />
-            {ouvriers.length ? (
-              <Text style={[styles.aide, { color: colors.textSecondary }]}>
-                Personne de coché : l&apos;événement est pour toute
-                l&apos;équipe.
-              </Text>
-            ) : null}
-            <TextField
-              label="Notes (facultatif)"
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              testID="evenement-notes"
-            />
-            <View style={styles.codeBloc} testID="evenement-code">
-              <View style={styles.codeTete}>
-                <Icon name={Icons.key} size={18} color={colors.text} />
-                <Text style={[styles.codeTitre, { color: colors.text }]}>
-                  Code d’accès (facultatif)
+          ) : null}
+          {evenement && !canEdit ? (
+            <>
+              <Badge
+                label={`${formatDateLongFr(evenement.rdv.start)} · ${formatTime(evenement.rdv.start)}–${formatTime(evenement.rdv.end)}`}
+                tone="primary"
+              />
+              {evenement.lieu ? (
+                <Text style={[styles.info, { color: colors.text }]}>
+                  Lieu : {evenement.lieu}
                 </Text>
-              </View>
-              <Text
-                style={[
-                  styles.aide,
-                  styles.aideCode,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                Enregistré aussi dans la fiche de l’annuaire : un code du même
-                nom y est mis à jour.
+              ) : null}
+              <Text style={[styles.info, { color: colors.text }]}>
+                {evenement.assignedTo.length
+                  ? `Pour : ${namesOf(evenement.assignedTo)}`
+                  : "Pour toute l’équipe"}
               </Text>
-              {fiche ? (
+              {evenement.notes ? (
+                <Text style={[styles.info, { color: colors.textSecondary }]}>
+                  {evenement.notes}
+                </Text>
+              ) : null}
+              {evenement.codeAcces ? (
                 <View
                   style={[
-                    styles.ficheChoisie,
-                    { backgroundColor: colors.primarySoft },
+                    styles.codeLu,
+                    {
+                      backgroundColor: colors.warning + "1F",
+                      borderColor: colors.warning + "66",
+                    },
+                  ]}
+                  testID="evenement-code-lu"
+                >
+                  <Icon name={Icons.key} size={18} color={colors.text} />
+                  <Text style={[styles.info, { color: colors.textSecondary }]}>
+                    {evenement.codeAcces.label}
+                  </Text>
+                  <Text
+                    style={[styles.codeValeur, { color: colors.text }]}
+                    selectable
+                  >
+                    {evenement.codeAcces.code}
+                  </Text>
+                </View>
+              ) : null}
+              {photos.length ? (
+                <PhotoSection
+                  kind="defaut"
+                  title={`Photos (${photos.length})`}
+                  photos={photos.map(enMiniature)}
+                  onAdd={ajouterPhoto}
+                  onRemove={retirerPhoto}
+                  readOnly
+                />
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Text style={[styles.info, { color: colors.textSecondary }]}>
+                {evenement?.workOrderId || preRempli?.workOrderId
+                  ? "Retour chez le client (SAV) : la nouvelle attestation se range sur le même bon."
+                  : "Événement sans bon de travaux : réunion, livraison, rendez-vous fournisseur…"}
+              </Text>
+              <TextField
+                label="Titre"
+                value={titre}
+                onChangeText={setTitre}
+                placeholder="Ex. Réunion d'équipe"
+                required
+                error={
+                  essai && !titre.trim()
+                    ? "Donnez un titre à l’événement."
+                    : null
+                }
+                testID="evenement-titre"
+              />
+              <TextField
+                label="Lieu (facultatif)"
+                value={lieu}
+                onChangeText={setLieu}
+                placeholder="Adresse ou nom du lieu"
+                testID="evenement-lieu"
+              />
+              <RdvPicker
+                value={rdv}
+                onChange={setRdv}
+                ouvriers={ouvriers}
+                absences={absences}
+              />
+              {ouvriers.length ? (
+                <Text style={[styles.aide, { color: colors.textSecondary }]}>
+                  Personne de coché : l&apos;événement est pour toute
+                  l&apos;équipe.
+                </Text>
+              ) : null}
+              <TextField
+                label="Notes (facultatif)"
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+                testID="evenement-notes"
+              />
+              <View style={styles.codeBloc} testID="evenement-code">
+                <View style={styles.codeTete}>
+                  <Icon name={Icons.key} size={18} color={colors.text} />
+                  <Text style={[styles.codeTitre, { color: colors.text }]}>
+                    Code d’accès (facultatif)
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.aide,
+                    styles.aideCode,
+                    { color: colors.textSecondary },
                   ]}
                 >
-                  <Icon
-                    name={
-                      fiche.cat === "Résidences" ? Icons.home : Icons.person
-                    }
-                    size={18}
-                    color={colors.primary}
-                  />
-                  <View style={styles.ficheTexte}>
-                    <Text
-                      style={[styles.ficheNom, { color: colors.text }]}
-                      numberOfLines={1}
-                    >
-                      {fiche.nom}
-                    </Text>
-                    {fiche.codes?.length ? (
-                      <Text
-                        style={[
-                          styles.ficheSub,
-                          { color: colors.textSecondary },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        Déjà :{" "}
-                        {fiche.codes
-                          .map((k) => `${k.label} ${k.code}`)
-                          .join(" · ")}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <PressableScale
-                    onPress={() => setFicheId(null)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Changer de fiche"
-                    hitSlop={8}
-                    testID="evenement-code-fiche-retirer"
+                  Enregistré aussi dans la fiche de l’annuaire : un code du même
+                  nom y est mis à jour.
+                </Text>
+                {fiche ? (
+                  <View
+                    style={[
+                      styles.ficheChoisie,
+                      { backgroundColor: colors.primarySoft },
+                    ]}
                   >
                     <Icon
-                      name={Icons.close}
+                      name={
+                        fiche.cat === "Résidences" ? Icons.home : Icons.person
+                      }
                       size={18}
-                      color={colors.textSecondary}
+                      color={colors.primary}
                     />
-                  </PressableScale>
-                </View>
-              ) : (
-                <>
-                  <SearchField
-                    value={rechFiche}
-                    onChangeText={setRechFiche}
-                    placeholder="Résidence ou locataire de l'annuaire"
-                    accessibilityLabel="Fiche de l'annuaire"
-                    testID="evenement-code-recherche"
-                  />
-                  {propositions.map((c) => (
-                    <PressableScale
-                      key={c.id}
-                      onPress={() => {
-                        setFicheId(c.id);
-                        setRechFiche("");
-                      }}
-                      accessibilityRole="button"
-                      style={[
-                        styles.proposition,
-                        { borderColor: colors.separator },
-                      ]}
-                      testID={`evenement-code-fiche-${c.id}`}
-                    >
-                      <Icon
-                        name={
-                          c.cat === "Résidences" ? Icons.home : Icons.person
-                        }
-                        size={18}
-                        color={colors.textSecondary}
-                      />
-                      <View style={styles.ficheTexte}>
-                        <Text
-                          style={[styles.ficheNom, { color: colors.text }]}
-                          numberOfLines={1}
-                        >
-                          {c.nom}
-                        </Text>
+                    <View style={styles.ficheTexte}>
+                      <Text
+                        style={[styles.ficheNom, { color: colors.text }]}
+                        numberOfLines={1}
+                      >
+                        {fiche.nom}
+                      </Text>
+                      {fiche.codes?.length ? (
                         <Text
                           style={[
                             styles.ficheSub,
@@ -606,77 +569,145 @@ export function EvenementSheet({
                           ]}
                           numberOfLines={1}
                         >
-                          {[
-                            c.cat === "Résidences" ? "Résidence" : "Locataire",
-                            c.ville || c.adresse,
-                          ]
-                            .filter(Boolean)
+                          Déjà :{" "}
+                          {fiche.codes
+                            .map((k) => `${k.label} ${k.code}`)
                             .join(" · ")}
                         </Text>
-                      </View>
+                      ) : null}
+                    </View>
+                    <PressableScale
+                      onPress={() => setFicheId(null)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Changer de fiche"
+                      hitSlop={8}
+                      testID="evenement-code-fiche-retirer"
+                    >
+                      <Icon
+                        name={Icons.close}
+                        size={18}
+                        color={colors.textSecondary}
+                      />
                     </PressableScale>
-                  ))}
-                </>
-              )}
-              <View style={styles.codeLigne}>
-                <TextField
-                  label="Libellé"
-                  value={codeLabel}
-                  onChangeText={setCodeLabel}
-                  placeholder="Portail, Bât A…"
-                  containerStyle={styles.codeChamp}
-                  testID="evenement-code-libelle"
-                />
-                <TextField
-                  label="Code"
-                  value={code}
-                  onChangeText={setCode}
-                  placeholder="1234A"
-                  autoCapitalize="characters"
-                  containerStyle={styles.codeChamp}
-                  error={
-                    essai && code.trim() && !fiche
-                      ? "Choisissez la fiche."
-                      : null
-                  }
-                  testID="evenement-code-valeur"
-                />
+                  </View>
+                ) : (
+                  <>
+                    <SearchField
+                      value={rechFiche}
+                      onChangeText={setRechFiche}
+                      placeholder="Résidence ou locataire de l'annuaire"
+                      accessibilityLabel="Fiche de l'annuaire"
+                      testID="evenement-code-recherche"
+                    />
+                    {propositions.map((c) => (
+                      <PressableScale
+                        key={c.id}
+                        onPress={() => {
+                          setFicheId(c.id);
+                          setRechFiche("");
+                        }}
+                        accessibilityRole="button"
+                        style={[
+                          styles.proposition,
+                          { borderColor: colors.separator },
+                        ]}
+                        testID={`evenement-code-fiche-${c.id}`}
+                      >
+                        <Icon
+                          name={
+                            c.cat === "Résidences" ? Icons.home : Icons.person
+                          }
+                          size={18}
+                          color={colors.textSecondary}
+                        />
+                        <View style={styles.ficheTexte}>
+                          <Text
+                            style={[styles.ficheNom, { color: colors.text }]}
+                            numberOfLines={1}
+                          >
+                            {c.nom}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.ficheSub,
+                              { color: colors.textSecondary },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {[
+                              c.cat === "Résidences"
+                                ? "Résidence"
+                                : "Locataire",
+                              c.ville || c.adresse,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </Text>
+                        </View>
+                      </PressableScale>
+                    ))}
+                  </>
+                )}
+                <View style={styles.codeLigne}>
+                  <TextField
+                    label="Libellé"
+                    value={codeLabel}
+                    onChangeText={setCodeLabel}
+                    placeholder="Portail, Bât A…"
+                    containerStyle={styles.codeChamp}
+                    testID="evenement-code-libelle"
+                  />
+                  <TextField
+                    label="Code"
+                    value={code}
+                    onChangeText={setCode}
+                    placeholder="1234A"
+                    autoCapitalize="characters"
+                    containerStyle={styles.codeChamp}
+                    error={
+                      essai && code.trim() && !fiche
+                        ? "Choisissez la fiche."
+                        : null
+                    }
+                    testID="evenement-code-valeur"
+                  />
+                </View>
               </View>
-            </View>
-            <PhotoSection
-              kind="defaut"
-              title={
-                photos.length
-                  ? `Photos (${photos.length})`
-                  : "Photos (facultatif)"
-              }
-              hint="Plan, bon de livraison, pièce à commander… Visibles par l'équipe dans l'application."
-              photos={photos.map(enMiniature)}
-              onAdd={ajouterPhoto}
-              onRemove={retirerPhoto}
-            />
-            <Button
-              title={evenement ? "Enregistrer" : "Ajouter l'événement"}
-              icon={Icons.check}
-              fullWidth
-              loading={saving}
-              onPress={enregistrer}
-              testID="evenement-enregistrer"
-            />
-            {evenement ? (
-              <Button
-                title="Supprimer l'événement"
-                icon={Icons.close}
-                variant="danger"
-                fullWidth
-                onPress={supprimer}
-                testID="evenement-supprimer"
+              <PhotoSection
+                kind="defaut"
+                title={
+                  photos.length
+                    ? `Photos (${photos.length})`
+                    : "Photos (facultatif)"
+                }
+                hint="Plan, bon de livraison, pièce à commander… Visibles par l'équipe dans l'application."
+                photos={photos.map(enMiniature)}
+                onAdd={ajouterPhoto}
+                onRemove={retirerPhoto}
               />
-            ) : null}
-          </>
-        )}
-      </ScrollView>
-    </Sheet>
+              <Button
+                title={evenement ? "Enregistrer" : "Ajouter l'événement"}
+                icon={Icons.check}
+                fullWidth
+                loading={saving}
+                onPress={enregistrer}
+                testID="evenement-enregistrer"
+              />
+              {evenement ? (
+                <Button
+                  title="Supprimer l'événement"
+                  icon={Icons.close}
+                  variant="danger"
+                  fullWidth
+                  onPress={supprimer}
+                  testID="evenement-supprimer"
+                />
+              ) : null}
+            </>
+          )}
+        </ScrollView>
+      </Sheet>
+    </CouleurLocale>
   );
 }
 

@@ -6,6 +6,7 @@
  */
 import { StyleSheet, Text } from "react-native";
 
+import { couleursDe } from "@/components/ui/button";
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
@@ -25,6 +26,7 @@ export function Tuile({
   primary,
   surAccent,
   compact,
+  couleur,
   run,
   testID,
 }: {
@@ -35,10 +37,13 @@ export function Tuile({
   surAccent?: boolean;
   /** Plus basse (bulles de Ma journée) */
   compact?: boolean;
+  /** Couleur de la personne (bulles de Ma journée seulement) à la place de l'accent */
+  couleur?: string;
   run: () => void;
   testID: string;
 }) {
-  const { colors, isGlass, scheme } = useDesign();
+  const { colors: systeme, isGlass, scheme } = useDesign();
+  const colors = couleur ? couleursDe(systeme, couleur) : systeme;
   const verre = useSurface({ variant: "control", radius: Radius.large });
   const accent = surAccent && !isGlass;
   const fg =
@@ -62,13 +67,15 @@ export function Tuile({
           : isGlass
             ? primary
               ? teinteDouce(colors.primary, scheme, pressed || hovered)
-              : verre.style
+              : couleur
+                ? teinteDouce(couleur, scheme, pressed || hovered)
+                : verre.style
             : {
                 backgroundColor: primary ? colors.primary : colors.primarySoft,
               },
       ]}
     >
-      {isGlass && !primary ? verre.layers : null}
+      {isGlass && !primary && !couleur ? verre.layers : null}
       <Icon name={icon} size={compact ? 20 : 24} color={fg} />
       <Text
         style={[
