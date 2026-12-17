@@ -1,0 +1,130 @@
+/**
+ * PDF officiel d'une attestation ou d'un devis, fait par le serveur : quand le faire.
+ * Fonctions pures (testées) ; le déclencheur est dans index.ts.
+ *
+ *  - Seulement un document validé (« finalise » ou « envoye »).
+ *  - Empreinte = hachage des seuls champs qui changent le PDF : un changement de statut,
+ *    les champs Drive ou l'écriture de pdfPath par le serveur ne refont jamais le PDF.
+ *  - L'empreinte du dernier PDF fait est gardée par le serveur dans pdfServeur/{id}
+ *    (collection fermée) : un nouvel essai du même événement ne refait rien.
+ */
+import { createHash } from "node:crypto";
+
+import { attestationFileName } from "../partage/attestation-pdf";
+import { devisFileName } from "../partage/devis-pdf";
+import type { Report } from "../partage/models";
+import { cheminDuDocument } from "../shared/chemins";
+
+/** PDF faits par jour au plus (garde-fou de coût) */
+export const PDF_PAR_JOUR = 200;
+
+/**
+ * Champs lus par attestationHtml / devisHtml / noms de fichier (partage/attestation-pdf.ts,
+ * partage/devis-pdf.ts). Le test vérifie que la liste couvre tout ce que ces fichiers lisent.
+ */
+export const CHAMPS_PDF = [
+  "type",
+  "adresse",
+  "avisLocataire",
+  "bailleur",
+  "batiment",
+  "constat",
+  "dateIntervention",
+  "defautsConstates",
+  "etatIntervention",
+  "gestionnaire",
+  "intervenant",
+  "lignes",
+  "locataire",
+  "logement",
+  "mesures",
+  "numeroBon",
+  "numeroDevis",
+  "objet",
+  "photos",
+  "postes",
+  "residence",
+  "resteAFaire",
+  "signature",
+  "tauxTVA",
+  "travauxRealises",
+] as const;
+
+export type DocPdf = Omit<Partial<Report>, "status" | "type"> & { status?: string; type?: string; pdfPath?: string };
+
+/** JSON aux clés triées (même empreinte quel que soit l'ordre des champs) */
+function stable(v: unknown): string {
+  if (v === undefined) return "null";
+  if (v === null || typeof v !== "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o)
+    .filter((k) => o[k] !== undefined)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${stable(o[k])}`)
+    .join(",")}}`;
+}
+
+export function empreintePdf(d: DocPdf): string {
+  const champs: Record<string, unknown> = {};
+  for (const k of CHAMPS_PDF) champs[k] = (d as Record<string, unknown>)[k] ?? null;
+  return createHash("sha256").update(stable(champs)).digest("hex");
+}
+
+export const estFinal = (d: DocPdf | null | undefined): d is DocPdf =>
+  !!d &&
+  (d.type === "attestation" || d.type === "devis") &&
+  (d.status === "finalise" || d.status === "envoye");
+
+/** Chemin du PDF officiel : même nom que celui que faisait le téléphone */
+export function cheminPdf(id: string, d: DocPdf): string | null {
+  const r = d as unknown as Report;
+  const nom = d.type === "devis" ? devisFileName(r) : attestationFileName(r);
+  const chemin = `reports/${id}/${nom || "Document"}.pdf`;
+  return cheminDuDocument(chemin, id) ? chemin : null;
+}
+
+export type Marqueur = { empreinte?: string; chemin?: string } | null;
+
+/**
+ * Faut-il faire le PDF ?
+ *  - non si le document n'est pas validé, ou si le dernier PDF du serveur a la même empreinte ;
+ *  - document validé avant cette fonction (PDF du téléphone, pas de marqueur) : refait
+ *    seulement si son contenu change ou s'il n'a pas de PDF.
+ */
+export function faireLePdf(
+  avant: DocPdf | null,
+  apres: DocPdf | null,
+  marqueur: Marqueur,
+): { faire: false } | { faire: true; empreinte: string } {
+  if (!estFinal(apres)) return { faire: false };
+  const empreinte = empreintePdf(apres);
+  if (marqueur?.empreinte === empreinte) return { faire: false };
+  if (
+    !marqueur?.empreinte &&
+    apres.pdfPath &&
+    estFinal(avant) &&
+    empreintePdf(avant) === empreinte
+  )
+    return { faire: false };
+  return { faire: true, empreinte };
+}
+
+/** Compteur du jour : place libre ? */
+export function placeDuJour(faits: number | undefined): boolean {
+  return (faits ?? 0) < PDF_PAR_JOUR;
+}
+
+export type Reservation = { faire: false; plein?: true } | { faire: true; empreinte: string };
+
+/** Décision prise dans la transaction : PDF à faire (et compté) si place dans la journée */
+export function reserver(
+  avant: DocPdf | null,
+  doc: DocPdf | null,
+  marqueur: Marqueur,
+  faitsDuJour: number | undefined,
+): Reservation {
+  const d = faireLePdf(avant, doc, marqueur);
+  if (!d.faire) return d;
+  return placeDuJour(faitsDuJour) ? d : { faire: false, plein: true };
+}

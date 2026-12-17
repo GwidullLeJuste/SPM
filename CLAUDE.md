@@ -95,6 +95,13 @@
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`
   (collection fermée, transaction) ; fichiers copiés marqués `appProperties.spmCle` (pas de
   doublon après une relance). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
+- PDF officiels (17/12) : fonction `genererPdfDocument` (déclencheur `reports/{id}`, 2 Go,
+  1 instance, puppeteer-core + @sparticuz/chromium, réseau bloqué sauf data:, JS coupé) : PDF
+  des attestations et devis `finalise`/`envoye` refait avec `attestationHtml`/`devisHtml`
+  (copiés par `partage.js`) dans `reports/{id}/<nom>.pdf` + `pdfPath`, seulement si l'empreinte
+  du contenu change (`pdfServeur/{id}`), 200 / jour (`pdfCompteurs/{jour}`), collections
+  fermées. Le téléphone ne téléverse plus son PDF (partage seul). Alerte budget 5 €/mois
+  conseillée (guide Ludwig partie B).
 - Index (17/12) : `expenses` (authorId, createdAt desc) ; `reports` (authorId, status,
   createdAt) pour `rappelDuSoir`, qui ne compte que les brouillons des 12 derniers mois.
 - Modifications en même temps (`app/src/lib/conflits.ts`) : seuls les champs changés partent,
