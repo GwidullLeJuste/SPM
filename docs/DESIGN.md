@@ -38,7 +38,7 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 ### Autres jetons
 
 - `Elevation[scheme]` : `glass` (ombre douce des cartes), `bar` (bulle, barre d'onglets, feuilles), `accent` (halo du bouton principal). Utilisés seulement en Verre.
-- `Type` : `caption 14` (badges uniquement), `small 15` (métadonnées seulement : date, numéro, aide courte), **`body 17` (minimum du texte courant, y compris une info secondaire utile comme l'adresse)**, `bodyLarge 18` (champs, boutons), `buttonXl 19` (gros bouton d'action principale), `section 20`, `header 22`, `title 28`, `largeTitle 30` (grand titre d'onglet, gras). Libellés de la barre d'onglets : 13 (12 au-delà de 8 lettres : « Ma journée », « Documents », « Paramètres »).
+- `Type` : `caption 14` (badges uniquement), `small 15` (métadonnées seulement : date, numéro, aide courte), **`body 17` (minimum du texte courant, y compris une info secondaire utile comme l'adresse)**, `bodyLarge 18` (champs, boutons), `buttonXl 19` (gros bouton d'action principale), `section 20`, `header 22`, `title 28`, `largeTitle 30` (grand titre d'onglet, gras). Libellés de la barre d'onglets : 13 (12 au-delà de 8 lettres : « Ma journée », « Paramètres »).
 - `ChiffresAlignes` (`fontVariant: ['tabular-nums']`) : à ajouter au style des heures et des nombres (badges, tuiles, horaires) pour qu'ils restent alignés.
 - `Spacing` : 2, 4, 8, 16, 24, 32, 64.
 - `Radius` : `card 22` / `cardIos 12` (Verre) / `cardClassic 16` (sans verre), `control 16`, `bubble 22`, `tabBar 28`, `sheet 28`, `pill`.

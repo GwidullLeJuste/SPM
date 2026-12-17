@@ -40,7 +40,6 @@ const TAB_ICONS: Record<string, IconName> = {
   "ma-journee": Icons.enCours,
   calendrier: Icons.calendar,
   documents: Icons.documents,
-  annuaire: Icons.directory,
 };
 
 function confirmSignOut(signOut: () => Promise<void>) {
@@ -262,11 +261,11 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="documents"
             options={{
-              title: "Documents",
-              tabBarAccessibilityLabel: "Documents, attestations et devis",
+              title: "Classeur",
+              tabBarAccessibilityLabel:
+                "Classeur : documents, bons, factures, commandes et annuaire",
             }}
           />
-          <Tabs.Screen name="annuaire" options={{ title: "Annuaire" }} />
         </Tabs>
         {/* Mobile : la roue dentée n'est que sur le premier écran (Suivi / Ma journée), où le haut est libre */}
         {!desktop && (pathname === "/" || pathname === "/ma-journee") ? (

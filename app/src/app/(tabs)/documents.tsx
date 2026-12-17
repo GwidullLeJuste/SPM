@@ -3,7 +3,19 @@
  * Attestations et devis se créent depuis un rendez-vous de l'agenda (ou, pour un devis, une fiche de l'annuaire).
  */
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { AnnuaireEcran } from "@/components/annuaire-ecran";
+import {
+  ChoixClasseurGrille,
+  type ChoixClasseur,
+} from "@/components/choix-classeur";
 import {
   ActivityIndicator,
   Alert,
@@ -20,7 +32,6 @@ import { Icons } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { Screen } from "@/components/ui/screen";
 import { SearchField } from "@/components/ui/search-field";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CommandesContenu } from "@/components/commandes-liste";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -38,7 +49,7 @@ import { getArchivesReports, updateReport } from "@/services/reports";
 import { getArchivesWorkOrders } from "@/services/workOrders";
 import { scanAuto } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
-import { useIsDesktop, useLayoutFormat } from "@/hooks/use-layout-format";
+import { useLayoutFormat } from "@/hooks/use-layout-format";
 import { normalizeSearch } from "@/lib/annuaire";
 import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
 import { todayIso } from "@/lib/dates";
@@ -88,9 +99,47 @@ type Onglet = ReportType | "facture" | "bt" | "commande";
 const TOUTES = "__toutes__";
 const dateEnvoi = (r: Report) => r.envoyeLe ?? r.updatedAt;
 
-export default function Documents() {
+const CHOIX_VALIDES: readonly string[] = [
+  "attestation",
+  "devis",
+  "bt",
+  "facture",
+  "commande",
+  "annuaire",
+];
+
+/**
+ * Onglet « Classeur » : 6 gros boutons en haut (Attestations, Devis, Bons, Factures,
+ * Commandes, Annuaire), puis la liste choisie.
+ */
+export default function Classeur() {
+  // Ouvert par un lien (ex. factures depuis l'accueil) : ?onglet=facture, ?onglet=annuaire…
+  const { onglet: demande } = useLocalSearchParams<{ onglet?: string }>();
+  const voulu = demande && CHOIX_VALIDES.includes(demande) ? demande : null;
+  const [choix, setChoix] = useState<ChoixClasseur>(
+    (voulu as ChoixClasseur | null) ?? "attestation",
+  );
+  const [vouluVu, setVouluVu] = useState(voulu);
+  if (voulu !== vouluVu) {
+    setVouluVu(voulu);
+    if (voulu) setChoix(voulu as ChoixClasseur);
+  }
+  const entete = <ChoixClasseurGrille value={choix} onChange={setChoix} />;
+  return choix === "annuaire" ? (
+    <AnnuaireEcran entete={entete} />
+  ) : (
+    <DocumentsEcran entete={entete} onglet={choix} />
+  );
+}
+
+function DocumentsEcran({
+  entete,
+  onglet,
+}: {
+  entete: ReactNode;
+  onglet: Onglet;
+}) {
   const { colors } = useDesign();
-  const desktop = useIsDesktop();
   const { user, role } = useAuth();
   const { data: userList } = useUsers();
   const equipe = useMemo(() => {
@@ -98,18 +147,14 @@ export default function Documents() {
     if (user && !m.has(user.uid)) m.set(user.uid, user);
     return m;
   }, [userList, user]);
-  const { onglet: ongletDemande } = useLocalSearchParams<{ onglet?: string }>();
-  const [onglet, setOnglet] = useState<Onglet>(
-    ongletDemande === "facture" ? "facture" : "attestation",
-  );
-  // Ouvert depuis l'accueil (remboursement demandé) : onglet des factures
-  const [ongletVu, setOngletVu] = useState(ongletDemande);
-  if (ongletDemande !== ongletVu) {
-    setOngletVu(ongletDemande);
-    if (ongletDemande === "facture") setOnglet("facture");
-  }
   const [q, setQ] = useState("");
   const [periode, setPeriode] = useState(TOUTES);
+  // Autre rubrique choisie en haut : toutes les périodes
+  const [ongletPeriode, setOngletPeriode] = useState(onglet);
+  if (onglet !== ongletPeriode) {
+    setOngletPeriode(onglet);
+    setPeriode(TOUTES);
+  }
   const typeDocs =
     onglet === "facture" || onglet === "bt" || onglet === "commande"
       ? "attestation"
@@ -243,21 +288,7 @@ export default function Documents() {
   return (
     <View style={styles.flex}>
       <Screen testID="documents">
-        <SegmentedControl
-          options={[
-            { value: "attestation", label: desktop ? "Attestations" : "Att." },
-            { value: "devis", label: "Devis" },
-            { value: "bt", label: desktop ? "Bons" : "BT" },
-            { value: "facture", label: desktop ? "Factures" : "Fact." },
-            { value: "commande", label: desktop ? "Commandes" : "Cmd." },
-          ]}
-          value={onglet}
-          onChange={(o) => {
-            setOnglet(o);
-            setPeriode(TOUTES);
-          }}
-          testID="onglet-documents"
-        />
+        {entete}
         {onglet === "commande" ? (
           <CommandesContenu />
         ) : onglet === "bt" ? (

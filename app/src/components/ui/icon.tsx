@@ -132,6 +132,22 @@ export const Icons = {
   refuse: { ios: "xmark", android: "close", web: "close" },
   euro: { ios: "eurosign", android: "euro", web: "euro" },
   commander: { ios: "cart", android: "shopping_cart", web: "shopping_cart" },
+  attestation: {
+    ios: "checkmark.seal",
+    android: "verified",
+    web: "verified",
+  },
+  devis: {
+    ios: "doc.text",
+    android: "request_quote",
+    web: "request_quote",
+  },
+  bon: {
+    ios: "list.clipboard",
+    android: "assignment",
+    web: "assignment",
+  },
+  facture: { ios: "receipt", android: "receipt_long", web: "receipt_long" },
   retour: {
     ios: "arrow.uturn.backward",
     android: "undo",

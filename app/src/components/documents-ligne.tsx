@@ -1,5 +1,5 @@
 /**
- * Ligne d'un document (attestation, devis) dans l'onglet Documents.
+ * Ligne d'un document (attestation, devis) dans la rubrique Documents de l’onglet Classeur.
  * Téléphone : locataire et lieu en gros, technicien et date dessous.
  * Ordinateur : colonnes (locataire, lieu, technicien, date, n° de bon), comme un tableau.
  * Mode « sélection » : une case à cocher à gauche ; toucher la ligne coche ou décoche.

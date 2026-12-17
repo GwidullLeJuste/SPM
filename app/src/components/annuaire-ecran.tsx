@@ -1,11 +1,11 @@
 /**
- * Annuaire : locataires, résidences, gestionnaires, fournisseurs et BPU.
+ * Annuaire (dans l'onglet « Classeur ») : locataires, résidences, gestionnaires, fournisseurs et BPU.
  * Recherche sur le nom, la résidence, l'adresse, les téléphones, les codes d'accès et les n° de bons.
  * Fiche : appeler, itinéraire, mail, codes d'accès, documents rangés, et en direct les bons,
  * attestations, devis et matériel commandé du locataire ; pour une résidence, seulement les
  * parties communes (jamais ce qui concerne un locataire). Tenu à jour par les saisies (voir annuaire-auto).
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +61,8 @@ const PAGE = 60;
 const notifyWeb = (m: string) =>
   Platform.OS === "web" ? window.alert(m) : undefined;
 
-export default function AnnuaireScreen() {
+/** Annuaire, ouvert dans l'onglet « Classeur » ; `entete` : le choix Documents / Annuaire. */
+export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
   const { colors } = useDesign();
   const { data, loading } = useContacts();
   const [q, setQ] = useState("");
@@ -139,10 +140,17 @@ export default function AnnuaireScreen() {
   const call = (numero: string, nom?: string) => contactPhone(numero, nom);
   const go = (adresse: string) => openItinerary(adresse);
 
-  if (loading && !data) return <LoadingView />;
+  if (loading && !data)
+    return (
+      <Screen scroll={false}>
+        {entete}
+        <LoadingView />
+      </Screen>
+    );
 
   return (
     <Screen>
+      {entete}
       <SearchField
         value={q}
         onChangeText={(t) => reset(() => setQ(t))}
@@ -564,6 +572,3 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
 });
-
-/** Page qui plante : message de l'erreur au lieu d'une page blanche */
-export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";
