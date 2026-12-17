@@ -863,6 +863,62 @@ export type RetourNotif = {
   reponse?: string | null;
 };
 
+/** Plantages : au plus un avis par empreinte et par jour. */
+export const PLANTAGE_AVIS_MS = 24 * 3600 * 1000;
+/** Plantages effacés 90 jours après (règle TTL sur supprimeLe) */
+export const PLANTAGE_GARDE_MS = 90 * 24 * 3600 * 1000;
+
+/** Nouveau plantage de cette empreinte : compteur, et faut-il prévenir Ludwig ? */
+export function avisPlantage(
+  avis: { nombre?: unknown; dernierAvis?: unknown } | undefined,
+  maintenant: number,
+): { notifier: boolean; nombre: number; dernierAvis: number } {
+  const nombre = (typeof avis?.nombre === "number" ? avis.nombre : 0) + 1;
+  const dernier = typeof avis?.dernierAvis === "number" ? avis.dernierAvis : 0;
+  const notifier = maintenant - dernier >= PLANTAGE_AVIS_MS;
+  return { notifier, nombre, dernierAvis: notifier ? maintenant : dernier };
+}
+
+/** Au plus 20 avis de plantage par jour en tout (des erreurs toutes différentes : pas d'avalanche) */
+export const PLANTAGE_AVIS_PAR_JOUR = 20;
+
+/** Compteur des avis du jour (jour = yyyy-mm-dd UTC) : peut-on encore prévenir ? */
+export function avisDuJour(
+  total: { jour?: unknown; nombre?: unknown } | undefined,
+  maintenant: number,
+): { ok: boolean; jour: string; nombre: number } {
+  const jour = new Date(maintenant).toISOString().slice(0, 10);
+  const deja = total?.jour === jour && typeof total.nombre === "number" ? total.nombre : 0;
+  return deja >= PLANTAGE_AVIS_PAR_JOUR
+    ? { ok: false, jour, nombre: deja }
+    : { ok: true, jour, nombre: deja + 1 };
+}
+
+/** Empreinte d'un plantage utilisable comme id de document (sinon null). */
+export const empreintePlantage = (e: unknown): string | null =>
+  typeof e === "string" && /^[0-9a-f]{16}$/.test(e) ? e : null;
+
+/** Avis d'un nouveau plantage, pour Ludwig seul (comptes au jeton voitPlantages). */
+export function notifsPlantage(
+  p: { texte?: unknown; auteurUid?: unknown; plantage?: { ecran?: unknown } },
+  destinataires: string[],
+  nombre: number,
+): Notif[] {
+  const uids = destinataires.filter((u) => u !== p.auteurUid);
+  if (!uids.length) return [];
+  const texte = typeof p.texte === "string" ? p.texte : "";
+  const ecran = typeof p.plantage?.ecran === "string" ? p.plantage.ecran : "?";
+  return [
+    {
+      uids,
+      theme: "signalements",
+      titre: nombre > 1 ? `L'appli a planté (${nombre}e fois)` : "L'appli a planté",
+      corps: `${extrait(ecran, 40)} : ${extrait(texte)}`,
+      url: "/plantages",
+    },
+  ];
+}
+
 const extrait = (t: string, n = 120) => {
   const s = t.replace(/\s+/g, " ").trim();
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;

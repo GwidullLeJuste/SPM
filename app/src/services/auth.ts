@@ -194,6 +194,7 @@ export async function loadSession(
     ...(data?.technicien === true ? { technicien: true } : {}),
     ...(data?.afficheSecretaire === true ? { afficheSecretaire: true } : {}),
     ...(data?.photo ? { photo: data.photo } : {}),
+    ...(token.claims.voitPlantages === true ? { voitPlantages: true } : {}),
     ...(data?.mdpTemporaire === true || token.claims.mdpTemporaire === true
       ? { mdpTemporaire: true }
       : {}),

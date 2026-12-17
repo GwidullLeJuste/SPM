@@ -30,6 +30,7 @@ export {
   notifierFacture,
   notifierHeures,
   notifierRelance,
+  notifierPlantage,
   notifierRetour,
   rappelDuSoir,
   rappelHeures,

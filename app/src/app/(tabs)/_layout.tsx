@@ -338,6 +338,14 @@ export default function TabsLayout() {
             setAccountOpen(false);
             router.push("/retours");
           }}
+          onPlantages={
+            user?.voitPlantages
+              ? () => {
+                  setAccountOpen(false);
+                  router.push("/plantages");
+                }
+              : undefined
+          }
           onSignOut={() => {
             setAccountOpen(false);
             confirmSignOut(signOut);

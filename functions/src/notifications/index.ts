@@ -20,9 +20,11 @@
  * Personne n'est prévenu de sa propre modification : les fonctions « …WithAuthContext »
  * disent quel compte de l'appli a écrit (acteurDe).
  */
-import { getFirestore, type DocumentReference } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore, Timestamp, type DocumentReference } from "firebase-admin/firestore";
 import { logger } from "firebase-functions/v2";
 import {
+  onDocumentCreated,
   onDocumentWritten,
   onDocumentWrittenWithAuthContext,
 } from "firebase-functions/v2/firestore";
@@ -49,6 +51,11 @@ import {
   alerterSauvegardes,
   niveauSauvegardes,
   notifsRetour,
+  avisDuJour,
+  avisPlantage,
+  empreintePlantage,
+  notifsPlantage,
+  PLANTAGE_GARDE_MS,
   texteRappel,
   texteSauvegardes,
   type AbsenceNotif,
@@ -177,6 +184,68 @@ async function patrons(): Promise<string[]> {
     .filter((d) => (d.data() as AppUser).active !== false)
     .map((d) => d.id);
 }
+
+/** Comptes actifs au jeton « voitPlantages » (Ludwig seul ; voir scripts/voit-plantages.js). */
+async function voientPlantages(): Promise<string[]> {
+  const uids: string[] = [];
+  let page: string | undefined;
+  do {
+    const r = await getAuth().listUsers(1000, page);
+    for (const u of r.users)
+      if (!u.disabled && u.customClaims?.voitPlantages === true) uids.push(u.uid);
+    page = r.pageToken;
+  } while (page);
+  if (!uids.length) return [];
+  const fiches = await getFirestore().getAll(
+    ...uids.map((u) => getFirestore().doc(`users/${u}`)),
+  );
+  return fiches
+    .filter((f) => f.exists && (f.data() as AppUser).active !== false)
+    .map((f) => f.id);
+}
+
+/**
+ * Nouveau plantage (envoyé tout seul par l'appli) : date d'effacement (90 j), compteur par
+ * empreinte, et avis à Ludwig au plus une fois par jour pour la même erreur.
+ */
+export const notifierPlantage = onDocumentCreated(
+  "plantages/{id}",
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const p = snap.data() as {
+      texte?: unknown;
+      auteurUid?: unknown;
+      plantage?: { ecran?: unknown; empreinte?: unknown };
+    };
+    const maintenant = Date.now();
+    const supprimeLe = Timestamp.fromMillis(maintenant + PLANTAGE_GARDE_MS);
+    await snap.ref.update({ supprimeLe });
+    const emp = empreintePlantage(p.plantage?.empreinte);
+    if (!emp) return;
+    const db = getFirestore();
+    const ref = db.doc(`plantagesAvis/${emp}`);
+    const refTotal = db.doc("plantagesAvis/total");
+    const avis = await db.runTransaction(async (tx) => {
+      const [s, t] = await Promise.all([tx.get(ref), tx.get(refTotal)]);
+      let a = avisPlantage(s.exists ? s.data() : undefined, maintenant);
+      if (a.notifier) {
+        const j = avisDuJour(t.exists ? t.data() : undefined, maintenant);
+        if (j.ok) tx.set(refTotal, { jour: j.jour, nombre: j.nombre });
+        else {
+          // Pas d'avis aujourd'hui : le prochain plantage de cette erreur pourra prévenir
+          const avant = s.exists ? s.get("dernierAvis") : undefined;
+          a = { ...a, notifier: false, dernierAvis: typeof avant === "number" ? avant : 0 };
+        }
+      }
+      tx.set(ref, { ...a, supprimeLe });
+      return a;
+    });
+    if (!avis.notifier) return;
+    const notifs = notifsPlantage(p, await voientPlantages(), avis.nombre);
+    if (notifs.length) await envoyer(notifs);
+  },
+);
 
 export const notifierRetour = onDocumentWritten(
   "retours/{id}",

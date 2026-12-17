@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 17 décembre 2026 (v15) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 17 décembre 2026 (v16) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -429,7 +429,7 @@ firebase deploy --only functions</div>
 
 <div class="step"><div class="n">2</div><div>
 <h3>Ménage automatique des jetons <span class="tag t-cla">Claude</span></h3>
-<p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurClients</span>, <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span>. Les codes et jetons périmés s'effacent alors tout seuls, et une connexion Claude inutilisée depuis 30 jours aussi.</p>
+<p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurClients</span>, <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span> (et, pour les plantages de la partie J, <span class="mono">plantages</span> et <span class="mono">plantagesAvis</span>). Les codes et jetons périmés s'effacent alors tout seuls, et une connexion Claude inutilisée depuis 30 jours aussi.</p>
 <p>Protections déjà prévues, rien à régler : 10 nouvelles connexions Claude par heure et par adresse (100 en tout) ; 5 essais de mot de passe par quart d'heure pour une même adresse e-mail depuis un même endroit (un collègue ne peut pas bloquer le compte d'un autre).</p>
 </div></div>
 
@@ -500,6 +500,14 @@ firebase deploy --only functions</div>
 <li>Ouvrir la tâche programmée et lui <b>ajouter le connecteur SPM</b> (elle a été créée sans, puisqu'il n'existait pas encore).</li>
 </ol>
 <div class="box warn"><p>Avant cela, la session du matin s'arrête tout de suite, sans notification. La nouvelle version de l'appli sur les téléphones reste à publier par Ludwig.</p></div>
+
+<h3>Suivi des plantages (vous seul) <span class="tag t-cla">Claude</span></h3>
+<p>Quand une page de l'appli plante, ou qu'une erreur n'est pas rattrapée, l'appli l'envoie <b>toute seule</b>, sans service extérieur, dans la base Firebase (collection <span class="mono">plantages</span>). Sans réseau, l'envoi part plus tard. Ce qui part : le nom et le message de l'erreur (adresses e-mail, numéros et textes saisis retirés), le début de la pile d'appels, l'écran sans les numéros (<span class="mono">/bons/:id</span>), le téléphone et la version de l'appli, le compte. <b>Jamais</b> le contenu des bons, des documents ni des formulaires. Un même plantage part au plus une fois par jour et par téléphone, 10 au plus par jour.</p>
+<p><b>Vous seul</b> les voyez : ni le patron, ni Samantha, ni le bureau. Paramètres → <b>« Plantages de l'appli »</b> (bouton visible pour vous seul), regroupés par erreur avec le nombre de fois ; « Corrigé » ou « Effacer ». Une notification vous prévient au plus une fois par jour pour la même erreur (20 au plus par jour en tout). Ils s'effacent tout seuls après 90 jours. Ils ne passent pas par le connecteur ni par l'agent du matin.</p>
+<ol>
+<li><b>Vous donner l'accès</b> (une fois, après la création de votre compte), depuis <span class="mono">functions/</span> : <span class="mono">npx -y tsx scripts/voit-plantages.ts &lt;votre e-mail&gt; --project &lt;id-projet&gt;</span>, puis se déconnecter et se reconnecter dans l'appli. L'accès est une marque sur le compte (« voitPlantages ») que ni l'appli ni un autre administrateur ne peut poser. Pour le retirer : même commande avec <span class="mono">--retirer</span>.</li>
+<li><b>Effacement automatique</b> : Console Firebase → Firestore → <b>TTL</b> : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">plantages</span> et <span class="mono">plantagesAvis</span>.</li>
+</ol>
 
 
 <h2>Partie K · Les notifications sur les téléphones</h2>

@@ -52,6 +52,11 @@ export interface AppUser {
   photo?: string;
   /** Mot de passe temporaire donné par un patron : à remplacer à la prochaine connexion */
   mdpTemporaire?: boolean;
+  /**
+   * Session seulement (jamais dans users/{uid}) : jeton du compte marqué « voitPlantages »
+   * (Ludwig, posé par functions/scripts/voit-plantages.js), seul à voir les plantages.
+   */
+  voitPlantages?: boolean;
   /** Apparence choisie par la personne, la même sur téléphone et ordinateur */
   affichage?: AffichageCompte;
 }
@@ -811,6 +816,37 @@ export interface RelanceRemboursement {
 
 /** Signalement envoyé depuis les Paramètres : bug ou modification souhaitée (retours/{id}). */
 export type TypeRetour = "bug" | "modification";
+
+/* ------------------------------------------------------------------ */
+/* PLANTAGES (envoyés tout seuls, vus par Ludwig seul)                  */
+/* Collection Firestore : plantages/{id} -> Plantage                    */
+/* ------------------------------------------------------------------ */
+
+export type SourcePlantage = "ecran" | "global" | "promesse";
+/** Détails techniques d'un plantage (aucune donnée des documents ni des formulaires) */
+export interface DetailsPlantage {
+  /** Nom de l'erreur (TypeError…) */
+  nom: string;
+  /** Début de la pile d'appels (15 lignes au plus) */
+  pile: string;
+  /** Écran, sans les identifiants (/bons/:id) */
+  ecran: string;
+  /** Même erreur au même endroit = même empreinte (regroupement) */
+  empreinte: string;
+  source: SourcePlantage;
+}
+export interface Plantage {
+  id: string;
+  /** « TypeError: message » (nettoyé, 600 caractères au plus) */
+  texte: string;
+  auteurUid: string;
+  auteurNom: string;
+  createdAt: number;
+  statut: "nouveau" | "fait";
+  traiteLe?: number | null;
+  contexte: { plateforme: string; appareil: string; version: string };
+  plantage: DetailsPlantage;
+}
 /** nouveau → vu (le patron l'a lu) → fait ou refusé (avec une réponse facultative) */
 export type StatutRetour = "nouveau" | "vu" | "fait" | "refuse";
 

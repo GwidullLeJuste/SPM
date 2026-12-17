@@ -1,12 +1,18 @@
 /**
- * Écran affiché quand une page plante (au lieu d'une page blanche) : message de l'erreur,
- * à envoyer en capture, et « Réessayer ». Sans les fournisseurs de thème, qui peuvent
- * eux-mêmes être en cause.
+ * Écran affiché quand une page plante (au lieu d'une page blanche) : message de l'erreur
+ * et « Réessayer ». Le plantage est signalé tout seul (Ludwig seulement) (services/plantages.ts).
+ * Sans les fournisseurs de thème, qui peuvent eux-mêmes être en cause.
  */
 import { router, type ErrorBoundaryProps } from "expo-router";
+import { useEffect } from "react";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
+import { signalerPlantage } from "@/services/plantages";
+
 export function ErreurEcran({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    void signalerPlantage(error, "ecran");
+  }, [error]);
   const pile = (error.stack ?? "").split("\n").slice(1, 4).join("\n");
   return (
     <ScrollView
@@ -18,8 +24,8 @@ export function ErreurEcran({ error, retry }: ErrorBoundaryProps) {
         Cette page n&apos;a pas pu s&apos;afficher
       </Text>
       <Text style={styles.texte}>
-        Faites une capture d&apos;écran de ce message et envoyez-la, puis
-        touchez « Réessayer » ou revenez à l&apos;accueil.
+        Le problème est signalé automatiquement. Touchez « Réessayer » ou
+        revenez à l&apos;accueil.
       </Text>
       <Pressable
         onPress={() => void retry()}
@@ -35,7 +41,9 @@ export function ErreurEcran({ error, retry }: ErrorBoundaryProps) {
         style={styles.boutonSecondaire}
         testID="erreur-accueil"
       >
-        <Text style={styles.boutonSecondaireTexte}>Retour à l&apos;accueil</Text>
+        <Text style={styles.boutonSecondaireTexte}>
+          Retour à l&apos;accueil
+        </Text>
       </Pressable>
       <Text style={styles.erreur} selectable>
         {error.name}: {error.message}

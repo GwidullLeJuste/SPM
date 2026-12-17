@@ -751,6 +751,55 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- Plantages (erreurs non rattrapées, envoyées tout seules par l'appli) ----------
+    // plantages/{id} : chacun en envoie (à son nom), personne ne les relit sauf Ludwig, seul
+    // compte au jeton « voitPlantages » (posé par functions/scripts/voit-plantages.js, jamais
+    // depuis l'appli ; ni le patron ni les autres comptes admin). Détails techniques seulement.
+    // supprimeLe (effacement automatique à 90 j, règle TTL) : posé par le serveur.
+    function voitPlantages() {
+      return isSignedIn() && request.auth.token.get('voitPlantages', false) == true
+          && compteActif();
+    }
+    match /plantages/{plantageId} {
+      function valide(d) {
+        let c = d.contexte;
+        let p = d.plantage;
+        return d.keys().hasOnly(['texte', 'auteurUid', 'auteurNom', 'createdAt', 'statut',
+                                 'traiteLe', 'contexte', 'plantage', 'supprimeLe'])
+            && isNonEmptyString(d.texte) && d.texte.size() <= 600
+            && d.auteurUid is string && d.auteurNom is string && d.auteurNom.size() <= 100
+            && d.createdAt is number
+            && d.statut in ['nouveau', 'fait']
+            && (!('traiteLe' in d) || d.traiteLe == null || d.traiteLe is number)
+            && (!('supprimeLe' in d) || d.supprimeLe is timestamp)
+            && c is map && c.keys().hasOnly(['plateforme', 'appareil', 'version'])
+            && c.plateforme is string && c.plateforme.size() <= 60
+            && c.appareil is string && c.appareil.size() <= 80
+            && c.version is string && c.version.size() <= 20
+            && p is map && p.keys().hasOnly(['nom', 'pile', 'ecran', 'empreinte', 'source'])
+            && p.nom is string && p.nom.size() <= 60
+            && p.pile is string && p.pile.size() <= 3000
+            && p.ecran is string && p.ecran.size() <= 200
+            && p.empreinte is string && p.empreinte.matches('[0-9a-f]{16}')
+            && p.source in ['ecran', 'global', 'promesse'];
+      }
+      allow read: if voitPlantages();
+      allow create: if hasRole()
+                    && request.resource.data.auteurUid == request.auth.uid
+                    && request.resource.data.statut == 'nouveau'
+                    && !('traiteLe' in request.resource.data)
+                    && !('supprimeLe' in request.resource.data)
+                    && valide(request.resource.data);
+      allow update: if voitPlantages() && valide(request.resource.data)
+                    && onlyChanges(['statut', 'traiteLe']);
+      allow delete: if voitPlantages();
+    }
+
+    // Plantages regroupés par empreinte (compteur, dernier avis à Ludwig) : serveur seul
+    match /plantagesAvis/{empreinte} {
+      allow read, write: if false;
+    }
+
     // ---------- Notes de frais (tickets de caisse) ----------
     match /expenses/{expenseId} {
       // Champs Drive : écrits uniquement par les Cloud Functions

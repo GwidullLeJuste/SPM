@@ -7,6 +7,7 @@ import {
   ThemeProvider,
   type Href,
   type NativeStackHeaderProps,
+  usePathname,
 } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
@@ -41,9 +42,12 @@ import { MontreSync } from "@/components/montre-sync";
 import { WidgetsSync } from "@/components/widgets-sync";
 import { viderWidgets } from "@/widgets";
 import { installerToucherWeb } from "@/lib/toucher-web";
+import { installerSuiviPlantages, noterEcran } from "@/services/plantages";
 
 // Web tactile (iPhone) : aucun toucher perdu sur les boutons
 installerToucherWeb();
+// Erreurs non rattrapées : envoyées au patron comme « plantage » (sans service extérieur)
+installerSuiviPlantages();
 
 function navigationTheme(dark: boolean, fond: FondId) {
   const base = dark ? DarkTheme : DefaultTheme;
@@ -166,6 +170,7 @@ function RootNavigator() {
             name="retours"
             options={{ title: "Signaler ou proposer" }}
           />
+          <Stack.Screen name="plantages" options={{ title: "Plantages" }} />
           <Stack.Screen
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}
@@ -194,6 +199,8 @@ function RootNavigator() {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const dark = colorScheme === "dark";
+  const chemin = usePathname();
+  useEffect(() => noterEcran(chemin), [chemin]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

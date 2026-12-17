@@ -31,6 +31,9 @@ secret se saisit dans la console Firebase, la console Apple ou EAS, jamais ici.
 5. Connecteur Claude : paramètres `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`,
    règle TTL Firestore sur `supprimeLe` pour `connecteurClients`, `connecteurCodes`,
    `connecteurJetons` et `connecteurEssais` ; voir `docs/connecteur-claude.md`.
+6. Plantages (Ludwig seul) : règle TTL Firestore sur `supprimeLe` pour `plantages` et
+   `plantagesAvis` ; accès de Ludwig : `npx -y tsx scripts/voit-plantages.ts <email> --project <id>`
+   (depuis `functions/`, claim `voitPlantages`), puis se reconnecter dans l'appli.
 
 ## 3. Publication du serveur
 
