@@ -1,8 +1,10 @@
 /**
  * Bulle du bailleur, sous la pastille de l'intervenant dans une ligne de bon :
- * sigle (ERI, CDC, CAH…) sur la couleur du bailleur.
+ * logo du bailleur quand il est connu (Erilia, CDC Habitat, Batigère, Fac-Habitat, Crous,
+ * Régie Parcs d'Azur, Enedis, Métropole), sinon sigle sur la couleur du bailleur.
  */
 import type { ReactNode } from "react";
+import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Pastille } from "@/components/ui/pastille";
@@ -15,21 +17,64 @@ const CONNUS: {
   sigle: string;
   court: string;
   couleur: string;
+  /** Logo du bailleur (carré, prévu pour être montré dans un rond) */
+  logo?: number;
 }[] = [
-  { test: /erilia/, sigle: "ERI", court: "Erilia", couleur: "#0A6FD6" },
-  { test: /cdc/, sigle: "CDC", court: "CDC", couleur: "#2E9E5B" },
   {
-    test: /cote d\s*azur habitat/,
-    sigle: "CAH",
-    court: "Côte d'Azur",
-    couleur: "#C2410C",
+    test: /erilia/,
+    sigle: "ERI",
+    court: "Erilia",
+    couleur: "#E2001A",
+    logo: require("../../assets/images/bailleurs/erilia.png"),
   },
-  { test: /batig/, sigle: "BAT", court: "Batigère", couleur: "#7C3AED" },
+  {
+    test: /cdc/,
+    sigle: "CDC",
+    court: "CDC",
+    couleur: "#E2071B",
+    logo: require("../../assets/images/bailleurs/cdc-habitat.png"),
+  },
+  {
+    test: /batig/,
+    sigle: "BAT",
+    court: "Batigère",
+    couleur: "#D7282F",
+    logo: require("../../assets/images/bailleurs/batigere.png"),
+  },
+  {
+    test: /fac.?habitat|smerra/,
+    sigle: "FAC",
+    court: "Fac-Habitat",
+    couleur: "#8DB92E",
+    logo: require("../../assets/images/bailleurs/fac-habitat.png"),
+  },
+  {
+    test: /crous/,
+    sigle: "CROUS",
+    court: "Crous",
+    couleur: "#E30613",
+    logo: require("../../assets/images/bailleurs/crous.png"),
+  },
+  {
+    test: /parcs? d\s*azur|azur parking/,
+    sigle: "RPA",
+    court: "Parcs d'Azur",
+    couleur: "#004C96",
+    logo: require("../../assets/images/bailleurs/parcs-dazur.png"),
+  },
+  {
+    test: /enedis/,
+    sigle: "ENE",
+    court: "Enedis",
+    couleur: "#1423DC",
+    logo: require("../../assets/images/bailleurs/enedis.png"),
+  },
   {
     test: /metropole|ville de nice/,
     sigle: "MNCA",
     court: "Métropole",
-    couleur: "#B91C1C",
+    couleur: "#0073CF",
+    logo: require("../../assets/images/bailleurs/metropole.png"),
   },
 ];
 
@@ -68,6 +113,18 @@ export function BulleBailleur({
   testID?: string;
 }) {
   const v = bailleurVisuel(bailleur);
+  if (forme === "rond" && "logo" in v && v.logo) {
+    return (
+      <View
+        style={styles.logoRond}
+        accessible
+        accessibilityLabel={`Bailleur : ${bailleur}`}
+        testID={testID}
+      >
+        <Image source={v.logo} style={styles.logo} contentFit="cover" />
+      </View>
+    );
+  }
   if (forme === "rond") {
     return (
       <Pastille
@@ -117,6 +174,16 @@ const styles = StyleSheet.create({
   },
   court: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
   colonne: { alignItems: "center", gap: 4 },
+  logoRond: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(0,0,0,0.15)",
+    backgroundColor: "#FFFFFF",
+  },
+  logo: { width: "100%", height: "100%" },
 });
 
 /** Pastille de l'intervenant avec, dessous, la bulle du bailleur (rien de plus sans bailleur). */
