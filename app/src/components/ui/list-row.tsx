@@ -56,6 +56,41 @@ export type ListRowProps = {
   testID?: string;
 };
 
+/** Icône de ligne : petit carré coloré sur iOS (comme Réglages), rond teinté ailleurs. */
+export function IconeRonde({
+  icon,
+  tone = "primary",
+}: {
+  icon: IconName;
+  tone?: Exclude<BadgeTone, "neutral">;
+}) {
+  const { colors, isIos, isGlass, scheme } = useDesign();
+  const soft = {
+    primary: colors.primarySoft,
+    danger: colors.dangerSoft,
+    success: colors.successSoft,
+    warning: colors.warningSoft,
+  }[tone];
+  const strong = colors[tone];
+  if (isIos)
+    // (style verre : teinte douce, pictogramme de la couleur)
+    return (
+      <View
+        style={[
+          styles.iconWrapIos,
+          isGlass ? teinteDouce(strong, scheme) : { backgroundColor: strong },
+        ]}
+      >
+        <Icon name={icon} size={18} color={isGlass ? strong : "#FFFFFF"} />
+      </View>
+    );
+  return (
+    <View style={[styles.iconWrap, { backgroundColor: soft }]}>
+      <Icon name={icon} size={20} color={strong} />
+    </View>
+  );
+}
+
 /** Ligne de liste : titre, sous-titre, icône, accessoire à droite. Hauteur ≥ 56 px. */
 export function ListRow({
   title,
@@ -78,45 +113,14 @@ export function ListRow({
   style,
   testID,
 }: ListRowProps) {
-  const { colors, isIos, isGlass, scheme } = useDesign();
-  const soft = {
-    primary: colors.primarySoft,
-    danger: colors.dangerSoft,
-    success: colors.successSoft,
-    warning: colors.warningSoft,
-  }[iconTone];
-  const strong = colors[iconTone];
+  const { colors, isIos, isGlass } = useDesign();
   const showChevron = chevron ?? Boolean(onPress);
   const hasLeft = Boolean(left || icon);
 
   const separe = actionsADroite && Boolean(right) && Boolean(onPress);
   const body = (
     <>
-      {left ??
-        (icon ? (
-          isIos ? (
-            // iOS : petit carré coloré, pictogramme blanc (comme dans Réglages)
-            // (style verre : teinte douce, pictogramme de la couleur)
-            <View
-              style={[
-                styles.iconWrapIos,
-                isGlass
-                  ? teinteDouce(strong, scheme)
-                  : { backgroundColor: strong },
-              ]}
-            >
-              <Icon
-                name={icon}
-                size={18}
-                color={isGlass ? strong : "#FFFFFF"}
-              />
-            </View>
-          ) : (
-            <View style={[styles.iconWrap, { backgroundColor: soft }]}>
-              <Icon name={icon} size={20} color={strong} />
-            </View>
-          )
-        ) : null)}
+      {left ?? (icon ? <IconeRonde icon={icon} tone={iconTone} /> : null)}
       <View style={styles.texts}>
         <Text
           style={[

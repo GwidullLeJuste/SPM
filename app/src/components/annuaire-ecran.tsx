@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icons, type IconName } from "@/components/ui/icon";
-import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { IconeRonde, ListGroup, ListRow } from "@/components/ui/list-row";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Screen } from "@/components/ui/screen";
 import { SearchField } from "@/components/ui/search-field";
@@ -27,7 +27,7 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { AvatarTech } from "@/components/avatar-tech";
-import { BulleBailleur } from "@/components/bulle-bailleur";
+import { AvecBailleur, BulleBailleur } from "@/components/bulle-bailleur";
 import { StatutIcone } from "@/components/statut-icone";
 import { detailsCommande } from "@/lib/commandes";
 import {
@@ -223,16 +223,14 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
                 key={key}
                 title={c.nom}
                 subtitle={[c.sub, c.ville].filter(Boolean).join(" · ") || c.cat}
-                // Logo du bailleur bien visible à gauche ; sans bailleur, l'icône de la catégorie
+                // Icône de la catégorie (personne, résidence…) et, dessous, le logo du bailleur
                 left={
-                  c.bailleur?.trim() ? (
-                    <BulleBailleur
-                      bailleur={c.bailleur}
-                      testID={`fiche-bailleur-${c.id}`}
-                    />
-                  ) : undefined
+                  <AvecBailleur
+                    left={<IconeRonde icon={ICONE_CATEGORIE[c.cat]} />}
+                    bailleur={c.bailleur}
+                    testID={`fiche-bailleur-${c.id}`}
+                  />
                 }
-                icon={ICONE_CATEGORIE[c.cat]}
                 onPress={() => setOpen(c)}
                 // Pas de bouton d'appel dans la liste : on appelle (locataire, gestionnaire,
                 // gardien…) depuis la fiche ouverte
@@ -550,7 +548,7 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
   );
 }
 
-/** Icône d'une fiche sans bailleur, selon sa catégorie */
+/** Icône d'une fiche, selon sa catégorie (le logo du bailleur va dessous) */
 const ICONE_CATEGORIE: Record<ContactCategory, IconName> = {
   Locataires: Icons.person,
   Résidences: Icons.residence,
