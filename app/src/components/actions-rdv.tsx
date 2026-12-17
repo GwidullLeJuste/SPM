@@ -38,6 +38,8 @@ type Props = {
   surAccent?: boolean;
   /** Tuiles plus basses (bulles de Ma journée) */
   compact?: boolean;
+  /** Couleur de la personne (bulles de Ma journée seulement) */
+  couleur?: string;
 };
 
 export function ActionsRdv({
@@ -45,6 +47,7 @@ export function ActionsRdv({
   yAllerSecondaire = false,
   surAccent = false,
   compact = false,
+  couleur,
 }: Props) {
   const adresse = formatAdresse(wo.adresse);
   const dest = destinataireMessage(wo);
@@ -98,6 +101,7 @@ export function ActionsRdv({
           primary={a.primary}
           surAccent={surAccent}
           compact={compact}
+          couleur={couleur}
           run={a.run}
           testID={`${a.key}-${wo.id}`}
         />

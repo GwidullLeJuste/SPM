@@ -51,6 +51,11 @@ export type ButtonProps = {
   fullWidth?: boolean;
   accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
+  /**
+   * Couleur de la personne (bulles de Ma journée seulement) : remplace l'accent de l'appli.
+   * Sur une carte pleine de cette couleur (`inverse`), le bouton en prend une nuance foncée.
+   */
+  couleur?: string;
   testID?: string;
   children?: ReactNode;
 };
@@ -77,6 +82,24 @@ function couleurVue(couleur: string, fond: string, a: number): string {
     .map((x, i) => Math.round(x * a + f[i] * (1 - a)))
     .map((x) => x.toString(16).padStart(2, "0"))
     .join("")}`;
+}
+
+/** Couleurs de l'appli avec la couleur de la personne à la place de l'accent */
+export function couleursDe<
+  T extends {
+    primary: string;
+    primaryPressed: string;
+    primarySoft: string;
+    onPrimary: string;
+  },
+>(colors: T, couleur: string): T {
+  return {
+    ...colors,
+    primary: couleur,
+    primaryPressed: couleurVue(couleur, "#000000", 0.85),
+    primarySoft: avecAlpha(couleur, 0.22),
+    onPrimary: texteSur(couleur),
+  };
 }
 
 /** Style verre : teinte forte des boutons de couleur, comme les rendez-vous de l'agenda */
@@ -113,9 +136,11 @@ export function Button({
   fullWidth = false,
   accessibilityHint,
   style,
+  couleur,
   testID,
 }: ButtonProps) {
-  const { isGlass, colors } = useDesign();
+  const { isGlass, colors: systeme } = useDesign();
+  const colors = couleur ? couleursDe(systeme, couleur) : systeme;
   const inactive = disabled || loading;
   const radius = Radius.pill;
   const xl = size === "xl";
@@ -161,12 +186,20 @@ export function Button({
       border: "transparent",
     },
     // Posés sur une carte d'accent : toujours pleins, même en style verre
-    inverse: {
-      bg: colors.card,
-      pressed: colors.primarySoft,
-      fg: colors.primary,
-      border: colors.card,
-    },
+    inverse: couleur
+      ? {
+          // Nuance foncée de la couleur de la personne
+          bg: couleurVue(couleur, "#000000", 0.55),
+          pressed: couleurVue(couleur, "#000000", 0.45),
+          fg: texteSur(couleurVue(couleur, "#000000", 0.55)),
+          border: couleurVue(couleur, "#000000", 0.55),
+        }
+      : {
+          bg: colors.card,
+          pressed: colors.primarySoft,
+          fg: colors.primary,
+          border: colors.card,
+        },
     inverseOutline: {
       bg: "transparent",
       pressed: avecAlpha(colors.onPrimary, 0.16),
