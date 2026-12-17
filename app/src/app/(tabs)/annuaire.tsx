@@ -52,9 +52,9 @@ import {
   openItinerary,
 } from "@/lib/contact-actions";
 import { openStoredFile } from "@/lib/open-file";
+import { NOMS_BAILLEURS } from "@/lib/bailleurs";
 import type { Contact, ContactCategory, ContactDoc } from "@/types/models";
 
-const BAILLEURS = ["Erilia", "CDC Habitat", "Batigère"];
 /** Nombre de fiches affichées avant « Afficher plus » */
 const PAGE = 60;
 
@@ -156,7 +156,7 @@ export default function AnnuaireScreen() {
           value={bailleur ?? TOUS}
           options={[
             { value: TOUS, label: "Tous" },
-            ...BAILLEURS.map((b) => ({ value: b, label: b })),
+            ...NOMS_BAILLEURS.map((b) => ({ value: b, label: b })),
           ]}
           onChange={(v) => reset(() => setBailleur(v === TOUS ? null : v))}
           style={styles.menu}

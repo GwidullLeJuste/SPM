@@ -82,16 +82,8 @@ import {
   issueCreationBon,
   joindreSourceSiCree,
 } from "@/services/workOrders";
+import { BAILLEURS } from "@/lib/bailleurs";
 import type { ExtractedFields, LieuType, WorkOrder } from "@/types/models";
-
-/** Bailleurs proposés (aucun service ne lit encore la collection « bailleurs ») */
-const BAILLEURS = [
-  { nom: "Erilia", delai: 15 },
-  { nom: "CDC Habitat", delai: 10 },
-  { nom: "Batigère", delai: 15 },
-  { nom: "Côte d'Azur Habitat", delai: 8 },
-  { nom: "Métropole Nice", delai: 15 },
-] as const;
 
 const LIEUX = [
   { value: "logement_occupe", label: "Occupé" },
