@@ -7,9 +7,10 @@ import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AvatarTech } from "@/components/avatar-tech";
+import { AvecBailleur } from "@/components/bulle-bailleur";
+import { bonRef } from "@/lib/bonLabels";
 import { CommandeFlux } from "@/components/commande-flux";
 import { preparerMail } from "@/components/commande-sheet";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,6 +21,7 @@ import { Select } from "@/components/ui/select";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  useAllWorkOrders,
   useCommandes,
   useContacts,
   useReports,
@@ -36,6 +38,7 @@ import {
   type FiltreCommande,
   ouEstMateriel,
   phraseOu,
+  referenceBon,
   parFournisseur,
   trierCommandes,
 } from "@/lib/commandes";
@@ -58,6 +61,18 @@ export function CommandesContenu({
   const { data: users } = useUsers();
   const { data: contacts } = useContacts();
   const { data: attestations } = useReports({ type: "attestation" });
+  const { data: bons } = useAllWorkOrders();
+  /** Bon de la commande (directement, ou par l'attestation) : n° et bailleur bien visibles */
+  const bonDe = useMemo(() => {
+    const parId = new Map((bons ?? []).map((w) => [w.id, w]));
+    const parDoc = new Map(
+      (attestations ?? []).map((r) => [r.id, r.workOrderId]),
+    );
+    return (c: Commande) =>
+      parId.get(
+        c.workOrderId ?? (c.reportId ? (parDoc.get(c.reportId) ?? "") : ""),
+      );
+  }, [bons, attestations]);
   const attestees = useMemo(
     () => bonsAvecAttestation(attestations ?? []),
     [attestations],
@@ -183,49 +198,81 @@ export function CommandesContenu({
 
       {liste.length ? (
         <ListGroup>
-          {liste.map((c) => (
-            <ListRow
-              key={c.id}
-              title={`${c.quantite !== 1 ? `${c.quantite} × ` : ""}${c.materiel}`}
-              subtitle={[
-                detailsCommande(c),
-                c.dispo === "bureau" || c.dispo === "personne"
-                  ? "En stock"
-                  : c.fournisseur?.nom
-                    ? `${c.dispo === "fournisseur" ? "Disponible chez" : "Fournisseur :"} ${c.fournisseur.nom}`
-                    : "Fournisseur à choisir",
-                c.statut === "recuperee" && c.recupereePar
-                  ? `${c.livree ? "Reçue par" : "Récupérée par"} ${nomDe(c.recupereePar)}`
-                  : "",
-                c.statut === "recuperee" && ouEstMateriel(c, nomDe)
-                  ? phraseOu(ouEstMateriel(c, nomDe))
-                  : "",
-                c.pour,
-                `${nomDe(c.demandePar) || "—"} · ${formatDateShortFr(c.createdAt)}`,
-                c.recuperateur ? `Récupération : ${nomDe(c.recuperateur)}` : "",
-              ]
-                .filter(Boolean)
-                .join("\n")}
-              subtitleLines={5}
-              // Pastille aux couleurs de la personne qui a demandé la commande
-              left={
-                <AvatarTech
-                  assignedTo={c.demandePar ? [c.demandePar] : []}
-                  users={equipe}
-                  prefixe="Demandé par"
-                  testID={`demandeur-${c.id}`}
-                />
-              }
-              right={
-                c.urgent && c.statut !== "recuperee" ? (
-                  <Badge label="Urgent" tone="danger" />
-                ) : undefined
-              }
-              chevron
-              onPress={() => setOuverte(c)}
-              testID={`commande-${c.id}`}
-            />
-          ))}
+          {liste.map((c) => {
+            const wo = bonDe(c);
+            const ref =
+              c.reference?.trim() ||
+              c.planning?.reference?.trim() ||
+              (wo ? referenceBon(wo) : "");
+            const urgent = c.urgent && c.statut !== "recuperee";
+            return (
+              <ListRow
+                key={c.id}
+                // Référence (locataire, résidence) en gras et en couleur, en premier
+                // (précédée de « Urgent » en rouge, sans prendre de place à part)
+                surtitre={
+                  ref || urgent ? (
+                    <>
+                      {urgent ? (
+                        <Text style={{ color: colors.danger }}>
+                          {ref ? "Urgent · " : "Urgent"}
+                        </Text>
+                      ) : null}
+                      {ref}
+                    </>
+                  ) : undefined
+                }
+                title={`${c.quantite !== 1 ? `${c.quantite} × ` : ""}${c.materiel}`}
+                subtitle={[
+                  detailsCommande(c),
+                  c.dispo === "bureau" || c.dispo === "personne"
+                    ? "En stock"
+                    : c.fournisseur?.nom
+                      ? `${c.dispo === "fournisseur" ? "Disponible chez" : "Fournisseur :"} ${c.fournisseur.nom}`
+                      : "Fournisseur à choisir",
+                  c.statut === "recuperee" && c.recupereePar
+                    ? `${c.livree ? "Reçue par" : "Récupérée par"} ${nomDe(c.recupereePar)}`
+                    : "",
+                  c.statut === "recuperee" && ouEstMateriel(c, nomDe)
+                    ? phraseOu(ouEstMateriel(c, nomDe))
+                    : "",
+                  [
+                    wo ? `${wo.urgence ? "" : "Bon "}${bonRef(wo)}` : c.pour,
+                    nomDe(c.demandePar) || "—",
+                    formatDateShortFr(c.createdAt),
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  c.recuperateur
+                    ? `Récupération : ${nomDe(c.recuperateur)}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+                subtitleLines={6}
+                subtitleSmall
+                // Pastille aux couleurs de la personne qui a demandé la commande
+                // et, dessous, le logo du bailleur du bon
+                left={
+                  <AvecBailleur
+                    left={
+                      <AvatarTech
+                        assignedTo={c.demandePar ? [c.demandePar] : []}
+                        users={equipe}
+                        prefixe="Demandé par"
+                        testID={`demandeur-${c.id}`}
+                      />
+                    }
+                    bailleur={wo?.bailleur}
+                    testID={`commande-bailleur-${c.id}`}
+                  />
+                }
+                chevron
+                onPress={() => setOuverte(c)}
+                testID={`commande-${c.id}`}
+              />
+            );
+          })}
         </ListGroup>
       ) : (
         <View style={styles.vide}>

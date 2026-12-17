@@ -18,6 +18,11 @@ import { useDesign } from "@/hooks/use-design";
 
 export type ListRowProps = {
   title: string;
+  /**
+   * Ligne en gras et en couleur au-dessus du titre, montrée en entier (référence d'une
+   * commande…) ; peut commencer par un mot d'une autre couleur (« Urgent · »)
+   */
+  surtitre?: ReactNode;
   subtitle?: string;
   /** Lignes maximum du sous-titre (2 par défaut) */
   subtitleLines?: number;
@@ -94,6 +99,7 @@ export function IconeRonde({
 /** Ligne de liste : titre, sous-titre, icône, accessoire à droite. Hauteur ≥ 56 px. */
 export function ListRow({
   title,
+  surtitre,
   subtitle,
   subtitleLines = 2,
   subtitleStyle,
@@ -122,6 +128,11 @@ export function ListRow({
     <>
       {left ?? (icon ? <IconeRonde icon={icon} tone={iconTone} /> : null)}
       <View style={styles.texts}>
+        {surtitre ? (
+          <Text style={[styles.surtitre, { color: colors.primary }]}>
+            {surtitre}
+          </Text>
+        ) : null}
         <Text
           style={[
             styles.title,
@@ -295,6 +306,7 @@ const styles = StyleSheet.create({
   },
   texts: { flex: 1, gap: 2 },
   title: { fontSize: Type.body, fontWeight: "600" },
+  surtitre: { fontSize: Type.body, fontWeight: "800" },
   subtitle: { fontSize: Type.body, lineHeight: 22 },
   subtitleSmall: { fontSize: Type.small, lineHeight: 20 },
   separator: {
