@@ -97,8 +97,12 @@ Depuis la racine du dépôt :
 
 ## 6. Compte développeur Apple
 
-1. Inscrire SPM au programme développeur Apple ; mettre l'identifiant d'équipe
-   dans `app.json` (`ios.appleTeamId`).
+Choix de Ludwig (17/12) : **son propre compte** développeur Apple et son compte
+Google Play, pas de compte au nom de SPM. L'appli n'est pas publiée dans les
+magasins : installation interne seulement (5 personnes).
+
+1. Mettre l'identifiant d'équipe du compte de Ludwig dans `app.json`
+   (`ios.appleTeamId`).
 2. Créer les identifiants : `fr.spm.bons`, celui des widgets,
    `fr.spm.bons.watchkitapp` et `fr.spm.bons.watchkitapp.cadran`.
 3. Créer les App Groups : celui des widgets et `group.fr.spm.bons.montre`.
@@ -107,7 +111,8 @@ Depuis la racine du dépôt :
 
 ## 7. Compte Google Play
 
-Créer la fiche de l'appli `fr.spm.bons` dans la console Google Play.
+Créer la fiche de l'appli `fr.spm.bons` dans la console Google Play de Ludwig,
+piste **test interne** seulement (testeurs par adresse Gmail).
 
 ## 8. Construction des applis (EAS)
 
@@ -118,7 +123,10 @@ Créer la fiche de l'appli `fr.spm.bons` dans la console Google Play.
 4. Premier build : vérifier que le code Swift se compile (montre, cadran,
    CarPlay, module SpmMontre) — il n'a jamais pu être compilé ici.
 
-## 9. Essais sur appareils réels (TestFlight / test interne)
+## 9. Installation et essais sur appareils réels
+
+iPhone et montre : distribution interne EAS (`eas device:create` pour chaque
+appareil, puis `eas build --profile equipe --platform ios`, valable 1 an). Android : test interne Google Play.
 
 Connexion, bons, photos, hors connexion, notifications, widgets, connexion de
 la montre puis usage sans iPhone (Wi-Fi ou cellulaire), complication, CarPlay
@@ -128,5 +136,6 @@ si le droit est accordé.
 
 1. Version web : `npx expo export -p web` puis hébergement (adresse
    `APP_LOGIN_URL`, par défaut `spm-bons.web.app`).
-2. `eas submit` vers l'App Store et Google Play, avec fiches, captures (données
-   inventées uniquement) et politique de confidentialité.
+2. Pas de publication dans l'App Store ni sur Google Play (installation
+   interne, voir 9). Android : `eas build --profile production --platform android` puis
+   `eas submit` (piste `internal`, réglée dans `eas.json`).

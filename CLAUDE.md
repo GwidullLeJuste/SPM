@@ -234,3 +234,9 @@
 - Navigation (17/12, choix de Ludwig) : « Retour » à gauche partout (`BoutonRetour` de
   `components/ui/app-header.tsx`), pages, fenêtres `Sheet`, écrans modaux et aperçus ; plus de
   croix pour fermer (les croix restantes retirent ou effacent un élément).
+- Applis iPhone / Android (17/12, choix de Ludwig) : **comptes développeur Apple et Google Play
+  de Ludwig** (pas de compte SPM, pas de D-U-N-S). Pas de publication dans les magasins :
+  iPhone et montre en distribution interne EAS (`eas device:create`, profil `equipe` de
+  `app/eas.json`, valable 1 an) ; Android en piste de test interne Google Play
+  (`submit.production.android.track: internal`). Passer au nom de SPM plus tard = nouveau
+  compte entreprise et réinstallation. `docs/DEPLOIEMENT.md` 6 à 10, guide Ludwig partie B.

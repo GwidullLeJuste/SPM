@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 17 décembre 2026 (v17) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 17 décembre 2026 (v18) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -101,7 +101,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 <li>Le lien iCal de l'agenda FamilyWall (en privé).</li>
 </ul>
 
-<div class="box info"><p><b>À prévoir aussi, hors Firebase (pour publier les applis) :</b> compte développeur Apple au nom de SPM, <b>99 $ par an</b> (il faut le numéro D-U-N-S de l'entreprise, gratuit, demandé via Apple) ; compte Google Play Console, <b>25 $ une seule fois</b>. Même principe : compte de l'appli, carte de l'entreprise, accès donné à Ludwig.</p></div>
+<div class="box info"><p><b>Applis iPhone et Android :</b> rien à ouvrir de ce côté. Ludwig utilise <b>ses propres comptes</b> développeur Apple et Google Play (choix du 17/12, voir partie B, « Ensuite »).</p></div>
 
 <!-- ============ PARTIE B ============ -->
 <h2 class="pb">Partie B · Ludwig (avec Claude)</h2>
@@ -213,7 +213,14 @@ firebase deploy --only functions</div>
 <p>Connexion, création d'un bon, photos, PDF, mode hors connexion, mail d'invitation, notification, rappel de 18 h (le lendemain), copie dans le Drive, montre. Noter ce qui ne va pas et le donner à Claude.</p>
 </div></div>
 
-<div class="box info"><p><b>Ensuite (applis iPhone, Android, montre) :</b> une fois les comptes Apple et Google Play ouverts, Claude prépare les builds avec EAS (Expo) et guide Ludwig pour les clés de notifications (Apple et Firebase), à saisir dans EAS. Les notifications passent par le service gratuit d'Expo.</p></div>
+<div class="box info"><p><b>Ensuite (applis iPhone, Android, montre) :</b> avec <b>les comptes développeur Apple et Google Play de Ludwig</b> (pas de compte au nom de SPM, pas de numéro D-U-N-S). L'appli n'est <b>pas publiée</b> dans les magasins : elle est installée seulement sur les téléphones de l'équipe (5 personnes), le nom de Ludwig n'apparaît nulle part en public.</p>
+<ul>
+<li><b>iPhone et montre</b> : installation « interne » par EAS (Expo). Chaque iPhone (et chaque montre) est enregistré une fois (<span class="mono">eas device:create</span> : un lien à ouvrir sur le téléphone), puis build « équipe » (<span class="mono">eas build --profile equipe</span>) et l'appli s'installe par un lien. Valable 1 an, renouvelé par un nouveau build. Un téléphone neuf = l'enregistrer puis refaire un build.</li>
+<li><b>Android</b> : piste de <b>test interne</b> de Google Play (jusqu'à 100 personnes, pas d'examen de Google, pas de test fermé de 14 jours). Chacun reçoit un lien d'invitation par son adresse Gmail ; les mises à jour arrivent par le Play Store.</li>
+<li>Petites corrections : envoyées directement par EAS Update, sans réinstaller.</li>
+<li>Claude prépare les builds et guide Ludwig pour les clés de notifications (Apple et Firebase), à saisir dans EAS. Les notifications passent par le service gratuit d'Expo.</li>
+<li>À savoir : l'appli dépend des comptes de Ludwig. Si un jour elle doit passer au nom de SPM, il faudra un compte au nom de l'entreprise (Apple : 99 $/an + D-U-N-S) et refaire l'installation.</li>
+</ul></div>
 
 <!-- ============ PARTIE C ============ -->
 <h3>PDF officiels des attestations et devis (17/12)</h3>
@@ -290,8 +297,8 @@ firebase deploy --only functions</div>
 <table>
 <tr><th>Quoi</th><th class="num">Prix</th><th>Obligatoire ?</th></tr>
 <tr><td>Google Workspace Business Starter, 1 licence</td><td class="num">6,80 € HT / mois</td><td>Non, mais nécessaire pour la copie des PDF dans un Drive partagé</td></tr>
-<tr><td>Compte développeur Apple</td><td class="num">99 $ / an</td><td>Oui, pour publier sur iPhone et montre</td></tr>
-<tr><td>Compte Google Play</td><td class="num">25 $ une fois</td><td>Oui, pour publier sur Android</td></tr>
+<tr><td>Compte développeur Apple</td><td class="num">99 $ / an</td><td>Celui de Ludwig (déjà ouvert), pour iPhone et montre</td></tr>
+<tr><td>Compte Google Play</td><td class="num">25 $ une fois</td><td>Celui de Ludwig (déjà ouvert), pour Android</td></tr>
 <tr><td>Disque dur externe 2 To (sauvegardes)</td><td class="num">≈ 60 à 80 € une fois</td><td>Oui, pour la copie hors de Google</td></tr>
 <tr><td>SMS aux locataires (si choisi)</td><td class="num">≈ 0,05 à 0,06 € / SMS</td><td>Non, pas encore décidé (voir partie E)</td></tr>
 </table>
