@@ -144,3 +144,10 @@
   jamais pour soi, sessions coupées, `mdpTemporaire` → écran obligatoire, `motDePasseChoisi`),
   renvoyer l'invitation, désactiver. Console : modèles de mails Authentication en français.
   Partie L du guide.
+- Accueil et bon régularisé (17/12) : bureau, « Interventions programmées non faites » = seulement les
+  rendez-vous dont l'heure de fin est passée, sans attestation (`interventionsPasseesNonFaites`,
+  `lib/accueil.ts`) ; le technicien garde toutes ses interventions à faire. « Urgences sans bon »
+  devient « Interventions sans bon » (faites et pas faites, champ de recherche,
+  `components/urgences-sans-bon.tsx`). « Ajouter un bon régularisé » sur tout bon fait ; un n° déjà
+  saisi propose « Ajouter comme bon régularisé » ; un bon facturé ou payé garde son statut.
+  Aucun réglage Firebase.

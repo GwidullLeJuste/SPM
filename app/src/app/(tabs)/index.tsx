@@ -1230,7 +1230,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
       <Sheet
         visible={urgOuvert}
         onClose={() => setUrgOuvert(false)}
-        title="Interventions sans bon de travaux"
+        title="Interventions sans bon"
         plein
       >
         <UrgencesSansBon

@@ -3,6 +3,7 @@
  * interventions dont le bon n'est pas encore arrivé, faites ou pas encore faites.
  * Un champ texte filtre la liste (locataire, résidence, adresse, téléphone…).
  * Toucher une ligne : associer le bon reçu ; l'œil : voir l'intervention.
+ * Le texte d'aide en haut de la fiche le rappelle.
  */
 import { router } from "expo-router";
 import { useState } from "react";
@@ -98,9 +99,12 @@ export function UrgencesSansBon({
         value={rech}
         onChangeText={setRech}
         onClear={() => setRech("")}
-        placeholder="Locataire, résidence, adresse, téléphone…"
+        placeholder="Nom, résidence, adresse, tél.…"
         testID="recherche-sans-bon"
       />
+      <Text style={{ color: colors.textSecondary }}>
+        Toucher une intervention pour lui associer le bon reçu.
+      </Text>
       {liste.length ? (
         <ListGroup>
           {liste.map((w, i) => {
@@ -119,14 +123,11 @@ export function UrgencesSansBon({
                     .filter(Boolean)
                     .join(" · ") || "Intervention"
                 }
-                subtitle={[
-                  `${etat(w)} · ${w.bailleur}`,
-                  w.objet,
-                  `Créée le ${formatDateShortFr(new Date(w.createdAt))} · toucher pour associer le bon reçu`,
-                ]
+                subtitle={[`${etat(w)} · ${w.bailleur}`, w.objet]
                   .filter(Boolean)
                   .join("\n")}
                 subtitleLines={3}
+                accessibilityHint="Associer le bon de travaux reçu"
                 right={
                   <IconButton
                     icon={Icons.eye}
