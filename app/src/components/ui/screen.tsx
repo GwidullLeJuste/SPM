@@ -1,6 +1,8 @@
 import { useNavigation } from "expo-router";
 import type { BottomTabNavigationProp } from "expo-router/js-tabs";
 import {
+  Children,
+  isValidElement,
   use,
   useCallback,
   useEffect,
@@ -14,6 +16,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Text,
   View,
   type RefreshControlProps,
   type ScrollViewInstance,
@@ -26,7 +29,15 @@ import {
   type Edge,
 } from "react-native-safe-area-context";
 
-import { CASCADE_ATTR } from "@/components/ui/appear";
+import { Appear, CASCADE_ATTR } from "@/components/ui/appear";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ListGroup } from "@/components/ui/list-row";
+import { SearchField } from "@/components/ui/search-field";
+import { SectionRepliable } from "@/components/ui/section-repliable";
+import { SectionTitle } from "@/components/ui/section-title";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   AppBackground,
   BackgroundProvidedContext,
@@ -34,6 +45,35 @@ import {
 import { Layout, MaxContentWidth, Spacing } from "@/constants/theme";
 import { useChromeInsets } from "@/hooks/use-chrome-insets";
 import { useIsDesktop, useIsPaysage } from "@/hooks/use-layout-format";
+
+/**
+ * Téléphone : blocs qui apparaissent en cascade à l'ouverture d'une page. Seulement ceux qui
+ * s'affichent toujours : un composant qui peut ne rien afficher (fenêtre, titre d'en-tête…)
+ * laisserait, une fois enveloppé, un espace vide dans la page.
+ */
+const TOUJOURS_VISIBLES = new Set<unknown>([
+  Card,
+  ListGroup,
+  SectionRepliable,
+  SectionTitle,
+  SegmentedControl,
+  SearchField,
+  EmptyState,
+  Button,
+  View,
+  Text,
+]);
+
+function enCascade(children: PropsWithChildren["children"]) {
+  let n = 0;
+  return Children.map(children, (enfant) =>
+    isValidElement(enfant) && TOUJOURS_VISIBLES.has(enfant.type) ? (
+      <Appear index={n++}>{enfant}</Appear>
+    ) : (
+      enfant
+    ),
+  );
+}
 
 /** Donne aussi le ScrollView à la référence passée par l'écran */
 function transmettreRef<T>(ref: Ref<T> | undefined, el: T | null) {
@@ -136,7 +176,7 @@ export function Screen({
       scrollIndicatorInsets={{ top: chrome.top, bottom: chrome.bottom }}
       refreshControl={refreshControl}
     >
-      {children}
+      {Platform.OS === "web" ? children : enCascade(children)}
     </ScrollView>
   ) : (
     <View style={[styles.flex, inner]}>{children}</View>
