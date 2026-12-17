@@ -29,8 +29,8 @@ export const COULEURS_TECH = [
  */
 export const COULEUR_BASE = "#1F6FEB";
 export const COULEUR_BROUILLON = "#8E8E93";
-export const COULEUR_ATTESTATION = "#F06292";
-export const COULEUR_DEVIS = "#7CB342";
+export const COULEUR_ATTESTATION = "#FFC9D4";
+export const COULEUR_DEVIS = "#C8F0A0";
 /** Non faisable (matériel manquant) : rouge foncé, bien distinct du rose des attestations */
 export const COULEUR_NON_FAISABLE = "#C62828";
 /** Matériel à récupérer avant d'y aller */
