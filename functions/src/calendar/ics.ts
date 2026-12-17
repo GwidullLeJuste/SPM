@@ -2,10 +2,10 @@
  * Flux iCalendar (.ics) du planning d'une personne, pour l'abonnement depuis
  * Apple Calendrier, Google Agenda, Outlook… Logique pure, testée.
  */
-import type { Evenement, WorkOrder } from "../shared/models";
+import type { Evenement, WorkOrder } from "../partage/models";
 
 /** Événement de l'agenda sans bon (réunion, dépôt, garage…) */
-export type EvenementIcs = Pick<
+type EvenementIcs = Pick<
   Evenement,
   "id" | "titre" | "lieu" | "notes" | "photos" | "rdv" | "updatedAt"
 >;
@@ -105,7 +105,7 @@ export function eventDescription(wo: Bon): string {
     .join("\n");
 }
 
-export function eventLocation(wo: Bon): string {
+function eventLocation(wo: Bon): string {
   const a = wo.adresse;
   return [a?.rue, [a?.codePostal, a?.ville].filter(Boolean).join(" ")]
     .filter((s) => s && s.trim())

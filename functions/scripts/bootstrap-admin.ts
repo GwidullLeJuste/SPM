@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import type { AppUser } from '../src/shared/models';
+import type { AppUser } from '../src/partage/models';
 import { pickUserColor } from '../src/users/roles';
 
 function usage(msg?: string): never {

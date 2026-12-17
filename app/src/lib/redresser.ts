@@ -110,7 +110,7 @@ export function detecterCoins(
 }
 
 /** Aire d'un quadrilatère (formule du lacet). */
-export function aire(q: Quad): number {
+function aire(q: Quad): number {
   let s = 0;
   for (let i = 0; i < 4; i++) {
     const a = q[i];

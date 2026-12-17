@@ -15,7 +15,7 @@ import { Icon, Icons } from "@/components/ui/icon";
 import { MinTouchSize, Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type SearchFieldProps = Omit<TextInputProps, "ref" | "style"> & {
+type SearchFieldProps = Omit<TextInputProps, "ref" | "style"> & {
   ref?: Ref<TextInputInstance>;
   value: string;
   onChangeText: (text: string) => void;

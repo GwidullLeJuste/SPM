@@ -12,3 +12,6 @@ tests/rules/node_modules/
 *serviceAccount*.json
 *firebase-adminsdk*.json
 *.key.json
+
+# Captures d'essais de design : gardées en local seulement, plus versionnées
+captures/

@@ -35,7 +35,7 @@ export type Source = Pick<
   urgence?: boolean;
 };
 
-export type Operation =
+type Operation =
   | { create: NewContact }
   | { update: { id: string; patch: ContactPatch } };
 

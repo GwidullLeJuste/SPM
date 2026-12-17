@@ -2,14 +2,12 @@
  * Calendrier : grille du mois, semaine, créneaux — logique pure (testée dans calendar.test.ts).
  * Semaines du lundi au dimanche, dates métier en ISO local yyyy-mm-dd.
  */
-import {
-  addDays,
-  addMonths,
-  format,
-  startOfMonth,
-  startOfWeek,
-} from "date-fns";
-import { fr } from "date-fns/locale";
+import { addDays } from "date-fns/addDays";
+import { addMonths } from "date-fns/addMonths";
+import { format } from "date-fns/format";
+import { startOfMonth } from "date-fns/startOfMonth";
+import { startOfWeek } from "date-fns/startOfWeek";
+import { fr } from "date-fns/locale/fr";
 
 import type { CalendarSlot } from "@/types/models";
 
@@ -26,14 +24,14 @@ export const WEEKDAYS = [
   "dim.",
 ] as const;
 
-export interface MonthCell {
+interface MonthCell {
   iso: string;
   day: number;
   inMonth: boolean;
 }
 
 /** Lundi de la semaine contenant `date` (yyyy-mm-dd). */
-export function weekStart(date: DateInput): string {
+function weekStart(date: DateInput): string {
   return toIsoDate(startOfWeek(toDate(date), { weekStartsOn: 1 }));
 }
 

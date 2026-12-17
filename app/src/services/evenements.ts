@@ -23,7 +23,7 @@ import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
 export const EVENEMENTS = "evenements";
 
-export type EvenementInput = Pick<
+type EvenementInput = Pick<
   Evenement,
   | "titre"
   | "lieu"

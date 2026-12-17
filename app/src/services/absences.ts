@@ -27,15 +27,15 @@ import {
   WORK_ORDERS,
 } from "./workOrders";
 
-export const ABSENCES = "absences";
+const ABSENCES = "absences";
 
-export type AbsenceInput = Pick<
+type AbsenceInput = Pick<
   Absence,
   "uid" | "motif" | "du" | "au" | "remplacant" | "notes" | "justificatif"
 >;
 
 /** Partie privée d'une absence (motif, notes, arrêt) : absencesPrive/{même id} */
-export const ABSENCES_PRIVE = "absencesPrive";
+const ABSENCES_PRIVE = "absencesPrive";
 const CHAMPS_PRIVES = ["motif", "notes", "justificatif"] as const;
 type Prive = Pick<Absence, "motif" | "notes" | "justificatif">;
 

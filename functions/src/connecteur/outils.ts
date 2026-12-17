@@ -37,7 +37,7 @@ export type Resultat = { texte: string; images?: Photo[] };
 /** Demande refusée : le message est dit tel quel à la personne. */
 export class Refus extends Error {}
 
-export const TVA_DEFAUT = 10;
+const TVA_DEFAUT = 10;
 const DUREE_DEFAUT = 60;
 const MAX_PHOTOS = 6;
 
@@ -72,7 +72,7 @@ const APERCU =
   "APERÇU : rien n'est encore enregistré. Montre ceci à la personne et demande-lui de valider. " +
   "Rappelle l'outil avec confirmer = true seulement après son « oui ».";
 
-export const normaliser = (s: string) =>
+const normaliser = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -83,7 +83,7 @@ export const normaliser = (s: string) =>
 const arrondi = (n: number) => Math.round(n * 100) / 100;
 const euros = (n: number) => `${arrondi(n).toFixed(2).replace(".", ",")} €`;
 
-export function totaux(lignes: Pick<ReportLine, "quantite" | "prixUnitaireHT">[], taux: number) {
+function totaux(lignes: Pick<ReportLine, "quantite" | "prixUnitaireHT">[], taux: number) {
   const totalHT = arrondi(lignes.reduce((s, l) => s + arrondi((l.quantite || 0) * (l.prixUnitaireHT || 0)), 0));
   return { totalHT, totalTTC: arrondi(totalHT + arrondi((totalHT * taux) / 100)) };
 }
@@ -714,5 +714,3 @@ const STATUTS_SIGNALEMENT: Record<Signalement["statut"], string> = {
   fait: "fait",
   refuse: "pas retenu",
 };
-
-export type Outils = ReturnType<typeof creerOutils>;

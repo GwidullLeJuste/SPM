@@ -7,7 +7,7 @@
 import { normalizeSearch } from "./annuaire";
 
 /** Durée chargée en direct */
-export const MOIS_EN_DIRECT = 12;
+const MOIS_EN_DIRECT = 12;
 
 /**
  * Début de la période chargée en direct : minuit, il y a MOIS_EN_DIRECT mois.

@@ -15,14 +15,14 @@ import Animated, {
 import { Motion } from "@/constants/theme";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
 
-export type AppearProps = PropsWithChildren<{
+type AppearProps = PropsWithChildren<{
   /** Position dans la liste : décale l'apparition (effet « en cascade ») */
   index?: number;
   style?: StyleProp<ViewStyle>;
 }>;
 
 /** Délai d'apparition d'un élément d'une liste (plafonné : les suivants arrivent ensemble). */
-export function delaiCascade(index = 0) {
+function delaiCascade(index = 0) {
   return Math.min(Math.max(index, 0), 12) * Motion.stagger;
 }
 
@@ -30,7 +30,7 @@ export function delaiCascade(index = 0) {
  * Animation d'entrée douce (fondu + léger glissement), en cascade selon `index`.
  * Téléphone : animation Reanimated. Web : rien ici (voir `appearWebStyle`, en CSS).
  */
-export function appearAnimation(index = 0) {
+function appearAnimation(index = 0) {
   if (Platform.OS === "web") return undefined;
   return FadeInDown.duration(Motion.duration.normal)
     .easing(Easing.bezier(...Motion.bezier))

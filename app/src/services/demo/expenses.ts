@@ -66,12 +66,6 @@ export function newExpenseId(): string {
   return newId("exp");
 }
 
-export async function createExpense(draft: ExpenseDraft): Promise<string> {
-  const id = newExpenseId();
-  await createExpenseWithId(id, draft);
-  return id;
-}
-
 export async function updateExpense(
   id: string,
   patch: ExpensePatch,

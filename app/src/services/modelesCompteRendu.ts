@@ -10,7 +10,7 @@ import { db } from "./firebase";
 import { ecrireDoc } from "./file-envoi";
 import { type ErrorCallback, stripUndefined } from "./workOrders";
 
-export const MODELES_CR = "modelesCompteRendu";
+const MODELES_CR = "modelesCompteRendu";
 
 export function subscribeModelesCompteRendu(
   cb: (modeles: ModeleCompteRendu[]) => void,

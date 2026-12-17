@@ -138,7 +138,7 @@ const FINI: WorkOrder["status"][] = [
 const JOURS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
 const deux = (n: number) => String(n).padStart(2, "0");
 
-export function heureCourte(ms: number): string {
+function heureCourte(ms: number): string {
   const d = new Date(ms);
   return `${deux(d.getHours())}:${deux(d.getMinutes())}`;
 }

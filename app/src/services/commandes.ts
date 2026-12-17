@@ -28,10 +28,10 @@ import { ecrireDoc } from "./file-envoi";
 import { envoyerFichierPlusTard, safeFileName } from "./uploads";
 import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
-export const COMMANDES = "commandes";
+const COMMANDES = "commandes";
 export const MAX_PHOTOS_COMMANDE = 10;
 
-export type CommandeInput = Pick<
+type CommandeInput = Pick<
   Commande,
   | "modele"
   | "details"

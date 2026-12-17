@@ -31,15 +31,15 @@ export interface DriveScope {
 }
 
 /** Clé de réservation d'un dossier : empreinte de « parent/nom » (id de document Firestore). */
-export function cleDossier(parentId: string, name: string): string {
+function cleDossier(parentId: string, name: string): string {
   return createHash('sha1').update(`${parentId}/${name}`).digest('hex');
 }
 
 /** Propriété privée posée sur chaque fichier copié : retrouvé au lieu d'être recréé. */
-export const CLE_FICHIER = 'spmCle';
+const CLE_FICHIER = 'spmCle';
 
 /** Valeur de `CLE_FICHIER` (empreinte, les valeurs Drive sont courtes). */
-export function cleFichier(cle: string): string {
+function cleFichier(cle: string): string {
   return createHash('sha1').update(cle).digest('hex');
 }
 
@@ -66,14 +66,14 @@ function listParams(scope: DriveScope): Partial<drive_v3.Params$Resource$Files$L
     : { corpora: 'user', supportsAllDrives: true, includeItemsFromAllDrives: true };
 }
 
-export interface DriveFileRef {
+interface DriveFileRef {
   id: string;
   name?: string | null;
   webViewLink?: string | null;
 }
 
 /** Cherche un fichier / dossier par nom exact dans un dossier parent. */
-export async function findChild(
+async function findChild(
   drive: Drive,
   scope: DriveScope,
   parentId: string,
@@ -225,7 +225,7 @@ export function httpStatus(err: unknown): number | undefined {
   return typeof s === 'number' ? s : undefined;
 }
 
-export interface UploadArgs {
+interface UploadArgs {
   name: string;
   parentId: string;
   mimeType: string;

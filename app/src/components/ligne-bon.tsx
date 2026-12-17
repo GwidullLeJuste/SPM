@@ -13,7 +13,7 @@ import { useDesign } from "@/hooks/use-design";
 import { bonRef, objetCourt, quiOuOu } from "@/lib/bonLabels";
 import type { WorkOrder } from "@/types/models";
 
-export type MarqueBon = {
+type MarqueBon = {
   label: string;
   tone: "danger" | "warning" | "primary" | "success";
 };

@@ -17,7 +17,7 @@ import { Icon, Icons } from "@/components/ui/icon";
 import { MinTouchSize, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type TextFieldProps = Omit<TextInputProps, "ref"> & {
+type TextFieldProps = Omit<TextInputProps, "ref"> & {
   ref?: Ref<TextInputInstance>;
   label: string;
   /** Message d'erreur affiché sous le champ (bordure rouge) */

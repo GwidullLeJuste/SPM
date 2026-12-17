@@ -1,7 +1,16 @@
 /**
  * Hooks génériques d'abonnement temps réel (Firestore onSnapshot & co).
  */
-import { type DependencyList, useEffect, useState } from "react";
+import {
+  type DependencyList,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+import { abonnementsPartages, cleCompte } from "@/lib/abonnements-partages";
 
 import {
   avecEnAttenteDoc,
@@ -56,19 +65,19 @@ import type {
  * Fonction d'abonnement : reçoit les callbacks données / erreur et retourne la
  * fonction de désabonnement. Retourner `null` pour ne pas s'abonner (ex. id pas encore connu).
  */
-export type SubscribeFn<T> = (
+type SubscribeFn<T> = (
   onData: (data: T) => void,
   onError: (error: Error) => void,
 ) => (() => void) | null | undefined;
 
-export interface SubscriptionState<T> {
+interface SubscriptionState<T> {
   data: T | undefined;
   loading: boolean;
   error: Error | null;
 }
 
 /** Clé des données gardées sur le téléphone : « collection|… » ; « collection|doc|id » pour un document. */
-export type CleCache = string;
+type CleCache = string;
 
 type Options<T> = {
   /** Garder les données sur le téléphone sous cette clé (travail sans réseau) */
@@ -95,13 +104,94 @@ function avecAttente<T>(cle: string | null | undefined, v: T): T {
     : v;
 }
 
+/** Mise à jour de l'état (valeur, ou fonction de l'état d'avant). */
+type MajEtat<T> = (
+  maj: SubscriptionState<T> | ((s: SubscriptionState<T>) => SubscriptionState<T>),
+) => void;
+
+/**
+ * Ouvre l'abonnement et tient l'état à jour par `setState` : données gardées sur le
+ * téléphone (`cle`) montrées tout de suite, secours sans réseau, modifications en attente,
+ * erreurs. Renvoie la fonction de fermeture.
+ */
+function demarrer<T>(
+  subscribeFn: SubscribeFn<T>,
+  cle: CleCache | null,
+  secours: Options<T>["secours"],
+  setState: MajEtat<T>,
+): () => void {
+  let active = true;
+  let recu = false; // données du serveur déjà reçues
+  let brut: T | undefined; // dernières données (serveur ou téléphone), sans les modifications en attente
+  let garde: T | undefined; // données gardées sur le téléphone
+  const montrer = (v: T | undefined, error: Error | null = null) => {
+    brut = v;
+    if (active)
+      setState({
+        data: v === undefined ? v : avecAttente(cle, v),
+        loading: false,
+        error,
+      });
+  };
+  if (cle) {
+    void lire<T>(cle)
+      .then(
+        async (g) =>
+          g ?? (!enLigne() && secours ? await secours() : undefined),
+      )
+      .then((g) => {
+        garde = g;
+        if (g !== undefined && !recu) montrer(g);
+      });
+  }
+  const offFile = cle
+    ? surChangementFile(() => brut !== undefined && montrer(brut))
+    : undefined;
+
+  let unsubscribe: (() => void) | null | undefined;
+  try {
+    unsubscribe = subscribeFn(
+      (data) => {
+        recu = true;
+        const { valeur, aGarder } = choisir(data, garde, enLigne());
+        if (aGarder && cle) {
+          garde = data;
+          void ecrire(cle, data);
+        }
+        montrer(valeur);
+      },
+      (error) => {
+        // accès refusé : compte désactivé ou droits changés ? (session revérifiée)
+        signalerErreur(error);
+        // sans réseau, les données gardées restent affichées
+        if (garde !== undefined) montrer(garde);
+        else if (active)
+          setState((s) => ({ data: s.data, loading: false, error }));
+      },
+    );
+    // Rien à suivre (pas d'id…) ou abonnement refusé : c'est la réponse du système externe.
+    if (!unsubscribe) setState({ data: undefined, loading: false, error: null });
+  } catch (e) {
+    setState({
+      data: undefined,
+      loading: false,
+      error: e instanceof Error ? e : new Error(String(e)),
+    });
+  }
+  return () => {
+    active = false;
+    offFile?.();
+    unsubscribe?.();
+  };
+}
+
 /**
  * Abonnement générique : se réabonne quand `deps` change, se désabonne au démontage.
  * Avec `cle` (téléphone) : les dernières données reçues sont gardées sur le téléphone et
  * affichées tout de suite au démarrage, puis sans réseau.
  * Exemple : useSubscription((ok, ko) => subscribeWorkOrder(id, ok, ko), [id], { cle: `workOrders|doc|${id}` })
  */
-export function useSubscription<T>(
+function useSubscription<T>(
   subscribeFn: SubscribeFn<T>,
   deps: DependencyList,
   options: Options<T> = {},
@@ -127,80 +217,68 @@ export function useSubscription<T>(
     setState((s) => ({ data: s.data, loading: true, error: null }));
   }
 
-  useEffect(() => {
-    let active = true;
-    let recu = false; // données du serveur déjà reçues
-    let brut: T | undefined; // dernières données (serveur ou téléphone), sans les modifications en attente
-    let garde: T | undefined; // données gardées sur le téléphone
-    const montrer = (v: T | undefined, error: Error | null = null) => {
-      brut = v;
-      if (active)
-        setState({
-          data: v === undefined ? v : avecAttente(cle, v),
-          loading: false,
-          error,
-        });
-    };
-    if (cle) {
-      void lire<T>(cle)
-        .then(
-          async (g) =>
-            g ??
-            (!enLigne() && options.secours
-              ? await options.secours()
-              : undefined),
-        )
-        .then((g) => {
-          garde = g;
-          if (g !== undefined && !recu) montrer(g);
-        });
-    }
-    const offFile = cle
-      ? surChangementFile(() => brut !== undefined && montrer(brut))
-      : undefined;
-
-    let unsubscribe: (() => void) | null | undefined;
-    try {
-      unsubscribe = subscribeFn(
-        (data) => {
-          recu = true;
-          const { valeur, aGarder } = choisir(data, garde, enLigne());
-          if (aGarder && cle) {
-            garde = data;
-            void ecrire(cle, data);
-          }
-          montrer(valeur);
-        },
-        (error) => {
-          // accès refusé : compte désactivé ou droits changés ? (session revérifiée)
-          signalerErreur(error);
-          // sans réseau, les données gardées restent affichées
-          if (garde !== undefined) montrer(garde);
-          else if (active)
-            setState((s) => ({ data: s.data, loading: false, error }));
-        },
-      );
-      // Rien à suivre (pas d'id…) ou abonnement refusé : c'est la réponse du système externe,
-      // connue seulement ici, d'où le setState dans l'effet.
-      if (!unsubscribe)
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setState({ data: undefined, loading: false, error: null });
-    } catch (e) {
-      setState({
-        data: undefined,
-        loading: false,
-        error: e instanceof Error ? e : new Error(String(e)),
-      });
-    }
-    return () => {
-      active = false;
-      offFile?.();
-      unsubscribe?.();
-    };
+  useEffect(
+    () => demarrer(subscribeFn, cle, options.secours, setState),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, cle]);
+    [...deps, cle],
+  );
 
   return state;
+}
+
+/**
+ * Comme `useSubscription`, mais tous les composants qui suivent la même `requete` (avec le
+ * même compte : uid, rôle, droits) partagent un seul abonnement et un seul état
+ * (`lib/abonnements-partages`). `requete` doit contenir tout ce qui change la requête.
+ * Seulement pour des requêtes sans `secours` propre à un composant.
+ */
+function useSubscriptionPartagee<T>(
+  requete: string,
+  subscribeFn: SubscribeFn<T>,
+  options: Options<T> = {},
+): SubscriptionState<T> {
+  const { user, role } = useAuth();
+  const compte = cleCompte(user, role);
+  const cle = stockageDisponible ? (options.cle ?? null) : null;
+  const partage = `${compte}#${requete}#${cle ?? ""}`;
+
+  const ecouter = useCallback(
+    (ecouteur: () => void) =>
+      abonnementsPartages.ecouter<T>(
+        partage,
+        (maj) => demarrer(subscribeFn, cle, options.secours, maj),
+        ecouteur,
+      ),
+    // subscribeFn, cle et secours ne changent qu'avec `partage`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [partage],
+  );
+  const lireEtat = useCallback(
+    () => abonnementsPartages.lire<T>(partage),
+    [partage],
+  );
+  const etat = useSyncExternalStore(ecouter, lireEtat, lireEtat);
+
+  // Nouvel abonnement (requête changée, même compte) : en attendant ses premières données,
+  // on garde celles d'avant (comme useSubscription) ; jamais celles d'un autre compte.
+  const [suivi, setSuivi] = useState<{ partage: string; avant: T | undefined }>(
+    { partage, avant: undefined },
+  );
+  let avant = suivi.avant;
+  if (suivi.partage !== partage) {
+    const ancien = abonnementsPartages.lire<T>(suivi.partage);
+    const memeCompte = suivi.partage.startsWith(`${compte}#`);
+    avant = !memeCompte ? undefined : ancien.herite ? suivi.avant : ancien.data;
+    setSuivi({ partage, avant });
+  }
+
+  return useMemo(
+    () =>
+      etat.herite
+        ? { data: avant, loading: etat.loading, error: etat.error }
+        : { data: etat.data, loading: etat.loading, error: etat.error },
+    [etat, avant],
+  );
 }
 
 /** Bons gardés sur le téléphone dont le rendez-vous tombe dans [start, end[ (secours sans réseau). */
@@ -232,9 +310,9 @@ async function bonGarde(id: string): Promise<WorkOrder | null | undefined> {
 
 /** Bons ouverts (temps réel). */
 export function useOpenWorkOrders(): SubscriptionState<WorkOrder[]> {
-  return useSubscription<WorkOrder[]>(
+  return useSubscriptionPartagee<WorkOrder[]>(
+    "workOrders|ouverts",
     (ok, ko) => subscribeOpenWorkOrders(ok, ko),
-    [],
     { cle: "workOrders|ouverts" },
   );
 }
@@ -243,9 +321,9 @@ export function useOpenWorkOrders(): SubscriptionState<WorkOrder[]> {
 export function useAllWorkOrders(
   enabled = true,
 ): SubscriptionState<WorkOrder[]> {
-  return useSubscription<WorkOrder[]>(
+  return useSubscriptionPartagee<WorkOrder[]>(
+    enabled ? "workOrders|tous" : "workOrders|tous|non",
     (ok, ko) => (enabled ? subscribeAllWorkOrders(ok, ko) : null),
-    [enabled],
     {
       cle: enabled ? "workOrders|tous" : null,
     },
@@ -362,11 +440,12 @@ export function useCommandes(
 export function useReports(
   filter: { type?: ReportType; workOrderId?: string } = {},
 ): SubscriptionState<Report[]> {
-  return useSubscription<Report[]>(
-    (ok, ko) => subscribeReports(filter, ok, ko),
-    [filter.type, filter.workOrderId],
+  const { type, workOrderId } = filter;
+  return useSubscriptionPartagee<Report[]>(
+    `reports|${type ?? ""}|${workOrderId ?? ""}`,
+    (ok, ko) => subscribeReports({ type, workOrderId }, ok, ko),
     {
-      cle: `reports|${filter.type ?? ""}|${filter.workOrderId ?? ""}`,
+      cle: `reports|${type ?? ""}|${workOrderId ?? ""}`,
     },
   );
 }
@@ -401,18 +480,20 @@ export function useReportVersions(
 
 /** Utilisateurs (admin / secrétaire uniquement, voir règles Firestore). */
 export function useUsers(enabled = true): SubscriptionState<AppUser[]> {
-  return useSubscription<AppUser[]>(
+  return useSubscriptionPartagee<AppUser[]>(
+    enabled ? "users|tous" : "users|tous|non",
     (ok, ko) => (enabled ? subscribeUsers(ok, ko) : null),
-    [enabled],
     { cle: enabled ? "users|tous" : null },
   );
 }
 
 /** Annuaire complet, trié par nom (temps réel). */
 export function useContacts(): SubscriptionState<Contact[]> {
-  return useSubscription<Contact[]>((ok, ko) => subscribeContacts(ok, ko), [], {
-    cle: "contacts|tous",
-  });
+  return useSubscriptionPartagee<Contact[]>(
+    "contacts|tous",
+    (ok, ko) => subscribeContacts(ok, ko),
+    { cle: "contacts|tous" },
+  );
 }
 
 /** BPU des bailleurs (codes et prix). */
@@ -420,17 +501,19 @@ export function useContacts(): SubscriptionState<Contact[]> {
 export function useModelesCompteRendu(): SubscriptionState<
   ModeleCompteRendu[]
 > {
-  return useSubscription<ModeleCompteRendu[]>(
+  return useSubscriptionPartagee<ModeleCompteRendu[]>(
+    "modelesCR|tous",
     (ok, ko) => subscribeModelesCompteRendu(ok, ko),
-    [],
     { cle: "modelesCR|tous" },
   );
 }
 
 export function useBpus(): SubscriptionState<Bpu[]> {
-  return useSubscription<Bpu[]>((ok, ko) => subscribeBpus(ok, ko), [], {
-    cle: "bpu|tous",
-  });
+  return useSubscriptionPartagee<Bpu[]>(
+    "bpu|tous",
+    (ok, ko) => subscribeBpus(ok, ko),
+    { cle: "bpu|tous" },
+  );
 }
 
 /** Demandes de remboursement : la sienne (`uid`) ou toutes (`tout`, patron / secrétaires). */

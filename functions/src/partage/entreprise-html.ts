@@ -18,14 +18,6 @@ export const ENTREPRISE_CSS = `
 .rib { font-size: 8.5pt; margin-top: 14px; }
 `;
 
-export function entrepriseBloc(e: Entreprise): string {
-  const l = (label: string, v?: string) =>
-    v?.trim()
-      ? `<div class="ent-l"><b>${esc(label)}</b> : ${esc(v)}</div>`
-      : "";
-  return `<div class="ent-sigle">${esc(e.sigle)}</div><div class="ent-nom">${esc(e.nom)}</div>${l("Adresse", e.adresse)}${l("Intervention", e.telIntervention)}${l("Facturation", e.telFacturation)}${l("Email", e.email)}`;
-}
-
 export const ribBloc = (e: Entreprise) =>
   e.rib?.trim()
     ? `<div class="rib"><b><u>RIB :</u></b> ${esc(e.rib).replace(/\n/g, "<br>")}</div>`

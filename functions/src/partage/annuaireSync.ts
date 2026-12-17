@@ -23,7 +23,7 @@ type Bon = Pick<
 >;
 export type NewContact = Omit<Contact, "id" | "createdAt" | "updatedAt">;
 export type ContactPatch = Partial<Omit<Contact, "id" | "createdAt">>;
-export type AnnuairePlan = {
+type AnnuairePlan = {
   create?: NewContact;
   update?: { id: string; patch: ContactPatch };
 };

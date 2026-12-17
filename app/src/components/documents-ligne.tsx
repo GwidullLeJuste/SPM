@@ -23,10 +23,10 @@ import type { AppUser, Report } from "@/types/models";
 type Personne = Pick<AppUser, "uid" | "displayName" | "color">;
 
 /** « BT 123 », sans doubler le préfixe quand le n° commence déjà par BT. */
-export const libelleBon = (n: string) =>
+const libelleBon = (n: string) =>
   !n.trim() ? "Sans n°" : /^bt\b/i.test(n.trim()) ? n.trim() : `BT ${n.trim()}`;
 
-export type SelectionLigne = {
+type SelectionLigne = {
   coche: boolean;
   onBasculer: () => void;
   /** Pendant l'enregistrement : on ne peut plus cocher ni décocher */
@@ -75,7 +75,7 @@ export function DocumentLigne(props: Props) {
 }
 
 /** Case à cocher dessinée (26 px visibles ; la ligne entière est la zone tactile). */
-export function CaseACocher({ coche }: { coche: boolean }) {
+function CaseACocher({ coche }: { coche: boolean }) {
   const { colors } = useDesign();
   return (
     <View

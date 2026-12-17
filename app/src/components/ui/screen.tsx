@@ -81,7 +81,7 @@ function transmettreRef<T>(ref: Ref<T> | undefined, el: T | null) {
   else if (ref) ref.current = el;
 }
 
-export type ScreenProps = PropsWithChildren<{
+type ScreenProps = PropsWithChildren<{
   /** Contenu défilant (défaut true). Mettre false pour une FlatList / SectionList enfant. */
   scroll?: boolean;
   /** Bords protégés (défaut : aucun, car l'en-tête et la barre d'onglets gèrent déjà la zone sûre) */

@@ -1,4 +1,3 @@
-import { describe, expect, it } from '@jest/globals';
 import { buildInviteEmail, escapeHtml, firstName } from './email';
 
 const base = {

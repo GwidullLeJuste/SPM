@@ -13,7 +13,7 @@ export const SUITES_DEVIS: readonly { id: SuiteDevis; libelle: string }[] = [
 ];
 
 /** Étapes que seuls le patron et les secrétaires posent ou retirent */
-export const SUITES_RESERVEES: readonly SuiteDevis[] = ["facture", "paye"];
+const SUITES_RESERVEES: readonly SuiteDevis[] = ["facture", "paye"];
 
 /** Suite actuelle (les devis acceptés avant ce champ n'ont que accepteLe) */
 export function suiteDe(

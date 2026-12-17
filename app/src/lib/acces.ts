@@ -6,14 +6,14 @@ import { findLocataire } from "@/lib/annuaire-auto";
 import { findResidence } from "@/lib/gestionnaire";
 import type { Contact, WorkOrder } from "@/types/models";
 
-export interface CodeAcces {
+interface CodeAcces {
   label: string;
   code: string;
   /** D'où vient le code */
   ou: "Résidence" | "Logement";
 }
 
-export interface AccesBon {
+interface AccesBon {
   codes: CodeAcces[];
   notes: string[];
 }
@@ -44,13 +44,6 @@ export function accesDuBon(wo: Bon, contacts: Contact[]): AccesBon {
 /** Résumé d'une ligne : « Portail 1234 · Bât A 5678 » */
 export function resumeAcces(a: AccesBon): string {
   return a.codes.map((k) => `${k.label} ${k.code}`).join(" · ");
-}
-
-/** Code d'accès saisi sur un événement de l'agenda, reporté dans une fiche de l'annuaire */
-export interface CodeEvenement {
-  contactId: string;
-  label: string;
-  code: string;
 }
 
 const cleLabel = (t: string) =>

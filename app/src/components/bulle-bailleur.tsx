@@ -80,7 +80,7 @@ const CONNUS: {
 
 const AUTRES = ["#0E7490", "#A16207", "#BE185D", "#4D7C0F", "#475569"];
 
-export function bailleurVisuel(nom: string) {
+function bailleurVisuel(nom: string) {
   const n = normaliser(nom);
   const connu = CONNUS.find((c) => c.test.test(n));
   if (connu) return connu;

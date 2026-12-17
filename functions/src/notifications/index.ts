@@ -30,7 +30,7 @@ import {
 } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
-import type { AppUser, Expense, WorkOrder } from "../shared/models";
+import type { AppUser, Expense, WorkOrder } from "../partage/models";
 import { idSemaine, lundiDe, noteSesHeures } from "../partage/heures";
 import { lireEtatBrut } from "../sauvegardes";
 import { evaluerSauvegardes } from "../sauvegardes/etat";
@@ -185,7 +185,7 @@ async function patrons(): Promise<string[]> {
     .map((d) => d.id);
 }
 
-/** Comptes actifs au jeton « voitPlantages » (Ludwig seul ; voir scripts/voit-plantages.js). */
+/** Comptes actifs au jeton « voitPlantages » (Ludwig seul ; voir scripts/voit-plantages.ts). */
 async function voientPlantages(): Promise<string[]> {
   const uids: string[] = [];
   let page: string | undefined;

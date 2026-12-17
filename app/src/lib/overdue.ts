@@ -11,7 +11,7 @@ import {
   isOverdue,
 } from "./dates";
 
-export interface CityGroup<T extends WorkOrder = WorkOrder> {
+interface CityGroup<T extends WorkOrder = WorkOrder> {
   /** Ville telle qu'affichée (première orthographe rencontrée) */
   ville: string;
   /** Clé normalisée (minuscules, sans accents ni tirets) */

@@ -23,14 +23,14 @@ import { useReduceMotion } from "@/hooks/use-reduce-motion";
 const PADDING = 4;
 const GAP = 4;
 
-export type SegmentOption<T extends string> = {
+type SegmentOption<T extends string> = {
   value: T;
   label: string;
   icon?: IconName;
   accessibilityLabel?: string;
 };
 
-export type SegmentedControlProps<T extends string> = {
+type SegmentedControlProps<T extends string> = {
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;

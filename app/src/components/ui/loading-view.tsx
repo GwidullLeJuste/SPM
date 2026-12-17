@@ -15,7 +15,7 @@ import { useChromeInsets } from "@/hooks/use-chrome-insets";
 import { useDesign } from "@/hooks/use-design";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
 
-export type LoadingViewProps = {
+type LoadingViewProps = {
   /** Texte de chargement (défaut « Chargement… ») */
   message?: string;
   /**

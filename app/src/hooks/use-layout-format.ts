@@ -7,7 +7,7 @@ import { Layout } from "@/constants/theme";
  * - 'desktop-compact' : web entre 700 et 1024 px → barre latérale réduite aux icônes ;
  * - 'desktop' : web ≥ 1024 px → barre latérale complète, colonne centrée.
  */
-export type LayoutFormat = "mobile" | "desktop" | "desktop-compact";
+type LayoutFormat = "mobile" | "desktop" | "desktop-compact";
 
 /** Hauteur sous laquelle un écran couché est un téléphone en paysage (pas un ordinateur). */
 const HAUTEUR_TELEPHONE = 500;

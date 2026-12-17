@@ -22,7 +22,7 @@ type Couleurs = {
   glassSheen: string;
 };
 
-export type VerreRdv = {
+type VerreRdv = {
   style: ViewStyle;
   calques: ReactNode;
   /** Couleur du texte, choisie sur la teinte réellement vue (verre sur le fond) */

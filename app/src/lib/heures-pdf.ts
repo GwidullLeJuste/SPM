@@ -10,7 +10,6 @@ import {
   lundiDe,
   NOMS_JOURS,
   NOMS_MOIS,
-  texteDuree,
 } from "@/lib/heures";
 import type { DonneesDecompte } from "@/lib/heures-excel";
 import { PAGE_A4_CSS } from "@/lib/pdf-page";
@@ -26,7 +25,7 @@ function esc(s: string): string {
 const hm = (min: number) =>
   `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
-export type LigneJour = {
+type LigneJour = {
   date: string;
   jour: string;
   cases: (string | null)[];
@@ -34,7 +33,7 @@ export type LigneJour = {
   note: string;
 };
 
-export type LigneSemaine = {
+type LigneSemaine = {
   numero: number;
   du: string;
   au: string;
@@ -46,7 +45,7 @@ export type LigneSemaine = {
 };
 
 /** Contenu d'une feuille mensuelle (le même que celui écrit dans l'Excel) */
-export function feuilleMois(
+function feuilleMois(
   annee: number,
   mois: number,
   d: DonneesDecompte,
@@ -192,13 +191,4 @@ ${f.jours.map(ligne).join("\n")}
 <div class="note">La première et la dernière semaine peuvent être incomplètes : leurs heures se cumulent avec celles du mois précédent ou suivant.</div>
 <div class="signatures"><span>Signature de l'employeur :</span><span>Signature du salarié :</span></div>
 </body></html>`;
-}
-
-/** « 82 h 15 » : total du mois affiché dans l'appli */
-export function totalMoisTexte(
-  annee: number,
-  mois: number,
-  d: DonneesDecompte,
-): string {
-  return texteDuree(feuilleMois(annee, mois, d).total);
 }

@@ -21,7 +21,7 @@ export const CHAMPS_ENTREPRISE: Record<
   rib: { label: "Coordonnées bancaires (RIB)", max: 300 },
 };
 
-export const CLES_ENTREPRISE = Object.keys(
+const CLES_ENTREPRISE = Object.keys(
   CHAMPS_ENTREPRISE,
 ) as (keyof Entreprise)[];
 

@@ -24,7 +24,7 @@ import { join, resolve } from 'node:path';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
-import type { Contact } from '../src/shared/models';
+import type { Contact } from '../src/partage/models';
 import { findMatch, mergeContact } from '../src/annuaire/helpers';
 import { basename, buildImport, extractData, formatSummary, type PlannedUpload } from '../src/annuaire/importer';
 

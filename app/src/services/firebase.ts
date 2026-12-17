@@ -22,7 +22,7 @@ const firebaseConfig = {
 };
 
 const isNew = getApps().length === 0;
-export const app = isNew ? initializeApp(firebaseConfig) : getApp();
+const app = isNew ? initializeApp(firebaseConfig) : getApp();
 
 function createAuth() {
   if (!isNew || Platform.OS === "web") return FirebaseAuth.getAuth(app);

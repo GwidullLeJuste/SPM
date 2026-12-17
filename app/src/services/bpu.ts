@@ -14,9 +14,9 @@ import type { Bpu } from "@/types/models";
 import { db } from "./firebase";
 import type { ErrorCallback } from "./workOrders";
 
-export const BPU = "bpu";
+const BPU = "bpu";
 
-export function bpuFromSnapshot(
+function bpuFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData>,
 ): Bpu {
   return { lignes: [], ...(snap.data() as Partial<Bpu>), id: snap.id } as Bpu;

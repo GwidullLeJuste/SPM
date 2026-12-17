@@ -2,7 +2,7 @@
  * Numéro de devis : « D » suivi d'un nombre, donné par l'application (+1 à chaque devis),
  * jamais tapé à la main. Le patron règle une fois le prochain numéro (Paramètres).
  */
-export const NUMERO_DEVIS_MAX = 99_999_999;
+const NUMERO_DEVIS_MAX = 99_999_999;
 
 export const formatNumeroDevis = (n: number): string => `D${n}`;
 

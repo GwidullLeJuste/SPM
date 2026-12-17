@@ -7,7 +7,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Spacing } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type CardProps = PropsWithChildren<{
+type CardProps = PropsWithChildren<{
   /** Rend la carte pressable (rôle bouton) */
   onPress?: () => void;
   /** Libellé lu par VoiceOver / TalkBack si pressable */

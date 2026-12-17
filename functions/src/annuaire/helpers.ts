@@ -8,14 +8,14 @@
  *  - Codes d'accès sans doublon (mis à jour s'ils changent).
  *  - Homonymes : une résidence se reconnaît par nom normalisé ET ville (et bailleur si connu).
  */
-import type { AccessCode, Contact, ContactCategory, ContactDoc, ContactPhone } from '../shared/models';
+import type { AccessCode, Contact, ContactCategory, ContactDoc, ContactPhone } from '../partage/models';
 
 /* ------------------------------------------------------------------ */
 /* Normalisation                                                        */
 /* ------------------------------------------------------------------ */
 
 /** Minuscules, sans accents (é → e, œ → oe…). */
-export function stripAccents(s: string): string {
+function stripAccents(s: string): string {
   return (s ?? '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -54,7 +54,7 @@ export function villeKey(s: string | undefined | null): string {
 }
 
 /** Clé du nom d'une fiche selon sa catégorie. */
-export function nomKey(cat: ContactCategory, nom: string): string {
+function nomKey(cat: ContactCategory, nom: string): string {
   return cat === 'Résidences' ? residenceKey(nom) : normaliseKey(nom);
 }
 
@@ -154,7 +154,7 @@ export function looksLikeAttestation(...texts: (string | undefined | null)[]): b
 }
 
 /** Un document est-il admissible dans l'annuaire ? (types connus, jamais d'attestation) */
-export function isAllowedDoc(doc: ContactDoc): boolean {
+function isAllowedDoc(doc: ContactDoc): boolean {
   if (!doc || !doc.numero || !doc.storagePath) return false;
   if (!['BT', 'Devis', 'BPU', 'Autre'].includes(doc.type)) return false;
   const base = doc.storagePath.split('/').pop() ?? '';
@@ -182,7 +182,7 @@ export function upsertDoc(docs: ContactDoc[] = [], doc: ContactDoc): ContactDoc[
   return sortDocs(list);
 }
 
-export function sortDocs(docs: ContactDoc[]): ContactDoc[] {
+function sortDocs(docs: ContactDoc[]): ContactDoc[] {
   return [...docs].sort((a, b) => {
     const da = a.date ?? '';
     const db = b.date ?? '';
@@ -199,7 +199,7 @@ export function sortDocs(docs: ContactDoc[]): ContactDoc[] {
 /* Adresse : bâtiment / étage / logement                                */
 /* ------------------------------------------------------------------ */
 
-export interface BatEtageLogt {
+interface BatEtageLogt {
   bat?: string;
   etage?: string;
   logt?: string;
@@ -286,7 +286,7 @@ export function buildSearchText(c: SearchSource): string {
 /* Correspondance (homonymes)                                           */
 /* ------------------------------------------------------------------ */
 
-export interface MatchQuery {
+interface MatchQuery {
   cat: ContactCategory;
   nom: string;
   ville?: string;
@@ -451,7 +451,7 @@ function comparable(c: Contact): Omit<Contact, 'updatedAt' | 'createdAt'> {
 }
 
 /** JSON à clés triées (comparaison indépendante de l'ordre des champs). */
-export function stableJson(v: unknown): string {
+function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>;
@@ -465,7 +465,7 @@ export function stableJson(v: unknown): string {
 }
 
 /** Supprime récursivement les `undefined` (Firestore les refuse). */
-export function stripUndefined<T>(v: T): T {
+function stripUndefined<T>(v: T): T {
   if (Array.isArray(v)) return v.map((x) => stripUndefined(x)) as unknown as T;
   if (v && typeof v === 'object') {
     const out: Record<string, unknown> = {};

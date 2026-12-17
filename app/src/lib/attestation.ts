@@ -52,7 +52,7 @@ export function defaultSignataire(r: ForSign): Signataire {
   return signataireOptions(r)[0];
 }
 
-export type SignataireFields = Pick<
+type SignataireFields = Pick<
   ReportSignature,
   "nom" | "qualite" | "telephone" | "mail"
 >;

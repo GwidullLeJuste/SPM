@@ -211,7 +211,7 @@ export function findAmounts(raw: string): AmountMatch[] {
   return out.sort((a, b) => a.start - b.start);
 }
 
-export interface RateMatch {
+interface RateMatch {
   value: number;
   start: number;
   end: number;
@@ -239,7 +239,7 @@ export function findPercents(raw: string): RateMatch[] {
 /* Dates                                                               */
 /* ------------------------------------------------------------------ */
 
-export interface DateMatch {
+interface DateMatch {
   iso: string;
   start: number;
   end: number;

@@ -23,7 +23,7 @@ function memeJour(a: number, b: number): boolean {
   );
 }
 
-export type EnCeMoment = {
+type EnCeMoment = {
   actuel: WorkOrder | null;
   prochain: WorkOrder | null;
 };

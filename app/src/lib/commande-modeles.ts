@@ -4,7 +4,7 @@
  * Un champ peut ne s'afficher que selon un autre (`si`), ex. la télécommande d'un moteur
  * radio.
  */
-export type ChampModele = {
+type ChampModele = {
   cle: string;
   label: string;
   /** mm : nombre en millimètres ; choix : une option ; texte : libre */
@@ -16,7 +16,7 @@ export type ChampModele = {
   si?: { cle: string; parmi: string[] };
 };
 
-export type ModeleCommande = {
+type ModeleCommande = {
   id: string;
   titre: string;
   champs: ChampModele[];
@@ -65,7 +65,7 @@ const LAME: ChampModele = {
   requis: true,
 };
 /** Cotes prises hors tout, sur l'existant, ou les deux (porte de garage, fenêtre) */
-export const COTES_DEUX = "Les deux";
+const COTES_DEUX = "Les deux";
 const COTES: ChampModele = {
   cle: "cotes",
   label: "Cotes",
@@ -357,7 +357,7 @@ export const modeleParId = (
 ): ModeleCommande | undefined => MODELES_COMMANDE.find((m) => m.id === id);
 
 /** Le champ est-il à afficher (sa condition `si` est remplie) ? */
-export function champVisible(
+function champVisible(
   c: ChampModele,
   details: Record<string, string>,
 ): boolean {
@@ -401,7 +401,7 @@ export function detailsAGarder(
 }
 
 /** Valeur lisible d'un champ (« 770 mm ») */
-export function valeurChamp(c: ChampModele, v: string): string {
+function valeurChamp(c: ChampModele, v: string): string {
   const t = v.trim();
   return c.type === "mm" && /^\d+([.,]\d+)?$/.test(t) ? `${t} mm` : t;
 }

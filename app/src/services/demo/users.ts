@@ -12,7 +12,7 @@ import type {
 } from "@/types/models";
 
 import { auth } from "./firebase";
-import { clone, delay, getState, mutate, newId, ready, watch } from "./store";
+import { delay, getState, mutate, newId, ready, watch } from "./store";
 import type { ErrorCallback } from "./workOrders";
 
 export const USERS = "users";
@@ -34,23 +34,6 @@ export function subscribeUsers(
   _onError?: ErrorCallback,
 ): Unsubscribe {
   return watch((s) => Object.values(s.users).sort(byName), cb);
-}
-
-export function subscribeUser(
-  uid: string,
-  cb: (user: AppUser | null) => void,
-  _onError?: ErrorCallback,
-): Unsubscribe {
-  return watch((s) => s.users[uid] ?? null, cb);
-}
-
-export async function listOuvriers(): Promise<AppUser[]> {
-  await ready;
-  return clone(
-    Object.values(getState().users)
-      .filter((u) => u.role === "ouvrier" && u.active)
-      .sort(byName),
-  );
 }
 
 export function callableErrorMessage(e: unknown): string {

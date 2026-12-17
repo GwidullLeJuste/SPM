@@ -27,7 +27,7 @@ import { texteSur } from "@/lib/technicien";
  * inverse = sur une carte couleur d'accent : fond blanc (`card`), texte accent (bouton principal) ;
  * inverseOutline = sur une carte couleur d'accent : contour clair, texte `onPrimary` (actions secondaires).
  */
-export type ButtonVariant =
+type ButtonVariant =
   | "primary"
   | "secondary"
   | "danger"
@@ -35,7 +35,7 @@ export type ButtonVariant =
   | "inverse"
   | "inverseOutline";
 
-export type ButtonProps = {
+type ButtonProps = {
   title: string;
   onPress?: () => void;
   variant?: ButtonVariant;

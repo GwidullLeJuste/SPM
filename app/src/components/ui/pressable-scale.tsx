@@ -21,7 +21,7 @@ import { useReduceMotion } from "@/hooks/use-reduce-motion";
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const ease = Easing.bezier(...Motion.bezier);
 
-export type PressState = {
+type PressState = {
   pressed: boolean;
   /** Survol à la souris (web / ordinateur) */
   hovered: boolean;
@@ -29,7 +29,7 @@ export type PressState = {
   focused: boolean;
 };
 
-export type PressableScaleProps = Omit<PressableProps, "style" | "children"> & {
+type PressableScaleProps = Omit<PressableProps, "style" | "children"> & {
   style?: StyleProp<ViewStyle> | ((state: PressState) => StyleProp<ViewStyle>);
   children?: ReactNode | ((state: PressState) => ReactNode);
   /** Échelle quand on appuie (défaut 0.97) */

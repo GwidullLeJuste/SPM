@@ -29,7 +29,7 @@ export type Reponse = ServerResponse & {
   redirect(code: number, url: string): void;
 };
 
-export type Dependances = {
+type Dependances = {
   oauth: (base: string) => OAuth;
   depot: () => Depot;
   /** Adresse publique (https://…web.app) ; sinon déduite de la requête */
@@ -41,7 +41,7 @@ const CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; " +
   "form-action 'self' https://claude.ai https://claude.com http://localhost:* http://127.0.0.1:*";
 
-export function baseDe(req: Requete, fixe?: string): string {
+function baseDe(req: Requete, fixe?: string): string {
   if (fixe) return fixe.replace(/\/+$/, "");
   const hote = (req.get("x-forwarded-host") ?? req.get("host") ?? "").split(",")[0].trim();
   const proto = hote.startsWith("localhost") || hote.startsWith("127.0.0.1") ? "http" : "https";
@@ -52,7 +52,7 @@ export function baseDe(req: Requete, fixe?: string): string {
  * Adresse IP du client (limites d'essais). Derrière Hosting : 1re adresse de X-Forwarded-For.
  * Elle peut être inventée par le client : les limites par IP sont doublées d'une limite globale.
  */
-export function ipDe(req: Requete): string {
+function ipDe(req: Requete): string {
   const xff = (req.get("x-forwarded-for") ?? "").split(",")[0].trim();
   return (xff || req.socket?.remoteAddress || "").slice(0, 64);
 }

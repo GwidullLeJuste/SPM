@@ -2,8 +2,8 @@
  * CONTRAT DE DONNÉES PARTAGÉ — SPM Bons de travaux
  *
  * Ce fichier est la source de vérité du modèle de données.
- * Une copie identique existe dans functions/src/shared/models.ts : toute
- * modification doit être répercutée dans les deux fichiers.
+ * Copié automatiquement dans functions/src/partage/models.ts par
+ * functions/scripts/partage.js (à relancer après toute modification).
  *
  * Collections Firestore :
  *   users/{uid}            -> AppUser
@@ -53,7 +53,7 @@ export interface AppUser {
   mdpTemporaire?: boolean;
   /**
    * Session seulement (jamais dans users/{uid}) : jeton du compte marqué « voitPlantages »
-   * (Ludwig, posé par functions/scripts/voit-plantages.js), seul à voir les plantages.
+   * (Ludwig, posé par functions/scripts/voit-plantages.ts), seul à voir les plantages.
    */
   voitPlantages?: boolean;
   /** Apparence choisie par la personne, la même sur téléphone et ordinateur */
@@ -930,15 +930,3 @@ export type ThemeNotification =
   | "rappels"
   | "sauvegardes"
   | "signalements";
-
-export const THEMES_NOTIFICATION: ThemeNotification[] = [
-  "rdv",
-  "agenda",
-  "documents",
-  "factures",
-  "commandes",
-  "heures",
-  "rappels",
-  "sauvegardes",
-  "signalements",
-];

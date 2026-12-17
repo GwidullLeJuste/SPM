@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { getFirestore } from 'firebase-admin/firestore';
-import type { AppUser, Evenement, WorkOrder } from '../shared/models';
+import type { AppUser, Evenement, WorkOrder } from '../partage/models';
 import { buildIcs } from './ics';
 
 const FEEDS = 'calendarFeeds';

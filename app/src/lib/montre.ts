@@ -14,7 +14,7 @@ import type { Commande, Contact, WorkOrder } from "@/types/models";
 import { accesDuBon } from "./acces";
 import { donneesWidgets, type EntreesWidgets, type RdvWidget } from "./widgets";
 
-export type RdvMontre = Omit<RdvWidget, "lien" | "gps" | "jour"> & {
+type RdvMontre = Omit<RdvWidget, "lien" | "gps" | "jour"> & {
   /** « a_faire » ou « en_cours » (les bons finis ne sont pas envoyés) */
   statut: "a_faire" | "en_cours";
   codes: { label: string; code: string }[];
@@ -23,7 +23,7 @@ export type RdvMontre = Omit<RdvWidget, "lien" | "gps" | "jour"> & {
   peutTerminer: boolean;
 };
 
-export type MaterielMontre = {
+type MaterielMontre = {
   id: string;
   quoi: string;
   chez: string;
@@ -48,7 +48,7 @@ export const MONTRE_VIDE: MontreDonnees = {
   majA: 0,
 };
 
-export type ActionMontre =
+type ActionMontre =
   | { type: "commencer"; bonId: string }
   | { type: "terminer"; bonId: string }
   | { type: "recuperer"; commandeId: string };

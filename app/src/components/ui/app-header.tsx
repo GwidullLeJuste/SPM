@@ -16,7 +16,7 @@ import { Layout, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
 
-export type BubbleProps = {
+type BubbleProps = {
   children: ReactNode;
   /** Ajoute la zone sûre du haut (encoche) au-dessus de la bulle (défaut true) */
   safeTop?: boolean;
@@ -27,7 +27,7 @@ export type BubbleProps = {
  * Bulle flottante arrondie (rayon 22) posée en haut de l'écran, à 12 px des bords.
  * Sur ordinateur : en-tête de page aligné sur la colonne de contenu (max 1100 px).
  */
-export function Bubble({ children, safeTop = true, style }: BubbleProps) {
+function Bubble({ children, safeTop = true, style }: BubbleProps) {
   const insets = useSafeAreaInsets();
   const format = useLayoutFormat();
   const desktop = format !== "mobile";
@@ -85,7 +85,7 @@ export function Bubble({ children, safeTop = true, style }: BubbleProps) {
   );
 }
 
-export type AppHeaderProps = {
+type AppHeaderProps = {
   title: string;
   /** Petite ligne sous le titre (ex. date, nombre de résultats) */
   subtitle?: string;

@@ -21,9 +21,9 @@ import {
 import { avecAlpha, Radius } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type GlassVariant = "card" | "bubble" | "bar" | "sheet" | "control";
+type GlassVariant = "card" | "bubble" | "bar" | "sheet" | "control";
 
-export type GlassSurfaceProps = ViewProps & {
+type GlassSurfaceProps = ViewProps & {
   /**
    * card : carte de contenu (défaut) ; control : champ, puce, bouton secondaire ;
    * bubble / bar / sheet : éléments flottants (en-tête, barre d'onglets, feuille) — floutés.
@@ -59,7 +59,7 @@ function defaultRadius(variant: GlassVariant, glass: boolean, ios = false) {
   }
 }
 
-export type SurfaceOptions = {
+type SurfaceOptions = {
   variant?: GlassVariant;
   radius?: number;
   flat?: boolean;

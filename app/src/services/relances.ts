@@ -16,7 +16,7 @@ import { db } from "./firebase";
 import { ecrireDoc } from "./file-envoi";
 import { type ErrorCallback, requireUid } from "./workOrders";
 
-export const RELANCES = "relancesRemboursement";
+const RELANCES = "relancesRemboursement";
 
 /** `uid` : seulement la sienne (technicien) ; null : toutes (patron, secrétaires). */
 export function subscribeRelances(

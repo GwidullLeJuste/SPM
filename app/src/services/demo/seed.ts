@@ -3,7 +3,8 @@
  * Les dates sont calculées par rapport au jour où les données sont créées.
  */
 import { patchSuite } from "@/lib/suite-devis";
-import { addDays, format } from "date-fns";
+import { addDays } from "date-fns/addDays";
+import { format } from "date-fns/format";
 
 import { libelleBon, lienBon } from "@/lib/commandes";
 import { computeDateEcheance } from "@/lib/dates";

@@ -6,7 +6,7 @@
 import type { UserRecord } from 'firebase-admin/auth';
 
 /** Dossier des copies dans le bucket de secours (gs://<projet>-secours-base/comptes/) */
-export const DOSSIER_COMPTES = 'comptes/';
+const DOSSIER_COMPTES = 'comptes/';
 
 type Compte = Pick<
   UserRecord,

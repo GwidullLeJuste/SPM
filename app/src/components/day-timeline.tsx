@@ -73,7 +73,7 @@ export type TimelineItem = {
   onPress: () => void;
 };
 
-export type DayTimelineProps = {
+type DayTimelineProps = {
   /** Jour affiché (aaaa-mm-jj) */
   day: string;
   isToday: boolean;

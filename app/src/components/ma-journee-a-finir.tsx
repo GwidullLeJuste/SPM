@@ -11,7 +11,7 @@ import { PressableScale } from "@/components/ui/pressable-scale";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
-export type ChoseAFinir = {
+type ChoseAFinir = {
   id: string;
   titre: string;
   /** Précision sous le titre (ex. « dont 1 pas commencée ») */

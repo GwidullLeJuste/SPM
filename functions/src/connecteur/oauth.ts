@@ -18,9 +18,9 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 
-export const PORTEE = "spm";
+const PORTEE = "spm";
 const DUREE_CODE = 5 * 60_000;
-export const DUREE_ACCES = 60 * 60_000;
+const DUREE_ACCES = 60 * 60_000;
 const DUREE_RAFRAICHISSEMENT = 30 * 86_400_000;
 const ESSAIS_MAX = 5;
 const ESSAIS_MAX_EMAIL = 30;
@@ -29,9 +29,9 @@ const INSCRIPTIONS_MAX_IP = 10;
 const INSCRIPTIONS_MAX = 100;
 const FENETRE_INSCRIPTIONS = 60 * 60_000;
 /** Un client sans jeton émis depuis 30 jours s'efface (TTL) */
-export const DUREE_CLIENT = 30 * 86_400_000;
+const DUREE_CLIENT = 30 * 86_400_000;
 
-export const hacher = (s: string) => createHash("sha256").update(s).digest("hex");
+const hacher = (s: string) => createHash("sha256").update(s).digest("hex");
 const aleatoire = () => randomBytes(32).toString("base64url");
 
 export type Client = { redirectUris: string[]; nom: string; creeLe: number };
@@ -94,7 +94,7 @@ export interface Comptes {
 }
 
 /** Adresses de retour acceptées : Claude (web, ordi, téléphone) et Claude Code en local. */
-export function retourAutorise(uri: string): boolean {
+function retourAutorise(uri: string): boolean {
   if (uri === "https://claude.ai/api/mcp/auth_callback" || uri === "https://claude.com/api/mcp/auth_callback") return true;
   try {
     const u = new URL(uri);
@@ -129,7 +129,7 @@ export function metadonneesRessource(base: string) {
 }
 
 const ROLES_OK = ["admin", "secretaire", "ouvrier"];
-export const profilValide = (p: Profil | null): p is Profil => !!p && p.actif && !!p.role && ROLES_OK.includes(p.role);
+const profilValide = (p: Profil | null): p is Profil => !!p && p.actif && !!p.role && ROLES_OK.includes(p.role);
 
 type ErreurOAuth = { statut: number; corps: { error: string; error_description?: string } };
 const erreur = (statut: number, error: string, error_description?: string): ErreurOAuth => ({

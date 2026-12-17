@@ -6,7 +6,7 @@ import { normalizeSearch } from "@/lib/annuaire";
 import { findLocataire } from "@/lib/annuaire-auto";
 import type { Contact, Report } from "@/types/models";
 
-export type BatLogt = { batiment: string; logement: string };
+type BatLogt = { batiment: string; logement: string };
 
 type Source = Pick<Report, "locataire" | "residence" | "adresse"> & {
   contactId?: string | null;

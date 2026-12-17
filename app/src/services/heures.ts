@@ -22,12 +22,7 @@ import { db } from "./firebase";
 import { ecrireDoc } from "./file-envoi";
 import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
-export const HEURES = "heures";
-
-/** Chemin Storage du décompte Excel d'un technicien (exercice octobre `debut` → septembre) */
-export function cheminDecompte(uid: string, debut: number): string {
-  return `heures/${uid}/decompte-${debut}-${debut + 1}.xlsx`;
-}
+const HEURES = "heures";
 
 /** Semaines dont le lundi est entre `du` et `au` ; d'un technicien, ou de tous (bureau). */
 export function subscribeSemaines(

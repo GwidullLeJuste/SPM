@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 import type { EmailContent } from './email';
 import { MAIL_FROM, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER } from './config';
 
-export interface SmtpSettings {
+interface SmtpSettings {
   host: string;
   port: number;
   user: string;

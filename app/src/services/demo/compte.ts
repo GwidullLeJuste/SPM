@@ -57,8 +57,6 @@ export async function changerEmail(nouvelle: string, motDePasse: string): Promis
   });
 }
 
-export async function synchroniserEmail(): Promise<void> {}
-
 /** Démo : le collègue devra changer ce mot de passe à sa prochaine connexion. */
 export async function donnerMotDePasseTemporaire(uid: string): Promise<string> {
   await delay(400);

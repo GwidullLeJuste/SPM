@@ -11,11 +11,10 @@ import { parseGeneric } from "./generic";
 import { Doc } from "./layout";
 import type { OcrResult } from "./types";
 
-export type { OcrLine, OcrResult } from "./types";
 export { ocrFromText } from "./layout";
 
 /** Bailleur reconnu d'après le texte (et le nom du fichier). */
-export function detectBailleur(n: string, fileName = ""): string | undefined {
+function detectBailleur(n: string, fileName = ""): string | undefined {
   const f = fileName.toUpperCase();
   if (/ERILIA/.test(n)) return "Erilia";
   if (/BATIGERE/.test(n) || /^DT[\s_-]/.test(f)) return "Batigère";

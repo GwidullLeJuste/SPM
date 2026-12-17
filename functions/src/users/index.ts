@@ -15,7 +15,7 @@ import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/
 import { logger } from 'firebase-functions/v2';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import type { AppUser, Role, UpdateUserRequest } from '../shared/models';
+import type { AppUser, Role, UpdateUserRequest } from '../partage/models';
 import { APP_LOGIN_URL, SMTP_PASSWORD, SMTP_USER } from './config';
 import { buildInviteEmail } from './email';
 import { motDePasseTemporaire as tirerMotDePasse, refusMotDePasseTemporaire } from './mot-de-passe';

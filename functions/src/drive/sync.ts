@@ -5,8 +5,8 @@
  */
 import type { Readable } from 'stream';
 import { cheminDeLaNote, cheminDuBon, cheminDuDocument } from '../shared/chemins';
-import { DRIVE_LAYOUT } from '../shared/models';
-import type { Expense, Report, WorkOrder } from '../shared/models';
+import { DRIVE_LAYOUT } from '../partage/models';
+import type { Expense, Report, WorkOrder } from '../partage/models';
 import {
   Drive,
   DriveScope,
@@ -136,7 +136,7 @@ async function upsertWorkOrderRow(
   deps.log.info('Suivi SPM mis à jour', { numeroBon: numero, rowNumber });
 }
 
-export type SyncResult = 'skipped' | 'synced' | 'deleted';
+type SyncResult = 'skipped' | 'synced' | 'deleted';
 
 /** Synchronise un bon de travaux (création / modification / suppression). */
 export async function syncWorkOrder(

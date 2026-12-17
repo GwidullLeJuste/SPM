@@ -7,7 +7,7 @@ import { ActionSheetIOS, Alert, Platform } from "react-native";
 
 import type { IconName } from "@/components/ui/icon";
 
-export type Choice = {
+type Choice = {
   label: string;
   icon?: IconName;
   run: () => void;

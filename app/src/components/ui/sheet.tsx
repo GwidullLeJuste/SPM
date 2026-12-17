@@ -24,7 +24,7 @@ import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
 
-export type SheetProps = {
+type SheetProps = {
   visible: boolean;
   onClose: () => void;
   title?: string;

@@ -6,7 +6,6 @@ import type { Unsubscribe } from "firebase/firestore";
 import { toIsoDate, todayIso } from "@/lib/dates";
 import { computeTotals } from "@/lib/format";
 import type {
-  ExtractedFields,
   Report,
   ReportType,
   ReportVersion,
@@ -150,46 +149,6 @@ export function reportFromWorkOrder(
     locataire: wo.locataire ? { ...wo.locataire } : null,
     objet: wo.objet,
     dateIntervention: wo.rdv ? toIsoDate(wo.rdv.start) : todayIso(),
-    constat: "",
-    travauxRealises: "",
-    lignes: [],
-    tauxTVA: DEFAULT_TAUX_TVA,
-    totalHT: 0,
-    totalTTC: 0,
-    photoPaths: [],
-    status: "brouillon",
-    authorId,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-export function reportFromExtracted(
-  fields: ExtractedFields,
-  type: ReportType,
-  authorId: string,
-): ReportDraft {
-  const now = Date.now();
-  const locataire = fields.locataire ? { ...fields.locataire } : null;
-  return {
-    type,
-    workOrderId: null,
-    numeroBon: fields.numeroBon ?? "",
-    bailleur: fields.bailleur ?? "",
-    residence: fields.residence ?? "",
-    adresse: {
-      rue: fields.adresse?.rue ?? "",
-      ville: fields.adresse?.ville ?? "",
-      ...(fields.adresse?.codePostal
-        ? { codePostal: fields.adresse.codePostal }
-        : {}),
-    },
-    lieuType:
-      fields.lieuType ??
-      (fields.locataire === null ? "logement_vide" : "logement_occupe"),
-    locataire,
-    objet: fields.objet ?? "",
-    dateIntervention: todayIso(),
     constat: "",
     travauxRealises: "",
     lignes: [],

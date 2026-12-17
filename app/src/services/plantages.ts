@@ -28,7 +28,7 @@ import { auth, db } from "./firebase";
 import type { ErrorCallback } from "./workOrders";
 import type { Plantage } from "@/types/models";
 
-export const PLANTAGES = "plantages";
+const PLANTAGES = "plantages";
 const CLE = "plantages-envoyes";
 let etat: EtatEnvois | undefined;
 let charge = false;

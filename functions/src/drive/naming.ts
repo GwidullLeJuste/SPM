@@ -3,17 +3,17 @@
  * et la Google Sheet "Suivi SPM". Aucune dépendance réseau : testées unitairement.
  */
 import { createHash } from "crypto";
-import { DRIVE_LAYOUT } from "../shared/models";
+import { DRIVE_LAYOUT } from "../partage/models";
 import type {
   Report,
   ReportType,
   WorkOrder,
   WorkOrderStatus,
-} from "../shared/models";
+} from "../partage/models";
 
 export const FOLDER_MIME = "application/vnd.google-apps.folder";
-export const MAX_NAME_LENGTH = 100;
-export const TIME_ZONE = "Europe/Paris";
+const MAX_NAME_LENGTH = 100;
+const TIME_ZONE = "Europe/Paris";
 
 /**
  * Champs serveur écrits par la synchronisation Drive. Ils sont ignorés lors de la
@@ -84,7 +84,7 @@ export function todayIso(now: Date = new Date()): string {
 }
 
 /** Renvoie une date ISO yyyy-mm-dd valide, sinon la date du jour. */
-export function isoDateOrToday(value: unknown, now: Date = new Date()): string {
+function isoDateOrToday(value: unknown, now: Date = new Date()): string {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value))
     return value.slice(0, 10);
   return todayIso(now);
@@ -160,7 +160,7 @@ export function sourceFileName(
   );
 }
 
-export function reportTypeLabel(type: ReportType | string | undefined): string {
+function reportTypeLabel(type: ReportType | string | undefined): string {
   return type === "devis" ? "Devis" : "Attestation";
 }
 
@@ -314,7 +314,7 @@ export function columnLetter(index: number): string {
   return s;
 }
 
-export const STATUS_LABELS: Record<WorkOrderStatus, string> = {
+const STATUS_LABELS: Record<WorkOrderStatus, string> = {
   a_planifier: "À planifier",
   planifie: "Planifié",
   en_cours: "En cours",
@@ -340,13 +340,13 @@ export function statusLabel(status: unknown): string {
  * texte (garde les zéros de tête des n° de bon / téléphones et neutralise toute
  * formule injectée via un PDF extrait). L'apostrophe n'est pas affichée.
  */
-export function textCell(value: unknown): string {
+function textCell(value: unknown): string {
   const s = String(value ?? "").trim();
   return s ? `'${s}` : "";
 }
 
 /** Date ISO laissée telle quelle : Sheets la reconnaît comme date. */
-export function dateCell(value: unknown): string {
+function dateCell(value: unknown): string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? value
     : "";
@@ -481,7 +481,7 @@ export function isTransientError(err: unknown): boolean {
 // Notes de frais
 // ---------------------------------------------------------------------------
 
-export const EXPENSE_ROOT = "Notes de frais";
+const EXPENSE_ROOT = "Notes de frais";
 export const EXPENSE_TAB = "Frais";
 
 export const EXPENSE_SERVER_FIELDS = [
@@ -509,7 +509,7 @@ export interface ExpenseDriveFields {
   driveFileIds?: string[];
 }
 
-export const MOIS_FR = [
+const MOIS_FR = [
   "Janvier",
   "Février",
   "Mars",
@@ -544,7 +544,7 @@ export function formatMontant(value: unknown): string {
   return Number.isFinite(n) ? n.toFixed(2).replace(".", ",") : "0,00";
 }
 
-export function paymentTag(method: unknown): string {
+function paymentTag(method: unknown): string {
   return method === "avance_ouvrier" ? "A-REMBOURSER" : "CARTE";
 }
 
@@ -601,7 +601,7 @@ export const EXPENSE_SHEET_HEADERS = [
 
 export const EXPENSE_COL = { statut: 8, id: 13 } as const;
 
-export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
+const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   materiel: "Matériel",
   carburant: "Carburant",
   peage_parking: "Péage / parking",
@@ -610,14 +610,14 @@ export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   autre: "Autre",
 };
 
-export const EXPENSE_STATUS_LABELS: Record<string, string> = {
+const EXPENSE_STATUS_LABELS: Record<string, string> = {
   a_traiter: "À traiter",
   valide: "Validé",
   rembourse: "Remboursé",
   refuse: "Refusé",
 };
 
-export const PAYMENT_LABELS: Record<string, string> = {
+const PAYMENT_LABELS: Record<string, string> = {
   carte_societe: "Carte société",
   avance_ouvrier: "Avancé par l'ouvrier",
 };

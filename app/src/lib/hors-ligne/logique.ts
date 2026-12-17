@@ -82,7 +82,7 @@ export function fusionner(base: Donnees, patch: Donnees): Donnees {
 }
 
 /** Effet d'une opération sur un document (null = absent / supprimé). */
-export function appliquerDoc<T extends Donnees>(
+function appliquerDoc<T extends Donnees>(
   doc: T | null,
   op: OpDoc,
   id: string,
@@ -138,7 +138,7 @@ export function avecEnAttenteListe<T extends Donnees & { id: string }>(
 }
 
 /** Données « vides » : une liste vide ou un document absent. */
-export const estVide = (v: unknown) =>
+const estVide = (v: unknown) =>
   v == null || (Array.isArray(v) && v.length === 0);
 
 /**

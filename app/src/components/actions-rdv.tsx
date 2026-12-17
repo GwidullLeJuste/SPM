@@ -111,10 +111,10 @@ export function ActionsRdv({
 }
 
 /** Un numéro à appeler pour le rendez-vous, avec qui l'on appelle */
-export type NumeroRdv = { qui: string; numero: string };
+type NumeroRdv = { qui: string; numero: string };
 
 /** Numéros à appeler pour le rendez-vous : locataire, puis gestionnaire (ou gardien) */
-export function numerosRdv(
+function numerosRdv(
   wo: Pick<WorkOrder, "locataire" | "contactSurPlace">,
 ): NumeroRdv[] {
   const l: NumeroRdv[] = [];
@@ -134,14 +134,14 @@ export function numerosRdv(
 }
 
 /** Copie le numéro puis ouvre l'appli Téléphone avec ce numéro : il reste à toucher le bouton vert */
-export function composerNumero(numero: string): void {
+function composerNumero(numero: string): void {
   const tel = telLink(numero);
   void copyText(formatPhoneFr(numero) || numero, "Numéro copié");
   if (tel) openUrl(tel);
 }
 
 /** « Appeler » : un seul numéro, il est composé ; sinon, on choisit qui appeler */
-export function appelerRdv(aAppeler: readonly NumeroRdv[]): void {
+function appelerRdv(aAppeler: readonly NumeroRdv[]): void {
   if (!aAppeler.length) return;
   if (aAppeler.length === 1) return composerNumero(aAppeler[0].numero);
   askChoice({
@@ -156,7 +156,7 @@ export function appelerRdv(aAppeler: readonly NumeroRdv[]): void {
 }
 
 /** « Prévenir » : SMS prérempli (rendez-vous) au locataire ou au gardien, à relire avant l'envoi */
-export async function prevenirRdv(
+async function prevenirRdv(
   wo: Parameters<typeof messageRendezVous>[0],
   dest: ReturnType<typeof destinataireMessage>,
 ): Promise<void> {

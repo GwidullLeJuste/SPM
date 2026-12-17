@@ -2,19 +2,17 @@
  * Logique de dates pure (sans Firebase / React Native) — testée dans dates.test.ts.
  * Les dates « métier » sont des chaînes ISO locales yyyy-mm-dd.
  */
-import {
-  addDays,
-  differenceInCalendarDays,
-  format,
-  isValid,
-  parseISO,
-} from "date-fns";
+import { addDays } from "date-fns/addDays";
+import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
+import { format } from "date-fns/format";
+import { isValid } from "date-fns/isValid";
+import { parseISO } from "date-fns/parseISO";
 
 import { epochMsOuNull } from "./donnees-sures";
 import type { WorkOrder, WorkOrderStatus } from "@/types/models";
 
 /** Statuts pour lesquels un bon n'est plus « ouvert » (ni en retard). */
-export const CLOSED_STATUSES: readonly WorkOrderStatus[] = [
+const CLOSED_STATUSES: readonly WorkOrderStatus[] = [
   "termine",
   "a_regulariser",
   "facture",

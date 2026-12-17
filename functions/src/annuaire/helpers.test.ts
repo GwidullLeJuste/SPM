@@ -1,4 +1,4 @@
-import type { Contact } from '../shared/models';
+import type { Contact } from '../partage/models';
 import {
   buildSearchText,
   contactIdFor,

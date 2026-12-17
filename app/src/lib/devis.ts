@@ -10,7 +10,7 @@ import type {
 import { todayIso } from "./dates";
 
 /** « 12 av X, 06400 Cannes » → rue / code postal / ville. */
-export function splitAdresse(
+function splitAdresse(
   adresse: string,
   ville: string,
 ): Report["adresse"] {

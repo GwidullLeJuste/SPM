@@ -18,5 +18,3 @@ export interface OcrResult {
   lines: OcrLine[];
   fullText: string;
 }
-
-export type BonKind = "bon" | "devis";

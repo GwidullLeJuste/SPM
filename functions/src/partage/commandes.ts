@@ -14,7 +14,7 @@ import type {
 
 import { modeleParId, resumeDetails } from "./commande-modeles";
 
-export const ETAPES: CommandeStatut[] = [
+const ETAPES: CommandeStatut[] = [
   "a_commander",
   "commandee",
   "a_recuperer",
@@ -191,7 +191,7 @@ export function trierCommandes(l: readonly Commande[]): Commande[] {
   });
 }
 
-export type CompteCommandes = Record<CommandeStatut, number> & {
+type CompteCommandes = Record<CommandeStatut, number> & {
   urgentes: number;
 };
 
@@ -259,7 +259,7 @@ export function lireQuantite(t: string): number | null {
 }
 
 /** Signature du mail : qui écrit et coordonnées de l'entreprise */
-export type SignatureMail = {
+type SignatureMail = {
   nom?: string;
   entreprise: {
     sigle: string;

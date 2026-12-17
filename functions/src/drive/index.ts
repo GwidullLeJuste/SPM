@@ -32,10 +32,10 @@ import {
 } from './sync';
 import type { VerrouDossiers } from './driveApi';
 
-export const DRIVE_ROOT_FOLDER_ID = defineString('DRIVE_ROOT_FOLDER_ID', {
+const DRIVE_ROOT_FOLDER_ID = defineString('DRIVE_ROOT_FOLDER_ID', {
   description: 'ID du dossier racine "SPM Interventions" (Drive partagé, partagé avec le compte de service)',
 });
-export const SUIVI_SHEET_ID = defineString('SUIVI_SHEET_ID', {
+const SUIVI_SHEET_ID = defineString('SUIVI_SHEET_ID', {
   default: '',
   description: 'ID de la Google Sheet "Suivi SPM" (vide = pas de suivi)',
 });

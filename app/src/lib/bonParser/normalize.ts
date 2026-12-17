@@ -16,7 +16,7 @@ export function norm(s: string): string {
 }
 
 /** Distance d'édition (Levenshtein). */
-export function levenshtein(a: string, b: string): number {
+function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
   if (!b.length) return a.length;
@@ -34,7 +34,7 @@ export function levenshtein(a: string, b: string): number {
   return prev[b.length];
 }
 
-export interface FuzzyMatch {
+interface FuzzyMatch {
   /** Index de début dans la chaîne normalisée */
   start: number;
   /** Index de fin (exclu) dans la chaîne normalisée */
@@ -44,7 +44,7 @@ export interface FuzzyMatch {
 }
 
 /** Nombre d'erreurs tolérées pour un libellé de cette longueur. */
-export function defaultTolerance(label: string): number {
+function defaultTolerance(label: string): number {
   const n = label.replace(/\s/g, "").length;
   if (n <= 3) return 0;
   if (n <= 6) return 1;
@@ -134,7 +134,7 @@ export function afterLabel(
 }
 
 /** Espaces normalisés en conservant la casse et les accents (même longueur que norm()). */
-export function simplifySpaces(s: string): string {
+function simplifySpaces(s: string): string {
   // norm() supprime les diacritiques combinants : on fait de même ici (NFC → NFD → retrait)
   // pour garder des index alignés, puis on recompose sans perte de lettres de base.
   return s
@@ -166,7 +166,7 @@ const DIGIT_LIKE: Record<string, string> = {
 };
 
 /** Formate 10 chiffres en "06 00 00 00 01". */
-export function formatPhone(digits: string): string {
+function formatPhone(digits: string): string {
   return digits.replace(/(\d{2})(?=\d)/g, "$1 ").trim();
 }
 
@@ -199,11 +199,6 @@ export function findPhones(text: string): string[] {
   return out.map(formatPhone);
 }
 
-/** Normalise un numéro de téléphone isolé, ou null. */
-export function normalizePhone(s: string): string | null {
-  return findPhones(s)[0] ?? null;
-}
-
 /* ------------------------------------------------------------------ */
 /* Dates                                                               */
 /* ------------------------------------------------------------------ */
@@ -234,18 +229,6 @@ export function findDates(text: string): string[] {
     if (validDate(d, mo, y)) out.push(`${y}-${pad(mo)}-${pad(d)}`);
   }
   return out;
-}
-
-/** Première date du texte en ISO, ou null. */
-export function parseDateFr(s: string): string | null {
-  return findDates(s)[0] ?? null;
-}
-
-/** Ajoute des jours à une date ISO. */
-export function addDaysIso(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -352,7 +335,7 @@ export function titleCase(s: string, opts: { street?: boolean } = {}): string {
     .join(" ");
 }
 
-export function capitalizeCity(s: string): string {
+function capitalizeCity(s: string): string {
   return titleCase(s.replace(/\s+CEDEX(\s*\d+)?$/i, ""));
 }
 
@@ -390,7 +373,7 @@ export function formatPersonName(s: string): string {
 /* Code postal + ville                                                 */
 /* ------------------------------------------------------------------ */
 
-export interface CpVille {
+interface CpVille {
   codePostal: string;
   ville: string;
   /** Index de début du code postal dans la chaîne */

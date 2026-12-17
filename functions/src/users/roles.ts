@@ -1,9 +1,9 @@
-import type { Role } from '../shared/models';
+import type { Role } from '../partage/models';
 
 export const ROLES = ['admin', 'ouvrier', 'secretaire'] as const satisfies readonly Role[];
 
 /** Libellé lisible d'un rôle, utilisé dans les e-mails. */
-export const ROLE_LABELS: Record<Role, string> = {
+const ROLE_LABELS: Record<Role, string> = {
   admin: 'administrateur',
   ouvrier: 'ouvrier',
   secretaire: 'secrétaire',

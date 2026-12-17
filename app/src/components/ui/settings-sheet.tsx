@@ -16,7 +16,7 @@ import { connecterMontre } from "@/lib/montre-connexion";
 import { showToast } from "@/lib/toast";
 import { montre } from "@/montre";
 
-export type SettingsSheetProps = {
+type SettingsSheetProps = {
   visible: boolean;
   onClose: () => void;
   userName?: string;

@@ -14,6 +14,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { MOTIF_LABELS } from "./absences";
 import {
   absenceDuJour,
+  debutExercice,
   jourAffiche,
   jourFerie,
   lundiDe,
@@ -22,6 +23,10 @@ import {
 import type { Absence, SemaineHeures } from "./models";
 
 import { MODELE_DECOMPTE_XLSX } from "./heures-modele";
+
+// Gardé ici aussi pour le serveur (functions/src/heures) ; l'écran des heures le prend dans
+// heures.ts pour ne charger le modèle Excel qu'à l'export.
+export { debutExercice };
 
 /** Année de début de l'exercice du modèle (feuilles « Oct 2026 » à « Sept 2027 ») */
 const DEBUT_MODELE = 2026;
@@ -140,7 +145,7 @@ export type DonneesDecompte = {
 };
 
 /** Remplit la feuille d'un mois. */
-export function remplirFeuille(
+function remplirFeuille(
   xml: string,
   annee: number,
   mois: number,
@@ -264,11 +269,6 @@ const ABREV = [
   "Nov",
   "Déc",
 ];
-
-/** Année d'octobre de l'exercice qui contient ce mois (octobre → septembre) */
-export function debutExercice(annee: number, mois: number): number {
-  return mois >= 10 ? annee : annee - 1;
-}
 
 /** Les 12 mois de l'exercice, dans l'ordre des feuilles du modèle */
 export function moisExercice(debut: number): { annee: number; mois: number }[] {

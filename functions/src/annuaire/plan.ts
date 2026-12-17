@@ -2,7 +2,7 @@
  * Logique pure des triggers : à partir d'un bon de travaux ou d'un devis,
  * calcule les fiches à créer / compléter et le document à ranger.
  */
-import type { Adresse, ContactDoc, LieuType, Locataire, Report, WorkOrder } from '../shared/models';
+import type { Adresse, ContactDoc, LieuType, Locataire, Report, WorkOrder } from '../partage/models';
 import {
   type ContactPatch,
   formatAdresse,
@@ -13,7 +13,7 @@ import {
 } from './helpers';
 
 /** Champs communs à un bon et à un devis, utiles à l'annuaire. */
-export interface AnnuaireSource {
+interface AnnuaireSource {
   bailleur?: string;
   residence?: string;
   adresse?: Partial<Adresse>;
@@ -32,7 +32,7 @@ export interface AnnuairePlan {
 const clean = (s: string | undefined | null) => (s ?? '').trim();
 
 /** Locataire exploitable (nom non vide, pas en parties communes). */
-export function effectiveLocataire(src: AnnuaireSource): Locataire | null {
+function effectiveLocataire(src: AnnuaireSource): Locataire | null {
   if (src.lieuType === 'parties_communes') return null;
   const loc = src.locataire;
   if (!loc || !clean(loc.nom)) return null;
@@ -40,7 +40,7 @@ export function effectiveLocataire(src: AnnuaireSource): Locataire | null {
 }
 
 /** Fiches à mettre à jour pour une source (bon ou devis). */
-export function planContacts(src: AnnuaireSource, doc: ContactDoc | null): AnnuairePlan {
+function planContacts(src: AnnuaireSource, doc: ContactDoc | null): AnnuairePlan {
   const rue = clean(src.adresse?.rue);
   const cp = clean(src.adresse?.codePostal);
   const ville = clean(src.adresse?.ville);
@@ -111,7 +111,7 @@ export function isReportEligible(r: Partial<Report> | undefined | null): r is Pa
 }
 
 /** Document Devis d'un rapport éligible. */
-export function reportDoc(r: Partial<Report> & { id: string; pdfPath: string }): ContactDoc {
+function reportDoc(r: Partial<Report> & { id: string; pdfPath: string }): ContactDoc {
   const numeroBon = clean(r.numeroBon);
   const date = clean(r.dateIntervention) || undefined;
   const numero = numeroBon

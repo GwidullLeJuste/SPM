@@ -22,7 +22,7 @@ import { db } from "./firebase";
 import { safeFileName } from "./uploads";
 import { type ErrorCallback, requireUid } from "./workOrders";
 
-export const RETOURS = "retours";
+const RETOURS = "retours";
 
 const lire = (d: { id: string; data: () => unknown }): Retour => ({
   ...(d.data() as Omit<Retour, "id">),
