@@ -69,6 +69,33 @@ function lab(hex: string): [number, number, number] {
   return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
 }
 
+/** Mélange de deux couleurs « #RRGGBB » (t = part de la seconde). */
+function melange(a: string, b: string, t: number): string {
+  const v = (h: string, i: number) =>
+    parseInt(h.replace("#", "").slice(i, i + 2), 16);
+  return `#${[0, 2, 4]
+    .map((i) => Math.round(v(a, i) * (1 - t) + v(b, i) * t))
+    .map((x) => x.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+/**
+ * Nuance d'une couleur de personne utilisable comme accent (texte, icônes, boutons) :
+ * assombrie sur fond clair si elle est trop claire (jaune…), éclaircie sur fond sombre si elle
+ * est trop foncée (marine, noir…). La teinte reste la même.
+ */
+export function accentLisible(hex: string, scheme: "light" | "dark"): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const vers = scheme === "light" ? "#000000" : "#FFFFFF";
+  const ok = (h: string) =>
+    scheme === "light" ? lab(h)[0] <= 58 : lab(h)[0] >= 58;
+  for (let t = 0; t <= 0.8; t += 0.05) {
+    const h = melange(hex, vers, t);
+    if (ok(h)) return h;
+  }
+  return melange(hex, vers, 0.8);
+}
+
 /** Distance perçue entre deux couleurs (0 = identiques). */
 export function ecartCouleurs(a: string, b: string): number {
   const [l1, a1, b1] = lab(a);

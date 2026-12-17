@@ -234,7 +234,12 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                       </PressableScale>
                       {/* Même rangée que l'agenda : Y aller, Appeler, Prévenir */}
                       {fait ? null : (
-                        <ActionsRdv wo={wo} yAllerSecondaire compact />
+                        <ActionsRdv
+                          wo={wo}
+                          yAllerSecondaire
+                          compact
+                          couleur={couleur}
+                        />
                       )}
                     </Card>
                   )}

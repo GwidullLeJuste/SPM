@@ -288,13 +288,20 @@ export function CarteMaintenant({
           loading={occupe && etape !== "y_aller"}
           disabled={occupe}
           variant={isGlass ? "primary" : "inverse"}
+          couleur={base}
           size="xl"
           fullWidth
           testID={`etape-${etape}`}
         />
       ) : null}
 
-      <ActionsRdv wo={wo} yAllerSecondaire surAccent={!isGlass} compact />
+      <ActionsRdv
+        wo={wo}
+        yAllerSecondaire
+        surAccent={!isGlass}
+        compact
+        couleur={base}
+      />
 
       {etape === "y_aller" ? (
         <View style={styles.secondaires}>
@@ -302,6 +309,7 @@ export function CarteMaintenant({
             titre="Je commence"
             icon={Icons.enCours}
             run={() => void changer("commencer")}
+            couleur={base}
             loading={occupe}
             testID={`commencer-${wo.id}`}
           />
@@ -316,12 +324,14 @@ function Secondaire({
   titre,
   icon,
   run,
+  couleur,
   loading,
   testID,
 }: {
   titre: string;
   icon: IconName;
   run: () => void;
+  couleur: string;
   loading?: boolean;
   testID?: string;
 }) {
@@ -333,6 +343,7 @@ function Secondaire({
       onPress={run}
       loading={loading}
       variant={isGlass ? "secondary" : "inverseOutline"}
+      couleur={couleur}
       size="medium"
       style={styles.secondaire}
       testID={testID}
