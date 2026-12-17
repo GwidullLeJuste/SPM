@@ -10,6 +10,7 @@ import {
 } from "@/lib/hors-ligne/logique";
 import { enLigne } from "@/lib/hors-ligne/reseau";
 import { ecrire, lire, stockageDisponible } from "@/lib/hors-ligne/stockage";
+import { signalerErreur } from "@/lib/session";
 import { opsEnAttente, surChangementFile } from "@/services/file-envoi";
 
 import { useAuth } from "@/hooks/use-auth";
@@ -171,6 +172,8 @@ export function useSubscription<T>(
           montrer(valeur);
         },
         (error) => {
+          // accès refusé : compte désactivé ou droits changés ? (session revérifiée)
+          signalerErreur(error);
           // sans réseau, les données gardées restent affichées
           if (garde !== undefined) montrer(garde);
           else if (active)
