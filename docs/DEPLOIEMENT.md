@@ -92,6 +92,10 @@ Depuis la racine du dépôt :
    ne reçoit de numéro.
 4. Importer l'Annuaire SPM avec le script d'import, depuis la copie privée
    (jamais par le dépôt).
+5. Reprise des données (Excel + BT, attestations Kizeo, agenda FamilyWall) : quand la
+   secrétaire a remis tout ce que liste l'étape 18 de son guide, demander à Claude
+   d'écrire les scripts (pas encore écrits : ils dépendent des vrais fichiers), essai à
+   blanc puis reprise dans l'ordre Excel + BT → Kizeo → FamilyWall (guide Ludwig, partie G).
 
 ## 6. Compte développeur Apple
 

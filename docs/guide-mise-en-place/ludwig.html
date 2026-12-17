@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 17 décembre 2026 (v16) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 17 décembre 2026 (v17) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -412,6 +412,14 @@ firebase deploy --only functions</div>
 <li><b>Claude</b> : lit le lien (format iCal), vérifie s'il garde la <b>personne attribuée</b> et jusqu'où remontent les <b>rendez-vous passés</b>. Chaque rendez-vous devient un <b>événement</b> de l'agenda (titre, lieu, notes, créneau ; un événement par date pour ceux qui se répètent), chez la bonne personne (table nom FamilyWall → compte), sinon visible par tous. Rattaché au bon si son n° de BT est dans le titre.</li>
 <li>Identifiant tiré de celui de FamilyWall (relancer ne crée pas de doublon), vraie date de création. <b>Aucune notification</b> : la règle « plus de 7 jours » des bons sera aussi appliquée aux événements de l'agenda avant l'import.</li>
 <li>Si le lien n'a pas l'attribution ou pas assez d'historique : synchronisation Google Agenda (FamilyWall Premium) puis export .ics de Google, ou question au support FamilyWall.</li>
+</ol>
+
+<h3>Quand la secrétaire a tout remis <span class="tag t-lud">Ludwig</span> + <span class="tag t-cla">Claude</span></h3>
+<p>Les <b>programmes de reprise</b> (Excel + BT, Kizeo, FamilyWall) <b>ne sont pas encore écrits</b> : ils dépendent de ce que contiennent les vrais fichiers. Seul l'import de l'annuaire existe. On les écrit le jour de la reprise, une fois la liste de l'étape 18 du guide secrétaire complète (accès Excel et BT, fichier .mbox, export Excel Kizeo si l'abonnement tourne encore, 3 ou 4 n° de BT d'attestations d'exemple, lien(s) iCal, table des noms Kizeo / FamilyWall → comptes, jusqu'où remonter, date de bascule).</p>
+<ol>
+<li>Mettre les fichiers dans un dossier de <b>ton ordinateur</b>, <b>hors du dossier du code</b>.</li>
+<li>Ouvrir une session Claude sur cet ordinateur (ou relier ce dossier à une session) et dire : <i>« Samantha a tout remis pour la reprise : écris et lance les essais à blanc, Excel d'abord, puis Kizeo, puis FamilyWall. »</i></li>
+<li>Claude écrit chaque programme (dans le code, <b>sans aucune donnée réelle</b>), le fait tourner à blanc sur une base d'essai, et donne le compte rendu. La secrétaire vérifie, puis vraie reprise dans l'ordre : <b>Excel + BT → Kizeo → FamilyWall</b>.</li>
 </ol>
 
 <!-- ============ PARTIE H ============ -->

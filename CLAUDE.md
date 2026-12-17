@@ -71,7 +71,11 @@
   `idDuBon`. Reprise de l'agenda FamilyWall : lien iCal (réglages de l'agenda du cercle →
   « Générer iCal ») → `evenements` (id tiré de l'UID iCal, personne attribuée si présente dans
   l'export, à vérifier) ; appliquer d'abord aux événements la règle « plus de 7 jours = pas de
-  notification ». Partie G des deux guides (secrétaire : étapes 13 à 17).
+  notification ». Partie G des deux guides (secrétaire : étapes 13 à 18). Scripts Kizeo et
+  FamilyWall pas encore écrits (17/12, choix de Ludwig) : Samantha remet d'abord la liste de
+  l'étape 18 (.mbox, export Excel Kizeo si abonnement actif, 3-4 n° de BT d'exemple, lien(s)
+  iCal, table noms Kizeo/FamilyWall → comptes, jusqu'où remonter), puis Ludwig lance Claude ;
+  ordre : Excel + BT → Kizeo → FamilyWall.
 - Connecteur Claude (`docs/connecteur-claude.md`, partie H du guide) : fonctions `connecteur`
   (serveur MCP + connexion OAuth) et `connecteurCouper`, « rewrites » Hosting `/mcp`,
   `/oauth/**`, `/.well-known/oauth-*` (déployer Hosting aussi), collections fermées
