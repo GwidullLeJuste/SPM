@@ -105,9 +105,12 @@ export function bailleurVisuel(nom: string) {
 export function BulleBailleur({
   bailleur,
   forme = "rond",
+  size = 36,
   testID,
 }: {
   bailleur: string;
+  /** Diamètre du rond (36 par défaut, comme la pastille de l'intervenant) */
+  size?: number;
   /** « rond » : même pastille que l'intervenant ; « pilule » : nom court dans une étiquette */
   forme?: "rond" | "pilule";
   testID?: string;
@@ -116,7 +119,10 @@ export function BulleBailleur({
   if (forme === "rond" && "logo" in v && v.logo) {
     return (
       <View
-        style={styles.logoRond}
+        style={[
+          styles.logoRond,
+          { width: size, height: size, borderRadius: size / 2 },
+        ]}
         accessible
         accessibilityLabel={`Bailleur : ${bailleur}`}
         testID={testID}
@@ -129,7 +135,7 @@ export function BulleBailleur({
     return (
       <Pastille
         couleur={v.couleur}
-        size={36}
+        size={size}
         accessible
         accessibilityLabel={`Bailleur : ${bailleur}`}
         testID={testID}
@@ -140,6 +146,7 @@ export function BulleBailleur({
               styles.sigle,
               { color: fg },
               v.sigle.length > 3 && { fontSize: 9 },
+              size < 30 && { fontSize: v.sigle.length > 3 ? 6 : 8 },
             ]}
             numberOfLines={1}
           >
@@ -175,9 +182,6 @@ const styles = StyleSheet.create({
   court: { color: "#FFFFFF", fontSize: 10, fontWeight: "700" },
   colonne: { alignItems: "center", gap: 4 },
   logoRond: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(0,0,0,0.15)",

@@ -405,7 +405,7 @@ export function buildSeed(): DemoState {
       role: "admin",
       technicien: true,
       phone: "06 00 00 10 04",
-      color: "#F2C200",
+      color: "#FEBD17",
       active: true,
       createdAt: now - 250 * 86_400_000,
       invitedBy: DEMO_UIDS.admin,

@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { AvecBailleur } from "@/components/bulle-bailleur";
+import { AvecBailleur, BulleBailleur } from "@/components/bulle-bailleur";
 import { Icon, Icons } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Spacing, Type } from "@/constants/theme";
@@ -74,6 +74,12 @@ export function LigneBon({
       {left ? (
         <AvecBailleur
           left={left}
+          bailleur={wo.bailleur}
+          testID={testID ? `${testID}-bailleur` : undefined}
+        />
+      ) : wo.bailleur?.trim() ? (
+        // Pas d'intervenant à montrer : le logo du bailleur seul
+        <BulleBailleur
           bailleur={wo.bailleur}
           testID={testID ? `${testID}-bailleur` : undefined}
         />

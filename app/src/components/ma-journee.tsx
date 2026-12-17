@@ -9,12 +9,14 @@ import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { ActionsRdv } from "@/components/actions-rdv";
+import { BulleBailleur } from "@/components/bulle-bailleur";
 import { CarteMaintenant } from "@/components/ma-journee-carte";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon, Icons } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Spacing, Type } from "@/constants/theme";
+import { avecAlpha, Spacing, teinteDouce, Type } from "@/constants/theme";
+import { useAuth } from "@/hooks/use-auth";
 import { useDebutsIntervention } from "@/hooks/use-debuts-intervention";
 import { useDesign } from "@/hooks/use-design";
 import { objetCourt, quiOuOu } from "@/lib/bonLabels";
@@ -55,7 +57,10 @@ const openBon = (id: string) =>
   router.push({ pathname: "/bon/[id]", params: { id } });
 
 export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
-  const { colors } = useDesign();
+  const { colors, scheme } = useDesign();
+  // Couleur choisie par la personne, sinon l'accent de l'appli
+  const { user } = useAuth();
+  const couleur = user?.color || colors.primary;
   const { debuts, noter } = useDebutsIntervention();
   /** Bons pour lesquels « J'y vais » a été touché (gardé tant que l'écran est monté) */
   const [partis, setPartis] = useState<Readonly<Record<string, true>>>({});
@@ -135,8 +140,8 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                         ? { backgroundColor: colors.success }
                         : estCourante
                           ? {
-                              backgroundColor: colors.primary,
-                              borderColor: colors.primarySoft,
+                              backgroundColor: couleur,
+                              borderColor: avecAlpha(couleur, 0.35),
                               borderWidth: 4,
                               width: 22,
                               height: 22,
@@ -144,14 +149,14 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                             }
                           : autreEnCours
                             ? {
-                                backgroundColor: colors.warning,
-                                borderColor: colors.warningSoft,
+                                backgroundColor: couleur,
+                                borderColor: avecAlpha(couleur, 0.35),
                                 borderWidth: 3,
                               }
                             : {
                                 backgroundColor: colors.background,
-                                borderColor: colors.textSecondary,
-                                borderWidth: 2,
+                                borderColor: couleur,
+                                borderWidth: 3,
                               },
                     ]}
                   />
@@ -173,7 +178,11 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                     />
                   ) : (
                     <Card
-                      style={[styles.carte, fait && styles.faite]}
+                      style={[
+                        styles.carte,
+                        teinteDouce(couleur, scheme),
+                        fait && styles.faite,
+                      ]}
                       testID={`journee-${wo.id}`}
                     >
                       <PressableScale
@@ -184,12 +193,21 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                         pressedScale={0.99}
                         testID={`journee-ouvrir-${wo.id}`}
                       >
-                        <Text
-                          style={[styles.qui, { color: colors.text }]}
-                          numberOfLines={1}
-                        >
-                          {quiOuOu(wo)}
-                        </Text>
+                        <View style={styles.ligneQui}>
+                          <Text
+                            style={[
+                              styles.qui,
+                              styles.flex,
+                              { color: colors.text },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {quiOuOu(wo)}
+                          </Text>
+                          {wo.bailleur?.trim() ? (
+                            <BulleBailleur bailleur={wo.bailleur} size={28} />
+                          ) : null}
+                        </View>
                         <Text
                           style={[styles.ou, { color: colors.textSecondary }]}
                           numberOfLines={1}
@@ -299,6 +317,8 @@ const styles = StyleSheet.create({
   infos: { gap: 2 },
   faite: { opacity: 0.55 },
   qui: { fontSize: Type.bodyLarge, fontWeight: "700" },
+  ligneQui: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  flex: { flex: 1 },
   ou: { fontSize: Type.small },
   objet: { fontSize: Type.body },
   vide: {
