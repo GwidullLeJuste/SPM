@@ -24,7 +24,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
 import { BonEtape } from "@/components/bon-etape";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { DocumentsLies } from "@/components/documents-lies";
@@ -101,7 +101,7 @@ const TON: Record<WorkOrder["status"], BadgeTone> = {
 };
 
 export default function BonScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, regul } = useLocalSearchParams<{ id: string; regul?: string }>();
   const { colors } = useDesign();
   const { role, user } = useAuth();
   const { data: wo, loading } = useWorkOrder(id);
@@ -116,6 +116,14 @@ export default function BonScreen() {
   const [enregistre, setEnregistre] = useState(false);
   const [regulOuverte, setRegulOuverte] = useState(false);
   const editeur = role === "admin" || role === "secretaire";
+  // Arrivé depuis « Nouveau bon » avec un bon régularisé : la fiche s'ouvre tout de suite
+  const regulDemandee = useRef(regul === "1");
+  useEffect(() => {
+    if (regulDemandee.current && wo && editeur) {
+      regulDemandee.current = false;
+      setRegulOuverte(true);
+    }
+  }, [wo, editeur]);
   const { data: commandes } = useCommandes(user?.uid, editeur);
   /** Commandes de matériel liées à ce bon */
   const commandesDuBon = useMemo(
@@ -316,15 +324,31 @@ export default function BonScreen() {
             hint="À régulariser : le bailleur doit renvoyer le bon avec d'autres codes BPU."
             testID="choix-suite-bon"
           />
-          {wo.status === "a_regulariser" ? (
-            <Button
-              title="Bon régularisé reçu"
-              icon={Icons.check}
-              onPress={() => setRegulOuverte(true)}
-              testID="bon-regularise"
-            />
-          ) : null}
+          <Button
+            title={
+              wo.status === "a_regulariser"
+                ? "Bon régularisé reçu"
+                : "Ajouter un bon régularisé"
+            }
+            icon={wo.status === "a_regulariser" ? Icons.check : Icons.add}
+            variant={wo.status === "a_regulariser" ? "primary" : "secondary"}
+            onPress={() => setRegulOuverte(true)}
+            testID="bon-regularise"
+          />
         </Card>
+      ) : null}
+      {/* Intervention faite mais bon pas encore passé en « Terminé » */}
+      {editeur &&
+      !SUITE_BON.includes(wo.status) &&
+      wo.status !== "annule" &&
+      docs.some((d) => d.type === "attestation") ? (
+        <Button
+          title="Ajouter un bon régularisé"
+          icon={Icons.add}
+          variant="secondary"
+          onPress={() => setRegulOuverte(true)}
+          testID="bon-regularise"
+        />
       ) : null}
       <RegularisationBon
         visible={regulOuverte}

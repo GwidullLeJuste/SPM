@@ -60,6 +60,24 @@ export function interventionsNonFaites(bons: WorkOrder[]): WorkOrder[] {
     .sort((a, b) => (a.rdv?.start ?? 0) - (b.rdv?.start ?? 0));
 }
 
+/**
+ * Bureau : interventions dont l'heure de fin est passée sans qu'on soit intervenu
+ * (bon toujours au planning, aucune attestation). Une intervention reportée a un
+ * nouveau rendez-vous : elle n'y est plus tant que sa nouvelle date n'est pas passée.
+ * Les plus anciennes d'abord.
+ */
+export function interventionsPasseesNonFaites(
+  bons: WorkOrder[],
+  reports: Report[],
+  now: number,
+): WorkOrder[] {
+  return interventionsNonFaites(bons).filter(
+    (w) =>
+      (w.rdv!.end ?? w.rdv!.start) <= now &&
+      !documentsDuBon(w, reports).some((r) => r.type === "attestation"),
+  );
+}
+
 /** Documents finalisés pas encore envoyés au bailleur (jamais les brouillons), les plus anciens d'abord */
 export function documentsNonTraites(
   reports: Report[],

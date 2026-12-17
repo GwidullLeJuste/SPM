@@ -20,6 +20,7 @@ import {
 
 import { BonAttachment, type AttachedFile } from "@/components/bon-attachment";
 import { PreremplirUrgence } from "@/components/preremplir-urgence";
+import { deposerBonRenvoye } from "@/components/regularisation-bon";
 import { urgencesSansBon } from "@/components/urgences-sans-bon";
 import {
   Label,
@@ -173,7 +174,8 @@ export default function SaisieBonScreen() {
   // Bon d'une urgence : le formulaire reprend l'urgence ; le PDF du bon complète le reste
   // Bon saisi normalement : urgence existante à laquelle le rattacher (facultatif)
   const urgencesOuvertes = useMemo(
-    () => urgencesSansBon(tousBons ?? []).reverse(),
+    () =>
+      urgencesSansBon(tousBons ?? []).sort((a, b) => b.createdAt - a.createdAt),
     [tousBons],
   );
   const [urgenceChoisie, setUrgenceChoisie] = useState<string | null>(null);
@@ -540,10 +542,40 @@ export default function SaisieBonScreen() {
     try {
       const existing = urgence ? null : await findByNumeroBon(numero);
       if (existing) {
-        notify(
-          "Bon déjà saisi",
-          `Le bon ${existing.numeroBon} (${existing.bailleur}) existe déjà.`,
-        );
+        askChoice({
+          title: "Bon déjà saisi",
+          message: `Le bon ${existing.numeroBon} (${existing.bailleur}) existe déjà. Si c'est le bon régularisé renvoyé par le bailleur (autres codes BPU), ajoutez-le au bon existant.`,
+          choices: [
+            {
+              label: "Ajouter comme bon régularisé",
+              icon: Icons.check,
+              run: () => {
+                deposerBonRenvoye(
+                  existing.id,
+                  file
+                    ? { uri: file.uri, name: file.name, mimeType: file.mimeType }
+                    : null,
+                );
+                router.replace({
+                  pathname: "/bon/[id]",
+                  params: { id: existing.id, regul: "1" },
+                });
+              },
+              testID: "ajouter-bon-regularise",
+            },
+            {
+              label: "Voir le bon existant",
+              icon: Icons.eye,
+              run: () => {
+                router.replace({
+                  pathname: "/bon/[id]",
+                  params: { id: existing.id },
+                });
+              },
+              testID: "voir-bon-existant",
+            },
+          ],
+        });
         return;
       }
     } catch {

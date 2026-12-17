@@ -71,6 +71,7 @@ import {
   documentsNonTraites,
   fraisATraiter,
   interventionsNonFaites,
+  interventionsPasseesNonFaites,
   interventionsSansAttestation,
 } from "@/lib/accueil";
 import { exportAttestation } from "@/lib/export-attestation";
@@ -370,7 +371,17 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
     () => bonsNonIntervenus(mine, todayIso),
     [mine, todayIso],
   );
-  const nonFaites = useMemo(() => interventionsNonFaites(mine), [mine]);
+  /**
+   * Technicien : tout ce qui est prévu pour lui. Bureau : seulement les interventions
+   * dont la date est passée sans attestation (pas celles à venir).
+   */
+  const nonFaites = useMemo(
+    () =>
+      technicien
+        ? interventionsNonFaites(mine)
+        : interventionsPasseesNonFaites(mine, reports ?? [], now),
+    [technicien, mine, reports, now],
+  );
   const uidFiltre = technicien ? user?.uid : null;
   const attestations = useMemo(
     () => documentsNonTraites(reports ?? [], "attestation", uidFiltre),
@@ -833,12 +844,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         ? groupesListe(grouper(l, cleBon), (items: WorkOrder[]) =>
             items.map((wo, i) =>
               ligneBon(wo, i, items.length, {
-                badge:
-                  id === "interventions" && wo.rdv && wo.rdv.start < Date.now()
-                    ? { label: "Date passée", tone: "danger" }
-                    : id === "bons"
-                      ? badgeBon(wo)
-                      : null,
+                badge: id === "bons" ? badgeBon(wo) : null,
                 avant:
                   id === "interventions" && wo.rdv
                     ? `${tri === "date" ? "" : `${formatDateFr(toIsoDate(wo.rdv.start))} `}${formatTime(wo.rdv.start)} · `
@@ -1201,7 +1207,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         )}
         {editeur ? (
           <Bouton
-            label="Urgences sans bon"
+            label="Interventions sans bon"
             value={urgences.length}
             tone="danger"
             onPress={() => setUrgOuvert(true)}
@@ -1224,7 +1230,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
       <Sheet
         visible={urgOuvert}
         onClose={() => setUrgOuvert(false)}
-        title="Urgences sans bon"
+        title="Interventions sans bon de travaux"
         plein
       >
         <UrgencesSansBon
