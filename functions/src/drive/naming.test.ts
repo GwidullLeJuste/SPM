@@ -93,10 +93,24 @@ describe('noms de fichiers', () => {
   });
   it('photos', () => {
     const r = { type: 'attestation' as const, workOrderId: 'w', dateIntervention: '2026-05-04' };
-    expect(photoFileName(r, 0, NOW)).toBe('Attestation_2026-05-04_1.jpg');
-    expect(photoFileName({ ...r, type: 'devis', workOrderId: null, residence: 'Pins' }, 2, NOW)).toBe(
-      'Devis_Pins_2026-05-04_3.jpg',
+    expect(photoFileName(r, 'abcdef123', 'reports/abcdef123/photos/a.jpg', NOW)).toMatch(
+      /^Attestation_2026-05-04_abcdef_[0-9a-f]{8}\.jpg$/,
     );
+    expect(
+      photoFileName({ ...r, type: 'devis', workOrderId: null, residence: 'Pins' }, 'r2', 'reports/r2/photos/a.jpg', NOW),
+    ).toMatch(/^Devis_Pins_2026-05-04_r2_[0-9a-f]{8}\.jpg$/);
+  });
+  it('photos : noms uniques et stables', () => {
+    const r = { type: 'attestation' as const, workOrderId: 'w', dateIntervention: '2026-05-04' };
+    const a = photoFileName(r, 'docA', 'reports/docA/photos/1.jpg', NOW);
+    // même nom à chaque synchro
+    expect(photoFileName(r, 'docA', 'reports/docA/photos/1.jpg', NOW)).toBe(a);
+    // deux documents du même type, même bon, même jour : pas de collision
+    expect(photoFileName(r, 'docB', 'reports/docB/photos/1.jpg', NOW)).not.toBe(a);
+    // photo retirée : la suivante garde son nom, une nouvelle photo a un nom neuf
+    const b = photoFileName(r, 'docA', 'reports/docA/photos/2.jpg', NOW);
+    const c = photoFileName(r, 'docA', 'reports/docA/photos/3.jpg', NOW);
+    expect(new Set([a, b, c]).size).toBe(3);
   });
 });
 

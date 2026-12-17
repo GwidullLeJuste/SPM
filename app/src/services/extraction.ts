@@ -5,6 +5,7 @@
  * envoyé dans uploads/{uid}/… pour être rattaché au bon à l'enregistrement.
  */
 import { parseBon } from "@/lib/bonParser";
+import { enLigne } from "@/lib/hors-ligne/reseau";
 import { readDocument } from "@/lib/bonReader/read";
 import type { ExtractedFields } from "@/types/models";
 
@@ -41,11 +42,14 @@ export async function attachFile({
     fileName || localUri.split("/").pop() || "piece-jointe",
   );
   const uploadPath = `uploads/${uid}/${Date.now()}-${name}`;
-  await uploadLocalFile(
-    localUri,
-    uploadPath,
-    mimeType || guessContentType(name),
-  );
+  // Sans réseau : pas de copie provisoire, le fichier du téléphone sera joint au bon
+  // (et envoyé au retour du réseau, voir moveUploadToSource)
+  if (enLigne())
+    await uploadLocalFile(
+      localUri,
+      uploadPath,
+      mimeType || guessContentType(name),
+    );
   return uploadPath;
 }
 
@@ -102,7 +106,10 @@ export async function extractFromFile({
   const type = mimeType || guessContentType(name);
   const uploadPath = `uploads/${uid}/${Date.now()}-${name}`;
 
-  const upload = uploadLocalFile(localUri, uploadPath, type);
+  // Sans réseau : pas de copie provisoire (voir attachFile)
+  const upload = enLigne()
+    ? uploadLocalFile(localUri, uploadPath, type)
+    : Promise.resolve(uploadPath);
   let fields: ExtractedFields;
   try {
     const ocr = await readDocument({

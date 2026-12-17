@@ -17,6 +17,7 @@ import type {
   WorkOrder,
   WorkOrderStatus,
 } from "../partage/models";
+import { cheminDuDocument } from "../shared/chemins";
 import type { RoleMontre } from "../montre/regles";
 import {
   creneauLisible,
@@ -216,11 +217,15 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
   /** Conflits (même technicien, même heure) et absences pour un créneau */
   async function verifierCreneau(slot: { start: number; end: number }, uids: string[], sauf?: string) {
     const jour = jourIso(slot.start);
-    const absents = (await depot.absences(jour, jour)).filter((a) => uids.includes(a.uid));
-    if (absents.length)
+    // Motif (congés / maladie) : donnée de santé, dit seulement au bureau
+    const absents = (await depot.absences(jour, jour, estEditeur(moi))).filter((a) => uids.includes(a.uid));
+    if (absents.length) {
+      const a = absents[0];
+      const motif = a.motif ? `${a.motif === "maladie" ? "maladie" : "congés"} ` : "";
       throw new Refus(
-        `${await noms(absents.map((a) => a.uid))} est absent ce jour-là (${absents[0].motif === "maladie" ? "maladie" : "congés"} du ${absents[0].du} au ${absents[0].au}). Choisis un autre jour ou un autre technicien.`,
+        `${await noms(absents.map((x) => x.uid))} est absent ce jour-là (${motif}du ${a.du} au ${a.au}). Choisis un autre jour ou un autre technicien.`,
       );
+    }
     const debut = debutJour(jour) as number;
     const plage = { debut, fin: debut + 86_400_000 + 3_600_000 };
     const [bons, evts] = await Promise.all([depot.bonsDansPlage(plage), depot.evenementsDansPlage(plage)]);
@@ -377,11 +382,14 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       const w = await bonExige(a.numero_bon);
       const docs = await depot.documentsDuBon(w.id);
       const quoi = { defaut: "défaut déjà présent", avant: "avant", apres: "après" } as const;
+      // Seulement les photos rangées sous le document lui-même (reports/{id}/…)
       const liste = docs.flatMap((r) =>
-        (r.photos?.length ? r.photos : r.photoPaths.map((path) => ({ path, kind: undefined, legende: undefined }))).map((p) => ({
-          path: p.path,
-          legende: [p.kind ? quoi[p.kind] : "", p.legende ?? ""].filter(Boolean).join(" · ") || "photo",
-        })),
+        (r.photos?.length ? r.photos : (r.photoPaths ?? []).map((path) => ({ path, kind: undefined, legende: undefined })))
+          .filter((p) => cheminDuDocument(p.path, r.id))
+          .map((p) => ({
+            path: p.path,
+            legende: [p.kind ? quoi[p.kind] : "", p.legende ?? ""].filter(Boolean).join(" · ") || "photo",
+          })),
       );
       if (!liste.length) return { texte: `Pas de photo sur le bon ${w.numeroBon}. Prends-les dans l'appli (attestation du bon), puis redemande.` };
       const images: Photo[] = [];

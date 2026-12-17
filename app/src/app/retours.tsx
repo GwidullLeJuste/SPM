@@ -457,3 +457,5 @@ const styles = StyleSheet.create({
   reponse: { borderRadius: Radius.medium, padding: Spacing.three, gap: 2 },
   boutons: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

@@ -13,7 +13,8 @@ secret se saisit dans la console Firebase, la console Apple ou EAS, jamais ici.
 3. Ajouter les applications iOS (`fr.spm.bons`), Android (`fr.spm.bons`) et Web.
 4. Remplir `app/.env` à partir de `app/.env.example` (les six valeurs
    `EXPO_PUBLIC_FIREBASE_*`). Ce fichier reste sur l'ordinateur, il n'est pas
-   enregistré dans le dépôt.
+   enregistré dans le dépôt (ignoré par git) : pour les builds EAS, mettre les mêmes
+   valeurs dans EAS (`eas env:create --environment production`, visibilité « plain text »).
 5. Si la clé d'API est restreinte, autoriser aussi les identifiants
    `fr.spm.bons.watchkitapp` (montre) et le site web.
 
@@ -28,7 +29,8 @@ secret se saisit dans la console Firebase, la console Apple ou EAS, jamais ici.
 4. IAM : donner au compte de service des fonctions le rôle « Créateur de jetons
    du compte de service » (nécessaire à la connexion de la montre).
 5. Connecteur Claude : paramètres `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`,
-   règle TTL Firestore sur `supprimeLe` ; voir `docs/connecteur-claude.md`.
+   règle TTL Firestore sur `supprimeLe` pour `connecteurClients`, `connecteurCodes`,
+   `connecteurJetons` et `connecteurEssais` ; voir `docs/connecteur-claude.md`.
 
 ## 3. Publication du serveur
 
@@ -37,21 +39,38 @@ Depuis la racine du dépôt :
 1. `node functions/scripts/partage.js` (recopie le code partagé avec l'appli),
    puis `npm --prefix functions test`.
 2. `firebase deploy --only firestore:rules,firestore:indexes,storage`
-3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude)
+3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude ;
+   le site est reconstruit avant l'envoi par `npm --prefix app run build:web`, version normale).
+   Deux fonctions sont déclenchées par Storage ou par la base (`onReportFileFinalized` : PDF et
+   photos d'un document copiés dans Drive dès leur arrivée ; `onAbsencePriveEcrite` : arrêt de
+   travail effacé de Storage quand l'absence est supprimée ou l'arrêt retiré). Au premier
+   déploiement d'un déclencheur Storage, Firebase peut demander d'accorder un rôle à l'agent
+   de service Storage : accepter (sinon relancer le déploiement quelques minutes plus tard).
    Fonctions de notifications push : `notifierHeures`, `notifierEvenement`, `notifierAbsence`,
    `notifierDocument`, `rappelHeures` (vendredi 17 h), `alerteSauvegardes` (8 h), en plus des
    notifications existantes ; aucun réglage à faire (partie K du guide). Si `notifierBon` était
    déjà en ligne et que le déploiement refuse le changement de déclencheur (il dit maintenant
    qui a écrit) : `firebase functions:delete notifierBon --region europe-west1`, puis redéployer.
-4. Vérifier dans la console que les index Firestore sont tous « Activés ».
+4. Vérifier dans la console que les index Firestore sont tous « Activés » (dont
+   `expenses` auteur + date de création, et `reports` auteur + statut + date de création
+   pour le rappel du soir).
 
 ## 4. Sauvegardes
 
 1. Sauvegardes en ligne et copies de secours : `scripts/sauvegardes.sh <projet>`
-   (voir `docs/SAUVEGARDES.md`).
+   (voir `docs/SAUVEGARDES.md`). Le script pose aussi la règle de cycle de vie du
+   bucket des fichiers : les envois temporaires `uploads/` (lecture d'un PDF de bon)
+   sont effacés après 7 jours, et ne sont pas copiés dans le bucket de secours.
+   Vérifier : `gcloud storage buckets describe gs://<bucket> --format="default(lifecycle_config)"`.
 2. Copie chiffrée de nuit sur l'ordinateur du bureau et le disque externe :
    `sauvegarde-locale/README.md`.
-3. Premier essai de restauration : `scripts/essai-restauration.sh <projet>`, puis un par mois.
+   La fonction `exportComptes` copie chaque nuit les comptes de connexion dans le bucket de
+   secours (`comptes/`) ; le script lui donne les droits (étape 9). Noter au coffre, sur
+   papier, les **paramètres de hachage des mots de passe** (console Firebase →
+   Authentication → Utilisateurs → ⋮ → « Paramètres de hachage du mot de passe ») : sans eux
+   la copie des comptes ne peut pas être réimportée. Jamais dans le dépôt.
+3. Premier essai de restauration : `scripts/essai-restauration.sh <projet>`, puis un par mois
+   (base, copie de secours, comptes et un échantillon de fichiers).
 4. Vérifier l'écran « Sauvegardes » de l'appli : tout en vert.
 
 ## 5. Comptes et données de départ

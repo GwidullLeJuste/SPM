@@ -8,7 +8,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { copierBase, copierFichiers, ouvrirDestination } from "./src/copie.mjs";
+import { copierBase, copierFichiers, ouvrirDestination, sourceDossier } from "./src/copie.mjs";
 import { etatGlobal, texteCompteRendu } from "./src/compte-rendu.mjs";
 import { deposerCompteRendu, sourceBucket, stockage } from "./src/gcs.mjs";
 
@@ -47,6 +47,18 @@ if (ouvertes.length > 0) {
     base = await copierBase(sourceBucket(storage, config.bucketBase), ouvertes, config.garderBases ?? 30);
   } catch (err) {
     base.erreurs.push(`base impossible : ${err.message}`);
+  }
+  // Comptes de connexion (Firebase Auth), déposés chaque nuit par la fonction exportComptes
+  try {
+    const comptes = await copierFichiers(
+      sourceDossier(sourceBucket(storage, config.bucketBase), "comptes/"),
+      ouvertes,
+      debut,
+    );
+    if (comptes.total === 0) base.erreurs.push("aucune copie des comptes de connexion trouvée");
+    base.erreurs.push(...comptes.erreurs.map((e) => `comptes : ${e}`));
+  } catch (err) {
+    base.erreurs.push(`comptes impossibles : ${err.message}`);
   }
 }
 

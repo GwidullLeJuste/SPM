@@ -4,6 +4,7 @@
  * via `SyncDeps`, ce qui permet de la tester avec des faux.
  */
 import type { Readable } from 'stream';
+import { cheminDeLaNote, cheminDuBon, cheminDuDocument } from '../shared/chemins';
 import { DRIVE_LAYOUT } from '../shared/models';
 import type { Expense, Report, WorkOrder } from '../shared/models';
 import {
@@ -17,6 +18,7 @@ import {
   moveFolder,
   trashFile,
   uploadFile,
+  VerrouDossiers,
 } from './driveApi';
 import {
   COL,
@@ -77,6 +79,13 @@ export interface SyncDeps {
   userNames(uids: string[]): Promise<string[]>;
   log: Log;
   now?: () => Date;
+  /** Réservation des créations de dossiers (pas de doublon si deux déclenchements se croisent) */
+  verrou?: VerrouDossiers;
+}
+
+/** Contexte Drive + verrou des dossiers */
+async function scopeOf(deps: SyncDeps): Promise<DriveScope> {
+  return { ...(await getDriveScope(deps.drive, deps.rootFolderId)), verrou: deps.verrou };
 }
 
 function nowOf(deps: SyncDeps): Date {
@@ -154,7 +163,7 @@ export async function syncWorkOrder(
   if (before && changed.length === 0) return 'skipped'; // écriture de nos propres champs
 
   const wo: WorkOrderData = { ...after, id };
-  const scope = await getDriveScope(deps.drive, deps.rootFolderId);
+  const scope = await scopeOf(deps);
   const updates: WorkOrderDriveFields = {};
 
   // --- Dossier
@@ -170,7 +179,9 @@ export async function syncWorkOrder(
   }
 
   // --- Fichier d'origine
-  const src = after.sourceFilePath;
+  // Seulement le fichier rangé sous le bon lui-même (sources/{id}/…)
+  const src = cheminDuBon(after.sourceFilePath, id) ? after.sourceFilePath : undefined;
+  if (after.sourceFilePath && !src) deps.log.warn("Fichier d'origine hors du dossier du bon : ignoré", { id });
   if (src && (!after.driveSourceFileId || after.driveSourceFilePath !== src)) {
     const stored = deps.file(src);
     const meta = await stored.metadata();
@@ -186,6 +197,8 @@ export async function syncWorkOrder(
           mimeType: meta.contentType || 'application/octet-stream',
           body: stored.open(),
           existingFileId: after.driveSourceFileId,
+          cle: `bt:${id}:${src}`,
+          scope,
         },
         () => stored.open(),
       );
@@ -231,6 +244,10 @@ export async function syncReport(
   );
   if (before && changed.length === 0) return 'skipped';
   if (!after.pdfPath) return 'skipped'; // brouillon sans PDF
+  if (!cheminDuDocument(after.pdfPath, id)) {
+    deps.log.warn('PDF hors du dossier du document : ignoré', { id });
+    return 'skipped';
+  }
 
   const pdf = deps.file(after.pdfPath);
   const meta = await pdf.metadata();
@@ -242,12 +259,13 @@ export async function syncReport(
     !after.driveFileId ||
     before?.pdfPath !== after.pdfPath ||
     (!!meta.md5Hash && after.drivePdfMd5 !== meta.md5Hash);
-  const photoPaths = (after.photoPaths ?? []).filter((p) => typeof p === 'string' && p);
+  // Seulement les photos rangées sous le document lui-même (reports/{id}/…)
+  const photoPaths = (after.photoPaths ?? []).filter((p): p is string => cheminDuDocument(p, id));
   // Rien de nouveau côté Drive (ex. changement de statut) : on vérifie quand même
   // les photos si la liste a changé.
   if (!pdfChanged && !changed.includes('photoPaths')) return 'skipped';
 
-  const scope = await getDriveScope(deps.drive, deps.rootFolderId);
+  const scope = await scopeOf(deps);
   const now = nowOf(deps);
 
   // --- Dossier cible
@@ -296,6 +314,8 @@ export async function syncReport(
         mimeType: 'application/pdf',
         body: pdf.open(),
         existingFileId: after.driveFileId,
+        cle: `pdf:${id}`,
+        scope,
       },
       () => pdf.open(),
     );
@@ -312,7 +332,7 @@ export async function syncReport(
     const existing = await listChildNames(deps.drive, scope, photosId);
     let copied = 0;
     for (let i = 0; i < photoPaths.length; i++) {
-      const name = photoFileName(after, i, now);
+      const name = photoFileName(after, id, photoPaths[i], now);
       if (existing.has(name)) continue;
       const photo = deps.file(photoPaths[i]);
       const pmeta = await photo.metadata();
@@ -325,6 +345,8 @@ export async function syncReport(
         parentId: photosId,
         mimeType: pmeta.contentType || 'image/jpeg',
         body: photo.open(),
+        cle: `photo:${id}:${photoPaths[i]}`,
+        scope,
       });
       existing.add(name);
       copied++;
@@ -346,6 +368,24 @@ export async function syncReport(
     if (!ok) deps.log.warn('Ligne du bon absente du Suivi SPM', { id, numeroBon: numero });
   }
   return 'synced';
+}
+
+/**
+ * Fichier d'un document (PDF ou photo) arrivé dans Storage après l'écriture du document :
+ * le téléphone envoie le fichier par sa file d'attente, souvent après le document, et la
+ * synchro du document l'avait alors trouvé absent. On refait la copie pour ce fichier.
+ */
+export async function syncReportFile(
+  deps: SyncDeps,
+  id: string,
+  report: ReportData | null,
+  path: string,
+): Promise<SyncResult> {
+  if (!report || !cheminDuDocument(path, id)) return 'skipped';
+  // « Avant » fictif sans ce fichier : syncReport le voit comme nouveau
+  if (report.pdfPath === path) return syncReport(deps, id, { ...report, pdfPath: undefined }, report);
+  if ((report.photoPaths ?? []).includes(path)) return syncReport(deps, id, { ...report, photoPaths: [] }, report);
+  return 'skipped';
 }
 
 /**
@@ -377,7 +417,8 @@ export async function syncExpense(
   if (!authorName && after.authorId) authorName = (await deps.userNames([after.authorId]))[0] ?? '';
   const expense: ExpenseData = { ...after, authorName };
 
-  const photoPaths = (after.photoPaths ?? []).filter((p) => typeof p === 'string' && p);
+  // Seulement les tickets rangés sous la note elle-même (expenses/{auteur}/{id}/…)
+  const photoPaths = (after.photoPaths ?? []).filter((p): p is string => cheminDeLaNote(p, after.authorId, id));
   const oldIds = (after.driveFileIds ?? []).filter((x) => typeof x === 'string');
   const driveChanged =
     !before ||
@@ -390,7 +431,7 @@ export async function syncExpense(
     const ids: string[] = [];
     let firstUrl: string | undefined;
     if (photoPaths.length) {
-      const scope = await getDriveScope(deps.drive, deps.rootFolderId);
+      const scope = await scopeOf(deps);
       const folderId = await ensureFolderPath(deps.drive, scope, deps.rootFolderId, expenseFolderPath(after.date, now));
       for (let i = 0; i < photoPaths.length; i++) {
         const stored = deps.file(photoPaths[i]);

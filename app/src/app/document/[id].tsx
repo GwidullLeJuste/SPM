@@ -790,6 +790,11 @@ function Editor({ report }: { report: Report }) {
   const [hauteurBarre, setHauteurBarre] = useState(120);
 
   const addPhoto = async (kind: ReportPhoto["kind"], p: NewPhoto) => {
+    // 100 photos au plus par document (règle Firestore)
+    if (f.photos.length >= 100) {
+      showToast("100 photos au plus par document.");
+      return;
+    }
     const ext = p.mimeType.includes("png") ? "png" : "jpg";
     const path = `reports/${report.id}/photos/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     await envoyerFichierPlusTard(p.uri, path, p.mimeType);
@@ -2738,3 +2743,5 @@ const styles = StyleSheet.create({
   revisionTxt: { flex: 1, fontSize: Type.small, fontWeight: "600" },
   versionBody: { gap: 2, paddingLeft: Spacing.four, paddingTop: Spacing.one },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

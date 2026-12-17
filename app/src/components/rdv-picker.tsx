@@ -14,7 +14,7 @@ import {
   makeSlot,
   parseDateFr,
 } from "@/lib/calendar";
-import { absenceSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
+import { absenceSur, libelleAbsence, periodeAbsence } from "@/lib/absences";
 import { formatDateLongFr } from "@/lib/format";
 import type { Absence, AppUser, CalendarSlot } from "@/types/models";
 
@@ -132,7 +132,7 @@ export function AssigneePicker({
         color: u.color,
         disabled: !!a,
         detail: a
-          ? `${MOTIF_LABELS[a.motif]} ${periodeAbsence(a)}`
+          ? `${libelleAbsence(a)} ${periodeAbsence(a)}`
           : undefined,
       };
     }),
@@ -154,7 +154,7 @@ export function AssigneePicker({
           ? absentsChoisis
               .map(
                 ({ uid, a }) =>
-                  `${nom(uid)} est absent (${MOTIF_LABELS[a!.motif].toLowerCase()} ${periodeAbsence(a!)}).`,
+                  `${nom(uid)} est absent (${libelleAbsence(a!).toLowerCase()} ${periodeAbsence(a!)}).`,
               )
               .join(" ")
           : null

@@ -4,6 +4,14 @@
  * subscribeUsers / listOuvriers sont réservés à l'admin et aux secrétaires.
  */
 import {
+  appelAvecDelai,
+  DELAI_SERVEUR_MS,
+  MESSAGE_DELAI,
+  MESSAGE_HORS_LIGNE,
+} from "@/lib/appel-serveur";
+import { normaliserUtilisateur } from "@/lib/donnees-sures";
+import { enLigne } from "@/lib/hors-ligne/reseau";
+import {
   collection,
   doc,
   type DocumentData,
@@ -35,8 +43,7 @@ export const USERS = "users";
 export function userFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): AppUser {
-  const data: DocumentData = snap.data() ?? {};
-  return { active: true, ...data, uid: snap.id } as AppUser;
+  return normaliserUtilisateur(snap.data(), snap.id);
 }
 
 const byName = (a: AppUser, b: AppUser) =>
@@ -96,8 +103,11 @@ export function callableErrorMessage(e: unknown): string {
       return message || "Informations invalides.";
     case "not-found":
       return message || "Élément introuvable.";
-    case "unavailable":
+    case "hors-ligne":
+      return MESSAGE_HORS_LIGNE;
     case "deadline-exceeded":
+      return MESSAGE_DELAI;
+    case "unavailable":
       return "Serveur injoignable : vérifiez la connexion internet et réessayez.";
     case "resource-exhausted":
       return "Trop de demandes : réessayez dans quelques minutes.";
@@ -108,9 +118,22 @@ export function callableErrorMessage(e: unknown): string {
   }
 }
 
-async function call<Req, Res>(name: string, data: Req): Promise<Res> {
+/**
+ * Appelle une fonction du serveur : refus immédiat sans réseau, 15 s au plus sinon
+ * (lib/appel-serveur), erreur traduite en français.
+ */
+export async function appelServeur<Req, Res>(
+  name: string,
+  data: Req,
+): Promise<Res> {
   try {
-    const res = await httpsCallable<Req, Res>(functions, name)(data);
+    const res = await appelAvecDelai(
+      () =>
+        httpsCallable<Req, Res>(functions, name, {
+          timeout: DELAI_SERVEUR_MS,
+        })(data),
+      { enLigne },
+    );
     return res.data;
   } catch (e) {
     throw new Error(callableErrorMessage(e), { cause: e });
@@ -119,12 +142,12 @@ async function call<Req, Res>(name: string, data: Req): Promise<Res> {
 
 /** Invite un utilisateur (création du compte + e-mail pour choisir son mot de passe). */
 export function inviteUser(req: InviteRequest): Promise<{ uid: string }> {
-  return call<InviteRequest, { uid: string }>(FUNCTIONS.inviteUser, req);
+  return appelServeur<InviteRequest, { uid: string }>(FUNCTIONS.inviteUser, req);
 }
 
 /** Modifie rôle, activation, nom, téléphone ou couleur d'un utilisateur. */
 export function updateUser(req: UpdateUserRequest): Promise<{ ok: true }> {
-  return call<UpdateUserRequest, { ok: true }>(FUNCTIONS.updateUser, req);
+  return appelServeur<UpdateUserRequest, { ok: true }>(FUNCTIONS.updateUser, req);
 }
 
 /** Apparence de l'appli (verre, fond) enregistrée sur le compte : la même partout. */
@@ -142,5 +165,5 @@ export async function setMaCouleur(uid: string, color: string): Promise<void> {
 
 /** Renvoie l'e-mail d'invitation. */
 export function resendInvite(uid: string): Promise<{ ok: true }> {
-  return call<{ uid: string }, { ok: true }>(FUNCTIONS.resendInvite, { uid });
+  return appelServeur<{ uid: string }, { ok: true }>(FUNCTIONS.resendInvite, { uid });
 }

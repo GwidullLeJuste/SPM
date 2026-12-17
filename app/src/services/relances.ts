@@ -49,17 +49,35 @@ export function subscribeRelances(
   );
 }
 
+/** Une relance au plus par heure (règle Firestore) */
+export const RELANCE_DELAI_MS = 60 * 60_000;
+
+/**
+ * Demande (ou relance) le remboursement. `dejaDemandee` : une demande existe déjà, son nom
+ * n'est pas réécrit (les règles le figent après la création).
+ */
 export async function demanderRemboursement(
   authorName: string,
   total: number,
   nombre: number,
+  dejaDemandee = false,
 ): Promise<void> {
   const uid = requireUid();
-  await ecrireDoc({
-    type: "set",
-    chemin: `${RELANCES}/${uid}`,
-    data: { authorId: uid, authorName, total, nombre, demandeLe: Date.now() },
-  });
+  const demandeLe = Date.now();
+  await ecrireDoc(
+    dejaDemandee
+      ? {
+          type: "set",
+          merge: true,
+          chemin: `${RELANCES}/${uid}`,
+          data: { total, nombre, demandeLe },
+        }
+      : {
+          type: "set",
+          chemin: `${RELANCES}/${uid}`,
+          data: { authorId: uid, authorName, total, nombre, demandeLe },
+        },
+  );
 }
 
 /** Une fois remboursé (bureau) */

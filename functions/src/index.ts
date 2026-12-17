@@ -16,8 +16,9 @@ export {
   motDePasseChoisi,
   majMonEmail,
 } from "./users";
-export { onWorkOrderWritten, onReportWritten, onExpenseWritten } from "./drive";
+export { onWorkOrderWritten, onReportWritten, onExpenseWritten, onReportFileFinalized } from "./drive";
 export { onWorkOrderForAnnuaire, onReportForAnnuaire } from "./annuaire";
+export { onAbsencePriveEcrite } from "./absences";
 export { getCalendarLink, resetCalendarLink, calendarFeed } from "./calendar";
 export {
   alerteSauvegardes,
@@ -35,6 +36,6 @@ export {
 } from "./notifications";
 export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
 export { montreJeton, montreTournee, montreAction } from "./montre";
-export { etatSauvegardes } from "./sauvegardes";
+export { etatSauvegardes, exportComptes } from "./sauvegardes";
 export { connecteur, connecteurCouper } from "./connecteur";
-export { decompteHeures, decompteHeuresAbsence } from "./heures";
+export { decompteHeures, decompteHeuresAbsence, decompteHeuresMotif } from "./heures";

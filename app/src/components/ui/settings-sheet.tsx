@@ -37,6 +37,9 @@ export type SettingsSheetProps = {
   onRetours?: () => void;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
+  /** Modifications refusées par le serveur, gardées sur le téléphone (bouton si > 0) */
+  refusees?: number;
+  onRefusees?: () => void;
   /** Photo de profil et couleur (en-tête de la feuille) */
   photo?: string;
   couleur?: string;
@@ -58,6 +61,8 @@ export function SettingsSheet({
   maCouleur,
   onParametres,
   onSauvegardes,
+  refusees = 0,
+  onRefusees,
   onHeures,
   onRetours,
   photo,
@@ -283,6 +288,17 @@ export function SettingsSheet({
       </Deroulant>
 
       {maCouleur ? <MaCouleur /> : null}
+
+      {onRefusees && refusees > 0 ? (
+        <Button
+          title={`Changements pas enregistrés (${refusees})`}
+          icon={Icons.warning}
+          variant="secondary"
+          onPress={onRefusees}
+          fullWidth
+          testID="ouvrir-refusees"
+        />
+      ) : null}
 
       {onParametres ? (
         <Button

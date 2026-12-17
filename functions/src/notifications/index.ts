@@ -34,6 +34,7 @@ import { lireEtatBrut } from "../sauvegardes";
 import { evaluerSauvegardes } from "../sauvegardes/etat";
 
 import {
+  debutEnDirect,
   notifsAbsence,
   notifsBon,
   notifsBonSuivi,
@@ -280,7 +281,14 @@ export const notifierRelance = onDocumentWritten(
       ? (event.data.after.data() as RelanceNotif)
       : null;
     if (!apres) return;
-    const notifs = notifsRelance(avant, apres, await bureau());
+    // Nom de confiance : celui de la fiche (authorName est écrit par le téléphone)
+    const fiche = await getFirestore().doc(`users/${event.params.uid}`).get();
+    const nom = String(fiche.get("displayName") ?? "").trim();
+    const notifs = notifsRelance(
+      avant,
+      { ...apres, authorId: event.params.uid, authorName: nom || "Technicien" },
+      await bureau(),
+    );
     if (notifs.length) await envoyer(notifs);
   },
 );
@@ -348,6 +356,8 @@ export const rappelDuSoir = onSchedule(
         .collection("reports")
         .where("authorId", "==", uid)
         .where("status", "==", "brouillon")
+        // Comme l'appli : les 12 derniers mois (les plus anciens sont aux archives)
+        .where("createdAt", ">=", debutEnDirect(now))
         .get();
       const attestations = brouillons.docs.filter(
         (d) => d.get("type") === "attestation",

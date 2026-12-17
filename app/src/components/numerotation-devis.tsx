@@ -3,7 +3,7 @@
  * tout seuls, +1 à chaque fois ; personne ne peut le taper ni le changer sur un devis.
  */
 import { useEffect, useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { Alert, Platform, StyleSheet, Text } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,12 +45,37 @@ export function NumerotationDevis({
   }, []);
 
   const n = lireProchainNumero(texte);
-  // Plus grand numéro déjà donné : en dessous, deux devis auraient le même numéro
-  const minimum = prochainApres((devis ?? []).map((d) => d.numeroDevis));
+  // Numéros déjà donnés : jusqu'à « prochain − 1 » du compteur (tous les devis, archives
+  // comprises) ; la liste en direct (12 mois) ne sert qu'en plus, si elle va plus loin.
+  const minimum = plusGrand(
+    actuel ?? null,
+    prochainApres((devis ?? []).map((d) => d.numeroDevis)),
+  );
   const doublon = n !== null && minimum !== null && n < minimum;
 
-  const enregistrer = async () => {
+  const enregistrer = async (confirme = false) => {
     if (n === null) return;
+    if (!confirme) {
+      // Relu au moment d'enregistrer : des devis ont pu être numérotés entre-temps
+      const compteur = await getProchainDevis().catch(() => actuel ?? null);
+      const min = plusGrand(compteur, minimum);
+      if (min !== null && n < min) {
+        const msg = `Les numéros jusqu'à ${formatNumeroDevis(min - 1)} ont déjà pu être donnés. En dessous de ${formatNumeroDevis(min)}, deux devis pourraient avoir le même numéro.`;
+        if (Platform.OS === "web") {
+          if (window.confirm(`${msg}\n\nEnregistrer ${formatNumeroDevis(n)} quand même ?`))
+            void enregistrer(true);
+        } else
+          Alert.alert("Numéro peut-être déjà donné", msg, [
+            { text: "Annuler", style: "cancel" },
+            {
+              text: "Enregistrer quand même",
+              style: "destructive",
+              onPress: () => void enregistrer(true),
+            },
+          ]);
+        return;
+      }
+    }
     setBusy(true);
     try {
       await setProchainDevis(n, par.uid);
@@ -88,7 +113,7 @@ export function NumerotationDevis({
       />
       {doublon ? (
         <Text style={[styles.alerte, { color: colors.warning }]}>
-          {`Attention : ${formatNumeroDevis(minimum - 1)} existe déjà. En dessous de ${formatNumeroDevis(minimum)}, deux devis pourraient avoir le même numéro.`}
+          {`Attention : les numéros jusqu'à ${formatNumeroDevis(minimum - 1)} ont déjà pu être donnés. En dessous de ${formatNumeroDevis(minimum)}, deux devis pourraient avoir le même numéro.`}
         </Text>
       ) : null}
       <Button
@@ -97,11 +122,18 @@ export function NumerotationDevis({
         variant="secondary"
         loading={busy}
         disabled={n === null || n === actuel || busy}
-        onPress={enregistrer}
+        onPress={() => void enregistrer()}
         testID="enregistrer-prochain-devis"
       />
     </Card>
   );
+}
+
+/** Le plus grand des deux (null : inconnu) */
+function plusGrand(a: number | null, b: number | null): number | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return Math.max(a, b);
 }
 
 const styles = StyleSheet.create({

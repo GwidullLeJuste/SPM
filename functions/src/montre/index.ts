@@ -1,9 +1,13 @@
 /**
  * Apple Watch : la montre fonctionne seule (Wi-Fi ou cellulaire) une fois connectée.
  *
- *   montreJeton()          -> { jeton }     appelé par l'iPhone connecté : jeton à usage
- *                                            unique, transmis à la montre, qui ouvre sa
- *                                            propre session Firebase sur le même compte.
+ *   montreJeton()          -> { jeton }     appelé par l'iPhone connecté : jeton de connexion
+ *                                            Firebase (custom token), transmis directement à la
+ *                                            montre, qui ouvre sa propre session sur le même
+ *                                            compte. Il n'est PAS à usage unique (Firebase ne le
+ *                                            permet pas sans Identity Platform) : il reste valable
+ *                                            1 heure et ne doit jamais être gardé ni journalisé.
+ *                                            Un compte désactivé est refusé par chaque appel.
  *   montreTournee()        -> MontreDonnees  rendez-vous des 8 jours, matériel, codes d'accès
  *   montreAction(action)   -> { ok: true }   « Je commence », « Terminé », « Matériel récupéré »
  *

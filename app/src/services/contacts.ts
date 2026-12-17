@@ -2,6 +2,7 @@
  * Annuaire (collection contacts) : locataires, résidences, gestionnaires, fournisseurs, BPU.
  * Lecture pour tous les comptes connectés (règles Firestore), écriture admin / secrétaire.
  */
+import { normaliserContact } from "@/lib/donnees-sures";
 import {
   collection,
   doc,
@@ -24,13 +25,7 @@ export const CONTACTS = "contacts";
 export function contactFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData>,
 ): Contact {
-  return {
-    tels: [],
-    codes: [],
-    docs: [],
-    ...(snap.data() as Partial<Contact>),
-    id: snap.id,
-  } as Contact;
+  return normaliserContact(snap.data(), snap.id);
 }
 
 /** Tout l'annuaire, trié par nom (temps réel). */

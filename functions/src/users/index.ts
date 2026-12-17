@@ -203,7 +203,13 @@ export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
   if (Object.keys(authUpdate).length > 0) {
     await auth.updateUser(req.uid, authUpdate);
   }
-  if (req.active === false) {
+  // Compte désactivé, rôle ou droits changés : les sessions ouvertes sont coupées (reconnexion
+  // obligatoire, avec le nouveau rôle). Les règles relisent aussi users/{uid}.active.
+  const avant = user.customClaims ?? {};
+  const rolesChanges =
+    (req.role !== undefined && req.role !== avant.role) ||
+    (req.droitsSecretaire !== undefined && !!req.droitsSecretaire !== (avant.droitsSecretaire === true));
+  if (req.active === false || rolesChanges) {
     await auth.revokeRefreshTokens(req.uid);
   }
   await getFirestore().collection(USERS).doc(req.uid).set(docUpdate, { merge: true });

@@ -20,10 +20,13 @@ export function subscribeRelances(
   );
 }
 
+export const RELANCE_DELAI_MS = 60 * 60_000;
+
 export async function demanderRemboursement(
   authorName: string,
   total: number,
   nombre: number,
+  _dejaDemandee = false,
 ): Promise<void> {
   const uid = requireUid();
   await mutate((s) => {
@@ -32,7 +35,7 @@ export async function demanderRemboursement(
       [uid]: {
         id: uid,
         authorId: uid,
-        authorName,
+        authorName: s.relances?.[uid]?.authorName ?? authorName,
         total,
         nombre,
         demandeLe: Date.now(),

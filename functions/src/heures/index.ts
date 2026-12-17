@@ -18,6 +18,22 @@ import { cheminDecompte, exercicesTouches } from "./chemins";
 
 const ENTREPRISE_DEFAUT = "Société Provençale de Métallerie";
 
+/**
+ * Motif (congés / maladie) : rangé à part dans absencesPrive/{même id} (donnée de santé,
+ * lue ici par le serveur seulement pour remplir le décompte de la personne).
+ */
+async function avecMotifs(liste: Absence[]): Promise<Absence[]> {
+  if (!liste.length) return liste;
+  const db = getFirestore();
+  const prives = await db.getAll(
+    ...liste.map((a) => db.collection("absencesPrive").doc(a.id)),
+  );
+  const motifs = new Map(
+    prives.map((s) => [s.id, s.get("motif") as Absence["motif"] | undefined]),
+  );
+  return liste.map((a) => ({ ...a, motif: motifs.get(a.id) ?? a.motif }));
+}
+
 async function refaireDecompte(uid: string, debut: number): Promise<void> {
   const db = getFirestore();
   const user = await db.doc(`users/${uid}`).get();
@@ -46,9 +62,11 @@ async function refaireDecompte(uid: string, debut: number): Promise<void> {
       semaines: semaines.docs.map(
         (d) => ({ ...d.data(), id: d.id }) as SemaineHeures,
       ),
-      absences: absences.docs
-        .map((d) => d.data() as Absence)
-        .filter((a) => a.au >= premierLundi && a.du <= ajouterJours(dernierJour, 6)),
+      absences: await avecMotifs(
+        absences.docs
+          .map((d) => ({ ...(d.data() as Absence), id: d.id }))
+          .filter((a) => a.au >= premierLundi && a.du <= ajouterJours(dernierJour, 6)),
+      ),
     },
     mois[0].annee,
     mois[0].mois,
@@ -77,19 +95,39 @@ export const decompteHeures = onDocumentWritten(
   },
 );
 
+/** Exercices (1er oct. → 30 sept.) touchés par les absences données, par personne */
+async function refaireAbsences(
+  absences: ({ uid?: unknown; du?: unknown; au?: unknown } | undefined)[],
+): Promise<void> {
+  const touches = new Map<string, Set<number>>();
+  for (const a of absences) {
+    if (!a?.uid || !a?.du || !a?.au) continue;
+    const uid = String(a.uid);
+    const s = touches.get(uid) ?? new Set<number>();
+    exercicesTouches(String(a.du), String(a.au)).forEach((e) => s.add(e));
+    touches.set(uid, s);
+  }
+  for (const [uid, exercices] of touches)
+    for (const debut of exercices) await refaireDecompte(uid, debut);
+}
+
 export const decompteHeuresAbsence = onDocumentWritten(
   "absences/{id}",
+  async (event) =>
+    refaireAbsences([event.data?.before?.data(), event.data?.after?.data()]),
+);
+
+/**
+ * Motif changé (congés ↔ maladie) : écrit dans absencesPrive/{id}, parfois après l'absence
+ * elle-même. Les dates sont relues dans absences/{id} (absencesPrive n'a que le dernier jour).
+ */
+export const decompteHeuresMotif = onDocumentWritten(
+  "absencesPrive/{id}",
   async (event) => {
     const avant = event.data?.before?.data();
     const apres = event.data?.after?.data();
-    const touches = new Map<string, Set<number>>();
-    for (const a of [avant, apres]) {
-      if (!a?.uid || !a?.du || !a?.au) continue;
-      const s = touches.get(a.uid) ?? new Set<number>();
-      exercicesTouches(String(a.du), String(a.au)).forEach((e) => s.add(e));
-      touches.set(String(a.uid), s);
-    }
-    for (const [uid, exercices] of touches)
-      for (const debut of exercices) await refaireDecompte(uid, debut);
+    if (avant && apres && avant.motif === apres.motif) return;
+    const a = await getFirestore().doc(`absences/${event.params.id}`).get();
+    if (a.exists) await refaireAbsences([a.data()]);
   },
 );

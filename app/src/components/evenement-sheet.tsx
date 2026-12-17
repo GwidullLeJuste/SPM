@@ -31,9 +31,10 @@ import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import { DURATION_OPTIONS } from "@/lib/calendar";
 import { codesAvecNouveau, fichesPourCode } from "@/lib/acces";
-import { absentsSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
+import { absentsSur, libelleAbsence, periodeAbsence } from "@/lib/absences";
 import { contactSearchText } from "@/lib/annuaire";
 import { updateContact } from "@/services/contacts";
 import { formatDateLongFr, formatDateShortFr, formatTime } from "@/lib/format";
@@ -175,12 +176,19 @@ export function EvenementSheet({
     setPhotos(next);
   };
 
+  // À chaque ouverture (ou autre événement) : les champs remis avant le premier affichage…
+  const ouverture = visible ? `ev:${evenement?.id ?? ""}` : null;
   useEffect(() => {
+    // … et les refs (lues seulement par les actions) juste après
     if (!visible) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- la fiche reste montée : elle est remise à zéro à chaque ouverture
-    setEssai(false);
-    majPhotos(evenement?.photos ?? []);
+    photosRef.current = evenement?.photos ?? [];
     evId.current = evenement ? evenement.id : newEvenementId();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ouverture]);
+  useQuandChange(ouverture, () => {
+    if (!visible) return;
+    setEssai(false);
+    setPhotos(evenement?.photos ?? []);
     setFicheId(evenement?.codeAcces?.contactId ?? null);
     setCodeLabel(evenement?.codeAcces?.label ?? "");
     setCode(evenement?.codeAcces?.code ?? "");
@@ -206,8 +214,7 @@ export function EvenementSheet({
         assignedTo: defaultAssigned,
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, evenement?.id]);
+  });
 
   const enregistrer = async () => {
     setEssai(true);
@@ -220,7 +227,7 @@ export function EvenementSheet({
         absents
           .map(
             ({ uid, absence: a }) =>
-              `${namesOf([uid])} est absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+              `${namesOf([uid])} est absent (${libelleAbsence(a).toLowerCase()} ${periodeAbsence(a)}).`,
           )
           .join(" "),
       );

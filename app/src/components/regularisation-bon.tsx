@@ -5,7 +5,7 @@
  */
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useBpus } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import { bpuPourBon } from "@/lib/bpu";
 import {
   ligneBpu,
@@ -28,9 +29,9 @@ import {
 import { showToast } from "@/lib/toast";
 import { addReportVersion, updateReport } from "@/services/reports";
 import {
+  envoyerFichierPlusTard,
   guessContentType,
   safeFileName,
-  uploadLocalFile,
 } from "@/services/uploads";
 import { updateWorkOrder } from "@/services/workOrders";
 import type { Report, WorkOrder } from "@/types/models";
@@ -77,17 +78,16 @@ export function RegularisationBon({
   const [saisies, setSaisies] = useState<Record<string, SaisieLigne[]>>({});
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // À chaque ouverture : les lignes des attestations, sans fichier choisi
+  useQuandChange(visible, () => {
     if (!visible) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- la fiche reste montée : elle est remise à zéro à chaque ouverture
     setFichier(reprendreBonRenvoye(wo.id));
     setSaisies(
       Object.fromEntries(
         attestations.map((r) => [r.id, (r.lignes ?? []).map(saisieDe)]),
       ),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  });
 
   const bpuDe = useMemo(
     () => (r: Report) =>
@@ -133,7 +133,8 @@ export function RegularisationBon({
         const nom = safeFileName(
           `regularisation-${new Date().toISOString().slice(0, 10)}-${fichier.name}`,
         );
-        fichierPath = await uploadLocalFile(
+        // Sans réseau (sous-sol) : gardé sur le téléphone, envoyé au retour du réseau
+        fichierPath = await envoyerFichierPlusTard(
           fichier.uri,
           `sources/${wo.id}/${nom}`,
           fichier.mimeType,
@@ -148,7 +149,16 @@ export function RegularisationBon({
           uid: user.uid,
           nom: user.displayName,
         });
-        await updateReport(r.id, { lignes: apres });
+        // Vérifié au serveur : des lignes changées ailleurs entre-temps ne sont pas écrasées,
+        // et les totaux sont recalculés avec le taux enregistré (jamais un taux par défaut)
+        await updateReport(
+          r.id,
+          { lignes: apres },
+          {
+            garde: { lignes: avant },
+            by: { uid: user.uid, nom: user.displayName },
+          },
+        );
         modifies.push(r.id);
       }
       await updateWorkOrder(wo.id, {

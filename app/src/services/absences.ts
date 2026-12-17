@@ -34,26 +34,84 @@ export type AbsenceInput = Pick<
   "uid" | "motif" | "du" | "au" | "remplacant" | "notes" | "justificatif"
 >;
 
-/** Absences qui ne sont pas finies avant `depuisIso` (yyyy-mm-dd). */
+/** Partie privée d'une absence (motif, notes, arrêt) : absencesPrive/{même id} */
+export const ABSENCES_PRIVE = "absencesPrive";
+const CHAMPS_PRIVES = ["motif", "notes", "justificatif"] as const;
+type Prive = Pick<Absence, "motif" | "notes" | "justificatif">;
+
+/**
+ * Absences qui ne sont pas finies avant `depuisIso` (yyyy-mm-dd). Le motif, les notes et
+ * l'arrêt (données de santé) ne sont lus que par le bureau (`prive.tout`) ou pour ses
+ * propres absences (`prive.uid`) ; pour les autres, l'absence n'a pas de motif.
+ */
 export function subscribeAbsences(
   depuisIso: string,
   cb: (absences: Absence[]) => void,
   onError?: ErrorCallback,
+  prive?: { uid: string; tout: boolean } | null,
 ): Unsubscribe {
-  return onSnapshot(
+  let publiques: Absence[] | null = null;
+  let privees = new Map<string, Prive>();
+  const envoyer = () => {
+    if (!publiques) return;
+    cb(
+      publiques
+        .map((a) => ({ ...a, ...(privees.get(a.id) ?? {}) }))
+        .sort((a, b) => a.du.localeCompare(b.du)),
+    );
+  };
+  const arreter = onSnapshot(
     query(
       collection(db, ABSENCES),
       where("au", ">=", depuisIso),
       orderBy("au", "asc"),
     ),
-    (snap) =>
-      cb(
-        snap.docs
-          .map((d) => ({ ...(d.data() as Omit<Absence, "id">), id: d.id }))
-          .sort((a, b) => a.du.localeCompare(b.du)),
-      ),
+    (snap) => {
+      publiques = snap.docs.map((d) => ({
+        ...(d.data() as Omit<Absence, "id">),
+        id: d.id,
+      }));
+      envoyer();
+    },
     (e: FirestoreError) => onError?.(e),
   );
+  if (!prive) return arreter;
+  const arreterPrive = onSnapshot(
+    prive.tout
+      ? query(collection(db, ABSENCES_PRIVE), where("au", ">=", depuisIso))
+      : query(collection(db, ABSENCES_PRIVE), where("uid", "==", prive.uid)),
+    (snap) => {
+      privees = new Map(
+        snap.docs.map((d) => {
+          const x = d.data();
+          return [
+            d.id,
+            {
+              motif: x.motif,
+              notes: x.notes,
+              justificatif: x.justificatif,
+            } as Prive,
+          ];
+        }),
+      );
+      envoyer();
+    },
+    // Sans le motif, la liste des absences reste affichée
+    () => undefined,
+  );
+  return () => {
+    arreter();
+    arreterPrive();
+  };
+}
+
+/** Sépare les champs publics (absences) et privés (absencesPrive) d'une absence. */
+function separer<T extends Partial<AbsenceInput>>(data: T) {
+  const pub: Record<string, unknown> = {};
+  const priv: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data))
+    ((CHAMPS_PRIVES as readonly string[]).includes(k) ? priv : pub)[k] = v;
+  return { pub, priv };
 }
 
 /** Identifiant d'une nouvelle absence, réservé avant l'enregistrement (pour y joindre l'arrêt). */
@@ -85,16 +143,24 @@ export async function createAbsence(
   const uid = requireUid();
   const now = Date.now();
   const ref = id ? doc(db, ABSENCES, id) : doc(collection(db, ABSENCES));
+  const { pub, priv } = separer({
+    ...input,
+    notes: input.notes?.trim() || undefined,
+  });
   await ecrireDoc({
     type: "set",
     chemin: `${ABSENCES}/${ref.id}`,
     data: stripUndefined({
-      ...input,
-      notes: input.notes?.trim() || undefined,
+      ...pub,
       createdBy: uid,
       createdAt: now,
       updatedAt: now,
     }),
+  });
+  await ecrireDoc({
+    type: "set",
+    chemin: `${ABSENCES_PRIVE}/${ref.id}`,
+    data: stripUndefined({ ...priv, uid: input.uid, au: input.au }),
   });
   return ref.id;
 }
@@ -104,16 +170,26 @@ export async function updateAbsence(
   patch: Partial<AbsenceInput>,
 ): Promise<void> {
   requireUid();
+  const { pub, priv } = separer(stripUndefined(patch));
   await ecrireDoc({
     type: "update",
     chemin: `${ABSENCES}/${id}`,
-    data: stripUndefined({ ...patch, updatedAt: Date.now() }),
+    data: stripUndefined({ ...pub, updatedAt: Date.now() }),
   });
+  // Partie privée : motif, notes, arrêt (et uid / dernier jour recopiés)
+  if (Object.keys(priv).length || patch.au || patch.uid)
+    await ecrireDoc({
+      type: "set",
+      merge: true,
+      chemin: `${ABSENCES_PRIVE}/${id}`,
+      data: stripUndefined({ ...priv, uid: patch.uid, au: patch.au }),
+    });
 }
 
 export async function deleteAbsence(id: string): Promise<void> {
   requireUid();
   await ecrireDoc({ type: "delete", chemin: `${ABSENCES}/${id}` });
+  await ecrireDoc({ type: "delete", chemin: `${ABSENCES_PRIVE}/${id}` });
 }
 
 /**

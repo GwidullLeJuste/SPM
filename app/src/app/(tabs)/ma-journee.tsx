@@ -8,3 +8,5 @@ import { AccueilAdmin } from "./index";
 export default function MaJourneeScreen() {
   return <AccueilAdmin vue="journee" />;
 }
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

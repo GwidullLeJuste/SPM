@@ -16,14 +16,13 @@ import {
 } from "firebase/auth";
 import { deleteField, doc, updateDoc } from "firebase/firestore";
 import { deleteObject, ref } from "firebase/storage";
-import { httpsCallable } from "firebase/functions";
 
 import { FUNCTIONS } from "@/types/models";
 
 import { AuthError, authErrorMessage } from "./auth";
-import { auth, db, functions, storage } from "./firebase";
+import { auth, db, storage } from "./firebase";
 import { getDownloadUrl, uploadLocalFile } from "./uploads";
-import { callableErrorMessage } from "./users";
+import { appelServeur } from "./users";
 
 export const cheminPhoto = (uid: string) => `users/${uid}/photo.jpg`;
 
@@ -93,11 +92,10 @@ export async function changerMotDePasse(
     throw new AuthError(code, authErrorMessage(e));
   }
   if (temporaire) {
-    try {
-      await httpsCallable(functions, FUNCTIONS.motDePasseChoisi)({});
-    } catch (e) {
-      throw new Error(callableErrorMessage(e), { cause: e });
-    }
+    await appelServeur<Record<string, never>, { ok: true }>(
+      FUNCTIONS.motDePasseChoisi,
+      {},
+    );
   }
   await getIdTokenResult(u, true);
 }
@@ -122,18 +120,17 @@ export async function changerEmail(
 
 /** Adresse confirmée : la fiche users/{uid} reprend celle du compte (fait par le serveur). */
 export async function synchroniserEmail(): Promise<void> {
-  await httpsCallable(functions, FUNCTIONS.majMonEmail)({});
+  await appelServeur<Record<string, never>, { email: string }>(
+    FUNCTIONS.majMonEmail,
+    {},
+  );
 }
 
 /** Patron : mot de passe temporaire pour un collègue, montré une seule fois. */
 export async function donnerMotDePasseTemporaire(uid: string): Promise<string> {
-  try {
-    const r = await httpsCallable<{ uid: string }, { motDePasse: string }>(
-      functions,
-      FUNCTIONS.motDePasseTemporaire,
-    )({ uid });
-    return r.data.motDePasse;
-  } catch (e) {
-    throw new Error(callableErrorMessage(e), { cause: e });
-  }
+  const r = await appelServeur<{ uid: string }, { motDePasse: string }>(
+    FUNCTIONS.motDePasseTemporaire,
+    { uid },
+  );
+  return r.motDePasse;
 }

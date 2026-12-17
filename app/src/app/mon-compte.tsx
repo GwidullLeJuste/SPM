@@ -205,3 +205,5 @@ const styles = StyleSheet.create({
   centre: { textAlign: "center", marginTop: -Spacing.two },
   info: { fontSize: Type.small, lineHeight: 20, fontWeight: "600" },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

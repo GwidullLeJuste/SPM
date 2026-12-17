@@ -8,3 +8,5 @@ export default function Screen() {
     </View>
   );
 }
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

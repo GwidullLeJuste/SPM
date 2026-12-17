@@ -15,6 +15,7 @@ import {
 import { Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spacing, Type } from "@/constants/theme";
+import { nouveauCalque, useCalque } from "@/hooks/use-calque";
 import { useDesign } from "@/hooks/use-design";
 import { loadPdfJs } from "@/lib/bonReader/read.web";
 import { onShowFile, type ViewedFile } from "@/lib/file-viewer";
@@ -29,39 +30,41 @@ async function isPdfBlob(blob: Blob): Promise<boolean> {
 
 export function FileViewerHost() {
   const { colors } = useDesign();
-  const [file, setFile] = useState<ViewedFile | null>(null);
+  // Conteneur ajouté en dernier dans la page à chaque ouverture : la visionneuse passe
+  // au-dessus des feuilles déjà ouvertes (fiche d'un rendez-vous…).
+  const [ouvert, setOuvert] = useState<{
+    file: ViewedFile;
+    layer: HTMLElement;
+  } | null>(null);
+  const file = ouvert?.file ?? null;
+  const layer = ouvert?.layer ?? null;
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [pages, setPages] = useState(0);
   const body = useRef<HTMLElement | null>(null);
+  const fermer = () => setOuvert(null);
 
-  // Conteneur ajouté en dernier dans la page à chaque ouverture : la visionneuse passe
-  // au-dessus des feuilles déjà ouvertes (fiche d'un rendez-vous…).
-  const [layer, setLayer] = useState<HTMLElement | null>(null);
-  useEffect(() => onShowFile(setFile), []);
+  useEffect(
+    () =>
+      onShowFile((f) => {
+        setOuvert(f ? { file: f, layer: nouveauCalque() } : null);
+        if (f) {
+          setState("loading");
+          setPages(0);
+        }
+      }),
+    [],
+  );
+  useCalque(layer);
   useEffect(() => {
     if (!file) return;
-    const el = document.createElement("div");
-    Object.assign(el.style, {
-      position: "fixed",
-      inset: "0",
-      zIndex: "2147483000",
-      display: "flex",
-    });
-    document.body.appendChild(el);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- calque créé dans la page web à l'ouverture (système extérieur à React)
-    setLayer(el);
     // Échap (relâchée) ferme seulement la visionneuse, pas la fiche ouverte en dessous
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
-      setFile(null);
+      setOuvert(null);
     };
     window.addEventListener("keyup", onKey, true);
-    return () => {
-      window.removeEventListener("keyup", onKey, true);
-      el.remove();
-      setLayer(null);
-    };
+    return () => window.removeEventListener("keyup", onKey, true);
   }, [file]);
 
   useEffect(() => {
@@ -70,8 +73,6 @@ export function FileViewerHost() {
     if (!host) return;
     let cancelled = false;
     host.replaceChildren();
-    setState("loading");
-    setPages(0);
     (async () => {
       const blob = await (await fetch(file.url)).blob();
       if (cancelled) return;
@@ -154,7 +155,7 @@ export function FileViewerHost() {
         <IconButton
           icon={Icons.close}
           accessibilityLabel="Fermer le document"
-          onPress={() => setFile(null)}
+          onPress={fermer}
         />
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>

@@ -157,24 +157,40 @@ await t("technicien passe l'événement d'un absent à son remplaçant", updateD
 await t("technicien ne change pas le titre en réassignant", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O'], titre: 'x' }), false);
 await t("réassignation par un technicien avec updatedBy = soi", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O'], updatedAt: 10, updatedBy: 'O' }), true);
 await t("réassignation par un technicien avec updatedBy d'un autre refusée", updateDoc(doc(ouv, 'evenements/e-sec'), { assignedTo: ['O2'], updatedAt: 11, updatedBy: 'S' }), false);
-const abs = (uid, by, extra = {}) => ({ uid, motif: 'conges', du: '2026-12-22', au: '2027-01-02', remplacant: 'O2', createdBy: by, createdAt: 1, updatedAt: 1, ...extra });
+const abs = (uid, by, extra = {}) => ({ uid, du: '2026-12-22', au: '2027-01-02', remplacant: 'O2', createdBy: by, createdAt: 1, updatedAt: 1, ...extra });
+const prive = (uid, extra = {}) => ({ uid, au: '2027-01-02', motif: 'conges', ...extra });
 await t("technicien pose ses congés", setDoc(doc(ouv, 'absences/a1'), abs('O', 'O')), true);
 await t("technicien ne pose pas les congés d'un autre", setDoc(doc(ouv, 'absences/a2'), abs('O2', 'O')), false);
 await t("technicien ne pose pas ses congés au nom d'un autre (createdBy)", setDoc(doc(ouv, 'absences/a2b'), abs('O', 'S')), false);
 await t("secrétaire ne saisit pas une absence au nom d'un autre (createdBy)", setDoc(doc(sec, 'absences/a2c'), abs('O2', 'O')), false);
-await t("secrétaire pose un arrêt maladie pour un technicien", setDoc(doc(sec, 'absences/a3'), abs('O2', 'S', { motif: 'maladie', remplacant: 'O' })), true);
-await t("motif inconnu refusé", setDoc(doc(ouv, 'absences/a4'), abs('O', 'O', { motif: 'vacances' })), false);
+await t("secrétaire pose une absence pour un technicien", setDoc(doc(sec, 'absences/a3'), abs('O2', 'S', { remplacant: 'O' })), true);
+await t("motif dans la fiche visible de tous refusé", setDoc(doc(ouv, 'absences/a4'), abs('O', 'O', { motif: 'maladie' })), false);
+await t("notes dans la fiche visible de tous refusées", setDoc(doc(ouv, 'absences/a4'), abs('O', 'O', { notes: 'x' })), false);
 await t("fin avant début refusée (absence)", setDoc(doc(ouv, 'absences/a5'), abs('O', 'O', { du: '2027-01-05', au: '2027-01-02' })), false);
 await t("remplacé par soi-même refusé", setDoc(doc(ouv, 'absences/a6'), abs('O', 'O', { remplacant: 'O' })), false);
 await t("absence sans remplaçant acceptée", setDoc(doc(ouv, 'absences/a7'), abs('O', 'O', { remplacant: null })), true);
-await t("arrêt joint dans le dossier de la personne", setDoc(doc(ouv, 'absences/a8'), abs('O', 'O', { motif: 'maladie', justificatif: { path: 'absences/O/a8/arret.pdf', nom: 'arret.pdf', mimeType: 'application/pdf', ajouteLe: 1 } })), true);
-await t("arrêt rangé chez un autre refusé", setDoc(doc(ouv, 'absences/a9'), abs('O', 'O', { motif: 'maladie', justificatif: { path: 'absences/O2/a9/arret.pdf', nom: 'x', mimeType: 'application/pdf', ajouteLe: 1 } })), false);
+// Partie privée (motif, notes, arrêt) : le bureau et la personne seulement
+await t("technicien écrit le motif de ses congés", setDoc(doc(ouv, 'absencesPrive/a1'), prive('O')), true);
+await t("secrétaire écrit le motif d'un arrêt maladie", setDoc(doc(sec, 'absencesPrive/a3'), prive('O2', { motif: 'maladie', notes: 'retour lundi' })), true);
+await t("technicien n'écrit pas le motif d'un autre", setDoc(doc(ouv, 'absencesPrive/a3'), prive('O2', { motif: 'conges' })), false);
+await t("motif d'une autre personne que l'absence refusé", setDoc(doc(sec, 'absencesPrive/a7'), prive('O2')), false);
+await t("motif inconnu refusé", setDoc(doc(ouv, 'absencesPrive/a7'), prive('O', { motif: 'vacances' })), false);
+await t("arrêt joint dans le dossier de la personne", setDoc(doc(ouv, 'absencesPrive/a7'), prive('O', { motif: 'maladie', justificatif: { path: 'absences/O/a7/arret.pdf', nom: 'arret.pdf', mimeType: 'application/pdf', ajouteLe: 1 } })), true);
+await t("arrêt rangé chez un autre refusé", setDoc(doc(ouv, 'absencesPrive/a7'), prive('O', { motif: 'maladie', justificatif: { path: 'absences/O2/a7/arret.pdf', nom: 'x', mimeType: 'application/pdf', ajouteLe: 1 } })), false);
 await t("collègue lit les absences", getDocs(collection(ouv2, 'absences')), true);
+await t("collègue ne lit pas le motif", getDoc(doc(ouv2, 'absencesPrive/a1')), false);
+await t("collègue ne liste pas les motifs", getDocs(collection(ouv2, 'absencesPrive')), false);
+await t("technicien lit ses propres motifs", getDocs(query(collection(ouv, 'absencesPrive'), where('uid', '==', 'O'))), true);
+await t("technicien absent lit le motif posé par le bureau", getDoc(doc(ouv2, 'absencesPrive/a3')), true);
+await t("secrétaire lit tous les motifs", getDocs(query(collection(sec, 'absencesPrive'), where('au', '>=', '2026-01-01'))), true);
 await t("technicien modifie ses congés", updateDoc(doc(ouv, 'absences/a1'), { au: '2027-01-03', updatedAt: 2 }), true);
+await t("technicien modifie son motif", setDoc(doc(ouv, 'absencesPrive/a1'), { au: '2027-01-03', notes: 'n' }, { merge: true }), true);
 await t("collègue ne modifie pas ses congés", updateDoc(doc(ouv2, 'absences/a1'), { au: '2027-01-04' }), false);
 await t("collègue ne supprime pas ses congés", deleteDoc(doc(ouv2, 'absences/a1')), false);
+await t("collègue ne supprime pas son motif", deleteDoc(doc(ouv2, 'absencesPrive/a1')), false);
 await t("technicien supprime ses congés", deleteDoc(doc(ouv, 'absences/a1')), true);
-await t("secrétaire supprime un arrêt", deleteDoc(doc(sec, 'absences/a3')), true);
+await t("technicien supprime son motif", deleteDoc(doc(ouv, 'absencesPrive/a1')), true);
+await t("secrétaire supprime une absence", deleteDoc(doc(sec, 'absences/a3')), true);
 await t("technicien ajoute un téléphone à une fiche d'un autre", updateDoc(doc(ouv, 'contacts/c-loc'), { tels: [{ label: 'A', numero: '0600000001' }, { label: 'Locataire', numero: '0600000002' }], updatedAt: 5 }), true);
 await t("technicien retire un téléphone d'un locataire", updateDoc(doc(ouv, 'contacts/c-loc'), { tels: [], updatedAt: 6 }), true);
 await t("technicien ne retire pas un téléphone d'une résidence", updateDoc(doc(ouv, 'contacts/c-res'), { tels: [], updatedAt: 6 }), false);
@@ -183,6 +199,33 @@ await t("technicien corrige un locataire (nom, téléphone)", updateDoc(doc(ouv,
 await t("technicien ne change pas la catégorie d'un locataire", updateDoc(doc(ouv, 'contacts/c-loc'), { cat: 'Fournisseurs' }), false);
 await t("technicien ne renomme pas une résidence d'un autre", updateDoc(doc(ouv, 'contacts/c1'), { nom: 'X' }), false);
 await t("technicien ajoute un n° de bon", updateDoc(doc(ouv, 'contacts/c-loc'), { bons: [{ type: 'BT', numero: '1' }], updatedAt: 7 }), true);
+await t("fiche : nom trop long refusé", setDoc(doc(ouv, 'contacts/c-long'), { cat: 'Locataires', nom: 'x'.repeat(201), sub: '', tels: [] }), false);
+await t("fiche : trop de codes refusés", updateDoc(doc(ouv, 'contacts/c-loc'), { codes: Array.from({ length: 51 }, (_, k) => ({ label: 'c', code: String(k) })), updatedAt: 8 }), false);
+await t("bon : objet trop long refusé", setDoc(doc(sec, 'workOrders/n-long'), { ...wo('S'), objet: 'x'.repeat(5001) }), false);
+await t("attestation : plus de 100 photos refusées", updateDoc(doc(ouv, 'reports/r-ouv'), { photoPaths: Array.from({ length: 101 }, (_, k) => `reports/r-ouv/photos/${k}.jpg`) }), false);
+// Demandes de remboursement : une relance par heure, nom figé
+const rel = (p) => ({ authorId: 'O', authorName: 'Technicien', total: 10, nombre: 1, demandeLe: Date.now(), ...p });
+await t("technicien demande son remboursement", setDoc(doc(ouv, 'relancesRemboursement/O'), rel({})), true);
+await t("relance moins d'une heure après refusée", setDoc(doc(ouv, 'relancesRemboursement/O'), { total: 12, nombre: 2, demandeLe: Date.now() + 1000 }, { merge: true }), false);
+await t("demande datée dans le passé refusée", setDoc(doc(ouv2, 'relancesRemboursement/O2'), { ...rel({ authorId: 'O2' }), demandeLe: 1 }), false);
+await t("technicien ne retire pas sa demande (relance sans fin)", deleteDoc(doc(ouv, 'relancesRemboursement/O')), false);
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'relancesRemboursement/O'), rel({ demandeLe: Date.now() - 2 * 3600 * 1000 }));
+});
+await t("relance une heure après acceptée", setDoc(doc(ouv, 'relancesRemboursement/O'), { total: 12, nombre: 2, demandeLe: Date.now() }, { merge: true }), true);
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'relancesRemboursement/O'), rel({ demandeLe: Date.now() - 2 * 3600 * 1000 }));
+});
+await t("le nom ne change pas à la relance", setDoc(doc(ouv, 'relancesRemboursement/O'), rel({ authorName: 'Le patron' })), false);
+await t("le bureau retire la demande", deleteDoc(doc(sec, 'relancesRemboursement/O')), true);
+// Compte désactivé ou rôle retiré : accès coupé tout de suite (jeton encore valable)
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'users/X1'), { displayName: 'Parti', role: 'ouvrier', active: false });
+  await setDoc(doc(c.firestore(), 'users/X2'), { displayName: 'Rétrogradé', role: 'ouvrier', active: true });
+});
+await t("compte désactivé ne lit plus les bons", getDoc(doc(db('X1', 'ouvrier'), 'workOrders/w-admin')), false);
+await t("ancien patron (rôle retiré) ne supprime plus un bon", deleteDoc(doc(db('X2', 'admin'), 'workOrders/w-admin')), false);
+await t("ancien patron garde l'accès de son nouveau rôle", getDoc(doc(db('X2', 'ouvrier'), 'workOrders/w-admin')), true);
 // Paramètres de l'entreprise
 const now = Math.floor(Date.now() / 1000);
 const adminFrais = env.authenticatedContext('A', { role: 'admin', auth_time: now }).firestore();
@@ -276,6 +319,10 @@ await t('n° NON effacé', updateDoc(doc(admin, 'reports/d-ouv'), { numeroDevis:
 await t('ancien n° (tapé avant) gardé tel quel', updateDoc(doc(ouv, 'reports/d-ancien'), { constat: 'b' }), true);
 await t('devis numéroté encore modifiable (constat)', updateDoc(doc(ouv, 'reports/d-ouv'), { constat: 'c' }), true);
 await t('attestation NE reçoit PAS de n° de devis', numeroter(sec, 'r-old', 502, { uid: 'S' }), false);
+
+// Réservations des dossiers Drive : serveur seul
+await t('patron NE lit PAS les verrous Drive', getDoc(doc(admin, 'driveVerrous/x')), false);
+await t('patron N’écrit PAS les verrous Drive', setDoc(doc(admin, 'driveVerrous/x'), { id: 'F1' }), false);
 
 // Heures de travail : chacun les siennes ; patron et secrétaires tout ; signée = figée
 const sem = (uid, p) => ({ uid, lundi: '2026-12-14', jours: { '2026-12-14': { plages: [{ debut: '08:00', fin: '12:00' }] } }, statut: 'brouillon', createdAt: 1, updatedAt: 1, ...p });

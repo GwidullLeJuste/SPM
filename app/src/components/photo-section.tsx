@@ -23,6 +23,7 @@ import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { openStoredFile } from "@/lib/open-file";
 import { reduirePhoto } from "@/lib/reduire-photo";
+import { showToast } from "@/lib/toast";
 import { getDownloadUrl } from "@/services/uploads";
 import type { PhotoKind, ReportPhoto } from "@/types/models";
 
@@ -50,7 +51,11 @@ function Thumb({
   return (
     <View style={styles.thumbWrap}>
       <Pressable
-        onPress={() => openStoredFile(photo.path).catch(() => undefined)}
+        onPress={() =>
+          openStoredFile(photo.path).catch(() =>
+            showToast("La photo n'a pas pu être ouverte : vérifiez la connexion."),
+          )
+        }
         accessibilityRole="imagebutton"
         accessibilityLabel="Agrandir la photo"
         style={[styles.thumb, { backgroundColor: colors.backgroundSelected }]}

@@ -6,8 +6,8 @@ import {
   Stack,
   ThemeProvider,
   type Href,
+  type NativeStackHeaderProps,
 } from "expo-router";
-import type { NativeStackHeaderProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -169,6 +169,10 @@ function RootNavigator() {
           <Stack.Screen
             name="parametres"
             options={{ title: "Paramètres de l'entreprise" }}
+          />
+          <Stack.Screen
+            name="modifications-refusees"
+            options={{ title: "Pas enregistré" }}
           />
           <Stack.Screen name="mon-compte" options={{ title: "Mon compte" }} />
           <Stack.Screen name="equipe" options={{ title: "Équipe" }} />

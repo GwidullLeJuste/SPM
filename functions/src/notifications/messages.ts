@@ -20,6 +20,20 @@ import type {
   WorkOrder,
 } from "../partage/models";
 
+/** Mois chargés en direct par l'appli (app/src/lib/archives.ts, MOIS_EN_DIRECT) */
+export const MOIS_EN_DIRECT = 12;
+
+/**
+ * Début de la période que l'appli montre en direct (minuit, il y a 12 mois) : le rappel
+ * du soir ne compte pas les brouillons plus anciens, que le technicien ne voit plus.
+ */
+export function debutEnDirect(now: number): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setMonth(d.getMonth() - MOIS_EN_DIRECT);
+  return d.getTime();
+}
+
 export type Notif = {
   uids: string[];
   theme: ThemeNotification;

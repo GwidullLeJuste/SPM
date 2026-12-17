@@ -12,6 +12,7 @@ import { enLigne } from "@/lib/hors-ligne/reseau";
 import { ecrire, lire, stockageDisponible } from "@/lib/hors-ligne/stockage";
 import { opsEnAttente, surChangementFile } from "@/services/file-envoi";
 
+import { useAuth } from "@/hooks/use-auth";
 import { subscribeAbsences } from "@/services/absences";
 import { subscribeBpus } from "@/services/bpu";
 import { subscribeCommandes } from "@/services/commandes";
@@ -110,6 +111,20 @@ export function useSubscription<T>(
     error: null,
   });
   const cle = stockageDisponible ? (options.cle ?? null) : null;
+  // Nouvel abonnement (deps ou clé changées) : « en cours », en gardant les données d'avant,
+  // dès ce rendu (pas d'image avec l'ancienne erreur ou loading à false)
+  const [abonnement, setAbonnement] = useState<DependencyList>(() => [
+    ...deps,
+    cle,
+  ]);
+  const actuel = [...deps, cle];
+  if (
+    actuel.length !== abonnement.length ||
+    actuel.some((d, i) => !Object.is(d, abonnement[i]))
+  ) {
+    setAbonnement(actuel);
+    setState((s) => ({ data: s.data, loading: true, error: null }));
+  }
 
   useEffect(() => {
     let active = true;
@@ -125,9 +140,6 @@ export function useSubscription<T>(
           error,
         });
     };
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- « chargement » affiché quand l'abonnement Firestore change
-    setState((s) => ({ data: s.data, loading: true, error: null }));
-
     if (cle) {
       void lire<T>(cle)
         .then(
@@ -165,7 +177,10 @@ export function useSubscription<T>(
             setState((s) => ({ data: s.data, loading: false, error }));
         },
       );
+      // Rien à suivre (pas d'id…) ou abonnement refusé : c'est la réponse du système externe,
+      // connue seulement ici, d'où le setState dans l'effet.
       if (!unsubscribe)
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setState({ data: undefined, loading: false, error: null });
     } catch (e) {
       setState({
@@ -291,15 +306,24 @@ export function useEvenementsForRange(
   );
 }
 
-/** Congés et arrêts maladie qui ne sont pas finis avant `depuisIso` (toute l'équipe). */
+/**
+ * Congés et arrêts maladie qui ne sont pas finis avant `depuisIso` (toute l'équipe). Le motif
+ * n'est connu que du bureau, et de chacun pour ses propres absences.
+ */
 export function useAbsences(
   depuisIso: string,
   enabled = true,
 ): SubscriptionState<Absence[]> {
+  const { user, role } = useAuth();
+  const uid = user?.uid ?? "";
+  const tout = !!role && role !== "ouvrier";
   return useSubscription<Absence[]>(
-    (ok, ko) => (enabled ? subscribeAbsences(depuisIso, ok, ko) : null),
-    [depuisIso, enabled],
-    { cle: enabled ? `absences|${depuisIso}` : null },
+    (ok, ko) =>
+      enabled
+        ? subscribeAbsences(depuisIso, ok, ko, uid ? { uid, tout } : null)
+        : null,
+    [depuisIso, enabled, uid, tout],
+    { cle: enabled ? `absences|${depuisIso}|${tout ? "bureau" : uid}` : null },
   );
 }
 

@@ -12,6 +12,7 @@ import {
   copierFichiers,
   dernierExportComplet,
   ouvrirDestination,
+  sourceDossier,
   verifierDestination,
 } from "../src/copie.mjs";
 import { etatGlobal } from "../src/compte-rendu.mjs";
@@ -143,4 +144,20 @@ test("état global du compte rendu", () => {
   assert.equal(etatGlobal([{ etat: "ok" }, { etat: "absente" }], sansErreur, sansErreur), "partiel");
   assert.equal(etatGlobal([{ etat: "absente" }], sansErreur, sansErreur), "echec");
   assert.equal(etatGlobal([{ etat: "ok" }], { erreurs: ["x"] }, sansErreur), "partiel");
+});
+
+test("comptes : seules les copies comptes/ du bucket de la base sont recopiées, chiffrées", async () => {
+  const source = fausseSource({
+    "comptes/20261217T004500Z.json": Buffer.from('{"users":[]}'),
+    "2026-12-17T01:00:00_1/all_namespaces/output-0": Buffer.from("export"),
+  });
+  const dest = await ouvrirDestination(await dossierVide(), MDP);
+  const bilan = await copierFichiers(sourceDossier(source, "comptes/"), [dest]);
+  assert.equal(bilan.total, 1);
+  assert.equal(bilan.copies, 1);
+  assert.deepEqual(Object.keys(dest.index.fichiers), ["comptes/20261217T004500Z.json"]);
+  const v = dest.index.fichiers["comptes/20261217T004500Z.json"][0];
+  const brut = await readFile(cheminCopie(dest, v.f));
+  assert.ok(!brut.toString("latin1").includes("users"));
+  assert.equal(dechiffrer(dest.cle, brut).toString(), '{"users":[]}');
 });

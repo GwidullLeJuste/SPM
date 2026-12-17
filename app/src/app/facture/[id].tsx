@@ -334,3 +334,5 @@ const styles = StyleSheet.create({
   meta: { fontSize: Type.small },
   montant: { fontSize: Type.header, fontWeight: "800", marginTop: Spacing.one },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

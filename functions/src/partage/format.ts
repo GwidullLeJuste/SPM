@@ -53,15 +53,19 @@ export function formatDateCourteFr(
 }
 
 /** « 09:00 » */
-export function formatTime(input: DateInput): string {
-  return format(toDate(input), "HH:mm");
+export function formatTime(input: DateInput | null | undefined): string {
+  if (input == null || input === "") return "";
+  const d = toDate(input);
+  return Number.isNaN(d.getTime()) ? "" : format(d, "HH:mm");
 }
 
 /** « lun. 12 déc. · 09:00–10:30 » (date de fin ajoutée si le créneau dépasse le jour). */
 export function formatSlot(slot: CalendarSlot | null | undefined): string {
   if (!slot) return "";
   const start = toDate(slot.start);
-  const end = toDate(slot.end);
+  if (Number.isNaN(start.getTime())) return "";
+  let end = toDate(slot.end);
+  if (Number.isNaN(end.getTime())) end = start;
   const sameDay = format(start, "yyyy-MM-dd") === format(end, "yyyy-MM-dd");
   return sameDay
     ? `${formatDateFr(start)} · ${formatTime(start)}–${formatTime(end)}`
@@ -72,7 +76,7 @@ export function formatSlot(slot: CalendarSlot | null | undefined): string {
 
 /** Chiffres (et « + » initial) d'un numéro. */
 function cleanPhone(phone: string): string {
-  const trimmed = phone.trim();
+  const trimmed = String(phone).trim();
   const plus = trimmed.startsWith("+");
   let digits = trimmed.replace(/\D/g, "");
   if (!plus && digits.startsWith("0033")) return `+${digits.slice(2)}`;
@@ -90,7 +94,7 @@ export function formatPhoneFr(phone: string | null | undefined): string {
     const national = p.slice(3);
     return `+33 ${national[0]} ${national.slice(1).replace(/(\d{2})(?=\d)/g, "$1 ")}`;
   }
-  return phone.trim();
+  return String(phone).trim();
 }
 
 /** Lien « tel: » ; chaîne vide si pas de numéro. */
@@ -111,10 +115,12 @@ export function formatAdresse(
   adresse: Partial<Adresse> | null | undefined,
 ): string {
   if (!adresse) return "";
-  const cpVille = [adresse.codePostal, adresse.ville]
-    .filter((s) => s && s.trim())
+  // Code postal rangé en nombre (Excel) : converti, pas de plantage sur .trim()
+  const t = (s: unknown) => (s == null ? "" : String(s).trim());
+  const cpVille = [t(adresse.codePostal), t(adresse.ville)]
+    .filter(Boolean)
     .join(" ");
-  return [adresse.rue, cpVille].filter((s) => s && s.trim()).join(", ");
+  return [t(adresse.rue), cpVille].filter(Boolean).join(", ");
 }
 
 /**
@@ -164,7 +170,7 @@ export const STATUS_COLORS: Record<WorkOrderStatus, string> = {
 };
 
 export function statusLabel(status: WorkOrderStatus): string {
-  return STATUS_LABELS[status] ?? status;
+  return STATUS_LABELS[status] ?? (status ? String(status) : "");
 }
 
 export function statusColor(status: WorkOrderStatus): string {
@@ -178,7 +184,7 @@ export const LIEU_TYPE_LABELS: Record<LieuType, string> = {
 };
 
 export function lieuTypeLabel(lieuType: LieuType): string {
-  return LIEU_TYPE_LABELS[lieuType] ?? lieuType;
+  return LIEU_TYPE_LABELS[lieuType] ?? (lieuType ? String(lieuType) : "");
 }
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -188,7 +194,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export function roleLabel(role: Role): string {
-  return ROLE_LABELS[role] ?? role;
+  return ROLE_LABELS[role] ?? (role ? String(role) : "");
 }
 
 /**

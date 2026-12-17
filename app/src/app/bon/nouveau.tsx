@@ -52,7 +52,7 @@ import {
 import { useDesign } from "@/hooks/use-design";
 import { TIME_OPTIONS, parseDateFr } from "@/lib/calendar";
 import { computeDateEcheance, isIsoDate, todayIso } from "@/lib/dates";
-import { absentsSur, MOTIF_LABELS, periodeAbsence } from "@/lib/absences";
+import { absentsSur, libelleAbsence, periodeAbsence } from "@/lib/absences";
 import { numeroUrgence } from "@/lib/bonLabels";
 import { enregistrerBonArrive } from "@/lib/bon-arrive";
 import { askChoice } from "@/lib/choices";
@@ -79,7 +79,8 @@ import type { LectureSms, Remplissage } from "@/lib/urgence-annuaire";
 import {
   createWorkOrder,
   findByNumeroBon,
-  updateWorkOrder,
+  issueCreationBon,
+  joindreSourceSiCree,
 } from "@/services/workOrders";
 import type { ExtractedFields, LieuType, WorkOrder } from "@/types/models";
 
@@ -386,7 +387,7 @@ export default function SaisieBonScreen() {
           ? absentsSur(absences ?? [], rdv.assignedTo, rdvSlot(rdv))
               .map(
                 ({ uid, absence: a }) =>
-                  `${uid === user?.uid ? "Vous êtes" : `${users?.find((u) => u.uid === uid)?.displayName ?? "La personne"} est`} absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+                  `${uid === user?.uid ? "Vous êtes" : `${users?.find((u) => u.uid === uid)?.displayName ?? "La personne"} est`} absent (${libelleAbsence(a).toLowerCase()} ${periodeAbsence(a)}).`,
               )
               .join(" ") || null
           : null,
@@ -548,7 +549,7 @@ export default function SaisieBonScreen() {
     }
     setSaving(true);
     try {
-      const existing = urgence ? null : await findByNumeroBon(numero);
+      const existing = urgence ? null : await findByNumeroBon(bailleur.trim(), numero);
       if (existing) {
         askChoice({
           title: "Bon déjà saisi",
@@ -659,6 +660,20 @@ export default function SaisieBonScreen() {
         assignedTo: slot ? rdv.assignedTo : [],
         rdv: slot,
       });
+      // Bon avec n° : quelqu'un a pu le saisir entre-temps (création sans écrasement). Si
+      // c'est le cas, on n'y touche pas (ni fichier, ni annuaire) et on l'ouvre.
+      // Sans réseau, la réponse vient à l'envoi : le fichier n'est joint que si ce
+      // téléphone a bien créé le bon (vérifié au serveur).
+      const issue = urgence ? null : await issueCreationBon(id);
+      if (issue?.etat === "existait") {
+        fermer();
+        router.push(`/bon/${issue.chemin}`);
+        notify(
+          "Bon déjà saisi",
+          `Le bon ${numero.trim()} (${bailleur.trim()}) existait déjà : rien n'a été modifié, le voici.`,
+        );
+        return;
+      }
       let sourceFilePath: string | undefined;
       if (file) {
         try {
@@ -668,7 +683,7 @@ export default function SaisieBonScreen() {
             file.name,
             file.uri,
           );
-          await updateWorkOrder(id, { sourceFilePath });
+          await joindreSourceSiCree(id, sourceFilePath);
         } catch {
           notify(
             urgence ? "Urgence enregistrée" : "Bon enregistré",
@@ -1150,3 +1165,5 @@ const styles = StyleSheet.create({
   marqueTexte: { fontSize: Type.small, fontWeight: "600" },
   titreUrgence: { fontSize: Type.body, fontWeight: "600" },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

@@ -5,7 +5,7 @@ import {
 } from "expo-router/js-tabs";
 import { noteSesHeures } from "@/lib/heures";
 import { router, usePathname } from "expo-router";
-import { opsEnAttente } from "@/services/file-envoi";
+import { opsEnAttente, useRefusees } from "@/services/file-envoi";
 import { use, useEffect, useState } from "react";
 import {
   Alert,
@@ -207,6 +207,7 @@ export default function TabsLayout() {
   const format = useLayoutFormat();
   const reduceMotion = useReduceMotion();
   const [accountOpen, setAccountOpen] = useState(false);
+  const refusees = useRefusees().length;
   const [calendarOpen, setCalendarOpen] = useState(false);
   const desktop = format !== "mobile";
   const pathname = usePathname();
@@ -328,6 +329,11 @@ export default function TabsLayout() {
                 }
               : undefined
           }
+          refusees={refusees}
+          onRefusees={() => {
+            setAccountOpen(false);
+            router.push("/modifications-refusees");
+          }}
           onRetours={() => {
             setAccountOpen(false);
             router.push("/retours");

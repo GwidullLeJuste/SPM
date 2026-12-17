@@ -7,12 +7,19 @@
 #  2. Base : sauvegarde chaque dimanche, gardée 14 semaines (maximum Google).
 #  3. Base : retour en arrière à la minute près sur 7 jours.
 #  4. Fichiers (photos, PDF, tickets, cachet) : un fichier effacé ou remplacé reste
-#     récupérable 30 jours.
+#     récupérable 30 jours. Les envois temporaires (dossier uploads/, lecture d'un PDF de
+#     bon) s'effacent d'eux-mêmes après 7 jours (règle de cycle de vie du bucket).
 #
 # Copie de secours, dans une AUTRE région d'Europe (Pays-Bas, europe-west4), dans deux
 # buckets où rien ne peut être effacé avant 30 jours (rétention) :
-#  5. Base : export complet chaque nuit à 2 h (gardé 6 mois) → gs://<projet>-secours-base
+#  5. Base : export complet chaque nuit à 2 h (gardé 30 jours) → gs://<projet>-secours-base
+#     + comptes de connexion (Firebase Auth) chaque nuit à 1 h 45, par la fonction
+#     exportComptes → gs://<projet>-secours-base/comptes/ (gardés 30 jours)
 #  6. Fichiers : nouveaux fichiers copiés chaque nuit (jamais écrasés) → gs://<projet>-secours-fichiers
+#     Pas de règle d'effacement par âge sur ce bucket : c'est une copie des fichiers EN
+#     SERVICE (pas des copies datées) ; effacer après 30 jours supprimerait des copies de
+#     fichiers toujours utilisés (recopiés la nuit suivante). Le versionnage n'est pas possible
+#     avec une rétention. Un fichier effacé dans l'appli reste donc dans cette copie.
 #
 # Copie hors de Google, sur l'ordinateur du bureau (voir sauvegarde-locale/) :
 #  7. Compte « copie-bureau » : lecture seule des fichiers et des exports, et dépôt du
@@ -62,6 +69,11 @@ g firestore databases update --database='(default)' --enable-pitr
 
 echo "4/9 Fichiers effacés ou remplacés récupérables 30 jours (gs://${BUCKET})…"
 g storage buckets update "gs://${BUCKET}" --soft-delete-duration=30d
+echo "    envois temporaires (uploads/) effacés après 7 jours"
+CYCLE_UPLOADS="$(mktemp)"
+printf '%s' '{"rule":[{"action":{"type":"Delete"},"condition":{"age":7,"matchesPrefix":["uploads/"]}}]}' >"${CYCLE_UPLOADS}"
+g storage buckets update "gs://${BUCKET}" --lifecycle-file="${CYCLE_UPLOADS}"
+rm -f "${CYCLE_UPLOADS}"
 
 echo "5/9 Buckets de secours aux Pays-Bas (${REGION_SECOURS}), rétention 30 jours…"
 g services enable cloudscheduler.googleapis.com storagetransfer.googleapis.com \
@@ -77,7 +89,8 @@ for B in "${SECOURS_BASE}" "${SECOURS_FICHIERS}"; do
 done
 CYCLE="$(mktemp)"
 trap 'rm -f "${CYCLE}"' EXIT
-printf '%s' '{"rule":[{"action":{"type":"Delete"},"condition":{"age":183}}]}' >"${CYCLE}"
+# Exports de la base et des comptes : 30 jours (comme la rétention), puis effacés
+printf '%s' '{"rule":[{"action":{"type":"Delete"},"condition":{"age":30}}]}' >"${CYCLE}"
 g storage buckets update "gs://${SECOURS_BASE}" --lifecycle-file="${CYCLE}"
 
 echo "6/9 Export de la base chaque nuit à 2 h vers gs://${SECOURS_BASE}…"
@@ -115,7 +128,7 @@ else
   g transfer jobs create "gs://${BUCKET}" "gs://${SECOURS_FICHIERS}" \
     --name="transferJobs/${TACHE_FICHIERS}" \
     --description="Copie de secours quotidienne des fichiers SPM" \
-    --schedule-repeats-every=1d --overwrite-when=never
+    --schedule-repeats-every=1d --overwrite-when=never --exclude-prefixes=uploads/
 fi
 
 echo "8/9 Compte de la copie sur l'ordinateur du bureau (lecture seule)…"
@@ -134,7 +147,7 @@ g storage buckets add-iam-policy-binding "gs://${BUCKET}" --member="serviceAccou
   --role=roles/storage.objectCreator \
   --condition="expression=resource.name.startsWith('projects/_/buckets/${BUCKET}/objects/sauvegardes/copie-locale/'),title=compte-rendu-copie-bureau" >/dev/null
 
-echo "9/9 Lecture de l'état des sauvegardes par le serveur (écran « Sauvegardes » de l'appli)…"
+echo "9/9 Droits du serveur : état des sauvegardes (écran « Sauvegardes ») et copie des comptes…"
 COMPTE_SERVEUR="${NUMERO}-compute@developer.gserviceaccount.com"
 for ROLE in roles/datastore.backupsViewer roles/datastore.viewer roles/storagetransfer.viewer; do
   g projects add-iam-policy-binding "${PROJET}" --member="serviceAccount:${COMPTE_SERVEUR}" \
@@ -142,6 +155,13 @@ for ROLE in roles/datastore.backupsViewer roles/datastore.viewer roles/storagetr
 done
 g storage buckets add-iam-policy-binding "gs://${SECOURS_BASE}" \
   --member="serviceAccount:${COMPTE_SERVEUR}" --role=roles/storage.objectViewer >/dev/null
+echo "    copie des comptes de connexion (fonction exportComptes) : lecture des comptes avec"
+echo "    les empreintes des mots de passe, dépôt dans comptes/ du bucket de secours seulement"
+g projects add-iam-policy-binding "${PROJET}" --member="serviceAccount:${COMPTE_SERVEUR}" \
+  --role=roles/firebaseauth.viewer --condition=None >/dev/null
+g storage buckets add-iam-policy-binding "gs://${SECOURS_BASE}" --member="serviceAccount:${COMPTE_SERVEUR}" \
+  --role=roles/storage.objectCreator \
+  --condition="expression=resource.name.startsWith('projects/_/buckets/${SECOURS_BASE}/objects/comptes/'),title=copie-des-comptes" >/dev/null
 
 if [[ "${VERROUILLER:-}" == "oui" ]]; then
   echo "Verrouillage DÉFINITIF de la rétention de 30 jours…"

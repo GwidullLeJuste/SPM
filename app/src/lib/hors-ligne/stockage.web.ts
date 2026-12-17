@@ -7,11 +7,14 @@ export async function lire<T>(_cle: string): Promise<T | undefined> {
   return undefined;
 }
 export async function ecrire(_cle: string, _valeur: unknown): Promise<void> {}
-export function effacerTout(): void {}
+export function effacerTout(_garder?: readonly string[]): void {}
 export async function garderFichier(
   uri: string,
   _nom: string,
 ): Promise<string> {
   return uri;
+}
+export function fichierLocal(local: string): string | null {
+  return local;
 }
 export function supprimerFichier(_uri: string): void {}

@@ -27,17 +27,21 @@ afterAll(() => new Promise<void>((ok) => serveur.close(() => ok())));
 const formulaire = (o: Record<string, string>) => new URLSearchParams(o).toString();
 const FORM = { "Content-Type": "application/x-www-form-urlencoded" };
 
-async function enregistrer() {
+/** Chaque enregistrement vient d'une autre adresse (10 par heure et par IP au plus) */
+let n = 0;
+const autreIp = () => `10.0.${Math.floor(++n / 250)}.${n % 250}`;
+
+async function enregistrer(ip = autreIp()) {
   const r = await fetch(`${base}/oauth/register`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Forwarded-For": ip },
     body: JSON.stringify({ client_name: "Claude", redirect_uris: [RETOUR], token_endpoint_auth_method: "none" }),
   });
   expect(r.status).toBe(201);
   return ((await r.json()) as { client_id: string }).client_id;
 }
 
-async function connecter(email = "ludwig@spm-demo.fr", mdp = "demo") {
+async function connecter(email = "ludwig@spm-demo.fr", mdp = "demo", ip = "192.0.2.1") {
   const clientId = await enregistrer();
   const verif = randomBytes(32).toString("base64url");
   const defi = createHash("sha256").update(verif).digest("base64url");
@@ -55,7 +59,7 @@ async function connecter(email = "ludwig@spm-demo.fr", mdp = "demo") {
   expect(await page.text()).toContain("Connecter Claude");
   const post = await fetch(`${base}/oauth/authorize`, {
     method: "POST",
-    headers: FORM,
+    headers: { ...FORM, "X-Forwarded-For": ip },
     body: formulaire({ ...demande, email, mot_de_passe: mdp }),
     redirect: "manual",
   });
@@ -117,6 +121,25 @@ describe("connexion", () => {
     for (let i = 0; i < 5; i++) await connecter("romain@spm-demo.fr", "faux");
     const { post } = await connecter("romain@spm-demo.fr", "demo");
     expect(await post.text()).toContain("Trop d&#39;essais");
+  });
+  it("un collègue ne bloque pas le compte depuis une autre adresse", async () => {
+    for (let i = 0; i < 6; i++) await connecter("ludwig@spm-demo.fr", "faux", "198.51.100.7");
+    const { post } = await connecter("ludwig@spm-demo.fr", "demo", "203.0.113.9");
+    expect(post.status).toBe(302);
+  });
+  it("enregistrements limités par adresse", async () => {
+    const corps = JSON.stringify({ redirect_uris: [RETOUR] });
+    const statuts: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      const r = await fetch(`${base}/oauth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Forwarded-For": "198.51.100.99" },
+        body: corps,
+      });
+      statuts.push(r.status);
+    }
+    expect(statuts.slice(0, 10).every((x) => x === 201)).toBe(true);
+    expect(statuts[10]).toBe(429);
   });
   it("jeton de rafraîchissement tournant ; réutilisé = tout coupé", async () => {
     const { refresh_token, clientId } = await jetons();

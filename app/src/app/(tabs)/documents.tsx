@@ -34,7 +34,7 @@ import { reunir, trouveDansArchives } from "@/lib/archives";
 import { filtrerBons } from "@/lib/bons-recherche";
 import { BoutonArchives } from "@/components/bouton-archives";
 import { useArchives } from "@/hooks/use-archives";
-import { getArchivesReports } from "@/services/reports";
+import { getArchivesReports, updateReport } from "@/services/reports";
 import { getArchivesWorkOrders } from "@/services/workOrders";
 import { scanAuto } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
@@ -44,7 +44,11 @@ import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
 import { todayIso } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateExpense } from "@/services/expenses";
-import { demanderRemboursement, retirerRelance } from "@/services/relances";
+import {
+  demanderRemboursement,
+  RELANCE_DELAI_MS,
+  retirerRelance,
+} from "@/services/relances";
 import { PastilleRemboursement } from "@/components/pastille-remboursement";
 import {
   formatDateCourteFr,
@@ -69,7 +73,6 @@ import {
   patchEnvoi,
   type IdGroupe,
 } from "@/lib/documents-envoi";
-import { updateReport } from "@/services/reports";
 import { Spacing } from "@/constants/theme";
 import { ETATS_BON, statutBon, statutFactureVisuel } from "@/lib/statut-visuel";
 import { exportBon } from "@/lib/export-bon";
@@ -559,11 +562,17 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
             <PastilleRemboursement
               relance={relanceDe(user?.uid)}
               onPress={async () => {
+                const deja = relanceDe(user?.uid);
+                if (deja && Date.now() - deja.demandeLe < RELANCE_DELAI_MS) {
+                  showToast("Déjà demandé il y a moins d'une heure.");
+                  return;
+                }
                 try {
                   await demanderRemboursement(
                     user?.displayName ?? "Technicien",
                     moi.total,
                     moi.nombre,
+                    !!deja,
                   );
                   showToast("Demande envoyée au patron et aux secrétaires");
                 } catch {

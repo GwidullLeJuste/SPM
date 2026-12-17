@@ -2,25 +2,18 @@
  * Lien d'abonnement au planning (Apple Calendrier, Google Agenda…) : un lien secret
  * par personne, qui ne montre que ses rendez-vous. Voir functions/src/calendar.
  */
-import { httpsCallable } from "firebase/functions";
-
-import { functions } from "./firebase";
-import { callableErrorMessage } from "./users";
+import { appelServeur } from "./users";
 
 export type CalendarLink = { url: string; demo?: boolean };
 
 async function call(
   name: "getCalendarLink" | "resetCalendarLink",
 ): Promise<CalendarLink> {
-  try {
-    const res = await httpsCallable<Record<string, never>, { url: string }>(
-      functions,
-      name,
-    )({});
-    return { url: res.data.url };
-  } catch (e) {
-    throw new Error(callableErrorMessage(e), { cause: e });
-  }
+  const res = await appelServeur<Record<string, never>, { url: string }>(
+    name,
+    {},
+  );
+  return { url: res.url };
 }
 
 /** Lien de l'utilisateur connecté (créé au premier appel). */

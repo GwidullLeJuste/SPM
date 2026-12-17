@@ -17,9 +17,9 @@ import {
   type User as FirebaseUser,
 } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 
-import { auth, db, functions } from "@/services/firebase";
+import { auth, db } from "@/services/firebase";
+import { appelServeur } from "@/services/users";
 import { FUNCTIONS, type AppUser, type Role } from "@/types/models";
 import { enLigne } from "@/lib/hors-ligne/reseau";
 import { ecrire, lire } from "@/lib/hors-ligne/stockage";
@@ -230,7 +230,7 @@ export async function loadSession(
     data.email.toLowerCase() !== firebaseUser.email.toLowerCase()
   ) {
     user.email = firebaseUser.email.toLowerCase();
-    void httpsCallable(functions, FUNCTIONS.majMonEmail)({}).catch(() => undefined);
+    void appelServeur(FUNCTIONS.majMonEmail, {}).catch(() => undefined);
   }
   return { firebaseUser, role, user };
 }

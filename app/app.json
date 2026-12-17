@@ -25,6 +25,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "package": "fr.spm.bons"
     },
     "web": {
@@ -44,6 +49,14 @@
       ],
       "expo-sharing",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Vos photos servent à joindre des photos et des documents aux bons et aux commandes.",
+          "cameraPermission": "L'appareil photo sert à scanner les factures et les tickets, et à photographier les chantiers et le matériel.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-secure-store",
         {
           "faceIDPermission": "Face ID permet de vous connecter à SPM sans retaper votre mot de passe."
@@ -52,7 +65,7 @@
       [
         "react-native-document-scanner-plugin",
         {
-          "cameraPermission": "L'appareil photo sert à scanner les factures et les tickets."
+          "cameraPermission": "L'appareil photo sert à scanner les factures et les tickets, et à photographier les chantiers et le matériel."
         }
       ],
       [

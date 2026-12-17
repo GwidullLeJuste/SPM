@@ -66,6 +66,11 @@ describe("rendez-vous", () => {
       o.programmer_rdv({ numero_bon: "1234", date: plusJours(today, 3), heure: "10:00", techniciens: ["Romain"] }),
     ).rejects.toThrow(/absent/);
   });
+  it("motif d'absence (donnée de santé) : au bureau seulement", async () => {
+    const args = { numero_bon: "1234", date: plusJours(today, 3), heure: "10:00", techniciens: ["Romain"] };
+    await expect(monter().o.programmer_rdv(args)).rejects.toThrow(/absent ce jour-là \(du /);
+    await expect(monter("secretaire", DEMO.bureau).o.programmer_rdv(args)).rejects.toThrow(/\(congés du /);
+  });
   it("refuse un bon facturé, et un technicien sur un bon à régulariser", async () => {
     const { o, depot } = monter();
     const b = await depot.bonParNumero("1234");

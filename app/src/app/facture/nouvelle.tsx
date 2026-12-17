@@ -361,3 +361,5 @@ const styles = StyleSheet.create({
   body: { fontSize: Type.body },
   small: { fontSize: Type.small },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

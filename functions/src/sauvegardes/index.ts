@@ -9,11 +9,14 @@
  * Droits du compte du serveur : voir scripts/sauvegardes.sh (étape 9).
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { getAuth, type UserRecord } from 'firebase-admin/auth';
 import { logger } from 'firebase-functions/v2';
 import { getStorage } from 'firebase-admin/storage';
 import { google } from 'googleapis';
 import type { EtatSauvegardes } from '../shared/models';
 import { evaluerSauvegardes, plusRecent, type EtatBrut } from './etat';
+import { fichierComptes, nomFichierComptes } from './comptes';
 
 const TACHE_FICHIERS = 'transferJobs/secours-fichiers-quotidien';
 
@@ -114,3 +117,31 @@ export const etatSauvegardes = onCall(async (request): Promise<EtatSauvegardes> 
   }
   return evaluerSauvegardes(await lireEtatBrut(), Date.now());
 });
+
+/**
+ * Chaque nuit à 1 h 45 : copie des comptes de connexion (Firebase Auth, avec les empreintes
+ * des mots de passe) dans le bucket de secours des Pays-Bas (comptes/<date>.json, gardée
+ * 30 jours, ineffaçable avant). La copie du bureau (sauvegarde-locale/) la recopie, chiffrée.
+ * Remise en place : `firebase auth:import` (docs/SAUVEGARDES.md).
+ * Droits : voir scripts/sauvegardes.sh (étape 9).
+ */
+export const exportComptes = onSchedule(
+  { schedule: '45 1 * * *', timeZone: 'Europe/Paris', retryCount: 2 },
+  async () => {
+    const users: UserRecord[] = [];
+    let page: string | undefined;
+    do {
+      const res = await getAuth().listUsers(1000, page);
+      users.push(...res.users);
+      page = res.pageToken;
+    } while (page);
+    const { json, total, sansEmpreinte } = fichierComptes(users);
+    await getStorage()
+      .bucket(`${projet()}-secours-base`)
+      .file(nomFichierComptes(new Date()))
+      .save(json, { contentType: 'application/json', resumable: false });
+    if (sansEmpreinte)
+      logger.warn('exportComptes : empreintes des mots de passe non lues (droit manquant)', { sansEmpreinte });
+    logger.info('exportComptes', { total });
+  },
+);

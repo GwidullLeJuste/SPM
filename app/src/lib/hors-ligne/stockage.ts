@@ -5,6 +5,11 @@
  */
 import { Directory, File, Paths } from "expo-file-system";
 
+import { showToast } from "@/lib/toast";
+
+import { ecrireSur, lireSur, type FsSimple } from "./fichier-sur";
+import { candidatsFichier, cheminRelatif } from "./logique";
+
 const nomFichier = (cle: string) =>
   `${cle.replace(/[^\w.-]+/g, "_").slice(0, 150)}.json`;
 
@@ -23,12 +28,42 @@ export function dossierFichiers(): Directory {
 
 export const stockageDisponible = true;
 
+/** Fichiers du dossier « hors-ligne » (écriture sûre : voir fichier-sur). */
+const fsHorsLigne: FsSimple = {
+  existe: (nom) => new File(dossier(), nom).exists,
+  lireTexte: (nom) => new File(dossier(), nom).text(),
+  ecrireTexte: async (nom, texte) => {
+    const f = new File(dossier(), nom);
+    if (!f.exists) f.create({ intermediates: true, overwrite: true });
+    await f.write(texte);
+  },
+  deplacer: (de, vers) =>
+    new File(dossier(), de).moveSync(new File(dossier(), vers), {
+      overwrite: true,
+    }),
+};
+
+let dernierAvis = 0;
+/** Prévient la personne (au plus une fois par minute) et garde une trace. */
+function avertir(message: string, e?: unknown) {
+  console.warn(`[hors-ligne] ${message}`, e ?? "");
+  if (Date.now() - dernierAvis < 60_000) return;
+  dernierAvis = Date.now();
+  showToast(message);
+}
+
 export async function lire<T>(cle: string): Promise<T | undefined> {
   try {
-    const f = new File(dossier(), nomFichier(cle));
-    if (!f.exists) return undefined;
-    return JSON.parse(await f.text()) as T;
-  } catch {
+    const { valeur, etat } = await lireSur<T>(fsHorsLigne, nomFichier(cle));
+    if (etat === "illisible")
+      avertir(
+        "Des données gardées sur ce téléphone n'ont pas pu être relues. Elles sont mises de côté (rien n'est effacé).",
+      );
+    else if (etat === "secours")
+      console.warn(`[hors-ligne] ${cle} : relu dans la copie de secours`);
+    return valeur;
+  } catch (e) {
+    avertir("Les données gardées sur ce téléphone n'ont pas pu être relues.", e);
     return undefined;
   }
 }
@@ -40,39 +75,69 @@ export function ecrire(cle: string, valeur: unknown): Promise<void> {
   const avant = enCours.get(cle) ?? Promise.resolve();
   const p = avant.then(async () => {
     try {
-      const f = new File(dossier(), nomFichier(cle));
-      if (!f.exists) f.create({ intermediates: true, overwrite: true });
-      await f.write(JSON.stringify(valeur));
-    } catch {
-      // stockage plein ou indisponible : l'application continue en ligne
+      await ecrireSur(fsHorsLigne, nomFichier(cle), JSON.stringify(valeur));
+    } catch (e) {
+      // stockage plein ou indisponible : l'application continue en ligne, mais on le dit
+      avertir(
+        "Le téléphone n'a pas pu enregistrer les modifications en attente (stockage plein ?). Gardez le réseau jusqu'à l'envoi.",
+        e,
+      );
     }
   });
   enCours.set(cle, p);
   return p;
 }
 
-/** Efface tout (déconnexion). */
-export function effacerTout(): void {
+/**
+ * Efface tout (déconnexion), sauf les fichiers en attente listés dans `garder` (envois
+ * pas encore faits d'un autre compte : ils ne sont pas à effacer sans lui).
+ */
+export function effacerTout(garder: readonly string[] = []): void {
   try {
     const d = new Directory(Paths.document, "hors-ligne");
-    if (d.exists) d.delete();
+    if (!d.exists) return;
+    if (!garder.length) {
+      d.delete();
+      return;
+    }
+    const aGarder = new Set(garder.map(fichierLocal).filter(Boolean));
+    for (const x of d.list()) {
+      if (x instanceof Directory && x.name === "fichiers") {
+        for (const f of x.list()) if (!aGarder.has(f.uri)) f.delete();
+      } else x.delete();
+    }
   } catch {
     // rien à effacer
   }
 }
 
-/** Copie un fichier local (photo) dans le dossier privé ; renvoie sa nouvelle adresse. */
+/**
+ * Copie un fichier local (photo) dans le dossier privé ; renvoie son chemin relatif au
+ * dossier Documents (sur iPhone, l'adresse complète change après une mise à jour de l'appli).
+ */
 export async function garderFichier(uri: string, nom: string): Promise<string> {
   const dest = new File(dossierFichiers(), nom);
   if (dest.exists) dest.delete();
   await new File(uri).copy(dest);
-  return dest.uri;
+  return cheminRelatif(dest.uri, Paths.document.uri);
 }
 
-export function supprimerFichier(uri: string): void {
+/** Adresse actuelle d'un fichier en attente (chemin gardé), ou null s'il n'est plus là. */
+export function fichierLocal(local: string): string | null {
+  for (const uri of candidatsFichier(local, Paths.document.uri)) {
+    try {
+      if (new File(uri).exists) return uri;
+    } catch {
+      // adresse invalide : suivante
+    }
+  }
+  return null;
+}
+
+export function supprimerFichier(local: string): void {
   try {
-    const f = new File(uri);
-    if (f.exists) f.delete();
+    const uri = fichierLocal(local);
+    if (uri) new File(uri).delete();
   } catch {
     // déjà supprimé
   }

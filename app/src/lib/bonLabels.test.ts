@@ -4,6 +4,7 @@ import {
   numeroBonCourt,
   numeroUrgence,
   objetCourt,
+  quiOuOu,
 } from "./bonLabels";
 
 describe("bonLabels", () => {
@@ -63,27 +64,26 @@ describe("bonLabels", () => {
 });
 
 describe("quiOuOu", () => {
-  const { quiOuOu } = require("./bonLabels");
   it("donne le locataire, sinon l’endroit des parties communes", () => {
     expect(
       quiOuOu({
         locataire: { nom: "Mme Test" },
         lieuType: "logement_occupe",
-        adresse: { rue: "1 rue X, Bât A, Apt 3" },
+        adresse: { rue: "1 rue X, Bât A, Apt 3", ville: "" },
       }),
     ).toBe("Mme Test");
     expect(
       quiOuOu({
         locataire: null,
         lieuType: "parties_communes",
-        adresse: { rue: "1 rue X, Bât A, hall" },
+        adresse: { rue: "1 rue X, Bât A, hall", ville: "" },
       }),
     ).toBe("Parties communes · Bât A, hall");
     expect(
       quiOuOu({
         locataire: null,
         lieuType: "parties_communes",
-        adresse: { rue: "1 rue X" },
+        adresse: { rue: "1 rue X", ville: "" },
       }),
     ).toBe("Parties communes");
     expect(
@@ -91,7 +91,7 @@ describe("quiOuOu", () => {
         locataire: null,
         lieuType: "parties_communes",
         endroit: "Local poubelles",
-        adresse: { rue: "1 rue X, Bât A" },
+        adresse: { rue: "1 rue X, Bât A", ville: "" },
       }),
     ).toBe("Parties communes · Local poubelles");
   });

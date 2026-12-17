@@ -40,7 +40,9 @@ export function SignaturePad({
 
   const responder = useMemo(
     () =>
-      // eslint-disable-next-line react-hooks/refs -- PanResponder garde les fonctions sans les appeler : refs lus seulement pendant le geste
+      // Les refs ne sont lues que dans les gestionnaires du geste (jamais pendant le rendu) :
+      // faux positif de la règle, qui ne sait pas que PanResponder.create ne les appelle pas.
+      // eslint-disable-next-line react-hooks/refs
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,

@@ -1,6 +1,6 @@
 /**
- * Connecte l'Apple Watch au compte de l'iPhone : jeton à usage unique (serveur), transmis
- * à la montre. Une seule demande à la fois.
+ * Connecte l'Apple Watch au compte de l'iPhone : jeton de connexion du serveur (valable
+ * 1 h), transmis à la montre. Une seule demande à la fois.
  */
 import { montre } from "@/montre";
 import { jetonMontre } from "@/services/montre";

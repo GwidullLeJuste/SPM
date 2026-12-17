@@ -136,7 +136,7 @@ service firebase.storage {
       allow delete: if isEditor() || (hasRole() && request.auth.uid == uid && aTraiter());
     }
 
-    // ---------- Captures jointes aux signalements (bug, modification) ----------
+    // ---------- Photo de profil ----------
     // Photo de profil : lue par toute l'équipe (pastilles) ; envoyée, remplacée ou retirée
     // par la personne seule ; image JPEG de 2 Mo au plus
     match /users/{uid}/photo.jpg {
@@ -147,6 +147,7 @@ service firebase.storage {
       allow delete: if hasRole() && request.auth.uid == uid;
     }
 
+    // ---------- Captures jointes aux signalements (bug, modification) ----------
     // retours/{uid}/{fichier} : image envoyée par son auteur (qui peut la renvoyer si l'envoi
     // a été coupé) ; lue par lui et par le patron
     match /retours/{uid}/{fileName} {
@@ -154,7 +155,7 @@ service firebase.storage {
       allow create: if hasRole() && request.auth.uid == uid && isValidFile() && signe()
                     && request.resource.contentType.matches('image/.*');
       allow update: if false;
-      allow delete: if isSignedIn() && role() == 'admin';
+      allow delete: if hasRole() && role() == 'admin';
     }
 
     // Cachet de l'entreprise : lu par l'équipe (PDF) ; remplacé par le patron seul, image JPEG ou PNG

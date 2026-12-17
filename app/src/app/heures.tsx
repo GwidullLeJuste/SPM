@@ -319,3 +319,5 @@ const styles = StyleSheet.create({
   texte: { fontSize: Type.body },
   signature: { height: 80, width: "100%" },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

@@ -106,7 +106,7 @@ import { jourFerie, jourSemaine } from "@/lib/heures";
 import {
   absencesDuJour,
   absentsSur,
-  MOTIF_LABELS,
+  libelleAbsence,
   periodeAbsence,
 } from "@/lib/absences";
 import { AccesBon } from "@/components/acces-bon";
@@ -277,19 +277,20 @@ export default function AgendaScreen() {
   const { data: contacts } = useContacts();
 
   /** Gestionnaire de la résidence : celui enregistré avec le rendez-vous, sinon celui de l'annuaire. */
-  const contactCache = useMemo(
-    () => new Map<string, ContactSurPlace | null>(),
-    [contacts],
-  );
-  const contactOf = (wo: WorkOrder): ContactSurPlace | null => {
-    if (wo.contactSurPlace) return wo.contactSurPlace;
-    if (!contactCache.has(wo.id))
-      contactCache.set(
-        wo.id,
-        contacts?.length ? findGestionnaire(wo, contacts) : null,
-      );
-    return contactCache.get(wo.id) ?? null;
-  };
+  // Le cache est refait quand l'annuaire change : `contacts` est lu dedans, pour que la
+  // dépendance soit vue (sinon le cache de l'annuaire vide pourrait rester).
+  const contactOf = useMemo(() => {
+    const cache = new Map<string, ContactSurPlace | null>();
+    return (wo: WorkOrder): ContactSurPlace | null => {
+      if (wo.contactSurPlace) return wo.contactSurPlace;
+      if (!cache.has(wo.id))
+        cache.set(
+          wo.id,
+          contacts?.length ? findGestionnaire(wo, contacts) : null,
+        );
+      return cache.get(wo.id) ?? null;
+    };
+  }, [contacts]);
   /** Copie gardée sur le bon (pour le calendrier du téléphone) ; undefined = ne rien changer */
   const contactToSave = (wo: WorkOrder) => contactOf(wo) ?? undefined;
 
@@ -341,7 +342,7 @@ export default function AgendaScreen() {
     return l
       .map(
         ({ uid, absence: a }) =>
-          `${nomsDe([uid])} est absent (${MOTIF_LABELS[a.motif].toLowerCase()} ${periodeAbsence(a)}).`,
+          `${nomsDe([uid])} est absent (${libelleAbsence(a).toLowerCase()} ${periodeAbsence(a)}).`,
       )
       .join("\n");
   };
@@ -410,16 +411,14 @@ export default function AgendaScreen() {
   );
   const aPlanifierFiltres = useMemo(
     () => filtrerBons(aPlanifier, rechAPlanifier, (wo) => contactOf(wo)?.nom),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [aPlanifier, rechAPlanifier, contacts],
+    [aPlanifier, rechAPlanifier, contactOf],
   );
   const groupesAPlanifier = useMemo(
     () =>
       triAPlanifier === "ville"
         ? grouperAPlanifier(aPlanifierFiltres, (wo) => contactOf(wo)?.nom)
         : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [aPlanifierFiltres, triAPlanifier, contacts],
+    [aPlanifierFiltres, triAPlanifier, contactOf],
   );
 
   const colorOf = (wo: WorkOrder) =>
@@ -830,7 +829,7 @@ export default function AgendaScreen() {
               key={a.id}
               onPress={() => setAbsOuverte(a)}
               accessibilityRole="button"
-              accessibilityLabel={`${nomsDe([a.uid])} : ${MOTIF_LABELS[a.motif]} ${periodeAbsence(a)}`}
+              accessibilityLabel={`${nomsDe([a.uid])} : ${libelleAbsence(a)} ${periodeAbsence(a)}`}
               style={[
                 styles.absence,
                 {
@@ -850,7 +849,7 @@ export default function AgendaScreen() {
                   style={[styles.absenceTitre, { color: colors.text }]}
                   numberOfLines={1}
                 >
-                  {nomsDe([a.uid]) || "—"} · {MOTIF_LABELS[a.motif]}
+                  {nomsDe([a.uid]) || "—"} · {libelleAbsence(a)}
                 </Text>
                 <Text
                   style={[styles.absenceSub, { color: colors.textSecondary }]}

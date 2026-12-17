@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 17 décembre 2026 (v14) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 17 décembre 2026 (v15) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -178,7 +178,8 @@ firebase functions:secrets:set SMTP_PASSWORD   ← le mot de passe d'application
 <div class="cmd">node functions/scripts/partage.js && npm --prefix functions test
 firebase deploy --only firestore:rules,firestore:indexes,storage
 firebase deploy --only functions</div>
-<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (24, dont <span class="mono">decompteHeures</span> et <span class="mono">decompteHeuresAbsence</span> pour le fichier Excel des heures, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) est bien programmé. S'il manque une autorisation Google (première mise en ligne), Claude l'active.</p>
+<p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (38, dont <span class="mono">decompteHeures</span>, <span class="mono">decompteHeuresAbsence</span> et <span class="mono">decompteHeuresMotif</span> pour le fichier Excel des heures, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) et la copie des comptes de 1 h 45 sont bien programmés. S'il manque une autorisation Google (première mise en ligne, en particulier pour les fonctions déclenchées par le stockage), Claude l'active.</p>
+<p>Fonctions ajoutées le 17/12 : <span class="mono">onReportFileFinalized</span> (un PDF ou une photo arrivé du téléphone après le document est copié dans le Drive à son arrivée), <span class="mono">onAbsencePriveEcrite</span> (l'arrêt de travail est effacé du stockage quand l'absence est supprimée ou l'arrêt retiré), <span class="mono">exportComptes</span> (copie des comptes, partie F) et <span class="mono">decompteHeuresMotif</span> (le fichier Excel des heures est refait quand le motif d'une absence change, partie I). Deux index de plus (notes de frais par personne ; brouillons du rappel du soir, limités aux 12 derniers mois comme l'appli). La copie Drive réserve la création de chaque dossier dans la base (collection fermée <span class="mono">driveVerrous</span>) et marque chaque fichier copié : plus de dossier ni de fichier en double.</p>
 <p><b>Ensuite, c'est automatique :</b> une fois la clé enregistrée dans GitHub (partie M), chaque mise à jour de la version principale de l'appli remet le serveur à jour toute seule.</p>
 </div></div>
 
@@ -186,12 +187,15 @@ firebase deploy --only functions</div>
 <h3>Activer les sauvegardes <span class="tag t-cla">Claude</span></h3>
 <div class="cmd">scripts/sauvegardes.sh &lt;identifiant-du-projet&gt;</div>
 <p>Met en place toutes les copies en ligne (Belgique et secours aux Pays-Bas), puis la copie de nuit sur l'ordinateur du bureau, puis un premier <b>essai de restauration</b>. Détail en partie F.</p>
+<p>Il donne aussi au compte du serveur le droit de lire les comptes de connexion et de déposer leur copie dans le bucket de secours. <b>Ludwig</b> note au coffre, sur papier, les <b>paramètres de hachage des mots de passe</b> (console Firebase → Authentication → Utilisateurs → ⋮ → « Paramètres de hachage du mot de passe ») : sans eux, la copie des comptes ne peut pas être remise. Jamais dans le dépôt ni dans le fil.</p>
+<p>Le même script règle aussi le <b>ménage du stockage</b> : les envois temporaires (dossier <span class="mono">uploads/</span>, quand on fait lire un PDF de bon) s'effacent tout seuls après <b>7 jours</b> et ne sont pas copiés au secours.</p>
 </div></div>
 
 <div class="step"><div class="n">10</div><div>
 <h3>Publier l'appli d'ordinateur (version web) <span class="tag t-cla">Claude</span></h3>
 <div class="cmd">cd app && npx expo export -p web && cd .. && firebase deploy --only hosting</div>
 <p>L'appli est alors à l'adresse <span class="mono">https://&lt;identifiant&gt;.web.app</span>. Ensuite, elle aussi est remise à jour automatiquement (partie M). Elle deviendra plus tard une appli installable Windows et Mac. La démo GitHub Pages reste à part, avec des données inventées.</p>
+<p>Le site est reconstruit automatiquement (version normale, jamais la démo) juste avant chaque <span class="mono">firebase deploy --only hosting</span>. Il envoie aussi des protections réglées dans <span class="mono">firebase.json</span> (il ne peut pas être affiché dans une page d'un autre site, le navigateur ne devine pas le type des fichiers, et il revérifie toujours la dernière version) : rien à faire.</p>
 </div></div>
 
 <div class="step"><div class="n">11</div><div>
@@ -312,8 +316,9 @@ firebase deploy --only functions</div>
 <tr><td>Base de données</td><td>Google, Belgique</td><td>Chaque dimanche</td><td>14 semaines</td></tr>
 <tr><td>Retour en arrière à la minute près</td><td>Google, Belgique</td><td>En continu</td><td>7 jours</td></tr>
 <tr><td>Photos et PDF effacés ou remplacés</td><td>Google, Belgique (corbeille)</td><td>En continu</td><td>30 jours</td></tr>
-<tr><td><b>Secours</b> : base + photos + PDF + Excel des heures</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 6 mois, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
-<tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers toujours (toutes les versions), base 30 nuits</td></tr>
+<tr><td><b>Secours</b> : base + photos + PDF + Excel des heures</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 30 jours, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
+<tr><td><b>Comptes de connexion</b> (e-mails, rôles, mots de passe chiffrés)</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit, 1 h 45</td><td>30 jours, ineffaçables pendant 30 jours</td></tr>
+<tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers et comptes toujours (toutes les versions), base 30 nuits</td></tr>
 </table>
 
 <h3>Et si ça bugge ?</h3>
@@ -324,6 +329,7 @@ firebase deploy --only functions</div>
 <tr><td>Un fichier abîmé sur le disque du bureau</td><td>Chaque fichier porte un sceau : la vérification le repère. On reprend la même copie sur l'autre disque ou chez Google.</td></tr>
 <tr><td>Problème chez Google en Belgique</td><td>La copie de secours aux Pays-Bas prend le relais.</td></tr>
 <tr><td>Compte Google bloqué, Internet coupé</td><td>La copie du bureau se déchiffre dans un dossier lisible : PDF et photos tout de suite.</td></tr>
+<tr><td>Comptes de connexion perdus</td><td>On remet la dernière copie des comptes (<span class="mono">firebase auth:import</span>, avec les paramètres de hachage du coffre) : chacun garde son mot de passe et son rôle.</td></tr>
 <tr><td>Ordinateur du bureau volé ou en panne</td><td>Les copies Google sont intactes. Le disque volé ne montre rien : tout est chiffré.</td></tr>
 </table>
 
@@ -332,7 +338,9 @@ firebase deploy --only functions</div>
 <li><b>Chiffrement</b> partout : chez Google (sur disque et pendant les transferts) et au bureau (AES-256, avec un <b>mot de passe de sauvegarde</b> noté sur papier, au coffre).</li>
 <li><b>Accès</b> : seulement le compte de l'appli et Ludwig, avec validation en deux étapes. L'ordinateur du bureau peut seulement <b>lire</b>, jamais effacer.</li>
 <li><b>Rien sur les téléphones</b> : un téléphone perdu ne laisse rien fuiter.</li>
-<li><b>Essai une fois par mois</b> : on restaure une copie pour prouver qu'elle marche.</li>
+<li><b>Essai une fois par mois</b> : on restaure la sauvegarde et la copie de secours dans des bases séparées, on relit la copie des comptes et quelques fichiers, pour prouver que tout marche.</li>
+<li><b>Compte désactivé ou rôle retiré</b> : l'accès est coupé tout de suite (la base relit la fiche de la personne à chaque demande) et la personne doit se reconnecter.</li>
+<li><b>Congés ou maladie</b> : le motif, les notes et l'arrêt de travail sont rangés à part (<span class="mono">absencesPrive</span>) ; seuls le patron, les secrétaires et la personne elle-même les voient. Les collègues voient seulement « absent ». L'arrêt est effacé du stockage quand l'absence est supprimée ou l'arrêt retiré (fonction <span class="mono">onAbsencePriveEcrite</span>) ; pour changer la personne d'une absence, il faut d'abord retirer l'arrêt.</li>
 </ul>
 
 <h3>Dans l'appli</h3>
@@ -421,7 +429,8 @@ firebase deploy --only functions</div>
 
 <div class="step"><div class="n">2</div><div>
 <h3>Ménage automatique des jetons <span class="tag t-cla">Claude</span></h3>
-<p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span>. Les codes et jetons périmés s'effacent alors tout seuls.</p>
+<p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurClients</span>, <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span>. Les codes et jetons périmés s'effacent alors tout seuls, et une connexion Claude inutilisée depuis 30 jours aussi.</p>
+<p>Protections déjà prévues, rien à régler : 10 nouvelles connexions Claude par heure et par adresse (100 en tout) ; 5 essais de mot de passe par quart d'heure pour une même adresse e-mail depuis un même endroit (un collègue ne peut pas bloquer le compte d'un autre).</p>
 </div></div>
 
 <div class="step"><div class="n">3</div><div>
@@ -443,7 +452,7 @@ firebase deploy --only functions</div>
 <tr><td>Qui voit quoi</td><td>Chaque technicien ne voit <b>que ses heures</b>. Le patron et les secrétaires voient tout (« Heures des salariés »). Un technicien qui a les droits de secrétaire ne voit pas les heures des autres.</td></tr>
 <tr><td>Le fichier Excel</td><td>Le <b>modèle du comptable, sans rien changer à sa présentation</b> : seules les cases sont remplies. Un onglet par mois, d'octobre à septembre. Le serveur le <b>refait tout seul à chaque changement</b> et le range dans le stockage : <span class="mono">heures/&lt;salarié&gt;/decompte-2026-2027.xlsx</span>. Il est donc copié avec les autres fichiers dans les <b>sauvegardes</b> (secours Pays-Bas et copie du bureau).</td></tr>
 <tr><td>Export</td><td>Dans « Heures des salariés » : <b>Excel</b> de l'année ou <b>PDF</b> du mois, pour chaque salarié.</td></tr>
-<tr><td>Dans Firebase</td><td>Collection <span class="mono">heures</span> (une semaine par document), un index (<span class="mono">uid</span> + <span class="mono">lundi</span>), règles de sécurité de la base et du stockage, 2 fonctions. Tout part avec la mise en ligne habituelle (partie B, étape « Mettre le serveur en ligne ») : <b>rien à régler à la main</b>. Coût : quelques centimes au plus.</td></tr>
+<tr><td>Dans Firebase</td><td>Collection <span class="mono">heures</span> (une semaine par document), un index (<span class="mono">uid</span> + <span class="mono">lundi</span>), règles de sécurité de la base et du stockage, 3 fonctions (le motif congés / maladie, rangé à part, est relu par le serveur seul). Tout part avec la mise en ligne habituelle (partie B, étape « Mettre le serveur en ligne ») : <b>rien à régler à la main</b>. Coût : quelques centimes au plus.</td></tr>
 </table>
 <div class="box"><p><b>Réglé avec le comptable :</b> il garde son modèle Excel tel quel, avec la colonne « heures au-delà de 35 h » (formule du modèle, non modifiée). Le fichier fait par l'appli est ce même modèle, seules les cases sont remplies : toutes ses formules redonnent les mêmes résultats à l'ouverture. Le récapitulatif de chaque mois coupe les semaines au 1er et au dernier jour du mois, comme le modèle. Dans l'appli, le salarié voit les heures au-delà de 39 h (son horaire).</p></div>
 

@@ -13,6 +13,11 @@ export const MOTIF_LABELS: Record<AbsenceMotif, string> = {
   maladie: "Maladie",
 };
 
+/** « Congés », « Maladie », ou « Absence » quand le motif n'est pas visible (collègue) */
+export function libelleAbsence(a: Pick<Absence, "motif">): string {
+  return a.motif ? MOTIF_LABELS[a.motif] : "Absence";
+}
+
 /** [début du premier jour, début du lendemain du dernier jour[ en ms (heure locale). */
 export function plageAbsence(a: Pick<Absence, "du" | "au">): [number, number] {
   const debut = toDate(a.du);

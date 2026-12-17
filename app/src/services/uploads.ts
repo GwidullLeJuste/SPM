@@ -3,7 +3,7 @@
  */
 import { getBlob, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 
-import { fichierEnAttente } from "./file-envoi";
+import { envoyerFichierPlusTard, fichierEnAttente } from "./file-envoi";
 import { auth, storage } from "./firebase";
 
 /** Nom de fichier sûr pour un chemin Storage (sans / ni caractères spéciaux). */
@@ -100,17 +100,25 @@ export async function moveUploadToSource(
   localUri?: string,
 ): Promise<string> {
   const dest = `sources/${workOrderId}/${safeFileName(fileName)}`;
+  if (localUri) {
+    try {
+      // Sans réseau (sous-sol) : gardé sur le téléphone, envoyé au retour du réseau
+      return await envoyerFichierPlusTard(
+        localUri,
+        dest,
+        guessContentType(fileName),
+      );
+    } catch {
+      // fichier du téléphone illisible : la copie déjà envoyée est reprise
+    }
+  }
   let blob: Blob;
   try {
-    blob = localUri
-      ? await readLocalFile(localUri)
-      : await getBlob(ref(storage, uploadPath));
-  } catch (e) {
-    if (!localUri)
-      throw new Error("Impossible de récupérer le fichier envoyé.", {
-        cause: e,
-      });
     blob = await getBlob(ref(storage, uploadPath));
+  } catch (e) {
+    throw new Error("Impossible de récupérer le fichier envoyé.", {
+      cause: e,
+    });
   }
   return uploadBlob(blob, dest, blob.type || guessContentType(fileName));
 }
@@ -133,4 +141,4 @@ export function guessContentType(fileName: string): string {
 }
 
 /** Photo, ticket ou PDF : envoyé tout de suite si possible, sinon dès le retour du réseau. */
-export { envoyerFichierPlusTard } from "./file-envoi";
+export { envoyerFichierPlusTard };

@@ -2,15 +2,45 @@
  * Accès Google Drive (Drive partagé) — fonctions prenant un client `drive_v3.Drive`
  * en paramètre pour pouvoir être testées avec un faux client.
  */
+import { createHash } from 'crypto';
 import type { drive_v3 } from 'googleapis';
 import type { Readable } from 'stream';
 import { FOLDER_MIME, driveFileUrl, escapeDriveQuery, sanitizeName } from './naming';
 
 export type Drive = drive_v3.Drive;
 
+/**
+ * Réservation de la création d'un dossier Drive (transaction Firestore en production) :
+ * deux déclenchements en même temps ne créent pas deux dossiers du même nom.
+ */
+export interface VerrouDossiers {
+  /** `'pris'` : à nous de le créer ; `'occupe'` : un autre est en train ; `{ id }` : déjà créé */
+  prendre(cle: string): Promise<'pris' | 'occupe' | { id: string }>;
+  /** Enregistre le dossier créé (libère la réservation) */
+  poser(cle: string, id: string): Promise<void>;
+  /** Efface la réservation (création ratée, ou dossier supprimé du Drive) */
+  oublier(cle: string): Promise<void>;
+  attendre(ms: number): Promise<void>;
+}
+
 /** Contexte de recherche (corpora) : Drive partagé si la racine en fait partie. */
 export interface DriveScope {
   driveId?: string;
+  /** Sans verrou : recherche puis création, sans protection contre les doublons */
+  verrou?: VerrouDossiers;
+}
+
+/** Clé de réservation d'un dossier : empreinte de « parent/nom » (id de document Firestore). */
+export function cleDossier(parentId: string, name: string): string {
+  return createHash('sha1').update(`${parentId}/${name}`).digest('hex');
+}
+
+/** Propriété privée posée sur chaque fichier copié : retrouvé au lieu d'être recréé. */
+export const CLE_FICHIER = 'spmCle';
+
+/** Valeur de `CLE_FICHIER` (empreinte, les valeurs Drive sont courtes). */
+export function cleFichier(cle: string): string {
+  return createHash('sha1').update(cle).digest('hex');
 }
 
 const scopeCache = new Map<string, DriveScope>();
@@ -85,21 +115,66 @@ export async function listChildNames(drive: Drive, scope: DriveScope, parentId: 
   return names;
 }
 
-/** Trouve ou crée le dossier `name` dans `parentId`. */
+async function creerDossier(drive: Drive, parentId: string, name: string): Promise<string> {
+  const res = await drive.files.create({
+    requestBody: { name, mimeType: FOLDER_MIME, parents: [parentId] },
+    fields: 'id',
+    supportsAllDrives: true,
+  });
+  const id = res.data.id ?? undefined;
+  if (!id) throw new Error(`Création du dossier Drive "${name}" sans ID retourné`);
+  return id;
+}
+
+async function dossierActif(drive: Drive, id: string): Promise<boolean> {
+  try {
+    const res = await drive.files.get({ fileId: id, fields: 'id,trashed', supportsAllDrives: true });
+    return !res.data.trashed;
+  } catch (err) {
+    if (httpStatus(err) === 404) return false;
+    throw err;
+  }
+}
+
+/** Essais (1 s d'écart) avant d'abandonner quand un autre crée le même dossier */
+const ESSAIS_VERROU = 30;
+
+/**
+ * Trouve ou crée le dossier `name` dans `parentId`. Avec `scope.verrou`, la création est
+ * réservée (un seul créateur) et le dossier créé est retenu : un déclenchement concurrent
+ * ou relancé le retrouve même si la recherche Drive ne le voit pas encore.
+ */
 export async function ensureFolder(drive: Drive, scope: DriveScope, parentId: string, rawName: string): Promise<string> {
   const name = sanitizeName(rawName);
   const existing = await findChild(drive, scope, parentId, name, { folder: true });
-  let id = existing?.id;
-  if (!id) {
-    const res = await drive.files.create({
-      requestBody: { name, mimeType: FOLDER_MIME, parents: [parentId] },
-      fields: 'id',
-      supportsAllDrives: true,
-    });
-    id = res.data.id ?? undefined;
-    if (!id) throw new Error(`Création du dossier Drive "${name}" sans ID retourné`);
+  if (existing?.id) return existing.id;
+  const verrou = scope.verrou;
+  if (!verrou) return creerDossier(drive, parentId, name);
+  const cle = cleDossier(parentId, name);
+  for (let essai = 0; essai < ESSAIS_VERROU; essai++) {
+    const r = await verrou.prendre(cle);
+    if (r === 'occupe') {
+      await verrou.attendre(1000);
+      continue;
+    }
+    if (r !== 'pris') {
+      if (await dossierActif(drive, r.id)) return r.id;
+      await verrou.oublier(cle); // supprimé du Drive entre-temps : on le recrée
+      continue;
+    }
+    try {
+      // Créé juste avant par un autre (la recherche Drive peut avoir un temps de retard)
+      const deja = await findChild(drive, scope, parentId, name, { folder: true });
+      const id = deja?.id ?? (await creerDossier(drive, parentId, name));
+      await verrou.poser(cle, id);
+      return id;
+    } catch (err) {
+      await verrou.oublier(cle).catch(() => undefined);
+      throw err;
+    }
   }
-  return id;
+  // Erreur « transitoire » : le déclenchement est relancé plus tard
+  throw Object.assign(new Error(`Dossier Drive "${name}" en cours de création ailleurs`), { code: 503 });
 }
 
 /** Trouve ou crée chaque dossier du chemin `names` sous `parentId`. Renvoie l'ID du dernier. */
@@ -159,6 +234,24 @@ export interface UploadArgs {
   existingFileId?: string;
   /** Avec existingFileId : déplace aussi le fichier dans parentId s'il est ailleurs. */
   moveIfNeeded?: boolean;
+  /**
+   * Identifiant stable du fichier (ex. `pdf:<id du document>`), posé dans ses propriétés :
+   * un nouvel essai après une copie réussie mais pas encore enregistrée retrouve le
+   * fichier au lieu d'en créer un second. Avec `scope` pour la recherche.
+   */
+  cle?: string;
+  scope?: DriveScope;
+}
+
+/** Fichier déjà copié avec cette clé (et pas à la corbeille), sinon null. */
+async function fichierDeCle(drive: Drive, scope: DriveScope, cle: string): Promise<string | null> {
+  const res = await drive.files.list({
+    ...listParams(scope),
+    q: `appProperties has { key='${CLE_FICHIER}' and value='${cleFichier(cle)}' } and trashed = false`,
+    fields: 'files(id)',
+    pageSize: 10,
+  });
+  return res.data.files?.[0]?.id ?? null;
 }
 
 /**
@@ -200,8 +293,26 @@ export async function uploadFile(
       args = { ...args, body: openBody(), existingFileId: undefined };
     }
   }
+  if (args.cle) {
+    const deja = await fichierDeCle(drive, args.scope ?? {}, args.cle);
+    if (deja) {
+      const res = await drive.files.update({
+        fileId: deja,
+        requestBody: { name: args.name },
+        media: { mimeType: args.mimeType, body: args.body },
+        fields: 'id,webViewLink',
+        supportsAllDrives: true,
+      });
+      const id = res.data.id ?? deja;
+      return { id, url: res.data.webViewLink ?? driveFileUrl(id) };
+    }
+  }
   const res = await drive.files.create({
-    requestBody: { name: args.name, parents: [args.parentId] },
+    requestBody: {
+      name: args.name,
+      parents: [args.parentId],
+      ...(args.cle ? { appProperties: { [CLE_FICHIER]: cleFichier(args.cle) } } : {}),
+    },
     media: { mimeType: args.mimeType, body: args.body },
     fields: 'id,webViewLink',
     supportsAllDrives: true,

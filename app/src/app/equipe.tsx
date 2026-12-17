@@ -276,3 +276,5 @@ const styles = StyleSheet.create({
   label: { fontSize: Type.body, fontWeight: "600" },
   erreur: { fontSize: Type.small, fontWeight: "600" },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

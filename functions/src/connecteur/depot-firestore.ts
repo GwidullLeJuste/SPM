@@ -10,6 +10,7 @@ import type {
   Report,
   WorkOrder,
 } from "../partage/models";
+import { cheminSous } from "../shared/chemins";
 import { ModifieEntreTemps, type Depot, type Plage, type Signalement } from "./depot";
 
 const lire = <T>(q: Query) =>
@@ -67,10 +68,14 @@ export function depotFirestore(): Depot {
           .orderBy("rdv.start", "asc"),
       );
     },
-    async absences(du, au) {
+    async absences(du, au, avecMotif) {
       // Absences qui finissent après « du » ; le filtre « commence avant au » est fait ici
-      const l = await lire<Absence>(db.collection("absences").where("au", ">=", du));
-      return l.filter((a) => a.du <= au);
+      const l = (await lire<Absence>(db.collection("absences").where("au", ">=", du))).filter((a) => a.du <= au);
+      if (!avecMotif || !l.length) return l;
+      // Motif seulement pour le bureau (absencesPrive : même id)
+      const prives = await db.getAll(...l.map((a) => db.collection("absencesPrive").doc(a.id)));
+      const motifs = new Map(prives.map((s) => [s.id, s.get("motif") as Absence["motif"]]));
+      return l.map((a) => ({ ...a, motif: motifs.get(a.id) }));
     },
     async bonsOuverts(limite) {
       const l = await lire<WorkOrder>(
@@ -125,6 +130,8 @@ export function depotFirestore(): Depot {
       await db.doc(`retours/${id}`).update(sansUndefined(patch));
     },
     async photo(path) {
+      // Jamais un autre dossier que les photos des documents (l'appelant vérifie le document)
+      if (!cheminSous(path, "reports/")) return null;
       const f = getStorage().bucket().file(path);
       const [existe] = await f.exists();
       if (!existe) return null;

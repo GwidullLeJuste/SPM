@@ -93,8 +93,7 @@ jobs:
           fi
           npm ci --no-audit --no-fund
           printf '%s\n' "$APP_ENV" > .env
-          node scripts/copy-ocr-assets.js
-          npx expo export -p web --output-dir dist
+          # Le site est construit par le « predeploy » de firebase.json (npm run build:web)
           echo "cibles=functions,hosting" >> "$GITHUB_OUTPUT"
 
       - name: Connexion au compte de service

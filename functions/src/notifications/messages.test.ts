@@ -1,4 +1,5 @@
 import {
+  debutEnDirect,
   notifsAbsence,
   notifsBon,
   notifsBonSuivi,
@@ -401,6 +402,17 @@ describe("notifsRelance", () => {
   it("rien si la date ne change pas ou si supprimée", () => {
     expect(notifsRelance(r, { ...r }, ["A"])).toEqual([]);
     expect(notifsRelance(r, null, ["A"])).toEqual([]);
+  });
+});
+
+describe("debutEnDirect (brouillons du rappel du soir)", () => {
+  it("12 mois avant, à minuit, comme l'appli", () => {
+    const n = new Date(2026, 11, 17, 18, 30).getTime();
+    expect(debutEnDirect(n)).toBe(new Date(2025, 11, 17).getTime());
+    const vieux = new Date(2025, 11, 16, 23, 59).getTime();
+    const recent = new Date(2025, 11, 17, 0, 1).getTime();
+    expect(vieux >= debutEnDirect(n)).toBe(false);
+    expect(recent >= debutEnDirect(n)).toBe(true);
   });
 });
 

@@ -776,3 +776,5 @@ const styles = StyleSheet.create({
   bonArrive: { gap: Spacing.one },
   historique: { alignItems: "flex-start", gap: Spacing.one },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

@@ -2,12 +2,14 @@
  * Accès Firestore aux bons de travaux (collection workOrders).
  * Horodatages en epoch ms ; l'id du bon est l'id du document.
  */
+import { normaliserBon } from "@/lib/donnees-sures";
 import {
   collection,
   doc,
   type DocumentData,
   type DocumentSnapshot,
   type FirestoreError,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -24,9 +26,10 @@ import { computeDateEcheance, OPEN_STATUSES } from "@/lib/dates";
 import type { CalendarSlot, ContactSurPlace, WorkOrder } from "@/types/models";
 
 import { auth, db } from "./firebase";
-import { idDuBon } from "@/lib/conflits";
+import { idDuBon, idDuBonAncien } from "@/lib/conflits";
+import { enLigne } from "@/lib/hors-ligne/reseau";
 
-import { ecrireDoc } from "./file-envoi";
+import { ecrireDoc, issueCreation, type IssueCreation } from "./file-envoi";
 
 export const WORK_ORDERS = "workOrders";
 
@@ -87,16 +90,8 @@ export function requireUid(): string {
 export function workOrderFromSnapshot(
   snap: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
 ): WorkOrder {
-  const data: DocumentData = snap.data() ?? {};
-  return {
-    assignedTo: [],
-    rdv: null,
-    locataire: null,
-    delaiJours: null,
-    dateEcheance: null,
-    ...data,
-    id: snap.id,
-  } as unknown as WorkOrder;
+  // Données de l'Excel, d'anciennes versions ou du connecteur : ramenées au bon type
+  return normaliserBon(snap.data(), snap.id);
 }
 
 function byEcheance(a: WorkOrder, b: WorkOrder): number {
@@ -235,13 +230,58 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
     updatedAt: now,
     updatedBy: uid,
   };
+  const ancien = input.urgence
+    ? null
+    : idDuBonAncien(input.bailleur, input.numeroBon);
   await ecrireDoc({
     type: "set",
     chemin: `${WORK_ORDERS}/${ref.id}`,
     data: stripUndefined(data),
     nouveau: true,
+    // Même bon créé par une version d'avant (id sans la ponctuation du n°)
+    // (seulement s'il a le même n°, ponctuation comprise)
+    ...(ancien && ancien !== ref.id
+      ? { aussi: [{ chemin: `${WORK_ORDERS}/${ancien}`, si: { numeroBon: data.numeroBon } }] }
+      : {}),
   });
+  creesIci.set(ref.id, { createdAt: now, createdBy: uid });
   return ref.id;
+}
+
+/** Bons créés par ce téléphone dans cette session : de quoi reconnaître « le mien » */
+const creesIci = new Map<string, { createdAt: number; createdBy: string }>();
+
+/**
+ * Création d'un bon : faite par ce téléphone, ou le bon existait déjà (alors rien n'a été
+ * touché). « inconnu » sans réponse dans le délai (sans réseau : décidé à l'envoi).
+ */
+export async function issueCreationBon(
+  id: string,
+  ms = 8000,
+): Promise<IssueCreation> {
+  // Sans réseau, inutile d'attendre : la création se décide à l'envoi
+  const issue = await issueCreation(`${WORK_ORDERS}/${id}`, enLigne() ? ms : 0);
+  return issue.etat === "existait"
+    ? { etat: "existait", chemin: issue.chemin.slice(WORK_ORDERS.length + 1) }
+    : issue;
+}
+
+/**
+ * Joint le fichier source au bon qui vient d'être créé ici, seulement si c'est bien ce bon
+ * (vérifié à l'envoi, même hors ligne) : un bon qui existait déjà n'est jamais modifié.
+ */
+export async function joindreSourceSiCree(
+  id: string,
+  sourceFilePath: string,
+): Promise<void> {
+  const cree = creesIci.get(id);
+  if (!cree) return;
+  await ecrireDoc({
+    type: "update",
+    chemin: `${WORK_ORDERS}/${id}`,
+    data: { sourceFilePath, updatedAt: Date.now(), updatedBy: cree.createdBy },
+    condition: cree,
+  });
 }
 
 /**
@@ -313,14 +353,30 @@ export async function setRdv(
   });
 }
 
-/** Recherche un bon par numéro (contrôle de doublon) ; `null` si aucun. */
+/**
+ * Recherche un bon par bailleur et numéro (contrôle de doublon) ; `null` si aucun. Le même
+ * n° chez un autre bailleur est un autre bon.
+ */
 export async function findByNumeroBon(
+  bailleur: string,
   numeroBon: string,
 ): Promise<WorkOrder | null> {
   const n = numeroBon.trim();
   if (!n) return null;
+  const id = idDuBon(bailleur, n);
+  for (const i of new Set([id, idDuBonAncien(bailleur, n)])) {
+    const d = await getDoc(doc(db, WORK_ORDERS, i));
+    if (!d.exists()) continue;
+    const w = workOrderFromSnapshot(d);
+    // id d'avant : « 12/345 » et « 12-345 » y tombaient sur le même bon
+    if (idDuBon(w.bailleur ?? "", w.numeroBon ?? "") === id) return w;
+  }
+  // Bons d'avant les id calculés (id au hasard) : même n° et même bailleur
   const snap = await getDocs(
-    query(collection(db, WORK_ORDERS), where("numeroBon", "==", n), limit(1)),
+    query(collection(db, WORK_ORDERS), where("numeroBon", "==", n), limit(20)),
   );
-  return snap.empty ? null : workOrderFromSnapshot(snap.docs[0]);
+  const bon = snap.docs
+    .map(workOrderFromSnapshot)
+    .find((w) => idDuBon(w.bailleur ?? "", n) === id);
+  return bon ?? null;
 }
