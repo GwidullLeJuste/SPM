@@ -2631,3 +2631,5 @@ const styles = StyleSheet.create({
   revisionTxt: { flex: 1, fontSize: Type.small, fontWeight: "600" },
   versionBody: { gap: 2, paddingLeft: Spacing.four, paddingTop: Spacing.one },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

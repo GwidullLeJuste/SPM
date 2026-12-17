@@ -17,3 +17,5 @@ export default function YAller() {
   }, [adresse]);
   return <LoadingView message="Itinéraire…" />;
 }
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

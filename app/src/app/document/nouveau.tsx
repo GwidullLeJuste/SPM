@@ -405,3 +405,5 @@ const styles = StyleSheet.create({
   info: { fontSize: Type.body },
   group: { gap: Spacing.two },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

@@ -364,3 +364,5 @@ const styles = StyleSheet.create({
   messageText: { flex: 1, fontSize: Type.small + 1, fontWeight: "600" },
   footer: { textAlign: "center", fontSize: Type.small },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

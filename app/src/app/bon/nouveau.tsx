@@ -1014,3 +1014,5 @@ const styles = StyleSheet.create({
   marqueTexte: { fontSize: Type.small, fontWeight: "600" },
   titreUrgence: { fontSize: Type.body, fontWeight: "600" },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

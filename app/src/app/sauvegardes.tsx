@@ -213,3 +213,5 @@ const styles = StyleSheet.create({
   detail: { fontSize: Type.small },
   aide: { fontSize: Type.small, textAlign: "center" },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

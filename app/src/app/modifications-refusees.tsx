@@ -253,3 +253,5 @@ const styles = StyleSheet.create({
   valeur: { fontSize: Type.body },
   ligne: { flexDirection: "row", gap: Spacing.two },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

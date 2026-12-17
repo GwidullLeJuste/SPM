@@ -3,7 +3,7 @@
  * à envoyer en capture, et « Réessayer ». Sans les fournisseurs de thème, qui peuvent
  * eux-mêmes être en cause.
  */
-import type { ErrorBoundaryProps } from "expo-router";
+import { router, type ErrorBoundaryProps } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
 export function ErreurEcran({ error, retry }: ErrorBoundaryProps) {
@@ -19,7 +19,7 @@ export function ErreurEcran({ error, retry }: ErrorBoundaryProps) {
       </Text>
       <Text style={styles.texte}>
         Faites une capture d&apos;écran de ce message et envoyez-la, puis
-        touchez « Réessayer ».
+        touchez « Réessayer » ou revenez à l&apos;accueil.
       </Text>
       <Pressable
         onPress={() => void retry()}
@@ -28,6 +28,14 @@ export function ErreurEcran({ error, retry }: ErrorBoundaryProps) {
         testID="erreur-reessayer"
       >
         <Text style={styles.boutonTexte}>Réessayer</Text>
+      </Pressable>
+      <Pressable
+        onPress={() => router.replace("/")}
+        accessibilityRole="button"
+        style={styles.boutonSecondaire}
+        testID="erreur-accueil"
+      >
+        <Text style={styles.boutonSecondaireTexte}>Retour à l&apos;accueil</Text>
       </Pressable>
       <Text style={styles.erreur} selectable>
         {error.name}: {error.message}
@@ -57,4 +65,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   boutonTexte: { color: "#000", fontSize: 18, fontWeight: "600" },
+  boutonSecondaire: {
+    borderColor: "#6b8cff",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  boutonSecondaireTexte: { color: "#6b8cff", fontSize: 18, fontWeight: "600" },
 });

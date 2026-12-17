@@ -19,3 +19,5 @@ export default function CommandesScreen() {
     </Screen>
   );
 }
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";

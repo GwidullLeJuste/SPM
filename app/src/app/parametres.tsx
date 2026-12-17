@@ -397,3 +397,5 @@ const styles = StyleSheet.create({
   petit: { fontSize: Type.small, lineHeight: 20 },
   cachet: { width: "100%", height: 140, borderRadius: Radius.medium },
 });
+
+export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";
