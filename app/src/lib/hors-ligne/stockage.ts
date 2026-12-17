@@ -7,11 +7,40 @@ import { Directory, File, Paths } from "expo-file-system";
 
 import { showToast } from "@/lib/toast";
 
+import { cleAutreCompte, fichierAEffacer, prefixeFichiersCompte } from "./compte";
 import { ecrireSur, lireSur, type FsSimple } from "./fichier-sur";
 import { candidatsFichier, cheminRelatif } from "./logique";
 
 const nomFichier = (cle: string) =>
   `${cle.replace(/[^\w.-]+/g, "_").slice(0, 150)}.json`;
+
+/** Compte du dernier `effacerAutresComptes` (une seule fois par compte et par lancement) */
+let rangePour: string | null = null;
+
+/**
+ * Compte `uid` connecté : efface les données gardées des autres comptes et celles d'avant
+ * le rangement par compte (rechargées au retour du réseau). La file d'envoi, la session et
+ * les photos en attente restent.
+ */
+export function effacerAutresComptes(uid: string): void {
+  if (rangePour === uid) return;
+  rangePour = uid;
+  try {
+    const d = new Directory(Paths.document, "hors-ligne");
+    if (!d.exists) return;
+    const prefixe = prefixeFichiersCompte(uid, nomFichier);
+    for (const x of d.list())
+      if (x instanceof File && fichierAEffacer(x.name, prefixe)) {
+        try {
+          x.delete();
+        } catch (e) {
+          console.warn(`[hors-ligne] ${x.name} : effacement impossible`, e);
+        }
+      }
+  } catch (e) {
+    console.warn("[hors-ligne] rangement des données par compte", e);
+  }
+}
 
 function dossier(): Directory {
   const d = new Directory(Paths.document, "hors-ligne");
@@ -72,8 +101,12 @@ const enCours = new Map<string, Promise<void>>();
 
 /** Écrit la valeur (les écritures d'une même clé passent l'une après l'autre). */
 export function ecrire(cle: string, valeur: unknown): Promise<void> {
+  // réponse tardive d'un compte déconnecté : rien n'est gardé
+  if (cleAutreCompte(cle)) return Promise.resolve();
   const avant = enCours.get(cle) ?? Promise.resolve();
   const p = avant.then(async () => {
+    // compte déconnecté pendant l'attente : rien n'est gardé
+    if (cleAutreCompte(cle)) return;
     try {
       await ecrireSur(fsHorsLigne, nomFichier(cle), JSON.stringify(valeur));
     } catch (e) {

@@ -93,6 +93,10 @@
   remplacé) ; changer la personne d'une absence avec arrêt est bloqué dans l'appli. Chemins Storage suivis par le
   serveur (connecteur, Drive) filtrés par `functions/src/shared/chemins.ts`. Bucket : règle de
   cycle de vie `uploads/` effacé après 7 j (posée par `scripts/sauvegardes.sh`).
+  Données gardées sur le téléphone (17/12) : rangées par compte (`compte-<uid>|…`,
+  `app/src/lib/hors-ligne/compte.ts`) ; à la connexion d'un compte, celles des autres comptes
+  (déconnexion imposée sans effacement) et celles d'avant ce rangement sont effacées ; file
+  d'envoi, session et photos en attente gardées. Aucun réglage Firebase.
 - Copie Drive (17/12) : fonction Storage `onReportFileFinalized` (PDF / photo `reports/{id}/…`
   arrivé après le document → copié à son arrivée ; le PDF est écrit par l'appli téléphone à
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`

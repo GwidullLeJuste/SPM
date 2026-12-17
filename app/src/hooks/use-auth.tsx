@@ -33,6 +33,8 @@ import { oublierAppareil } from "@/services/notifications";
 import { auth } from "@/services/firebase";
 import type { AppUser, Role } from "@/types/models";
 import { abonnementsPartages, cleCompte } from "@/lib/abonnements-partages";
+import { definirCompteStockage } from "@/lib/hors-ligne/compte";
+import { effacerAutresComptes } from "@/lib/hors-ligne/stockage";
 import {
   MESSAGE_FIN_SESSION,
   codeErreur,
@@ -86,6 +88,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!next && connecte.current && !volontaire.current)
       setError((e) => e ?? MESSAGE_FIN_SESSION);
     connecte.current = !!next?.user && !!next.role && next.user.active;
+    // Données gardées sur le téléphone : seulement celles de ce compte ; celles d'un autre
+    // compte (déconnexion imposée sans effacement) sont effacées dès qu'il se connecte
+    const uid = connecte.current && next?.user ? next.user.uid : null;
+    definirCompteStockage(uid);
+    if (uid) effacerAutresComptes(uid);
     if (next && (!next.user || !next.role)) {
       setError(NO_PROFILE_MESSAGE);
       setSession(null);
@@ -103,6 +110,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     return subscribeToSession(applySession, (message) => {
       connecte.current = false;
+      definirCompteStockage(null);
       setError(message);
       setSession(null);
       setLoading(false);
@@ -139,8 +147,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       volontaire.current = false;
     }
     // rien ne reste sur le téléphone de ce compte : données gardées, envois en attente,
-    // session. Déconnexions forcées (compte désactivé, profil absent) : rien n'est effacé,
-    // mais chaque envoi en attente ne part qu'avec le compte qui l'a fait (file-envoi).
+    // session. Déconnexions forcées (compte désactivé, profil absent) : rien n'est effacé
+    // tout de suite (envois en attente), mais chaque envoi ne part qu'avec le compte qui l'a
+    // fait (file-envoi) et les données gardées d'un compte ne sont lues que par lui, puis
+    // effacées dès qu'un autre compte se connecte (hors-ligne/compte).
     oublierTout(uid);
   }, []);
 
@@ -166,6 +176,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           // Réseau absent ou erreur passagère : la session reste ouverte
           if (genreErreur(codeErreur(e)) !== "session") return;
           connecte.current = false;
+          definirCompteStockage(null);
           setError(MESSAGE_FIN_SESSION);
           setSession(null);
           void signOutService().catch(() => undefined);
