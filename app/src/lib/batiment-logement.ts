@@ -21,7 +21,7 @@ export function lireBatLogt(texte: string | undefined | null): BatLogt {
     /\b(\d{1,2})\s*(?:e|er|ème|eme)\s*[ée]tage\b|\brdc\b|\brez[- ]de[- ]chauss[ée]e\b/i,
   );
   const logt = t.match(
-    /\b(?:apt|appt|app|appartement|logt|logement|porte)\.?\s*(?:n\s*°|no\.?|n°)?\s*([A-Z0-9-]{1,6})\b/i,
+    /\b(?:apt|appt|app|appartement|logt|logement|porte)\b\.?\s*(?:n\s*°|no\.?|n°)?\s*([A-Z0-9-]{1,6})\b/i,
   );
   const batiment = [
     bat ? `Bâtiment ${bat[1].toUpperCase()}` : "",

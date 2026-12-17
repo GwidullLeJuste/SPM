@@ -19,6 +19,10 @@ import {
 } from "react-native";
 
 import { BonAttachment, type AttachedFile } from "@/components/bon-attachment";
+import {
+  PreremplirUrgence,
+  type VariantePreremplir,
+} from "@/components/preremplir-urgence";
 import { urgencesSansBon } from "@/components/urgences-sans-bon";
 import {
   Label,
@@ -57,7 +61,9 @@ import {
   type BonRecu,
 } from "@/lib/urgence-bon";
 import { formatDateLongFr, formatDateShortFr } from "@/lib/format";
+import { normalizeSearch } from "@/lib/annuaire";
 import {
+  CHAMPS_DETAILS,
   champsLus,
   completerDepuisAnnuaire,
   ouvrirDetails,
@@ -68,6 +74,7 @@ import {
 import { moveUploadToSource } from "@/services/uploads";
 import { majAnnuaire } from "@/lib/annuaire-update";
 import { showToast } from "@/lib/toast";
+import type { LectureSms, Remplissage } from "@/lib/urgence-annuaire";
 import {
   createWorkOrder,
   findByNumeroBon,
@@ -101,6 +108,8 @@ export default function SaisieBonScreen() {
     time?: string;
     urgence?: string;
     urgenceId?: string;
+    /** Présentation de l'encart « annuaire / SMS » (essais, en attendant le choix de Ludwig) */
+    variante?: VariantePreremplir;
   }>();
   const urgence = params.urgence === "1";
   /** Urgence dont c'est le bon (arrivé après) */
@@ -389,6 +398,81 @@ export default function SaisieBonScreen() {
     if (!delai && !urgence) setDelai(String(d));
   }
 
+  /** Urgence : fiche de l'annuaire choisie (recherche ou SMS) ; elle remplace l'adresse */
+  function appliquerRemplissage(r: Remplissage, source: "annuaire" | "sms") {
+    const o: Origine = source;
+    const m: Partial<Record<ChampBon, Origine>> = {};
+    if (r.bailleur) {
+      const b = BAILLEURS.find(
+        (x) => normalizeSearch(x.nom) === normalizeSearch(r.bailleur),
+      );
+      if (b) pickBailleur(b.nom, b.delai);
+      else {
+        setAutreBailleur(true);
+        setBailleur(r.bailleur);
+      }
+      m.bailleur = o;
+    }
+    const champ = (c: ChampBon, v: string, set: (t: string) => void) => {
+      set(v);
+      if (v) m[c] = o;
+    };
+    champ("residence", r.residence, setResidence);
+    champ("rue", r.rue, setRue);
+    champ("codePostal", r.codePostal, setCodePostal);
+    if (r.ville) champ("ville", r.ville, setVille);
+    setLieu(r.lieu);
+    champ("locNom", r.locNom, setLocNom);
+    if (r.locTel || r.cat === "Locataires")
+      champ("locTel", r.locTel, setLocTel);
+    setOrigine((prev) => {
+      const n = { ...prev };
+      for (const c of [
+        "residence",
+        "rue",
+        "codePostal",
+        "locNom",
+        "locTel",
+      ] as const)
+        if (n[c] === "annuaire" || n[c] === "sms") delete n[c];
+      return { ...n, ...m };
+    });
+    ouvrirLesDetails();
+  }
+
+  /** Urgence : mail ou SMS collé. Ce qui n'est pas dans une fiche remplit les champs encore vides. */
+  function appliquerSms(l: LectureSms) {
+    const m: Partial<Record<ChampBon, Origine>> = {};
+    const vide = (
+      c: ChampBon,
+      actuel: string,
+      v: string,
+      set: (t: string) => void,
+    ) => {
+      if (v && !actuel.trim()) {
+        set(v);
+        m[c] = "sms";
+      }
+    };
+    vide("objet", objet, l.objet, setObjet);
+    if (!l.sure) {
+      vide("ville", ville, l.ville, setVille);
+      vide("codePostal", codePostal, l.codePostal, setCodePostal);
+      vide("rue", rue, [l.rue, l.batLogt].filter(Boolean).join(", "), setRue);
+      vide("locTel", locTel, l.telInconnu, setLocTel);
+      vide("locNom", locNom, l.nomLu, setLocNom);
+      if (l.nomLu || l.telInconnu) setLieu("logement_occupe");
+      if (l.bailleur && !bailleur.trim()) {
+        const b = BAILLEURS.find((x) => x.nom === l.bailleur);
+        if (b) pickBailleur(b.nom, b.delai);
+        m.bailleur = "sms";
+      }
+    }
+    setOrigine((prev) => ({ ...prev, ...m }));
+    if (Object.keys(m).some((c) => CHAMPS_DETAILS.includes(c as ChampBon)))
+      ouvrirLesDetails();
+  }
+
   /** Le bon tel que saisi */
   const bonRecu = (): BonRecu => ({
     numeroBon: numero.trim(),
@@ -614,6 +698,17 @@ export default function SaisieBonScreen() {
             PDF) et ses attestations passent au n° du bon.
           </Text>
         </Card>
+      ) : null}
+
+      {/* Urgence : retrouver le locataire ou la résidence (annuaire ou SMS collé) */}
+      {urgence ? (
+        <PreremplirUrgence
+          contacts={contacts}
+          bailleurs={BAILLEURS.map((b) => b.nom)}
+          onChoisir={appliquerRemplissage}
+          onSms={appliquerSms}
+          variante={params.variante}
+        />
       ) : null}
 
       {/* 1. Scanner d'abord : la lecture remplit le reste */}
@@ -934,23 +1029,29 @@ function Marque({ etat }: { etat: Etat }) {
           icone: Icons.success,
           texte: "Lu sur le bon",
         }
-      : etat === "annuaire"
+      : etat === "sms"
         ? {
             couleur: colors.primary,
-            icone: Icons.directory,
-            texte: "Repris de l'annuaire",
+            icone: Icons.message,
+            texte: "Repris du message, à vérifier",
           }
-        : etat === "jour"
+        : etat === "annuaire"
           ? {
-              couleur: colors.warning,
-              icone: Icons.warning,
-              texte: "À vérifier : date du jour",
+              couleur: colors.primary,
+              icone: Icons.directory,
+              texte: "Repris de l'annuaire",
             }
-          : {
-              couleur: colors.warning,
-              icone: Icons.warning,
-              texte: "À compléter",
-            };
+          : etat === "jour"
+            ? {
+                couleur: colors.warning,
+                icone: Icons.warning,
+                texte: "À vérifier : date du jour",
+              }
+            : {
+                couleur: colors.warning,
+                icone: Icons.warning,
+                texte: "À compléter",
+              };
   return (
     <View style={styles.marque}>
       <Icon name={icone} size={16} color={couleur} />

@@ -219,7 +219,7 @@ export function BonAttachment({
             </Text>
             <Text style={[styles.sub, { color: colors.textSecondary }]}>
               {piece
-                ? "Capture du SMS ou du mail du gestionnaire, ou une photo. Elle est gardée avec l’urgence ; remplissez le formulaire vous-même."
+                ? "Capture du SMS ou du mail du gestionnaire, ou une photo. Elle est gardée avec l’urgence (elle n’est pas lue : pour remplir, collez le mail ou le SMS plus haut)."
                 : "Le PDF reçu par mail ou une photo : l’application lit le bon et remplit le formulaire."}
             </Text>
           </View>

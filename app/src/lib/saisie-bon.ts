@@ -84,8 +84,9 @@ export function completerDepuisAnnuaire(
   return res;
 }
 
-/** D'où vient un champ pré-rempli : lu sur le bon, repris de l'annuaire, date du jour par défaut */
-export type Origine = "lu" | "annuaire" | "jour";
+/** D'où vient un champ pré-rempli : lu sur le bon, repris de l'annuaire, date du jour par
+ * défaut, ou lu dans le SMS collé (urgence) */
+export type Origine = "lu" | "annuaire" | "jour" | "sms";
 
 /**
  * Locataire ou résidence changés : le téléphone et le code postal repris de l'annuaire
