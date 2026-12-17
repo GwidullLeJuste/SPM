@@ -123,6 +123,7 @@ import {
   canSeeVersions,
   isEditorRole,
 } from "@/lib/permissions";
+import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
 import { champsChanges, choisir, rebaser } from "@/lib/conflits";
 import {
@@ -963,7 +964,7 @@ function Editor({ report }: { report: Report }) {
         }).catch(() => undefined);
       }
       const modele = await garderModeleCR();
-      showToast(
+      montrerCoche(
         modele
           ? `Attestation validée. Compte-rendu repris pour ${modele}.`
           : devis

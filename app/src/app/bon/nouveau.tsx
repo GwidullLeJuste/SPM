@@ -74,6 +74,7 @@ import {
 } from "@/lib/saisie-bon";
 import { moveUploadToSource } from "@/services/uploads";
 import { majAnnuaire } from "@/lib/annuaire-update";
+import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
 import type { LectureSms, Remplissage } from "@/lib/urgence-annuaire";
 import {
@@ -667,6 +668,7 @@ export default function SaisieBonScreen() {
         return;
       }
       let sourceFilePath: string | undefined;
+      let fichierRate = false;
       if (file) {
         try {
           sourceFilePath = await moveUploadToSource(
@@ -677,6 +679,7 @@ export default function SaisieBonScreen() {
           );
           await joindreSourceSiCree(id, sourceFilePath);
         } catch {
+          fichierRate = true;
           notify(
             urgence ? "Urgence enregistrée" : "Bon enregistré",
             `${urgence ? "L'urgence est enregistrée" : "Le bon est enregistré"}, mais le fichier n'a pas pu être joint.`,
@@ -707,6 +710,8 @@ export default function SaisieBonScreen() {
         },
         contacts,
       ).then((m) => m && showToast(m));
+      if (!fichierRate)
+        montrerCoche(urgence ? "Urgence enregistrée" : "Bon enregistré");
       fermer();
     } catch (e) {
       notify(

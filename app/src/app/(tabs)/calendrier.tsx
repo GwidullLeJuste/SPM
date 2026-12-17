@@ -27,6 +27,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Glisse } from "@/components/ui/glisse";
 import { Icon, Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
@@ -935,8 +936,9 @@ export default function AgendaScreen() {
     </Card>
   );
 
+  // Jour suivant / précédent : la journée arrive par le côté
   const grilleJour = (
-    <View>
+    <Glisse cle={day}>
       {bandeauRepos(day)}
       {bandeauAbsences(day)}
       <Card style={styles.grilleCard}>
@@ -947,7 +949,7 @@ export default function AgendaScreen() {
           onPressHour={(time) => addEvenement(time)}
         />
       </Card>
-    </View>
+    </Glisse>
   );
 
   /** Fenêtre « Aller à une date » : le mois, avec ‹ › pour changer de mois */
@@ -968,190 +970,195 @@ export default function AgendaScreen() {
           onPress={() => setMoisVu(shift(moisVu ?? day, "mois", 1))}
         />
       </View>
-      <Card style={styles.monthCard}>
-        <View style={styles.weekRow}>
-          {(desktop ? WEEKDAYS : WEEKDAYS_SHORT).map((d, i) => (
-            <Text
-              key={i}
-              style={[styles.weekday, { color: colors.textSecondary }]}
-            >
-              {d}
-            </Text>
-          ))}
-        </View>
-        {monthGrid(moisVu ?? day).map((week) => (
-          <View key={week[0].iso} style={styles.weekRow}>
-            {week.map((c) => {
-              const list = byDay.get(c.iso) ?? [];
-              const evs = evByDay.get(c.iso) ?? [];
-              const selected = c.iso === day;
-              const isToday = c.iso === today;
-              const absJour = absencesVues(c.iso);
-              const ferie = jourFerie(c.iso);
-              const nonTravaille = !!ferie || jourSemaine(c.iso) >= 6;
-              // Pire état du matériel du jour : rouge (non faisable) avant orange (à récupérer)
-              const etats = [
-                ...list.map((wo) => materielDe("bon", wo.id)),
-                ...evs.map((e) => materielDe("evenement", e.id)),
-              ];
-              const alerteJour = etats.some((x) => x?.nonFaisable)
-                ? "danger"
-                : etats.some((x) => x?.ton === "warning")
-                  ? "warning"
-                  : null;
-              return (
-                <PressableScale
-                  key={c.iso}
-                  pressedScale={0.96}
-                  onPress={() => allerA(c.iso)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${formatDateLongFr(c.iso)}${ferie ? ` (férié : ${ferie})` : ""}, ${list.length + evs.length} rendez-vous`}
-                  style={({ hovered }) => [
-                    styles.cell,
-                    desktop && styles.cellDesktop,
-                    nonTravaille && {
-                      backgroundColor: colors.textSecondary + "14",
-                    },
-                    (selected || hovered) && {
-                      backgroundColor: selected
-                        ? colors.primarySoft
-                        : colors.backgroundSelected,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.dayNum,
-                      isToday &&
-                        (isGlass
-                          ? teinteDouce(colors.primary, scheme)
-                          : { backgroundColor: colors.primary }),
+      <Glisse cle={(moisVu ?? day).slice(0, 7)}>
+        <Card style={styles.monthCard}>
+          <View style={styles.weekRow}>
+            {(desktop ? WEEKDAYS : WEEKDAYS_SHORT).map((d, i) => (
+              <Text
+                key={i}
+                style={[styles.weekday, { color: colors.textSecondary }]}
+              >
+                {d}
+              </Text>
+            ))}
+          </View>
+          {monthGrid(moisVu ?? day).map((week) => (
+            <View key={week[0].iso} style={styles.weekRow}>
+              {week.map((c) => {
+                const list = byDay.get(c.iso) ?? [];
+                const evs = evByDay.get(c.iso) ?? [];
+                const selected = c.iso === day;
+                const isToday = c.iso === today;
+                const absJour = absencesVues(c.iso);
+                const ferie = jourFerie(c.iso);
+                const nonTravaille = !!ferie || jourSemaine(c.iso) >= 6;
+                // Pire état du matériel du jour : rouge (non faisable) avant orange (à récupérer)
+                const etats = [
+                  ...list.map((wo) => materielDe("bon", wo.id)),
+                  ...evs.map((e) => materielDe("evenement", e.id)),
+                ];
+                const alerteJour = etats.some((x) => x?.nonFaisable)
+                  ? "danger"
+                  : etats.some((x) => x?.ton === "warning")
+                    ? "warning"
+                    : null;
+                return (
+                  <PressableScale
+                    key={c.iso}
+                    pressedScale={0.96}
+                    onPress={() => allerA(c.iso)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${formatDateLongFr(c.iso)}${ferie ? ` (férié : ${ferie})` : ""}, ${list.length + evs.length} rendez-vous`}
+                    style={({ hovered }) => [
+                      styles.cell,
+                      desktop && styles.cellDesktop,
+                      nonTravaille && {
+                        backgroundColor: colors.textSecondary + "14",
+                      },
+                      (selected || hovered) && {
+                        backgroundColor: selected
+                          ? colors.primarySoft
+                          : colors.backgroundSelected,
+                      },
                     ]}
                   >
-                    <Text
+                    <View
                       style={[
-                        styles.dayText,
-                        {
-                          color: isToday
-                            ? isGlass
-                              ? colors.primary
-                              : "#fff"
-                            : c.inMonth
-                              ? colors.text
-                              : colors.textSecondary,
-                        },
-                        !c.inMonth && styles.dim,
+                        styles.dayNum,
+                        isToday &&
+                          (isGlass
+                            ? teinteDouce(colors.primary, scheme)
+                            : { backgroundColor: colors.primary }),
                       ]}
                     >
-                      {c.day}
-                    </Text>
-                  </View>
-                  {ferie ? (
-                    <Text
-                      style={[styles.ferie, { color: colors.textSecondary }]}
-                      numberOfLines={1}
-                      testID={`jour-ferie-${c.iso}`}
-                    >
-                      {desktop ? ferie : "Férié"}
-                    </Text>
-                  ) : null}
-                  {absJour.length ? (
-                    // Simple repère : l'absence s'ouvre depuis le bandeau du jour
-                    <View
-                      style={styles.absenceJour}
-                      testID={`jour-absence-${c.iso}`}
-                      accessibilityLabel={`Absent : ${nomsDe(absJour.map((a) => a.uid))}`}
-                    >
-                      <Icon
-                        name={
-                          absJour.every((a) => a.motif === "maladie")
-                            ? Icons.maladie
-                            : Icons.conges
+                      <Text
+                        style={[
+                          styles.dayText,
+                          {
+                            color: isToday
+                              ? isGlass
+                                ? colors.primary
+                                : "#fff"
+                              : c.inMonth
+                                ? colors.text
+                                : colors.textSecondary,
+                          },
+                          !c.inMonth && styles.dim,
+                        ]}
+                      >
+                        {c.day}
+                      </Text>
+                    </View>
+                    {ferie ? (
+                      <Text
+                        style={[styles.ferie, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                        testID={`jour-ferie-${c.iso}`}
+                      >
+                        {desktop ? ferie : "Férié"}
+                      </Text>
+                    ) : null}
+                    {absJour.length ? (
+                      // Simple repère : l'absence s'ouvre depuis le bandeau du jour
+                      <View
+                        style={styles.absenceJour}
+                        testID={`jour-absence-${c.iso}`}
+                        accessibilityLabel={`Absent : ${nomsDe(absJour.map((a) => a.uid))}`}
+                      >
+                        <Icon
+                          name={
+                            absJour.every((a) => a.motif === "maladie")
+                              ? Icons.maladie
+                              : Icons.conges
+                          }
+                          size={11}
+                          color={colors.warning}
+                        />
+                      </View>
+                    ) : null}
+                    {alerteJour ? (
+                      <View
+                        style={[
+                          styles.alerteJour,
+                          { backgroundColor: colors[alerteJour] },
+                        ]}
+                        testID={`jour-materiel-${c.iso}`}
+                        accessibilityLabel={
+                          alerteJour === "danger"
+                            ? "Intervention non faisable : matériel manquant"
+                            : "Matériel à récupérer"
                         }
-                        size={11}
-                        color={colors.warning}
                       />
-                    </View>
-                  ) : null}
-                  {alerteJour ? (
-                    <View
-                      style={[
-                        styles.alerteJour,
-                        { backgroundColor: colors[alerteJour] },
-                      ]}
-                      testID={`jour-materiel-${c.iso}`}
-                      accessibilityLabel={
-                        alerteJour === "danger"
-                          ? "Intervention non faisable : matériel manquant"
-                          : "Matériel à récupérer"
-                      }
-                    />
-                  ) : null}
-                  {desktop ? (
-                    <View style={styles.cellEvents}>
-                      {list.slice(0, 3).map((wo) => (
-                        <Text
-                          key={wo.id}
-                          numberOfLines={1}
-                          onPress={() => allerA(c.iso)}
-                          style={[
-                            styles.cellEvent,
-                            {
-                              backgroundColor: etatBon(wo).couleur,
-                              color: texteSur(etatBon(wo).couleur),
-                              borderLeftColor: etatBon(wo).couleur,
-                            },
-                          ]}
-                        >
-                          {formatTime(wo.rdv!.start)}{" "}
-                          {etatBon(wo).etiquette
-                            ? `${etatBon(wo).etiquette} · `
-                            : materielDe("bon", wo.id)?.nonFaisable
-                              ? "Non faisable · "
-                              : materielDe("bon", wo.id)?.ton === "warning"
-                                ? "Matériel à récupérer · "
-                                : ""}
-                          {locataireLabel(wo)}
-                        </Text>
-                      ))}
-                      {list.length > 3 ? (
-                        <Text
-                          style={[styles.more, { color: colors.textSecondary }]}
-                        >
-                          +{list.length - 3}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : (
-                    <View style={styles.dots}>
-                      {list.slice(0, 4).map((wo) => (
-                        <View
-                          key={wo.id}
-                          style={[
-                            styles.dot,
-                            { backgroundColor: etatBon(wo).couleur },
-                          ]}
-                        />
-                      ))}
-                      {evs.slice(0, Math.max(0, 4 - list.length)).map((e) => (
-                        <View
-                          key={e.id}
-                          style={[
-                            styles.dot,
-                            styles.dotEv,
-                            { borderColor: COULEUR_BASE },
-                          ]}
-                        />
-                      ))}
-                    </View>
-                  )}
-                </PressableScale>
-              );
-            })}
-          </View>
-        ))}
-      </Card>
+                    ) : null}
+                    {desktop ? (
+                      <View style={styles.cellEvents}>
+                        {list.slice(0, 3).map((wo) => (
+                          <Text
+                            key={wo.id}
+                            numberOfLines={1}
+                            onPress={() => allerA(c.iso)}
+                            style={[
+                              styles.cellEvent,
+                              {
+                                backgroundColor: etatBon(wo).couleur,
+                                color: texteSur(etatBon(wo).couleur),
+                                borderLeftColor: etatBon(wo).couleur,
+                              },
+                            ]}
+                          >
+                            {formatTime(wo.rdv!.start)}{" "}
+                            {etatBon(wo).etiquette
+                              ? `${etatBon(wo).etiquette} · `
+                              : materielDe("bon", wo.id)?.nonFaisable
+                                ? "Non faisable · "
+                                : materielDe("bon", wo.id)?.ton === "warning"
+                                  ? "Matériel à récupérer · "
+                                  : ""}
+                            {locataireLabel(wo)}
+                          </Text>
+                        ))}
+                        {list.length > 3 ? (
+                          <Text
+                            style={[
+                              styles.more,
+                              { color: colors.textSecondary },
+                            ]}
+                          >
+                            +{list.length - 3}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : (
+                      <View style={styles.dots}>
+                        {list.slice(0, 4).map((wo) => (
+                          <View
+                            key={wo.id}
+                            style={[
+                              styles.dot,
+                              { backgroundColor: etatBon(wo).couleur },
+                            ]}
+                          />
+                        ))}
+                        {evs.slice(0, Math.max(0, 4 - list.length)).map((e) => (
+                          <View
+                            key={e.id}
+                            style={[
+                              styles.dot,
+                              styles.dotEv,
+                              { borderColor: COULEUR_BASE },
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    )}
+                  </PressableScale>
+                );
+              })}
+            </View>
+          ))}
+        </Card>
+      </Glisse>
     </>
   );
 
@@ -1167,12 +1174,14 @@ export default function AgendaScreen() {
               accessibilityLabel="Précédent"
               onPress={() => setDay(shift(day, "jour", -1))}
             />
-            <Text
-              style={[styles.title, { color: colors.text }]}
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
+            <Glisse cle={day} distance={20} style={styles.titreGlisse}>
+              <Text
+                style={[styles.title, { color: colors.text }]}
+                numberOfLines={1}
+              >
+                {title}
+              </Text>
+            </Glisse>
             <IconButton
               icon={Icons.chevronRight}
               accessibilityLabel="Suivant"
@@ -1992,6 +2001,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 260,
   },
+  titreGlisse: { flex: 1 },
   title: {
     flex: 1,
     textAlign: "center",

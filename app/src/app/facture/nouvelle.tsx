@@ -31,6 +31,7 @@ import {
   scanAuto,
   scanFacture,
 } from "@/lib/scan-facture";
+import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
 import { createExpenseWithId, newExpenseId } from "@/services/expenses";
 import { envoyerFichierPlusTard } from "@/services/uploads";
@@ -183,7 +184,7 @@ export default function NouvelleFacture() {
         photoPaths: [path],
         status: "a_traiter",
       });
-      showToast("Facture enregistrée");
+      montrerCoche("Facture enregistrée");
       router.replace(`/facture/${id}`);
     } catch {
       showToast("La facture n'a pas pu être enregistrée.");
