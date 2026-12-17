@@ -1,0 +1,7 @@
+html, body { height: 100%; margin: 0; }
+body { background: #0F1A35; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; display: flex; align-items: center; justify-content: center; }
+main { text-align: center; padding: 24px; max-width: 420px; }
+img { border-radius: 20px; }
+h1 { font-size: 28px; margin: 16px 0 8px; }
+p { font-size: 16px; line-height: 1.5; color: #d6dcef; }
+button { margin-top: 12px; font: inherit; font-weight: 600; padding: 10px 22px; border-radius: 10px; border: 0; background: #FEBD17; color: #0F1A35; cursor: pointer; }

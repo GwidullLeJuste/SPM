@@ -1,0 +1,65 @@
+# Fabrique le logiciel SPM pour Windows (dossier bureau/, Tauri) sur un ordinateur
+# Windows de GitHub. Résultat : l'installateur « SPM_x.y.z_x64-setup.exe », à
+# télécharger dans l'onglet Actions (artefact « logiciel-windows », gardé 90 jours).
+# Adresse de l'appli ouverte par le logiciel : variable du dépôt SPM_URL
+# (Settings › Secrets and variables › Actions › Variables), obligatoire : sans elle,
+# rien n'est fabriqué (pas d'adresse par défaut, un nom libre pourrait être pris).
+name: Logiciel Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bureau/**"
+      - ".github/workflows/logiciel-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: logiciel-windows
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: bureau
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bureau/package-lock.json
+      - name: Adresse de l'appli
+        shell: bash
+        env:
+          SPM_URL: ${{ vars.SPM_URL }}
+        run: |
+          if [[ ! "$SPM_URL" =~ ^https://[A-Za-z0-9.-]+(/.*)?$ ]]; then
+            echo "::error::Variable du dépôt SPM_URL manquante ou pas en https (adresse du site Hosting)."
+            exit 1
+          fi
+      - run: npm ci --no-audit --no-fund
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Essais
+        working-directory: bureau/src-tauri
+        run: cargo test --locked
+        env:
+          SPM_URL: ${{ vars.SPM_URL }}
+      - name: Fabrication
+        run: npx tauri build -- --locked
+        env:
+          SPM_URL: ${{ vars.SPM_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logiciel-windows
+          path: bureau/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 90

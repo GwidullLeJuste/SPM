@@ -1,0 +1,12 @@
+{
+  "name": "spm-bureau",
+  "private": true,
+  "description": "Logiciel SPM pour Windows (Tauri) : ouvre l'appli SPM dans sa propre fenêtre",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

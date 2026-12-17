@@ -139,3 +139,16 @@ si le droit est accordé.
 2. Pas de publication dans l'App Store ni sur Google Play (installation
    interne, voir 9). Android : `eas build --profile production --platform android` puis
    `eas submit` (piste `internal`, réglée dans `eas.json`).
+
+## 11. Ordinateurs (Mac et Windows)
+
+- **Mac** (puce Apple seulement) : l'appli iPhone elle-même. Enregistrer le Mac
+  avec `eas device:create` (UDID de provisionnement, Rapport système › Matériel),
+  refaire `eas build --profile equipe --platform ios`, installer par le lien.
+- **Windows** : logiciel Tauri `bureau/` (fenêtre qui ouvre l'appli en service,
+  adresse `SPM_URL` fixée à la fabrication, obligatoire, sans défaut ;
+  toute autre adresse s'ouvre dans le navigateur ; aucune permission Tauri).
+  Fabriqué par `.github/workflows/logiciel-windows.yml` (artefact
+  `logiciel-windows`, installateur NSIS par utilisateur). Variable du dépôt
+  `SPM_URL` = adresse du site Hosting, à créer avant la première fabrication. Pas encore signé
+  (SmartScreen : « Exécuter quand même »).

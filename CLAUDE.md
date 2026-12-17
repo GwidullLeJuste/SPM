@@ -240,3 +240,10 @@
   `app/eas.json`, valable 1 an) ; Android en piste de test interne Google Play
   (`submit.production.android.track: internal`). Passer au nom de SPM plus tard = nouveau
   compte entreprise et réinstallation. `docs/DEPLOIEMENT.md` 6 à 10, guide Ludwig partie B.
+- Ordinateurs (17/12, choix de Ludwig) : **Mac** = l'appli iPhone sur Mac à puce Apple (Mac
+  enregistré par `eas device:create`, build `equipe`). **Windows** = logiciel Tauri `bureau/`
+  (fenêtre qui ouvre l'appli Hosting `SPM_URL`, variable du dépôt obligatoire, sans défaut ; autres adresses →
+  navigateur ; aucune permission Tauri ; page « Pas de connexion » `bureau/hors-ligne/`),
+  fabriqué par `.github/workflows/logiciel-windows.yml` (artefact `logiciel-windows`,
+  installateur NSIS sans droits admin), pas encore signé. Pas de notifications sur ordinateur.
+  `docs/DEPLOIEMENT.md` 11, guide Ludwig partie B, guide secrétaire « Au quotidien ».
