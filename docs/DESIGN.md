@@ -138,6 +138,8 @@ Conventions : « en retard » = `danger` (Card `accent="danger"`, seul liseré d
 - Pilule active : fondu de 300 ms. Feuille : montée de 450 ms.
 - Si l'OS demande de « réduire les animations », tout est désactivé (`ReduceMotion.System`, `useReduceMotion()`).
 - Sur le web, les apparitions passent par des animations CSS (`appearWebStyle`, `webStyles.sheetIn`, seulement `transform` + `opacity`, `animation-fill-mode: backwards`), pas par Reanimated qui fausse la mise en page de react-native-web.
+- Web : chaque page (`Screen`) fait apparaître ses blocs en cascade par une règle CSS globale (`[data-spm-cascade] > div > *`, aucun conteneur ajouté) ; `cascadeEnfants` fait de même pour les enfants d'une View (tuiles de l'accueil). Glissement 20 px (`Motion.appearSlide`), 60 ms entre deux blocs.
+- Chiffres de l'accueil : défilent jusqu'à leur valeur (`useCompteur`, 700 ms). Icône de l'onglet choisi : petit pop.
 - Variantes comparées (17/12) : `docs/animations/variante-A|B|C.png` ; A (discrète) retenue.
 
 ## 7. Accessibilité

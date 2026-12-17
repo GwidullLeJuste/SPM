@@ -797,12 +797,14 @@ export const Motion = {
   /** cubic-bezier(.3, .7, .2, 1) */
   bezier: [0.3, 0.7, 0.2, 1] as const,
   duration: { fast: 300, normal: 380, slow: 450 },
-  /** Décalage entre deux cartes qui apparaissent */
-  stagger: 45,
+  /** Décalage entre deux cartes / lignes qui apparaissent */
+  stagger: 60,
   /** Échelle d'un élément pressé */
   pressedScale: 0.97,
-  /** Glissement léger (px) à l'apparition / au changement d'onglet */
+  /** Glissement léger (px) au changement d'onglet */
   slide: 12,
+  /** Glissement (px) des blocs et lignes qui apparaissent en cascade */
+  appearSlide: 20,
 } as const;
 
 /** « #1F3A93 » + 0.4 → « rgba(31, 58, 147, 0.4) » ; une couleur déjà rgba est rendue telle quelle */
