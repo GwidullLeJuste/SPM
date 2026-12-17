@@ -1,9 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { Children, isValidElement, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { Appear } from "@/components/ui/appear";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { ChevronAnime } from "@/components/ui/chevron-anime";
 import { useSurface } from "@/components/ui/glass-surface";
-import { Icon, Icons } from "@/components/ui/icon";
+import { Icons } from "@/components/ui/icon";
+import { ListGroup } from "@/components/ui/list-row";
 import { MinTouchSize, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
@@ -75,14 +78,33 @@ export function SectionRepliable({
             </Text>
           ) : null}
         </View>
-        <Icon
+        <ChevronAnime
           name={Icons.chevronDown}
+          open={open}
+          angle={180}
           size={22}
           color={colors.textSecondary}
-          style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}
         />
       </Pressable>
-      {open ? <View style={styles.body}>{children}</View> : null}
+      {open ? (
+        <View style={styles.body}>
+          {/* Les blocs arrivent en cascade à l'ouverture (un ListGroup anime déjà ses lignes) */}
+          {Children.toArray(children).map((enfant, i) =>
+            isValidElement(enfant) && enfant.type === ListGroup ? (
+              enfant
+            ) : (
+              <Appear
+                key={
+                  isValidElement(enfant) && enfant.key != null ? enfant.key : i
+                }
+                index={i}
+              >
+                {enfant}
+              </Appear>
+            ),
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }

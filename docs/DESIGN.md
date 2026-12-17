@@ -132,10 +132,13 @@ Conventions : « en retard » = `danger` (Card `accent="danger"`, seul liseré d
 - Courbe `cubic-bezier(.3,.7,.2,1)`, durées de 300 à 450 ms.
 - Changement d'onglet : fondu + glissement de 12 px (380 ms).
 - Cartes en liste : `<Card index={i}>` ou `<Appear index={i}>`, avec un décalage de 45 ms par carte (plafonné à 12 cartes).
+- Listes groupées (`ListGroup`) : les lignes arrivent toujours en cascade (fondu + 12 px, 45 ms). Sections repliables : chevron qui tourne (`ChevronAnime`), contenu en cascade. État vide : pastille, titre, message, bouton l'un après l'autre.
+- Changement d'un compteur (`Badge`) ou d'un état (`StatutIcone`) : petit « pop » sans rebond (`usePop`), jamais au premier affichage.
 - Appui : réduction à 0,97 (`PressableScale`, déjà inclus dans `Card`, `Button`, `Chip`, `IconButton`, `ListRow` et les onglets).
 - Pilule active : fondu de 300 ms. Feuille : montée de 450 ms.
 - Si l'OS demande de « réduire les animations », tout est désactivé (`ReduceMotion.System`, `useReduceMotion()`).
-- Sur le web, les animations d'entrée (cartes, feuilles) sont coupées, parce qu'elles faussent la mise en page de react-native-web. Le changement d'onglet et l'appui restent animés.
+- Sur le web, les apparitions passent par des animations CSS (`appearWebStyle`, `webStyles.sheetIn`, seulement `transform` + `opacity`, `animation-fill-mode: backwards`), pas par Reanimated qui fausse la mise en page de react-native-web.
+- Variantes comparées (17/12) : `docs/animations/variante-A|B|C.png` ; A (discrète) retenue.
 
 ## 7. Accessibilité
 

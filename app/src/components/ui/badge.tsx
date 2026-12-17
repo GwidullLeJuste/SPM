@@ -5,6 +5,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import Animated from "react-native-reanimated";
 
 import {
   avecAlpha,
@@ -14,6 +15,7 @@ import {
   Type,
 } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { usePop } from "@/hooks/use-pop";
 
 export type BadgeTone =
   | "neutral"
@@ -31,6 +33,8 @@ export type BadgeProps = {
 /** Étiquette d'état (ex. « En retard » en rouge). Pilule dans les deux styles. */
 export function Badge({ label, tone = "neutral", style }: BadgeProps) {
   const { colors, isGlass } = useDesign();
+  // Le compteur ou l'état change : petit pop pour attirer l'œil
+  const pop = usePop(label);
   const palette = {
     neutral: { bg: colors.backgroundSelected, fg: colors.text },
     primary: { bg: colors.primarySoft, fg: colors.primary },
@@ -40,7 +44,7 @@ export function Badge({ label, tone = "neutral", style }: BadgeProps) {
   }[tone];
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.badge,
         { backgroundColor: palette.bg },
@@ -49,6 +53,7 @@ export function Badge({ label, tone = "neutral", style }: BadgeProps) {
           ? { borderWidth: 1, borderColor: avecAlpha(palette.fg, 0.55) }
           : null,
         style,
+        pop,
       ]}
       accessible
       accessibilityLabel={label}
@@ -60,7 +65,7 @@ export function Badge({ label, tone = "neutral", style }: BadgeProps) {
       >
         {label}
       </Text>
-    </View>
+    </Animated.View>
   );
 }
 

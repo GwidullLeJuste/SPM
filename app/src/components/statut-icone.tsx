@@ -3,10 +3,12 @@
  * et le mot en dessous (jamais la couleur seule).
  */
 import { StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { Icon, Icons } from "@/components/ui/icon";
 import { Pastille } from "@/components/ui/pastille";
 import { useDesign } from "@/hooks/use-design";
+import { usePop } from "@/hooks/use-pop";
 import type { StatutVisuel } from "@/lib/statut-visuel";
 
 export function StatutIcone({
@@ -19,6 +21,8 @@ export function StatutIcone({
   testID?: string;
 }) {
   const { colors } = useDesign();
+  // Changement d'état (ex. « À faire » → « Fait ») : la pastille arrive de 0,25 à 1
+  const pop = usePop(statut.libelle, 0.25);
   const fond =
     statut.ton === "neutral" ? colors.textSecondary : colors[statut.ton];
   return (
@@ -28,9 +32,11 @@ export function StatutIcone({
       accessibilityLabel={`État : ${statut.libelle}`}
       testID={testID}
     >
-      <Pastille couleur={fond} size={etroit ? 26 : 28}>
-        {(fg) => <Icon name={Icons[statut.picto]} size={16} color={fg} />}
-      </Pastille>
+      <Animated.View style={pop}>
+        <Pastille couleur={fond} size={etroit ? 26 : 28}>
+          {(fg) => <Icon name={Icons[statut.picto]} size={16} color={fg} />}
+        </Pastille>
+      </Animated.View>
       <Text style={[styles.mot, { color: fond }]} numberOfLines={2}>
         {statut.libelle}
       </Text>

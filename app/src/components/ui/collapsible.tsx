@@ -1,14 +1,10 @@
 import { PropsWithChildren, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, {
-  Easing,
-  FadeIn,
-  ReduceMotion,
-} from "react-native-reanimated";
-
+import { Appear } from "@/components/ui/appear";
 import { GlassSurface } from "@/components/ui/glass-surface";
-import { Icon, Icons } from "@/components/ui/icon";
-import { MinTouchSize, Motion, Spacing, Type } from "@/constants/theme";
+import { ChevronAnime } from "@/components/ui/chevron-anime";
+import { Icons } from "@/components/ui/icon";
+import { MinTouchSize, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 /** Bloc repliable : titre pressable + contenu dans une surface. */
@@ -31,23 +27,20 @@ export function Collapsible({
         accessibilityState={{ expanded: isOpen }}
       >
         <View style={[styles.button, { backgroundColor: colors.primarySoft }]}>
-          <Icon
+          <ChevronAnime
             name={Icons.chevronRight}
+            open={isOpen}
+            angle={90}
             size={14}
             color={colors.primary}
-            style={{ transform: [{ rotate: isOpen ? "90deg" : "0deg" }] }}
           />
         </View>
         <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       </Pressable>
       {isOpen && (
-        <Animated.View
-          entering={FadeIn.duration(Motion.duration.fast)
-            .easing(Easing.bezier(...Motion.bezier))
-            .reduceMotion(ReduceMotion.System)}
-        >
+        <Appear>
           <GlassSurface style={styles.content}>{children}</GlassSurface>
-        </Animated.View>
+        </Appear>
       )}
     </View>
   );

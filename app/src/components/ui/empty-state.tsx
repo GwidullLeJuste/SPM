@@ -6,6 +6,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { Appear } from "@/components/ui/appear";
 import { Button } from "@/components/ui/button";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { Spacing, Type } from "@/constants/theme";
@@ -33,17 +34,30 @@ export function EmptyState({
   const { colors } = useDesign();
   return (
     <View style={[styles.container, style]} accessibilityRole="summary">
-      <View style={[styles.halo, { backgroundColor: colors.primarySoft }]}>
-        <Icon name={icon} size={36} color={colors.primary} />
-      </View>
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      {/* Pastille, titre, message et bouton arrivent l'un après l'autre */}
+      <Appear index={0}>
+        <View style={[styles.halo, { backgroundColor: colors.primarySoft }]}>
+          <Icon name={icon} size={36} color={colors.primary} />
+        </View>
+      </Appear>
+      <Appear index={1}>
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      </Appear>
       {message ? (
-        <Text style={[styles.message, { color: colors.textSecondary }]}>
-          {message}
-        </Text>
+        <Appear index={2}>
+          <Text style={[styles.message, { color: colors.textSecondary }]}>
+            {message}
+          </Text>
+        </Appear>
       ) : null}
       {actionLabel && onAction ? (
-        <Button title={actionLabel} onPress={onAction} style={styles.action} />
+        <Appear index={3}>
+          <Button
+            title={actionLabel}
+            onPress={onAction}
+            style={styles.action}
+          />
+        </Appear>
       ) : null}
     </View>
   );

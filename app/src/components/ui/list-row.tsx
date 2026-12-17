@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { Appear } from "@/components/ui/appear";
 import type { BadgeTone } from "@/components/ui/badge";
 import { GlassSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
@@ -243,20 +244,23 @@ export type ListGroupProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Groupe de <ListRow> dans une surface (verre / carte), avec séparateurs automatiques. */
+/**
+ * Groupe de <ListRow> dans une surface (verre / carte), avec séparateurs automatiques.
+ * Les lignes arrivent en cascade (fondu + léger glissement) quand elles apparaissent.
+ */
 export function ListGroup({ children, style }: ListGroupProps) {
   const items = Children.toArray(children).filter(isValidElement);
   return (
     <GlassSurface style={[styles.group, style]}>
       {items.map((child, i) => (
-        <Fragment key={child.key ?? i}>
+        <Appear key={child.key ?? i} index={i}>
           {/* Pas de double trait si la ligne précédente dessine déjà le sien (`separator`) */}
           {i > 0 &&
           !(items[i - 1].props as { separator?: boolean }).separator ? (
             <ListSeparator inset={Spacing.three} />
           ) : null}
           {child}
-        </Fragment>
+        </Appear>
       ))}
     </GlassSurface>
   );
