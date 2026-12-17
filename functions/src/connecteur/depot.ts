@@ -18,6 +18,21 @@ export type Plage = { debut: number; fin: number };
 /** Une photo prête à montrer à Claude (déjà réduite). */
 export type Photo = { legende: string; mimeType: string; base64: string };
 
+/** Signalement envoyé depuis l'appli (collection retours ; même forme que app/src/types/models.ts). */
+export type Signalement = {
+  id: string;
+  type: "bug" | "modification";
+  texte: string;
+  photo?: string | null;
+  auteurUid: string;
+  auteurNom: string;
+  createdAt: number;
+  statut: "nouveau" | "vu" | "fait" | "refuse";
+  reponse?: string | null;
+  traiteLe?: number | null;
+  contexte?: { plateforme?: string; appareil?: string; version?: string };
+};
+
 export interface Depot {
   utilisateurs(): Promise<AppUser[]>;
   /** Bons dont le RDV commence dans la plage */
@@ -43,6 +58,10 @@ export interface Depot {
   document(id: string): Promise<Report | null>;
   creerDocument(data: Omit<Report, "id">): Promise<string>;
   majDocument(id: string, patch: Partial<Report>, version?: number): Promise<void>;
+  /** Signalements (bug, modification) envoyés depuis l'appli, les plus récents d'abord */
+  signalements(limite: number): Promise<Signalement[]>;
+  signalement(id: string): Promise<Signalement | null>;
+  majSignalement(id: string, patch: Pick<Signalement, "statut" | "reponse" | "traiteLe">): Promise<void>;
   /** Photo du stockage (chemin Storage), réduite pour Claude ; null si introuvable */
   photo(path: string): Promise<{ mimeType: string; base64: string } | null>;
 }

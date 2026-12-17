@@ -42,6 +42,15 @@ export interface AppUser {
    * et suivi comme les techniciens (interventions sans attestation, brouillons)
    */
   technicien?: boolean;
+  /**
+   * Patron (rôle admin, mêmes droits) qui travaille au bureau : affiché « Secrétaire »
+   * et sans les écrans de terrain (Samantha)
+   */
+  afficheSecretaire?: boolean;
+  /** Photo de profil (adresse de users/{uid}/photo.jpg dans Storage), montrée dans les pastilles */
+  photo?: string;
+  /** Mot de passe temporaire donné par un patron : à remplacer à la prochaine connexion */
+  mdpTemporaire?: boolean;
   /** Apparence choisie par la personne, la même sur téléphone et ordinateur */
   affichage?: AffichageCompte;
 }
@@ -212,6 +221,8 @@ export interface Evenement {
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
+  /** uid de la dernière personne qui a modifié l'événement (notifications) */
+  updatedBy?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -254,6 +265,47 @@ export interface AbsenceJustificatif {
   nom: string;
   mimeType: string;
   ajouteLe: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* HEURES DE TRAVAIL (décompte mensuel pour le comptable)               */
+/* Collection Firestore : heures/{uid}_{lundi} -> SemaineHeures         */
+/* ------------------------------------------------------------------ */
+
+/** Plage travaillée d'un jour, heures « hh:mm » (ex. 08:00 → 12:00) */
+export interface PlageHoraire {
+  debut: string;
+  fin: string;
+}
+
+/** Un jour de la semaine : plages travaillées (3 au plus), ou absence */
+export interface JourHeures {
+  plages: PlageHoraire[];
+  absence?: AbsenceMotif | null;
+}
+
+/** brouillon : le technicien remplit ; signee : il a signé la semaine ; validee : vue par le bureau */
+export type StatutSemaine = "brouillon" | "signee" | "validee";
+
+/**
+ * Heures d'un technicien pour une semaine (lundi → dimanche). Seuls lui, le patron et les
+ * secrétaires la lisent. Signée, elle ne bouge plus (le bureau peut la rouvrir).
+ */
+export interface SemaineHeures {
+  id: string;
+  uid: string;
+  /** Lundi de la semaine (yyyy-mm-dd) */
+  lundi: string;
+  /** yyyy-mm-dd -> jour (les jours absents ne sont pas remplis) */
+  jours: Record<string, JourHeures>;
+  statut: StatutSemaine;
+  /** Signature du technicien (image SVG en data URI) */
+  signature?: string | null;
+  signeLe?: number | null;
+  validePar?: string | null;
+  valideLe?: number | null;
+  createdAt: number;
+  updatedAt: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -585,6 +637,9 @@ export const FUNCTIONS = {
   inviteUser: "inviteUser", // (InviteRequest) => { uid }
   updateUser: "updateUser", // (UpdateUserRequest) => { ok: true }
   resendInvite: "resendInvite", // ({ uid }) => { ok: true }
+  motDePasseTemporaire: "motDePasseTemporaire", // ({ uid }) => { motDePasse } (patron)
+  motDePasseChoisi: "motDePasseChoisi", // () => { ok: true } (la personne a choisi le sien)
+  majMonEmail: "majMonEmail", // () => { email } (recopie l'adresse vérifiée dans users/{uid})
 } as const;
 
 export const FUNCTIONS_REGION = "europe-west1";
@@ -603,6 +658,9 @@ export interface UpdateUserRequest {
   displayName?: string;
   phone?: string;
   color?: string;
+  droitsSecretaire?: boolean;
+  technicien?: boolean;
+  afficheSecretaire?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -750,6 +808,28 @@ export interface RelanceRemboursement {
   demandeLe: number;
 }
 
+/** Signalement envoyé depuis les Paramètres : bug ou modification souhaitée (retours/{id}). */
+export type TypeRetour = "bug" | "modification";
+/** nouveau → vu (le patron l'a lu) → fait ou refusé (avec une réponse facultative) */
+export type StatutRetour = "nouveau" | "vu" | "fait" | "refuse";
+
+export interface Retour {
+  id: string;
+  type: TypeRetour;
+  texte: string;
+  /** Capture d'écran ou photo facultative (Storage retours/{auteurUid}/…) */
+  photo?: string | null;
+  auteurUid: string;
+  auteurNom: string;
+  createdAt: number;
+  statut: StatutRetour;
+  /** Réponse du patron, lue par l'auteur */
+  reponse?: string | null;
+  traiteLe?: number | null;
+  /** Ajouté par l'appli : téléphone, système, version */
+  contexte: { plateforme: string; appareil: string; version: string };
+}
+
 /** Champs lus automatiquement sur la photo du ticket (OCR sur le téléphone, sans IA) */
 export interface ExtractedReceipt {
   fournisseur?: string;
@@ -797,3 +877,32 @@ export interface EtatSauvegardes {
   global: CouleurSauvegarde;
   lignes: LigneSauvegarde[];
 }
+
+/* ------------------------------------------------------------------ */
+/* NOTIFICATIONS                                                        */
+/* Thème de chaque notification push (functions/src/notifications)    */
+/* ------------------------------------------------------------------ */
+
+/** Thème d'une notification push (regroupement ; pas de réglage dans l'appli) */
+export type ThemeNotification =
+  | "rdv"
+  | "agenda"
+  | "documents"
+  | "factures"
+  | "commandes"
+  | "heures"
+  | "rappels"
+  | "sauvegardes"
+  | "signalements";
+
+export const THEMES_NOTIFICATION: ThemeNotification[] = [
+  "rdv",
+  "agenda",
+  "documents",
+  "factures",
+  "commandes",
+  "heures",
+  "rappels",
+  "sauvegardes",
+  "signalements",
+];

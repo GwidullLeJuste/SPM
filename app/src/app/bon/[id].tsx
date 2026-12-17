@@ -24,7 +24,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { AccesBon } from "@/components/acces-bon";
 import { ActionsRdv } from "@/components/actions-rdv";
 import { BonEtape } from "@/components/bon-etape";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { DocumentsLies } from "@/components/documents-lies";
@@ -101,7 +101,7 @@ const TON: Record<WorkOrder["status"], BadgeTone> = {
 };
 
 export default function BonScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, regul } = useLocalSearchParams<{ id: string; regul?: string }>();
   const { colors } = useDesign();
   const { role, user } = useAuth();
   const { data: wo, loading } = useWorkOrder(id);
@@ -116,6 +116,14 @@ export default function BonScreen() {
   const [enregistre, setEnregistre] = useState(false);
   const [regulOuverte, setRegulOuverte] = useState(false);
   const editeur = role === "admin" || role === "secretaire";
+  // Arrivé depuis « Nouveau bon » avec un bon régularisé : la fiche s'ouvre tout de suite
+  const regulDemandee = useRef(regul === "1");
+  useEffect(() => {
+    if (regulDemandee.current && wo && editeur) {
+      regulDemandee.current = false;
+      setRegulOuverte(true);
+    }
+  }, [wo, editeur]);
   const { data: commandes } = useCommandes(user?.uid, editeur);
   /** Commandes de matériel liées à ce bon */
   const commandesDuBon = useMemo(
@@ -160,7 +168,11 @@ export default function BonScreen() {
   }
 
   const n = wo.numeroBon.trim();
-  const titre = wo.urgence ? "Urgence" : /^bt\b/i.test(n) ? n : `BT ${n}`;
+  const titre = wo.urgence
+    ? "Intervention sans bon"
+    : /^bt\b/i.test(n)
+      ? n
+      : `BT ${n}`;
   const equipe = new Map((users ?? []).map((u) => [u.uid, u]));
   if (user && !equipe.has(user.uid)) equipe.set(user.uid, user);
   const techs = techsDuBon(wo.assignedTo, equipe);
@@ -188,7 +200,7 @@ export default function BonScreen() {
   );
   const texteBonArrive = (
     <Text style={[styles.meta, { color: colors.textSecondary }]}>
-      Le bailleur a envoyé le bon de travaux ? Joignez-le : l&apos;urgence
+      Le bailleur a envoyé le bon de travaux ? Joignez-le : l&apos;intervention
       devient ce bon et ses attestations passent au n° du bon.
     </Text>
   );
@@ -316,15 +328,31 @@ export default function BonScreen() {
             hint="À régulariser : le bailleur doit renvoyer le bon avec d'autres codes BPU."
             testID="choix-suite-bon"
           />
-          {wo.status === "a_regulariser" ? (
-            <Button
-              title="Bon régularisé reçu"
-              icon={Icons.check}
-              onPress={() => setRegulOuverte(true)}
-              testID="bon-regularise"
-            />
-          ) : null}
+          <Button
+            title={
+              wo.status === "a_regulariser"
+                ? "Bon régularisé reçu"
+                : "Ajouter un bon régularisé"
+            }
+            icon={wo.status === "a_regulariser" ? Icons.check : Icons.add}
+            variant={wo.status === "a_regulariser" ? "primary" : "secondary"}
+            onPress={() => setRegulOuverte(true)}
+            testID="bon-regularise"
+          />
         </Card>
+      ) : null}
+      {/* Intervention faite mais bon pas encore passé en « Terminé » */}
+      {editeur &&
+      !SUITE_BON.includes(wo.status) &&
+      wo.status !== "annule" &&
+      docs.some((d) => d.type === "attestation") ? (
+        <Button
+          title="Ajouter un bon régularisé"
+          icon={Icons.add}
+          variant="secondary"
+          onPress={() => setRegulOuverte(true)}
+          testID="bon-regularise"
+        />
       ) : null}
       <RegularisationBon
         visible={regulOuverte}
@@ -578,13 +606,13 @@ export default function BonScreen() {
           {wo.exUrgence ? (
             <View style={styles.historique} testID="ex-urgence">
               <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                Urgence ({wo.exUrgence.numero}) · bon reçu le{" "}
+                Sans bon ({wo.exUrgence.numero}) · bon reçu le{" "}
                 {formatDateShortFr(new Date(wo.exUrgence.recuLe))}
                 {wo.exUrgence.parNom ? ` par ${wo.exUrgence.parNom}` : ""}
               </Text>
               {wo.exUrgence.piecePath ? (
                 <Button
-                  title="Message de l'urgence"
+                  title="Message reçu (sans bon)"
                   icon={Icons.image}
                   variant="ghost"
                   size="medium"
@@ -662,7 +690,9 @@ export default function BonScreen() {
         commande={null}
         contexte={{
           workOrderId: wo.id,
-          planning: wo.rdv ? lienBon(wo) : null,
+          // Le bon lui-même, même pas encore planifié
+          planning: lienBon(wo),
+          residence: wo.residence,
           reference: referenceBon(wo),
           pour: [libelleBon(wo.numeroBon), wo.residence]
             .filter(Boolean)

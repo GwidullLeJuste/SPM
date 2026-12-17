@@ -15,6 +15,7 @@ const up = (s, path, ct, by) => uploadBytes(ref(s, path), data, { contentType: c
 await env.withSecurityRulesDisabled(async (c) => {
   await uploadBytes(ref(c.storage(), 'reports/r1/attestation.pdf'), data, { contentType: 'application/pdf', customMetadata: { uploadedBy: 'O' } });
   await uploadBytes(ref(c.storage(), 'expenses/O/e-ok/1.jpg'), data, { contentType: 'image/jpeg' });
+  await uploadBytes(ref(c.storage(), 'heures/O/decompte-2026-2027.xlsx'), data, { contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   await uploadBytes(ref(c.storage(), 'expenses/O/e-new/1.jpg'), data, { contentType: 'image/jpeg' });
   await setDoc(doc(c.firestore(), 'expenses/e-ok'), { authorId: 'O', status: 'valide' });
   await setDoc(doc(c.firestore(), 'expenses/e-new'), { authorId: 'O', status: 'a_traiter' });
@@ -55,6 +56,30 @@ await t('PDF refusé dans les photos de commande', up(ouv, 'commandes/k1/photos/
 await t('équipe voit la photo d’événement', getBytes(ref(sec, 'evenements/ev1/photos/1.jpg')), true);
 await t('anonyme ne voit pas la photo d’événement', getBytes(ref(anon, 'evenements/ev1/photos/1.jpg')), false);
 await t('chemin inconnu refusé', up(adminFrais, 'autre/x.jpg', 'image/jpeg', 'A'), false);
+await t('technicien lit son décompte Excel', getBytes(ref(ouv, 'heures/O/decompte-2026-2027.xlsx')), true);
+await t('collègue NE lit PAS le décompte Excel', getBytes(ref(ouv2, 'heures/O/decompte-2026-2027.xlsx')), false);
+await t('secrétaire lit le décompte Excel', getBytes(ref(sec, 'heures/O/decompte-2026-2027.xlsx')), true);
+await t('personne n’écrit le décompte (serveur seul)', up(ouv, 'heures/O/decompte-2026-2027.xlsx', 'application/pdf', 'O'), false);
+// Captures des signalements (bug, modification)
+await t('technicien joint une capture à son signalement', up(ouv, 'retours/O/r1.jpg', 'image/jpeg', 'O'), true);
+await t('technicien relit sa capture', getBytes(ref(ouv, 'retours/O/r1.jpg')), true);
+await t('patron lit la capture', getBytes(ref(adminFrais, 'retours/O/r1.jpg')), true);
+await t('secrétaire NE lit PAS la capture', getBytes(ref(sec, 'retours/O/r1.jpg')), false);
+await t('collègue NE lit PAS la capture', getBytes(ref(ouv2, 'retours/O/r1.jpg')), false);
+await t('collègue NE dépose PAS chez un autre', up(ouv2, 'retours/O/r2.jpg', 'image/jpeg', 'O2'), false);
+await t('PDF refusé comme capture', up(ouv, 'retours/O/r3.pdf', 'application/pdf', 'O'), false);
+await t('auteur renvoie sa capture (nouvel essai)', up(ouv, 'retours/O/r1.jpg', 'image/jpeg', 'O'), true);
+await t('patron NE remplace PAS la capture', up(adminFrais, 'retours/O/r1.jpg', 'image/jpeg', 'A'), false);
+await t('auteur NE supprime PAS la capture', deleteObject(ref(ouv, 'retours/O/r1.jpg')), false);
+await t('patron supprime la capture', deleteObject(ref(adminFrais, 'retours/O/r1.jpg')), true);
+await t('technicien met sa photo de profil', up(ouv, 'users/O/photo.jpg', 'image/jpeg', 'O'), true);
+await t('collègue voit la photo de profil', getBytes(ref(ouv2, 'users/O/photo.jpg')), true);
+await t('collègue NE remplace PAS la photo', up(ouv2, 'users/O/photo.jpg', 'image/jpeg', 'O2'), false);
+await t('photo de profil en PNG refusée (JPEG seulement)', up(ouv, 'users/O/photo.jpg', 'image/png', 'O'), false);
+await t('photo non signée refusée', up(ouv, 'users/O/photo.jpg', 'image/jpeg'), false);
+await t('collègue NE retire PAS la photo', deleteObject(ref(ouv2, 'users/O/photo.jpg')), false);
+await t('technicien retire sa photo', deleteObject(ref(ouv, 'users/O/photo.jpg')), true);
+await t('anonyme NE lit PAS les photos', getBytes(ref(anon, 'users/O/photo.jpg')), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

@@ -75,6 +75,7 @@ export async function createEvenement(
         createdBy: uid,
         createdAt: now,
         updatedAt: now,
+        updatedBy: uid,
       },
     };
   });
@@ -85,11 +86,11 @@ export async function updateEvenement(
   id: string,
   patch: Partial<EvenementInput>,
 ): Promise<void> {
-  requireUid();
+  const uid = requireUid();
   await mutate((s) => {
     const cur = s.evenements?.[id];
     if (!cur) throw new Error("Élément introuvable.");
-    s.evenements![id] = { ...cur, ...patch, updatedAt: Date.now() };
+    s.evenements![id] = { ...cur, ...patch, updatedAt: Date.now(), updatedBy: uid };
   });
 }
 

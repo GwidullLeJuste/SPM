@@ -16,10 +16,10 @@ import {
   MinTouchSize,
   Radius,
   Spacing,
-  teinteDouce,
   Type,
 } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
+import { texteSur } from "@/lib/technicien";
 
 /**
  * primary = plein accent ; secondary = fond doux texte accent ; danger = plein rouge ;
@@ -62,6 +62,46 @@ export type ButtonProps = {
  * Sur une carte couleur d'accent : `variant="inverse"` (blanc, texte accent) et
  * `variant="inverseOutline"` (contour clair) ; `size="xl"` pour le gros bouton de l'écran.
  */
+/** Couleur vue : la teinte à `a` d'opacité posée sur le fond (pour choisir le texte) */
+function couleurVue(couleur: string, fond: string, a: number): string {
+  const rgb = (h: string) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(h);
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const c = rgb(couleur);
+  const f = rgb(fond);
+  if (!c || !f) return couleur;
+  return `#${c
+    .map((x, i) => Math.round(x * a + f[i] * (1 - a)))
+    .map((x) => x.toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+/** Style verre : teinte forte des boutons de couleur, comme les rendez-vous de l'agenda */
+const ALPHA = 0.8;
+
+/**
+ * Style verre : bouton de couleur teinté, comme les rendez-vous de l'agenda ; le texte
+ * est blanc ou noir selon la teinte vue.
+ */
+function teinteBouton(
+  couleur: string,
+  fond: string,
+  presse: boolean,
+): { style: ViewStyle; texte: string } {
+  const a = Math.min(1, ALPHA + (presse ? 0.1 : 0));
+  return {
+    style: {
+      backgroundColor: avecAlpha(couleur, a),
+      borderWidth: 1,
+      borderColor: avecAlpha(couleur, 0.8),
+    },
+    texte: texteSur(couleurVue(couleur, fond, a)),
+  };
+}
+
 export function Button({
   title,
   onPress,
@@ -75,7 +115,7 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const { isGlass, colors, scheme } = useDesign();
+  const { isGlass, colors } = useDesign();
   const inactive = disabled || loading;
   const radius = Radius.pill;
   const xl = size === "xl";
@@ -139,7 +179,10 @@ export function Button({
   // sauf le gros bouton d'action principale (xl) qui reste plein pour se voir du premier coup d'œil
   const douce = isGlass && teinte && !xl ? teinte : undefined;
   const useGlass = isGlass && variant !== "ghost" && !surAccent && !douce;
-  const fg = douce ?? palette.fg;
+  const teinteForte = douce
+    ? teinteBouton(douce, colors.background, false)
+    : null;
+  const fg = teinteForte?.texte ?? douce ?? palette.fg;
 
   return (
     <PressableScale
@@ -165,7 +208,7 @@ export function Button({
             borderColor: palette.border,
           },
           douce
-            ? teinteDouce(douce, scheme, pressed)
+            ? teinteBouton(douce, colors.background, pressed).style
             : pressed
               ? { backgroundColor: palette.pressed }
               : palette.bg

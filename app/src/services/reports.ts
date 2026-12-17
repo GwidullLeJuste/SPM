@@ -95,7 +95,10 @@ export function subscribeReports(
 export async function getArchivesReports(type?: ReportType): Promise<Report[]> {
   const c: QueryConstraint[] = [];
   if (type) c.push(where("type", "==", type));
-  c.push(where("createdAt", "<", debutEnDirect()), orderBy("createdAt", "desc"));
+  c.push(
+    where("createdAt", "<", debutEnDirect()),
+    orderBy("createdAt", "desc"),
+  );
   const snap = await getDocs(query(collection(db, REPORTS), ...c));
   return snap.docs.map(reportFromSnapshot);
 }
@@ -152,7 +155,10 @@ export async function updateReport(
    * Valeurs d'avant pour les champs du patch : un champ changé ailleurs entre-temps n'est
    * pas écrasé, la version d'ici est gardée dans l'historique (voir lib/conflits).
    */
-  verif?: { garde: Partial<Record<keyof ReportPatch, unknown>>; by: { uid: string; nom: string } },
+  verif?: {
+    garde: Partial<Record<keyof ReportPatch, unknown>>;
+    by: { uid: string; nom: string };
+  },
 ): Promise<void> {
   // Qui a modifié : les autres appareils qui ont le document ouvert se mettent à jour
   const data: Record<string, unknown> = {
@@ -184,9 +190,22 @@ export async function updateReport(
     data: stripUndefined(data),
     ...(avecTotaux ? { totaux: true } : {}),
     ...(verif
-      ? { garde: { ...verif.garde } as Record<string, unknown>, perdu: verif.by }
+      ? {
+          garde: { ...verif.garde } as Record<string, unknown>,
+          perdu: verif.by,
+        }
       : {}),
   });
+}
+
+/**
+ * Supprime un brouillon d'attestation ou de devis (l'auteur, l'intervenant, le patron ou une
+ * secrétaire). Le n° d'un devis supprimé n'est jamais repris.
+ * Les fichiers déjà envoyés (photos, signatures) restent dans Storage.
+ */
+export async function deleteReport(id: string): Promise<void> {
+  requireUid();
+  await ecrireDoc({ type: "delete", chemin: `${REPORTS}/${id}` });
 }
 
 /**

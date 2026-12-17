@@ -46,6 +46,11 @@ Depuis la racine du dépôt :
    travail effacé de Storage quand l'absence est supprimée ou l'arrêt retiré). Au premier
    déploiement d'un déclencheur Storage, Firebase peut demander d'accorder un rôle à l'agent
    de service Storage : accepter (sinon relancer le déploiement quelques minutes plus tard).
+   Fonctions de notifications push : `notifierHeures`, `notifierEvenement`, `notifierAbsence`,
+   `notifierDocument`, `rappelHeures` (vendredi 17 h), `alerteSauvegardes` (8 h), en plus des
+   notifications existantes ; aucun réglage à faire (partie K du guide). Si `notifierBon` était
+   déjà en ligne et que le déploiement refuse le changement de déclencheur (il dit maintenant
+   qui a écrit) : `firebase functions:delete notifierBon --region europe-west1`, puis redéployer.
 4. Vérifier dans la console que les index Firestore sont tous « Activés » (dont
    `expenses` auteur + date de création, et `reports` auteur + statut + date de création
    pour le rappel du soir).
@@ -72,8 +77,12 @@ Depuis la racine du dépôt :
 
 1. Créer le compte du patron (admin) et lui donner le rôle par la fonction
    prévue.
-2. Inviter les secrétaires et les techniciens depuis l'appli (`inviteUser`),
-   régler les rôles et le droit « secrétaire » de chacun.
+2. Créer les comptes depuis l'appli (Paramètres → Équipe, `inviteUser`) : Samantha, Justine,
+   Ludwig, Romain. Puis `updateUser` : Samantha `role: admin` + `afficheSecretaire: true`
+   (droits admin cachés). Réglage des autres comptes : voir les consignes de Claude.
+   Console Firebase → Authentication → Modèles : langue française (réinitialisation, validation
+   et modification de l'adresse e-mail). Fonctions `motDePasseTemporaire`, `motDePasseChoisi`,
+   `majMonEmail` déployées avec les autres.
 3. Le patron saisit dans l'appli : paramètres de l'entreprise, cachet, BPU.
    Il règle aussi le prochain n° de devis (Paramètres, « Numérotation des devis »),
    celui qui suit le dernier devis fait avant l'appli : sans ce réglage, aucun devis

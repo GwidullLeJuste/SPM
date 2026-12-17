@@ -46,6 +46,16 @@ export function BonPicker({
   return (
     <Sheet visible={visible} onClose={onClose} title="Choisir un bon" plein>
       <View style={styles.body} testID="bon-picker">
+        {/* En haut : le bon n'est souvent pas encore dans la base */}
+        {onNew ? (
+          <Button
+            title="Saisir un nouveau bon"
+            icon={Icons.add}
+            variant="secondary"
+            onPress={onNew}
+            testID="picker-nouveau"
+          />
+        ) : null}
         <SearchField
           value={q}
           onChangeText={setQ}
@@ -111,15 +121,6 @@ export function BonPicker({
             ))}
           </View>
         ))}
-        {onNew ? (
-          <Button
-            title="Saisir un nouveau bon"
-            icon={Icons.add}
-            variant="ghost"
-            onPress={onNew}
-            testID="picker-nouveau"
-          />
-        ) : null}
       </View>
     </Sheet>
   );

@@ -8,19 +8,34 @@ import { initializeApp } from "firebase-admin/app";
 initializeApp();
 setGlobalOptions({ region: "europe-west1" });
 
-export { inviteUser, updateUser, resendInvite } from "./users";
+export {
+  inviteUser,
+  updateUser,
+  resendInvite,
+  motDePasseTemporaire,
+  motDePasseChoisi,
+  majMonEmail,
+} from "./users";
 export { onWorkOrderWritten, onReportWritten, onExpenseWritten, onReportFileFinalized } from "./drive";
 export { onWorkOrderForAnnuaire, onReportForAnnuaire } from "./annuaire";
 export { onAbsencePriveEcrite } from "./absences";
 export { getCalendarLink, resetCalendarLink, calendarFeed } from "./calendar";
 export {
+  alerteSauvegardes,
+  notifierAbsence,
   notifierBon,
   notifierCommande,
+  notifierDocument,
+  notifierEvenement,
   notifierFacture,
+  notifierHeures,
   notifierRelance,
+  notifierRetour,
   rappelDuSoir,
+  rappelHeures,
 } from "./notifications";
 export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
 export { montreJeton, montreTournee, montreAction } from "./montre";
 export { etatSauvegardes, exportComptes } from "./sauvegardes";
 export { connecteur, connecteurCouper } from "./connecteur";
+export { decompteHeures, decompteHeuresAbsence, decompteHeuresMotif } from "./heures";

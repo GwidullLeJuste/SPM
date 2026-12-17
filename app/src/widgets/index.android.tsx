@@ -343,12 +343,19 @@ const EnCours = createCustomNotification<PropsEnCours>(
     const gris = sombre ? "#9CA3AF" : "#6B7280";
     const bleu = sombre ? "#93C5FD" : "#1E3A8A";
     const couleur =
-      e.ton === "danger" ? "#DC2626" : e.ton === "warning" ? "#D97706" : "#16A34A";
+      e.ton === "danger"
+        ? "#DC2626"
+        : e.ton === "warning"
+          ? "#D97706"
+          : "#16A34A";
     return {
       collapsed: (
         <Column modifiers={[fillMaxWidth()]}>
           <Text color={bleu} style={{ fontSize: 12, fontWeight: "bold" }}>
-            {"EN COURS · DEPUIS " + e.heureDebut + " · FIN PRÉVUE " + e.heureFin}
+            {"EN COURS · DEPUIS " +
+              e.heureDebut +
+              " · FIN PRÉVUE " +
+              e.heureFin}
           </Text>
           <Text
             color={texte}

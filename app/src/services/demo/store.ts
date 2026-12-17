@@ -20,6 +20,8 @@ import type {
   ReportVersion,
   WorkOrder,
   RelanceRemboursement,
+  Retour,
+  SemaineHeures,
 } from "@/types/models";
 
 import { buildSeed, DEMO_UIDS } from "./seed";
@@ -42,15 +44,24 @@ export interface DemoState {
   evenements?: Record<string, Evenement>;
   /** Congés et arrêts maladie (absent des sauvegardes plus anciennes) */
   absences?: Record<string, Absence>;
+  /** Heures de travail des techniciens, par semaine (absent des sauvegardes plus anciennes) */
+  heures?: Record<string, SemaineHeures>;
   /** Commandes de matériel (absent des sauvegardes plus anciennes) */
   commandes?: Record<string, Commande>;
   /** Demandes de remboursement des techniciens (absent des sauvegardes plus anciennes) */
   relances?: Record<string, RelanceRemboursement>;
+  /** Signalements (bug, modification) envoyés depuis les Paramètres */
+  retours?: Record<string, Retour>;
   bailleurs: Record<string, Bailleur>;
   /** chemin « Storage » -> URI locale (file://, blob:, data:) */
   files: Record<string, string>;
   /** Paramètres modifiés dans la démo (coordonnées, journal) */
-  parametres?: { entreprise?: Entreprise; journal?: JournalParametres[] };
+  parametres?: {
+    entreprise?: Entreprise;
+    journal?: JournalParametres[];
+    /** Coordonnées tapées avant le 16/12 effacées (elles pouvaient être les vraies) */
+    fictives?: boolean;
+  };
   /** Prochain numéro de devis (absent des sauvegardes plus anciennes) */
   compteurs?: { devis?: number };
   /** uid de l'utilisateur connecté (démo) */
@@ -96,6 +107,12 @@ export const ready: Promise<void> = (async () => {
   } catch {
     // stockage illisible : on garde les données d'exemple
   }
+  // Coordonnées (RIB…) tapées dans la démo avant le 16/12 : effacées une fois, la démo
+  // repart des coordonnées inventées
+  if (!state.parametres?.fictives) {
+    state.parametres = { fictives: true };
+    persist();
+  }
   // Sauvegarde d'avant les commandes de matériel : on ajoute celles d'exemple
   state.commandes ??= buildSeed().commandes;
   // Compte de Ludwig : mis à jour dans les sauvegardes plus anciennes
@@ -104,6 +121,12 @@ export const ready: Promise<void> = (async () => {
     delete ludwig.droitsSecretaire;
     ludwig.role = "admin";
     ludwig.technicien = true;
+  }
+  // Samantha : droits du patron, affichée « Secrétaire »
+  const samantha = state.users[DEMO_UIDS.secretaire];
+  if (samantha && !samantha.afficheSecretaire) {
+    samantha.role = "admin";
+    samantha.afficheSecretaire = true;
   }
   await ajouterExemples(state);
   loaded = true;

@@ -8,6 +8,8 @@ rules_version = '2';
 //   evenements/{id}/photos/...   photos des événements de l'agenda
 //   commandes/{id}/photos/...    photos des commandes de matériel
 //   absences/{uid}/{id}/...      arrêts de travail (personne concernée et bureau)
+//   retours/{uid}/...            captures des signalements (auteur et patron)
+//   users/{uid}/photo.jpg        photo de profil (lue par l'équipe, changée par la personne)
 service firebase.storage {
   match /b/{bucket}/o {
 
@@ -101,6 +103,14 @@ service firebase.storage {
       allow create, update: if hasRole() && (request.auth.uid == uid || isEditor()) && isValidFile();
     }
 
+    // ---------- Décompte Excel des heures ----------
+    // heures/{uid}/decompte-AAAA-AAAA.xlsx : écrit par le serveur seul (decompteHeures) ;
+    // lu par le technicien lui-même, le patron et les secrétaires
+    match /heures/{uid}/{fileName} {
+      allow read: if hasRole() && (request.auth.uid == uid || role() in ['admin', 'secretaire']);
+      allow write: if false;
+    }
+
     // ---------- Photos des commandes de matériel ----------
     match /commandes/{commandeId}/photos/{fileName} {
       allow read: if hasRole();
@@ -124,6 +134,28 @@ service firebase.storage {
                             && ((isEditor() && resource != null)
                                 || (hasRole() && request.auth.uid == uid && (resource == null || aTraiter())));
       allow delete: if isEditor() || (hasRole() && request.auth.uid == uid && aTraiter());
+    }
+
+    // ---------- Photo de profil ----------
+    // Photo de profil : lue par toute l'équipe (pastilles) ; envoyée, remplacée ou retirée
+    // par la personne seule ; image JPEG de 2 Mo au plus
+    match /users/{uid}/photo.jpg {
+      allow read: if hasRole();
+      allow create, update: if hasRole() && request.auth.uid == uid && signe()
+                            && request.resource.size <= 2 * 1024 * 1024
+                            && request.resource.contentType == 'image/jpeg';
+      allow delete: if hasRole() && request.auth.uid == uid;
+    }
+
+    // ---------- Captures jointes aux signalements (bug, modification) ----------
+    // retours/{uid}/{fichier} : image envoyée par son auteur (qui peut la renvoyer si l'envoi
+    // a été coupé) ; lue par lui et par le patron
+    match /retours/{uid}/{fileName} {
+      allow read: if hasRole() && (request.auth.uid == uid || role() == 'admin');
+      allow create: if hasRole() && request.auth.uid == uid && isValidFile() && signe()
+                    && request.resource.contentType.matches('image/.*');
+      allow update: if false;
+      allow delete: if hasRole() && role() == 'admin';
     }
 
     // Cachet de l'entreprise : lu par l'équipe (PDF) ; remplacé par le patron seul, image JPEG ou PNG

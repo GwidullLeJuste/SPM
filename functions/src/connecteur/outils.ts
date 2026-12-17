@@ -29,7 +29,7 @@ import {
   parisVersMs,
   plusJours,
 } from "./dates";
-import { ModifieEntreTemps, type Depot, type Photo } from "./depot";
+import { ModifieEntreTemps, type Depot, type Photo, type Signalement } from "./depot";
 
 export type Moi = { uid: string; role: RoleMontre };
 export type Resultat = { texte: string; images?: Photo[] };
@@ -93,7 +93,7 @@ const estEditeur = (m: Moi) => m.role === "admin" || m.role === "secretaire";
 /** Libellé du compte : jamais de rôle « patron » donné à un technicien de terrain. */
 function libelleRole(u: AppUser): string {
   if (u.role === "ouvrier" || u.technicien) return "technicien";
-  return u.role === "secretaire" ? "secrétaire" : "bureau";
+  return u.role === "secretaire" || u.afficheSecretaire ? "secrétaire" : "bureau";
 }
 
 const estTechnicien = (u: AppUser) => u.active !== false && (u.role === "ouvrier" || u.technicien === true);
@@ -252,6 +252,25 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
     if (start < maintenant() - 86_400_000) throw new Refus("Ce jour est déjà passé.");
     return { start, end: start + duree * 60_000 };
   }
+
+  /** Signalements : le patron seul (comme l'écran « Signaler ou proposer » de l'appli). */
+  function patronSeul() {
+    if (moi.role !== "admin") throw new Refus("Les signalements (bugs, modifications) sont réservés au patron.");
+  }
+
+  const signalementLisible = (r: Signalement, detail = false) => {
+    const c = r.contexte ?? {};
+    const l = [
+      `[${r.id}] ${r.type === "bug" ? "BUG" : "MODIFICATION"} · ${STATUTS_SIGNALEMENT[r.statut] ?? r.statut} · ${r.auteurNom || "?"} · ${jourLisible(r.createdAt)} ${heure(r.createdAt)}`,
+      `  ${detail ? r.texte : r.texte.length > 300 ? `${r.texte.slice(0, 299)}…` : r.texte}`,
+    ];
+    if (detail) {
+      l.push(`  Appareil : ${[c.appareil, c.plateforme, c.version && `version ${c.version}`].filter(Boolean).join(" · ") || "?"}`);
+      l.push(`  Capture jointe : ${r.photo ? "oui (ci-dessous)" : "non"}`);
+    }
+    if (r.reponse) l.push(`  Réponse déjà donnée : ${r.reponse}`);
+    return l.join("\n");
+  };
 
   return {
     async qui_suis_je(): Promise<Resultat> {
@@ -637,7 +656,63 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       );
       return { texte: `C'est fait.\n${texte}` };
     },
+    async signalements(a: { tous?: boolean }): Promise<Resultat> {
+      patronSeul();
+      const l = (await depot.signalements(200)).filter(
+        (r) => a.tous || r.statut === "nouveau" || r.statut === "vu",
+      );
+      return {
+        texte: l.length
+          ? `${l.length} signalement${l.length > 1 ? "s" : ""}${a.tous ? "" : " à regarder"} :\n${l.map((r) => signalementLisible(r)).join("\n")}`
+          : a.tous
+            ? "Aucun signalement."
+            : "Aucun signalement à regarder.",
+      };
+    },
+
+    async voir_signalement(a: { id: string }): Promise<Resultat> {
+      patronSeul();
+      const r = await depot.signalement(a.id);
+      if (!r) throw new Refus(`Aucun signalement ${a.id}.`);
+      const p = r.photo ? await depot.photo(r.photo) : null;
+      return {
+        texte: signalementLisible(r, true),
+        images: p ? [{ legende: "Capture jointe", ...p }] : undefined,
+      };
+    },
+
+    async traiter_signalement(a: {
+      id: string;
+      statut: "vu" | "fait" | "refuse";
+      reponse?: string;
+      confirmer?: boolean;
+    }): Promise<Resultat> {
+      patronSeul();
+      const r = await depot.signalement(a.id);
+      if (!r) throw new Refus(`Aucun signalement ${a.id}.`);
+      if (!["vu", "fait", "refuse"].includes(a.statut)) throw new Refus("Statut : vu, fait ou refuse.");
+      const reponse = a.reponse?.trim() ? a.reponse.trim() : undefined;
+      if (reponse && reponse.length > 1000) throw new Refus("Réponse : 1 000 caractères au plus.");
+      const resume = [
+        `Signalement ${r.id} de ${r.auteurNom || "?"} : ${STATUTS_SIGNALEMENT[r.statut]} → ${STATUTS_SIGNALEMENT[a.statut]}`,
+        reponse ? `Réponse lue par ${r.auteurNom || "la personne"} : ${reponse}` : "Sans réponse écrite.",
+      ].join("\n");
+      if (!a.confirmer) return { texte: `${APERCU}\n${resume}` };
+      await depot.majSignalement(r.id, {
+        statut: a.statut,
+        ...(reponse !== undefined ? { reponse } : {}),
+        traiteLe: maintenant(),
+      });
+      return { texte: `C'est fait.\n${resume}` };
+    },
   };
 }
+
+const STATUTS_SIGNALEMENT: Record<Signalement["statut"], string> = {
+  nouveau: "nouveau",
+  vu: "lu",
+  fait: "fait",
+  refuse: "pas retenu",
+};
 
 export type Outils = ReturnType<typeof creerOutils>;

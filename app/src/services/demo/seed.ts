@@ -29,8 +29,16 @@ import type {
   WorkOrder,
   WorkOrderStatus,
   SuiteDevis,
+  SemaineHeures,
 } from "@/types/models";
 import { plageAbsence, remplacerAssignes } from "@/lib/absences";
+import {
+  ajouterJours,
+  idSemaine,
+  joursDeLaSemaine,
+  journeeNormale,
+  lundiDe,
+} from "@/lib/heures";
 
 import { bonModelePath } from "./bon-modele-path";
 import type { DemoState } from "./store";
@@ -371,7 +379,8 @@ export function buildSeed(): DemoState {
       uid: DEMO_UIDS.secretaire,
       email: "samantha@spm-demo.fr",
       displayName: "Samantha",
-      role: "secretaire",
+      role: "admin",
+      afficheSecretaire: true,
       phone: "06 00 00 10 02",
       color: "#7B1035",
       active: true,
@@ -1710,6 +1719,48 @@ export function buildSeed(): DemoState {
         x.assignedTo = remplacerAssignes(x.assignedTo, a.uid, a.remplacant);
   }
 
+  // Heures : les 3 semaines passées signées (2 validées), la semaine en cours commencée
+  const SIGNATURE_DEMO = `data:image/svg+xml;utf8,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><path d="M10 40 C 30 5, 50 55, 70 25 S 110 50, 130 20 S 170 45, 190 15" fill="none" stroke="#1a2a6c" stroke-width="3"/></svg>',
+  )}`;
+  const lundiCourant = lundiDe(isoDans(0));
+  const heures: SemaineHeures[] = [];
+  for (const uid of [DEMO_UIDS.ouvrier1, DEMO_UIDS.ouvrier2])
+    for (let i = 3; i >= 0; i--) {
+      const lundi = ajouterJours(lundiCourant, -7 * i);
+      const jours: SemaineHeures["jours"] = {};
+      for (const iso of joursDeLaSemaine(lundi).slice(0, 5)) {
+        if (i === 0 && iso >= isoDans(0)) break;
+        jours[iso] = { plages: journeeNormale(iso) };
+      }
+      // Heures en plus : une fin de journée tardive, une journée sans pause
+      const mardi = ajouterJours(lundi, 1);
+      if (jours[mardi] && uid === DEMO_UIDS.ouvrier1)
+        jours[mardi] = {
+          plages: [
+            { debut: "07:30", fin: "12:00" },
+            { debut: "12:30", fin: "19:45" },
+          ],
+        };
+      const mercredi = ajouterJours(lundi, 2);
+      if (jours[mercredi] && i === 2)
+        jours[mercredi] = { plages: [{ debut: "07:00", fin: "16:00" }] };
+      const signee = i > 0;
+      heures.push({
+        id: idSemaine(uid, lundi),
+        uid,
+        lundi,
+        jours,
+        statut: !signee ? "brouillon" : i > 1 ? "validee" : "signee",
+        signature: signee ? SIGNATURE_DEMO : null,
+        signeLe: signee ? now - (7 * i - 4) * jourMs : null,
+        validePar: i > 1 ? DEMO_UIDS.secretaire : null,
+        valideLe: i > 1 ? now - (7 * i - 5) * jourMs : null,
+        createdAt: now - 7 * i * jourMs,
+        updatedAt: now - (7 * i - 4) * jourMs,
+      });
+    }
+
   const byId = <T>(list: T[], key: (x: T) => string) =>
     Object.fromEntries(list.map((x) => [key(x), x]));
   return {
@@ -1723,6 +1774,7 @@ export function buildSeed(): DemoState {
     expenses: byId(expenses, (e) => e.id),
     evenements: byId(evenements, (e) => e.id),
     absences: byId(absences, (a) => a.id),
+    heures: byId(heures, (h) => h.id),
     commandes: byId(commandes, (c) => c.id),
     bailleurs: byId(bailleurs, (b) => b.id),
     files: {},

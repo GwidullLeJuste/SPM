@@ -58,7 +58,7 @@ function useCreate(
   /** Retour chez le client (SAV) : date de ce passage */
   dateRetour?: string,
 ) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const { data: wo } = useWorkOrder(woId);
   const { data: existing } = useReports(
     woId ? { workOrderId: woId, type } : {},
@@ -120,11 +120,18 @@ function useCreate(
           : {}),
       };
     }
+    // L'intervenant est enregistré tout de suite (technicien, ou patron qui intervient) :
+    // un collègue qui ouvre le brouillon voit qui l'a commencé
+    const intervenant =
+      type === "attestation" && (user.role === "ouvrier" || role === "admin")
+        ? { uid: user.uid, nom: user.displayName, image: null, signedAt: null }
+        : null;
     createReport({
       ...draft,
       ...(type === "attestation"
         ? { etatIntervention: "terminee" as const, signature: null }
         : {}),
+      ...(intervenant ? { intervenant } : {}),
       defautsConstates: "",
       photos: [],
       mesures: [],
@@ -146,6 +153,7 @@ function useCreate(
     contacts,
     bpus,
     user,
+    role,
     tousDocs,
     dateRetour,
     force,

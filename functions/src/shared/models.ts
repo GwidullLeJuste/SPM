@@ -42,6 +42,15 @@ export interface AppUser {
    * et suivi comme les techniciens (interventions sans attestation, brouillons)
    */
   technicien?: boolean;
+  /**
+   * Patron (rôle admin, mêmes droits) qui travaille au bureau : affiché « Secrétaire »
+   * et sans les écrans de terrain (Samantha)
+   */
+  afficheSecretaire?: boolean;
+  /** Photo de profil (adresse de users/{uid}/photo.jpg dans Storage), montrée dans les pastilles */
+  photo?: string;
+  /** Mot de passe temporaire donné par un patron : à remplacer à la prochaine connexion */
+  mdpTemporaire?: boolean;
 }
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
@@ -327,6 +336,9 @@ export const FUNCTIONS = {
   inviteUser: "inviteUser", // (InviteRequest) => { uid }
   updateUser: "updateUser", // (UpdateUserRequest) => { ok: true }
   resendInvite: "resendInvite", // ({ uid }) => { ok: true }
+  motDePasseTemporaire: "motDePasseTemporaire", // ({ uid }) => { motDePasse } (patron)
+  motDePasseChoisi: "motDePasseChoisi", // () => { ok: true } (la personne a choisi le sien)
+  majMonEmail: "majMonEmail", // () => { email } (recopie l'adresse vérifiée dans users/{uid})
 } as const;
 
 export const FUNCTIONS_REGION = "europe-west1";
@@ -348,6 +360,8 @@ export interface UpdateUserRequest {
   droitsSecretaire?: boolean;
   /** Patron affiché comme technicien */
   technicien?: boolean;
+  /** Patron affiché comme secrétaire */
+  afficheSecretaire?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -496,6 +510,8 @@ export interface Evenement {
   /** uids des personnes concernées (vide = tout le monde) */
   assignedTo: string[];
   createdBy: string;
+  /** uid de la dernière personne qui a modifié l'événement (notifications) */
+  updatedBy?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -575,3 +591,32 @@ export interface EtatSauvegardes {
   global: CouleurSauvegarde;
   lignes: LigneSauvegarde[];
 }
+
+/* ------------------------------------------------------------------ */
+/* NOTIFICATIONS                                                        */
+/* Thème de chaque notification push (functions/src/notifications)    */
+/* ------------------------------------------------------------------ */
+
+/** Thème d'une notification push (regroupement ; pas de réglage dans l'appli) */
+export type ThemeNotification =
+  | "rdv"
+  | "agenda"
+  | "documents"
+  | "factures"
+  | "commandes"
+  | "heures"
+  | "rappels"
+  | "sauvegardes"
+  | "signalements";
+
+export const THEMES_NOTIFICATION: ThemeNotification[] = [
+  "rdv",
+  "agenda",
+  "documents",
+  "factures",
+  "commandes",
+  "heures",
+  "rappels",
+  "sauvegardes",
+  "signalements",
+];

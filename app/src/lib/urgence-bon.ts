@@ -61,10 +61,10 @@ export function urgencesPourBon(
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** « Urgence du 12/12/2026 · Volet bloqué » */
+/** « Sans bon du 12/12/2026 · Volet bloqué » */
 export function libelleUrgence(w: Pick<WorkOrder, "createdAt" | "objet">) {
   return [
-    `Urgence du ${formatDateShortFr(new Date(w.createdAt))}`,
+    `Sans bon du ${formatDateShortFr(new Date(w.createdAt))}`,
     w.objet.trim(),
   ]
     .filter(Boolean)

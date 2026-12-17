@@ -484,7 +484,8 @@ export function EvenementSheet({
             />
             {ouvriers.length ? (
               <Text style={[styles.aide, { color: colors.textSecondary }]}>
-                Personne de coché : l&apos;événement est pour toute l&apos;équipe.
+                Personne de coché : l&apos;événement est pour toute
+                l&apos;équipe.
               </Text>
             ) : null}
             <TextField

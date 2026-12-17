@@ -11,9 +11,9 @@ export function numeroBonCourt(numeroBon: string): string {
   return /^[A-Za-z]/.test(n) ? n : `BT ${n}`;
 }
 
-/** Référence affichée : « Urgence » pour une urgence sans bon, sinon le n° de bon. */
+/** Référence affichée : « Sans bon » pour une intervention sans bon de travaux, sinon le n° de bon. */
 export function bonRef(wo: Pick<WorkOrder, "numeroBon" | "urgence">): string {
-  return wo.urgence ? "Urgence" : numeroBonCourt(wo.numeroBon);
+  return wo.urgence ? "Sans bon" : numeroBonCourt(wo.numeroBon);
 }
 
 /** Numéro interne d'une urgence (pas de bon) : « URG-20261212-1430 ». */

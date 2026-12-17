@@ -33,7 +33,10 @@ export async function attachFile({
   localUri,
   mimeType,
   fileName,
-}: Omit<ExtractFileInput, "kind" | "onProgress" | "pageImages">): Promise<string> {
+}: Omit<
+  ExtractFileInput,
+  "kind" | "onProgress" | "pageImages"
+>): Promise<string> {
   const uid = requireUid();
   const name = safeFileName(
     fileName || localUri.split("/").pop() || "piece-jointe",
@@ -48,6 +51,41 @@ export async function attachFile({
       mimeType || guessContentType(name),
     );
   return uploadPath;
+}
+
+/**
+ * Urgence : joint la capture du mail ou du SMS (ou une photo, un PDF) et en lit le texte,
+ * sur l'appareil. Texte vide si la lecture échoue : le fichier reste joint.
+ */
+export async function attachAndRead({
+  localUri,
+  mimeType,
+  fileName,
+  pageImages,
+  onProgress,
+}: Omit<ExtractFileInput, "kind">): Promise<{
+  uploadPath: string;
+  texte: string;
+}> {
+  const name = safeFileName(
+    fileName || localUri.split("/").pop() || "piece-jointe",
+  );
+  const type = mimeType || guessContentType(name);
+  const upload = attachFile({ localUri, mimeType: type, fileName: name });
+  let texte = "";
+  try {
+    const ocr = await readDocument({
+      uri: localUri,
+      mimeType: type,
+      name,
+      pageImages,
+      onProgress,
+    });
+    texte = ocr.fullText;
+  } catch {
+    texte = "";
+  }
+  return { uploadPath: await upload, texte };
 }
 
 /**

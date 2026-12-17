@@ -1,0 +1,184 @@
+/**
+ * Urgence sans bon : retrouver le locataire ou la résidence dans l'annuaire, ou joindre la
+ * capture d'écran du mail ou du SMS (photos ou fichiers), lue par BonAttachment.
+ * Ce qui est reconnu remplit la saisie (voir lib/urgence-annuaire, sans IA).
+ */
+import {
+  useImperativeHandle,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { Card } from "@/components/ui/card";
+import { Icons } from "@/components/ui/icon";
+import { ListGroup, ListRow } from "@/components/ui/list-row";
+import { SearchField } from "@/components/ui/search-field";
+import { Spacing, Type } from "@/constants/theme";
+import { useDesign } from "@/hooks/use-design";
+import {
+  chercherDansAnnuaire,
+  lireSms,
+  type LectureSms,
+  type Remplissage,
+} from "@/lib/urgence-annuaire";
+import type { Contact } from "@/types/models";
+
+/** Pour lire le texte reconnu sur une capture jointe */
+export type PreremplirUrgenceHandle = { lireCapture: (texte: string) => void };
+
+type Props = {
+  ref?: Ref<PreremplirUrgenceHandle>;
+  /** Boutons « Photos » / « Fichiers » (BonAttachment) : la capture jointe est lue */
+  piece?: ReactNode;
+  contacts: Contact[] | undefined;
+  bailleurs: readonly string[];
+  /** Fiche choisie (recherche, ou proposition tirée du SMS) */
+  onChoisir: (r: Remplissage, source: "annuaire" | "sms") => void;
+  /** SMS lu : remplit ce qui n'est pas dans une fiche (objet, ville, téléphone…) */
+  onSms: (l: LectureSms) => void;
+};
+
+export function PreremplirUrgence({
+  ref,
+  piece,
+  contacts,
+  bailleurs,
+  onChoisir,
+  onSms,
+}: Props) {
+  const { colors } = useDesign();
+  const [q, setQ] = useState("");
+  const [lecture, setLecture] = useState<LectureSms | null>(null);
+  const [choisi, setChoisi] = useState<Remplissage | null>(null);
+  const [rienLu, setRienLu] = useState(false);
+
+  const resultats = useMemo(
+    () => chercherDansAnnuaire(q, contacts),
+    [q, contacts],
+  );
+
+  function choisir(r: Remplissage, source: "annuaire" | "sms") {
+    setChoisi(r);
+    setQ("");
+    setLecture(null);
+    onChoisir(r, source);
+  }
+
+  function lire(texte: string) {
+    const t = texte.trim();
+    setRienLu(false);
+    if (!t) return;
+    const l = lireSms(t, contacts, bailleurs);
+    onSms(l);
+    if (l.sure) choisir(l.propositions[0], "sms");
+    else {
+      setChoisi(null);
+      setLecture(l);
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    lireCapture: (texte: string) => {
+      if (texte.trim()) lire(texte);
+      else setRienLu(true);
+    },
+  }));
+
+  return (
+    <View style={styles.bloc} testID="preremplir-urgence">
+      <Card style={styles.carte}>
+        <Text style={[styles.titre, { color: colors.text }]}>
+          Retrouver dans l&apos;annuaire
+        </Text>
+        <SearchField
+          value={q}
+          onChangeText={setQ}
+          placeholder="Locataire, résidence ou téléphone"
+          testID="urgence-recherche"
+        />
+        <Text style={[styles.ou, { color: colors.textSecondary }]}>
+          ou la capture d&apos;écran du mail ou du SMS
+        </Text>
+        {piece}
+      </Card>
+
+      {q.trim() && resultats.length ? (
+        <ListGroup>
+          {resultats.map((r) => (
+            <ListRow
+              key={r.contactId}
+              title={r.titre}
+              subtitle={r.detail}
+              subtitleSmall
+              icon={r.cat === "Résidences" ? Icons.residence : Icons.person}
+              onPress={() => choisir(r, "annuaire")}
+              testID={`urgence-fiche-${r.contactId}`}
+            />
+          ))}
+        </ListGroup>
+      ) : q.trim().length >= 2 ? (
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          Pas dans l&apos;annuaire : remplissez à la main, la fiche sera créée.
+        </Text>
+      ) : null}
+
+      {lecture ? (
+        lecture.propositions.length ? (
+          <View style={styles.zone}>
+            <Text style={[styles.info, { color: colors.text }]}>
+              Le message peut concerner :
+            </Text>
+            <ListGroup>
+              {lecture.propositions.slice(0, 4).map((r) => (
+                <ListRow
+                  key={r.contactId}
+                  title={r.titre}
+                  subtitle={r.detail}
+                  subtitleSmall
+                  icon={r.cat === "Résidences" ? Icons.residence : Icons.person}
+                  onPress={() => choisir(r, "sms")}
+                />
+              ))}
+            </ListGroup>
+          </View>
+        ) : (
+          <Text style={[styles.info, { color: colors.textSecondary }]}>
+            Personne de connu dans le message : ce qui a pu être lu est rempli
+            ci-dessous, à vérifier.
+          </Text>
+        )
+      ) : null}
+
+      {rienLu ? (
+        <Text style={[styles.info, { color: colors.textSecondary }]}>
+          Rien n&apos;a pu être lu sur la capture : collez le texte du mail, ou
+          remplissez à la main.
+        </Text>
+      ) : null}
+
+      {choisi ? (
+        <Text
+          style={[styles.info, { color: colors.primary }]}
+          testID="urgence-choisi"
+        >
+          Rempli avec : {choisi.titre}
+          {choisi.cat === "Locataires" && choisi.residence
+            ? ` (${choisi.residence})`
+            : ""}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bloc: { gap: Spacing.two },
+  carte: { gap: Spacing.two },
+  titre: { fontSize: Type.body, fontWeight: "600" },
+  ou: { fontSize: Type.small, textAlign: "center" },
+  zone: { gap: Spacing.two },
+  info: { fontSize: Type.small, paddingHorizontal: Spacing.one },
+});

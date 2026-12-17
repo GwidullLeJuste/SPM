@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
+import { PhotoRonde } from "@/components/avatar-tech";
 import { MaCouleur } from "@/components/couleurs-equipe";
+import { Pastille } from "@/components/ui/pastille";
+import { troisLettres } from "@/lib/technicien";
 import { Deroulant } from "@/components/ui/deroulant";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
@@ -9,7 +12,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { FONDS, FOND_IDS, Spacing, Type } from "@/constants/theme";
 import { useAppStyle } from "@/hooks/use-app-style";
 import { useDesign } from "@/hooks/use-design";
-import { useQuandChange } from "@/hooks/use-quand-change";
 import { connecterMontre } from "@/lib/montre-connexion";
 import { showToast } from "@/lib/toast";
 import { montre } from "@/montre";
@@ -29,11 +31,22 @@ export type SettingsSheetProps = {
   onParametres?: () => void;
   /** Patron : bouton « Sauvegardes » (état des copies des données) */
   onSauvegardes?: () => void;
+  /** Heures de travail : « Mes heures » (technicien) ou « Heures des salariés » (bureau) */
+  onHeures?: { titre: string; ouvrir: () => void };
+  /** « Signaler un bug ou proposer une modification » */
+  onRetours?: () => void;
   /** Affiche « Mon planning sur mon téléphone » si fourni */
   onCalendar?: () => void;
   /** Modifications refusées par le serveur, gardées sur le téléphone (bouton si > 0) */
   refusees?: number;
   onRefusees?: () => void;
+  /** Photo de profil et couleur (en-tête de la feuille) */
+  photo?: string;
+  couleur?: string;
+  /** « Mon compte » : photo, mot de passe, adresse mail */
+  onMonCompte?: () => void;
+  /** Patron : « Équipe » (comptes, mots de passe temporaires) */
+  onEquipe?: () => void;
 };
 
 /** Feuille « Paramètres » ouverte depuis le bouton de compte de l'en-tête : style d'affichage, déconnexion. */
@@ -50,16 +63,18 @@ export function SettingsSheet({
   onSauvegardes,
   refusees = 0,
   onRefusees,
+  onHeures,
+  onRetours,
+  photo,
+  couleur,
+  onMonCompte,
+  onEquipe,
 }: SettingsSheetProps) {
   const { colors, scheme } = useDesign();
   const { verre, setVerre, fond, setFond, apparence, setApparence } =
     useAppStyle();
-  const [montreDispo, setMontreDispo] = useState(false);
   const [connexion, setConnexion] = useState(false);
-  // Montre : vérifiée à chaque ouverture
-  useQuandChange(visible, () => {
-    if (visible) setMontreDispo(montre.disponible());
-  });
+  const montreDispo = visible && montre.disponible();
   const connecter = async () => {
     setConnexion(true);
     try {
@@ -77,23 +92,69 @@ export function SettingsSheet({
   return (
     <Sheet visible={visible} onClose={onClose} title="Paramètres">
       {userName || userEmail ? (
-        <View style={styles.user}>
-          {userName ? (
-            <Text style={[styles.name, { color: colors.text }]}>
-              {userName}
-            </Text>
+        <Pressable
+          style={styles.compte}
+          onPress={onMonCompte}
+          disabled={!onMonCompte}
+          accessibilityRole={onMonCompte ? "button" : undefined}
+          accessibilityLabel={onMonCompte ? "Mon compte" : undefined}
+          testID="entete-compte"
+        >
+          {photo ? (
+            <PhotoRonde
+              uri={photo}
+              contour={couleur ?? colors.primary}
+              size={52}
+            />
+          ) : userName ? (
+            <Pastille couleur={couleur ?? colors.primary} size={52}>
+              {(fg) => (
+                <Text style={[styles.lettres, { color: fg }]}>
+                  {troisLettres(userName)}
+                </Text>
+              )}
+            </Pastille>
           ) : null}
-          {userEmail ? (
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              {userEmail}
-            </Text>
-          ) : null}
-          {roleLabel ? (
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              {roleLabel}
-            </Text>
-          ) : null}
-        </View>
+          <View style={[styles.user, styles.ligneTexte]}>
+            {userName ? (
+              <Text style={[styles.name, { color: colors.text }]}>
+                {userName}
+              </Text>
+            ) : null}
+            {userEmail ? (
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                {userEmail}
+              </Text>
+            ) : null}
+            {roleLabel ? (
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                {roleLabel}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
+      ) : null}
+
+      {onMonCompte ? (
+        <Button
+          title="Mon compte"
+          icon={Icons.person}
+          variant="secondary"
+          onPress={onMonCompte}
+          fullWidth
+          testID="ouvrir-mon-compte"
+        />
+      ) : null}
+
+      {onEquipe ? (
+        <Button
+          title="Équipe"
+          icon={Icons.key}
+          variant="secondary"
+          onPress={onEquipe}
+          fullWidth
+          testID="ouvrir-equipe"
+        />
       ) : null}
 
       <View style={styles.group}>
@@ -107,7 +168,9 @@ export function SettingsSheet({
             testID="sombre-switch"
             accessibilityLabel="Mode sombre"
             value={apparence === "sombre"}
-            onValueChange={(sombre) => setApparence(sombre ? "sombre" : "clair")}
+            onValueChange={(sombre) =>
+              setApparence(sombre ? "sombre" : "clair")
+            }
             trackColor={{
               true: colors.success,
               false: colors.backgroundSelected,
@@ -248,6 +311,17 @@ export function SettingsSheet({
         />
       ) : null}
 
+      {onHeures ? (
+        <Button
+          title={onHeures.titre}
+          icon={Icons.calendar}
+          variant="secondary"
+          onPress={onHeures.ouvrir}
+          fullWidth
+          testID="ouvrir-heures"
+        />
+      ) : null}
+
       {onSauvegardes ? (
         <Button
           title="Sauvegardes des données"
@@ -290,6 +364,17 @@ export function SettingsSheet({
         />
       ) : null}
 
+      {onRetours ? (
+        <Button
+          title="Signaler un bug ou proposer une modification"
+          icon={Icons.bug}
+          variant="secondary"
+          onPress={onRetours}
+          fullWidth
+          testID="ouvrir-retours"
+        />
+      ) : null}
+
       {onSignOut ? (
         <Button
           title="Se déconnecter"
@@ -314,6 +399,8 @@ const styles = StyleSheet.create({
   },
   miniCoeur: { width: 10, height: 10, borderRadius: 5 },
   user: { gap: 2 },
+  compte: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
+  lettres: { fontSize: 15, fontWeight: "800" },
   name: { fontSize: Type.body + 1, fontWeight: "700" },
   meta: { fontSize: Type.small, lineHeight: 20 },
   group: { gap: Spacing.two },

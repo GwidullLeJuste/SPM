@@ -8,10 +8,12 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { ActionsRdv } from "@/components/actions-rdv";
 import { CarteMaintenant } from "@/components/ma-journee-carte";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon, Icons } from "@/components/ui/icon";
+import { PressableScale } from "@/components/ui/pressable-scale";
 import { Spacing, Type } from "@/constants/theme";
 import { useDebutsIntervention } from "@/hooks/use-debuts-intervention";
 import { useDesign } from "@/hooks/use-design";
@@ -171,36 +173,51 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                     />
                   ) : (
                     <Card
-                      onPress={() => openBon(wo.id)}
-                      accessibilityLabel={`${jour ? `Le ${jour}, ` : ""}${debut ? `${debut}, ` : ""}${quiOuOu(wo)}${fait ? ", faite" : autreEnCours ? ", en cours" : ""}. Ouvrir le bon`}
                       style={[styles.carte, fait && styles.faite]}
                       testID={`journee-${wo.id}`}
                     >
-                      <Text
-                        style={[styles.qui, { color: colors.text }]}
-                        numberOfLines={1}
+                      <PressableScale
+                        onPress={() => openBon(wo.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${jour ? `Le ${jour}, ` : ""}${debut ? `${debut}, ` : ""}${quiOuOu(wo)}${fait ? ", faite" : autreEnCours ? ", en cours" : ""}. Ouvrir le bon`}
+                        style={styles.infos}
+                        pressedScale={0.99}
+                        testID={`journee-ouvrir-${wo.id}`}
                       >
-                        {quiOuOu(wo)}
-                      </Text>
-                      <Text
-                        style={[styles.ou, { color: colors.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        {[wo.residence, wo.adresse?.ville]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </Text>
-                      <Text
-                        style={[styles.objet, { color: colors.text }]}
-                        numberOfLines={2}
-                      >
-                        {[
-                          objetCourt(wo.objet, 60),
-                          fait ? "fait" : etat === "en_cours" ? "en cours" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </Text>
+                        <Text
+                          style={[styles.qui, { color: colors.text }]}
+                          numberOfLines={1}
+                        >
+                          {quiOuOu(wo)}
+                        </Text>
+                        <Text
+                          style={[styles.ou, { color: colors.textSecondary }]}
+                          numberOfLines={1}
+                        >
+                          {[wo.residence, wo.adresse?.ville]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </Text>
+                        <Text
+                          style={[styles.objet, { color: colors.text }]}
+                          numberOfLines={2}
+                        >
+                          {[
+                            objetCourt(wo.objet, 60),
+                            fait
+                              ? "fait"
+                              : etat === "en_cours"
+                                ? "en cours"
+                                : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Text>
+                      </PressableScale>
+                      {/* Même rangée que l'agenda : Y aller, Appeler, Prévenir */}
+                      {fait ? null : (
+                        <ActionsRdv wo={wo} yAllerSecondaire compact />
+                      )}
                     </Card>
                   )}
                 </View>
@@ -278,7 +295,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   contenu: { flex: 1, paddingBottom: Spacing.three },
-  carte: { gap: 2 },
+  carte: { gap: Spacing.two },
+  infos: { gap: 2 },
   faite: { opacity: 0.55 },
   qui: { fontSize: Type.bodyLarge, fontWeight: "700" },
   ou: { fontSize: Type.small },

@@ -11,6 +11,7 @@ import {
   parseISO,
 } from "date-fns";
 
+import { epochMsOuNull } from "./donnees-sures";
 import type { WorkOrder, WorkOrderStatus } from "./models";
 
 /** Statuts pour lesquels un bon n'est plus « ouvert » (ni en retard). */
@@ -37,7 +38,12 @@ export type DateInput = Date | number | string;
 export function toDate(input: DateInput): Date {
   if (input instanceof Date) return input;
   if (typeof input === "number") return new Date(input);
-  return parseISO(input);
+  if (typeof input === "string") {
+    const d = parseISO(input);
+    if (isValid(d)) return d;
+  }
+  // Données anciennes ou importées : « 12/03/2024 », Timestamp Firestore… (sinon date invalide)
+  return new Date(epochMsOuNull(input) ?? NaN);
 }
 
 /** Date locale au format ISO yyyy-mm-dd. */

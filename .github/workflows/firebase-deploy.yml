@@ -1,0 +1,112 @@
+# Met Firebase à jour (règles, index, fonctions du serveur, site web Hosting) à chaque
+# mise à jour de main. Rien ne se passe tant que la clé FIREBASE_SERVICE_ACCOUNT n'est pas
+# enregistrée dans GitHub (Settings → Secrets and variables → Actions). Aucune clé ni aucune
+# donnée réelle dans ce fichier : tout vient des secrets GitHub.
+#
+# Secrets GitHub :
+#   FIREBASE_SERVICE_ACCOUNT  clé JSON du compte de service « github-deploy » (obligatoire)
+#   FUNCTIONS_ENV             paramètres des fonctions, une ligne NOM=valeur par paramètre
+#                             (SMTP_HOST, SMTP_PORT, MAIL_FROM, APP_LOGIN_URL, DRIVE_ROOT_FOLDER_ID,
+#                             SUIVI_SHEET_ID, SPM_WEB_API_KEY, CONNECTEUR_URL, CONNECTEUR_PAGE)
+#   APP_ENV                   contenu de app/.env (les six EXPO_PUBLIC_FIREBASE_*) pour le site web
+name: Mise à jour de Firebase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - "app/src/**"
+      - "app/package-lock.json"
+      - "app/app.json"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "storage.rules"
+      - "firebase.json"
+      - ".firebaserc"
+      - ".github/workflows/firebase-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Une mise à jour à la fois, jamais interrompue au milieu
+concurrency:
+  group: firebase-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - name: Clé Firebase présente ?
+        id: cle
+        run: |
+          if [ -z "$CLE" ]; then
+            echo "Pas de clé FIREBASE_SERVICE_ACCOUNT : Firebase n'est pas mis à jour." >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cle.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.cle.outputs.ok == 'true'
+        with:
+          node-version: 22
+
+      # Serveur : dépendances, code partagé avec l'appli à jour, tests
+      - name: Fonctions du serveur (installation et tests)
+        if: steps.cle.outputs.ok == 'true'
+        working-directory: functions
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/partage.js
+          git diff --exit-code -- src/partage || (echo "::error::Code partagé périmé : lancer node functions/scripts/partage.js et pousser." && exit 1)
+          npx jest -w 2
+
+      # Paramètres des fonctions (pas de questions pendant la mise à jour)
+      - name: Paramètres des fonctions
+        if: steps.cle.outputs.ok == 'true'
+        env:
+          FUNCTIONS_ENV: ${{ secrets.FUNCTIONS_ENV }}
+        run: |
+          projet=$(node -p 'require("./.firebaserc").projects.default')
+          if [ -n "$FUNCTIONS_ENV" ]; then printf '%s\n' "$FUNCTIONS_ENV" > "functions/.env.$projet"; fi
+
+      # Site web servi par Hosting (la vraie appli, pas la démo) : seulement avec APP_ENV,
+      # sinon le site ne serait pas branché sur Firebase et on ne le publie pas
+      - name: Site web
+        id: web
+        if: steps.cle.outputs.ok == 'true'
+        working-directory: app
+        env:
+          APP_ENV: ${{ secrets.APP_ENV }}
+        run: |
+          if [ -z "$APP_ENV" ]; then
+            echo "Pas de secret APP_ENV : le site web (Hosting) n'est pas publié." >> "$GITHUB_STEP_SUMMARY"
+            echo "cibles=functions" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          npm ci --no-audit --no-fund
+          printf '%s\n' "$APP_ENV" > .env
+          # Le site est construit par le « predeploy » de firebase.json (npm run build:web)
+          echo "cibles=functions,hosting" >> "$GITHUB_OUTPUT"
+
+      - name: Connexion au compte de service
+        if: steps.cle.outputs.ok == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Règles, index et stockage
+        if: steps.cle.outputs.ok == 'true'
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules,firestore:indexes,storage --non-interactive
+
+      # --force : une fonction retirée du code est aussi retirée du serveur
+      - name: Fonctions (et Hosting)
+        if: steps.cle.outputs.ok == 'true'
+        run: npx --yes firebase-tools@latest deploy --only ${{ steps.web.outputs.cibles }} --non-interactive --force

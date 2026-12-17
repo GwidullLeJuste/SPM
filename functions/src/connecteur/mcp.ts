@@ -228,5 +228,44 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
     },
     (a) => lancer(() => o.modifier_attestation(a)),
   );
+  serveur.registerTool(
+    "signalements",
+    {
+      title: "Signalements reçus (patron)",
+      description:
+        "Bugs et demandes de modification envoyés depuis l'appli (Paramètres → Signaler ou proposer). " +
+        "Par défaut ceux à regarder (nouveaux ou lus) ; tous = true pour l'historique. Patron seul.",
+      inputSchema: { tous: z.boolean().optional() },
+      annotations: LECTURE,
+    },
+    (a) => lancer(() => o.signalements(a)),
+  );
+  serveur.registerTool(
+    "voir_signalement",
+    {
+      title: "Détail d'un signalement (patron)",
+      description: "Texte complet, appareil, version de l'appli et capture jointe d'un signalement. Patron seul.",
+      inputSchema: { id: z.string().describe("Id donné par signalements") },
+      annotations: LECTURE,
+    },
+    (a) => lancer(() => o.voir_signalement(a)),
+  );
+  serveur.registerTool(
+    "traiter_signalement",
+    {
+      title: "Classer un signalement (patron)",
+      description:
+        "Marque un signalement lu (vu), fait ou pas retenu (refuse), avec une réponse facultative lue par son auteur " +
+        "(qui reçoit une notification). Sans confirmer : aperçu. Patron seul.",
+      inputSchema: {
+        id: z.string(),
+        statut: z.enum(["vu", "fait", "refuse"]),
+        reponse: z.string().max(1000).optional(),
+        confirmer,
+      },
+      annotations: MODIFICATION,
+    },
+    (a) => lancer(() => o.traiter_signalement(a)),
+  );
   return serveur;
 }

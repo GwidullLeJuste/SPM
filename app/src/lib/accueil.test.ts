@@ -5,6 +5,7 @@ import {
   documentsNonTraites,
   fraisATraiter,
   interventionsNonFaites,
+  interventionsPasseesNonFaites,
   interventionsSansAttestation,
 } from "./accueil";
 import type { Expense, Report, WorkOrder } from "@/types/models";
@@ -68,6 +69,34 @@ describe("interventionsNonFaites", () => {
       bon("a", { status: "en_cours", rdv: slot(10) }),
     ]).map((w) => w.id);
     expect(l).toEqual(["a", "b"]);
+  });
+});
+
+describe("interventionsPasseesNonFaites", () => {
+  it("garde seulement les rendez-vous passés sans attestation", () => {
+    const slot = (start: number) => ({ start, end: start + 10 });
+    const now = 1000;
+    const l = interventionsPasseesNonFaites(
+      [
+        bon("demain", { status: "planifie", rdv: slot(5000) }),
+        bon("en-cours", { status: "planifie", rdv: slot(995) }),
+        bon("hier", { status: "planifie", rdv: slot(100) }),
+        bon("avant-hier", { status: "en_cours", rdv: slot(50) }),
+        bon("atteste", { status: "planifie", rdv: slot(60) }),
+        bon("fait", { status: "termine", rdv: slot(70) }),
+      ],
+      [
+        {
+          id: "r",
+          type: "attestation",
+          workOrderId: "atteste",
+          numeroBon: "atteste",
+          bailleur: "Erilia",
+        } as Report,
+      ],
+      now,
+    ).map((w) => w.id);
+    expect(l).toEqual(["avant-hier", "hier"]);
   });
 });
 

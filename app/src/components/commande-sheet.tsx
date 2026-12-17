@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 
+import { ChampRdv, ChoixRdvListe } from "@/components/choix-rdv";
 import { type NewPhoto, PhotoSection } from "@/components/photo-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,6 @@ import {
   actionSuivante,
   detailsCommande,
   etapeSuivante,
-  cleLien,
   fournisseursPour,
   ouEstMateriel,
   phraseOu,
@@ -83,6 +83,8 @@ export type ContexteCommande = {
   pour?: string;
   /** Rendez-vous du planning déjà connu (bon) */
   planning?: PlanningLien | null;
+  /** Résidence du document ou du bon : ses interventions sont proposées en premier */
+  residence?: string;
   /** Référence proposée quand le bon n'a pas encore de rendez-vous */
   reference?: string;
   /** Matériel lu dans le document (à vérifier avant d'envoyer) */
@@ -182,6 +184,10 @@ export function CommandeSheet({
   const [fMail, setFMail] = useState("");
   const [notes, setNotes] = useState("");
   const [lien, setLien] = useState<PlanningLien | null>(null);
+  /** Écran « Choisir le rendez-vous » affiché à la place du formulaire */
+  const [choixRdv, setChoixRdv] = useState(false);
+  /** « Pas encore de rendez-vous » : commande rattachée plus tard */
+  const [rdvPlusTard, setRdvPlusTard] = useState(false);
   /** Disponibilité : « commander » (par défaut), chez un fournisseur, au bureau, chez une personne */
   const [dispo, setDispo] = useState<"commander" | CommandeDispo>("commander");
   const [detenteurChoisi, setDetenteurChoisi] = useState<string | null>(null);
@@ -194,15 +200,14 @@ export function CommandeSheet({
   const cid = useRef("");
   const [essai, setEssai] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Fournisseur choisi à la main : le défaut du type de matériel ne l'écrase plus */
+  const fournisseurTouche = useRef(false);
 
   const majPhotos = (n: EvenementPhoto[]) => {
     photosRef.current = n;
     setPhotos(n);
   };
 
-  // Nouvelle demande : le fournisseur par défaut du type de matériel est pré-choisi,
-  // tant que personne n'a choisi un fournisseur à la main
-  const fournisseurTouche = useRef(false);
   // À chaque ouverture (ou autre demande) : les refs (lues par les actions) remises…
   const ouverture = visible ? `c:${commande?.id ?? ""}` : null;
   useEffect(() => {
@@ -216,6 +221,8 @@ export function CommandeSheet({
   useQuandChange(ouverture, () => {
     if (!visible) return;
     setEssai(false);
+    setChoixRdv(false);
+    setRdvPlusTard(false);
     setDispo(commande?.dispo ?? "commander");
     setDetenteurChoisi(commande?.detenteur ?? uid);
     setLivree(false);
@@ -314,14 +321,16 @@ export function CommandeSheet({
   const manquants = m.id === "autre" ? [] : champsManquants(m, details);
   const visibles = champsVisibles(m, details);
   // Commande rattachée à un rendez-vous du planning (obligatoire pour une nouvelle demande)
-  const sansRdv = !commande && !lien;
+  const sansRdv = !commande && !lien && !rdvPlusTard;
   // Référence (locataire et résidence, ou l'endroit) : obligatoire pour une nouvelle demande
   const sansReference = !commande && !reference.trim();
   const choisirRdv = (l: PlanningLien | null) => {
     // La référence suit le rendez-vous tant qu'elle n'a pas été modifiée à la main
-    if (!reference.trim() || reference === lien?.reference)
-      setReference(l?.reference ?? "");
+    if (l && (!reference.trim() || reference === lien?.reference))
+      setReference(l.reference ?? "");
     setLien(l);
+    setRdvPlusTard(!l);
+    setChoixRdv(false);
   };
   const sansPhotoObligatoire = !!m.photoRequise && !photos.length;
   const titreMateriel =
@@ -675,371 +684,362 @@ export function CommandeSheet({
       visible={visible}
       onClose={onClose}
       title={
-        commande
-          ? lecture
-            ? commande.materiel
-            : "Commande de matériel"
-          : "Commander du matériel"
+        choixRdv && !lecture
+          ? "Choisir le rendez-vous"
+          : commande
+            ? lecture
+              ? commande.materiel
+              : "Commande de matériel"
+            : "Commander du matériel"
       }
     >
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.body}
-        testID="commande-sheet"
-      >
-        {suivi}
-        {lecture && commande ? (
-          <>
-            <Text style={[styles.titre, { color: colors.text }]}>
-              {commande.materiel} × {commande.quantite}
-            </Text>
-            {detailsCommande(commande) ? (
-              <Text style={[styles.info, { color: colors.text }]}>
-                {detailsCommande(commande)}
+      {choixRdv && !lecture ? (
+        <ChoixRdvListe
+          liens={rdvs}
+          value={lien}
+          residence={contexte?.residence}
+          users={users}
+          onChoisir={choisirRdv}
+          onRetour={() => setChoixRdv(false)}
+        />
+      ) : (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.body}
+          testID="commande-sheet"
+        >
+          {suivi}
+          {lecture && commande ? (
+            <>
+              <Text style={[styles.titre, { color: colors.text }]}>
+                {commande.materiel} × {commande.quantite}
               </Text>
-            ) : null}
-            {commande.reference ? (
-              <Text style={[styles.info, { color: colors.text }]}>
-                Réf. {commande.reference}
-              </Text>
-            ) : null}
-            {commande.fournisseur ? (
-              <Text style={[styles.info, { color: colors.text }]}>
-                Fournisseur : {commande.fournisseur.nom}
-              </Text>
-            ) : null}
-            {commande.notes ? (
-              <Text style={[styles.info, { color: colors.textSecondary }]}>
-                {commande.notes}
-              </Text>
-            ) : null}
-            {photos.length ? (
+              {detailsCommande(commande) ? (
+                <Text style={[styles.info, { color: colors.text }]}>
+                  {detailsCommande(commande)}
+                </Text>
+              ) : null}
+              {commande.reference ? (
+                <Text style={[styles.info, { color: colors.text }]}>
+                  Réf. {commande.reference}
+                </Text>
+              ) : null}
+              {commande.fournisseur ? (
+                <Text style={[styles.info, { color: colors.text }]}>
+                  Fournisseur : {commande.fournisseur.nom}
+                </Text>
+              ) : null}
+              {commande.notes ? (
+                <Text style={[styles.info, { color: colors.textSecondary }]}>
+                  {commande.notes}
+                </Text>
+              ) : null}
+              {photos.length ? (
+                <PhotoSection
+                  kind="defaut"
+                  title={`Photos (${photos.length})`}
+                  photos={photos.map(enMiniature)}
+                  onAdd={ajouterPhoto}
+                  onRemove={retirerPhoto}
+                  readOnly
+                />
+              ) : null}
+            </>
+          ) : (
+            <>
+              {!commande && contexte?.pour ? (
+                <Text style={[styles.info, { color: colors.textSecondary }]}>
+                  Pour : {contexte.pour}
+                </Text>
+              ) : null}
+              <ChampRdv
+                value={lien}
+                plusTard={rdvPlusTard}
+                onOuvrir={() => setChoixRdv(true)}
+                erreur={essai && sansRdv}
+              />
+              <Select
+                label="Type de matériel"
+                value={m.id}
+                options={MODELES_COMMANDE.map((x) => ({
+                  value: x.id,
+                  label: x.titre,
+                }))}
+                onChange={(v) => {
+                  setModele(v);
+                  if (materiel === m.titre) setMateriel("");
+                }}
+                testID="modele"
+              />
+              {m.fixe?.length ? (
+                <Text
+                  style={[
+                    styles.rappel,
+                    {
+                      color: colors.primary,
+                      backgroundColor: colors.primarySoft,
+                    },
+                  ]}
+                  testID="commande-rappel"
+                >
+                  {m.fixe.join(" · ")}
+                </Text>
+              ) : null}
               <PhotoSection
                 kind="defaut"
-                title={`Photos (${photos.length})`}
+                title={
+                  photos.length
+                    ? `Photos de l'existant (${photos.length})`
+                    : m.photoRequise
+                      ? "Photos de l'existant (obligatoire)"
+                      : "Photos de l'existant"
+                }
+                hint={`À prendre : ${m.photos ?? "l'élément à remplacer de près et son étiquette."} Elles montrent au bureau ce qu'il faut commander.`}
                 photos={photos.map(enMiniature)}
                 onAdd={ajouterPhoto}
                 onRemove={retirerPhoto}
-                readOnly
               />
-            ) : null}
-          </>
-        ) : (
-          <>
-            {!commande && contexte?.pour ? (
-              <Text style={[styles.info, { color: colors.textSecondary }]}>
-                Pour : {contexte.pour}
-              </Text>
-            ) : null}
-            {contexte?.planning ? (
-              <Text
-                style={[styles.info, { color: colors.text }]}
-                testID="commande-rdv-fixe"
-              >
-                Rendez-vous : {contexte.planning.libelle}
-              </Text>
-            ) : (
-              <Select
-                label="Rendez-vous du planning"
-                value={lien ? cleLien(lien) : null}
-                options={(lien &&
-                !rdvs.some((r) => cleLien(r) === cleLien(lien))
-                  ? [lien, ...rdvs]
-                  : rdvs
-                ).map((r) => ({ value: cleLien(r), label: r.libelle }))}
-                onChange={(v) =>
-                  choisirRdv(
-                    rdvs.find((r) => cleLien(r) === v) ??
-                      (lien && cleLien(lien) === v ? lien : null),
-                  )
-                }
-                placeholder="Choisir le rendez-vous"
-                hint={
-                  essai && sansRdv
-                    ? "Obligatoire : la commande est pour quel rendez-vous ?"
-                    : "Le bon ou l'événement du planning pour lequel on commande."
-                }
-                testID="commande-rdv"
-              />
-            )}
-            <Select
-              label="Type de matériel"
-              value={m.id}
-              options={MODELES_COMMANDE.map((x) => ({
-                value: x.id,
-                label: x.titre,
-              }))}
-              onChange={(v) => {
-                setModele(v);
-                if (materiel === m.titre) setMateriel("");
-              }}
-              testID="modele"
-            />
-            {m.fixe?.length ? (
-              <Text
-                style={[
-                  styles.rappel,
-                  {
-                    color: colors.primary,
-                    backgroundColor: colors.primarySoft,
-                  },
-                ]}
-                testID="commande-rappel"
-              >
-                {m.fixe.join(" · ")}
-              </Text>
-            ) : null}
-            <PhotoSection
-              kind="defaut"
-              title={
-                photos.length
-                  ? `Photos de l'existant (${photos.length})`
-                  : m.photoRequise
-                    ? "Photos de l'existant (obligatoire)"
-                    : "Photos de l'existant"
-              }
-              hint={`À prendre : ${m.photos ?? "l'élément à remplacer de près et son étiquette."} Elles montrent au bureau ce qu'il faut commander.`}
-              photos={photos.map(enMiniature)}
-              onAdd={ajouterPhoto}
-              onRemove={retirerPhoto}
-            />
-            {m.id === "autre" ? (
-              <TextField
-                label="Matériel"
-                value={materiel}
-                onChangeText={setMateriel}
-                placeholder="Ex. Grille de ventilation inox"
-                required
-                error={
-                  essai && !materiel.trim() ? "Indiquez le matériel." : null
-                }
-                testID="commande-materiel"
-              />
-            ) : null}
-            {visibles.map((c) =>
-              c.type === "choix" && (c.options?.length ?? 0) > 2 ? (
-                // Plus de 2 choix : menu déroulant
-                <Select
-                  key={c.cle}
-                  label={c.label}
-                  value={details[c.cle] || null}
-                  options={(c.options ?? []).map((o) => ({
-                    value: o,
-                    label: o,
-                  }))}
-                  onChange={(o) => setDetails((d) => ({ ...d, [c.cle]: o }))}
-                  placeholder="Choisir"
-                  required={c.requis}
+              {m.id === "autre" ? (
+                <TextField
+                  label="Matériel"
+                  value={materiel}
+                  onChangeText={setMateriel}
+                  placeholder="Ex. Grille de ventilation inox"
+                  required
                   error={
-                    essai && c.requis && !details[c.cle] ? "À choisir." : null
+                    essai && !materiel.trim() ? "Indiquez le matériel." : null
                   }
-                  testID={`champ-${c.cle}`}
+                  testID="commande-materiel"
                 />
-              ) : c.type === "choix" ? (
-                <View key={c.cle} style={styles.groupe}>
-                  <Text
-                    style={[
-                      styles.label,
-                      {
-                        color:
-                          essai && c.requis && !details[c.cle]
-                            ? colors.danger
-                            : colors.text,
-                      },
-                    ]}
-                  >
-                    {c.label}
-                    {c.requis ? (
-                      <Text style={{ color: colors.danger }}> *</Text>
-                    ) : null}
-                  </Text>
-                  <View style={styles.chips}>
-                    {(c.options ?? []).map((o) => (
-                      <Chip
-                        key={o}
-                        label={o}
-                        selected={details[c.cle] === o}
-                        onPress={() =>
-                          setDetails((d) => ({
-                            ...d,
-                            [c.cle]: d[c.cle] === o ? "" : o,
-                          }))
-                        }
-                        testID={`champ-${c.cle}-${o}`}
-                      />
-                    ))}
-                  </View>
-                </View>
-              ) : (
-                <TextField
-                  key={c.cle}
-                  label={c.label}
-                  value={details[c.cle] ?? ""}
-                  onChangeText={(v) =>
-                    setDetails((d) => ({ ...d, [c.cle]: v }))
-                  }
-                  placeholder={c.placeholder}
-                  keyboardType={c.type === "mm" ? "number-pad" : "default"}
-                  required={c.requis}
-                  error={
-                    essai && c.requis && !(details[c.cle] ?? "").trim()
-                      ? "À remplir."
-                      : null
-                  }
-                  testID={`champ-${c.cle}`}
-                />
-              ),
-            )}
-            <TextField
-              label="Quantité"
-              value={quantite}
-              onChangeText={setQuantite}
-              keyboardType="decimal-pad"
-              required
-              error={essai && !q ? "Quantité invalide." : null}
-              testID="commande-quantite"
-            />
-            <TextField
-              label="Référence"
-              value={reference}
-              onChangeText={setReference}
-              placeholder="Ex. Dupont · Les Oliviers ou Local vide-ordures · Les Oliviers"
-              hint="Nom du locataire et résidence ; sans locataire, l'endroit dans la résidence. Repris sur le mail au fournisseur."
-              required={!commande}
-              error={essai && sansReference ? "À remplir." : null}
-              testID="commande-reference"
-            />
-            {!commande ? (
-              <Select
-                label="Disponibilité"
-                value={dispo}
-                options={[
-                  {
-                    value: "commander",
-                    label: "À commander chez un fournisseur",
-                  },
-                  {
-                    value: "fournisseur",
-                    label: "Disponible chez un fournisseur (à récupérer)",
-                  },
-                  { value: "bureau", label: "Disponible au bureau" },
-                  { value: "personne", label: "En stock chez une personne" },
-                ]}
-                onChange={setDispo}
-                testID="commande-dispo"
-              />
-            ) : null}
-            {!commande && dispo === "personne" ? (
-              <Select
-                label="Qui l'a avec lui"
-                value={detenteurChoisi}
-                options={users
-                  .filter((u) => u.role !== "secretaire")
-                  .map((u) => ({
-                    value: u.uid,
-                    label: u.displayName,
-                  }))}
-                onChange={setDetenteurChoisi}
-                testID="commande-detenteur"
-              />
-            ) : null}
-            <Select
-              label="Fournisseur"
-              value={fournisseurId}
-              options={optionsFournisseurs}
-              onChange={(v) => {
-                fournisseurTouche.current = true;
-                setFournisseurId(v);
-              }}
-              placeholder="Choisir dans l'annuaire"
-              hint={
-                !commande && dispo === "fournisseur"
-                  ? "Le fournisseur où la pièce est disponible."
-                  : "Fournisseurs de l'annuaire. Facultatif : le bureau peut le choisir."
-              }
-              required={!commande && dispo === "fournisseur"}
-              error={
-                essai && !commande && dispo === "fournisseur" && !fournisseurId
-                  ? "Choisissez le fournisseur."
-                  : null
-              }
-              testID="commande-fournisseur"
-            />
-            {fournisseurId === AUTRE ? (
-              <>
-                <TextField
-                  label="Nom du fournisseur"
-                  value={fNom}
-                  onChangeText={setFNom}
-                  testID="commande-f-nom"
-                />
-                <TextField
-                  label="Téléphone (facultatif)"
-                  value={fTel}
-                  onChangeText={setFTel}
-                  keyboardType="phone-pad"
-                />
-                {editeur ? (
-                  <TextField
-                    label="Mail (facultatif)"
-                    value={fMail}
-                    onChangeText={setFMail}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
+              ) : null}
+              {visibles.map((c) =>
+                c.type === "choix" && (c.options?.length ?? 0) > 2 ? (
+                  // Plus de 2 choix : menu déroulant
+                  <Select
+                    key={c.cle}
+                    label={c.label}
+                    value={details[c.cle] || null}
+                    options={(c.options ?? []).map((o) => ({
+                      value: o,
+                      label: o,
+                    }))}
+                    onChange={(o) => setDetails((d) => ({ ...d, [c.cle]: o }))}
+                    placeholder="Choisir"
+                    required={c.requis}
+                    error={
+                      essai && c.requis && !details[c.cle] ? "À choisir." : null
+                    }
+                    testID={`champ-${c.cle}`}
                   />
-                ) : null}
-              </>
-            ) : null}
-            <View style={styles.groupe}>
-              <Text style={[styles.label, { color: colors.text }]}>
-                Urgence
-              </Text>
-              <View style={styles.chips}>
-                <Chip
-                  label="Normal"
-                  selected={!urgent}
-                  onPress={() => setUrgent(false)}
-                  testID="commande-normal"
-                />
-                <Chip
-                  label="Urgent"
-                  icon={Icons.urgent}
-                  tone="danger"
-                  selected={urgent}
-                  onPress={() => setUrgent(true)}
-                  testID="commande-urgent"
-                />
-              </View>
-            </View>
-            <TextField
-              label="Notes (facultatif)"
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              testID="commande-notes"
-            />
-            <Button
-              title={commande ? "Enregistrer" : "Envoyer la demande"}
-              icon={Icons.check}
-              fullWidth
-              loading={saving}
-              onPress={() => void enregistrer()}
-              testID="commande-enregistrer"
-            />
-            {commande &&
-            (editeur || (demandeur && commande.statut === "a_commander")) ? (
-              <Button
-                title="Supprimer la commande"
-                icon={Icons.close}
-                variant="danger"
-                fullWidth
-                onPress={supprimer}
-                testID="commande-supprimer"
+                ) : c.type === "choix" ? (
+                  <View key={c.cle} style={styles.groupe}>
+                    <Text
+                      style={[
+                        styles.label,
+                        {
+                          color:
+                            essai && c.requis && !details[c.cle]
+                              ? colors.danger
+                              : colors.text,
+                        },
+                      ]}
+                    >
+                      {c.label}
+                      {c.requis ? (
+                        <Text style={{ color: colors.danger }}> *</Text>
+                      ) : null}
+                    </Text>
+                    <View style={styles.chips}>
+                      {(c.options ?? []).map((o) => (
+                        <Chip
+                          key={o}
+                          label={o}
+                          selected={details[c.cle] === o}
+                          onPress={() =>
+                            setDetails((d) => ({
+                              ...d,
+                              [c.cle]: d[c.cle] === o ? "" : o,
+                            }))
+                          }
+                          testID={`champ-${c.cle}-${o}`}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ) : (
+                  <TextField
+                    key={c.cle}
+                    label={c.label}
+                    value={details[c.cle] ?? ""}
+                    onChangeText={(v) =>
+                      setDetails((d) => ({ ...d, [c.cle]: v }))
+                    }
+                    placeholder={c.placeholder}
+                    keyboardType={c.type === "mm" ? "number-pad" : "default"}
+                    required={c.requis}
+                    error={
+                      essai && c.requis && !(details[c.cle] ?? "").trim()
+                        ? "À remplir."
+                        : null
+                    }
+                    testID={`champ-${c.cle}`}
+                  />
+                ),
+              )}
+              <TextField
+                label="Quantité"
+                value={quantite}
+                onChangeText={setQuantite}
+                keyboardType="decimal-pad"
+                required
+                error={essai && !q ? "Quantité invalide." : null}
+                testID="commande-quantite"
               />
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+              <TextField
+                label="Référence"
+                value={reference}
+                onChangeText={setReference}
+                placeholder="Ex. Dupont · Les Oliviers ou Local vide-ordures · Les Oliviers"
+                hint="Nom du locataire et résidence ; sans locataire, l'endroit dans la résidence. Repris sur le mail au fournisseur."
+                required={!commande}
+                error={essai && sansReference ? "À remplir." : null}
+                testID="commande-reference"
+              />
+              {!commande ? (
+                <Select
+                  label="Disponibilité"
+                  value={dispo}
+                  options={[
+                    {
+                      value: "commander",
+                      label: "À commander chez un fournisseur",
+                    },
+                    {
+                      value: "fournisseur",
+                      label: "Disponible chez un fournisseur (à récupérer)",
+                    },
+                    { value: "bureau", label: "Disponible au bureau" },
+                    { value: "personne", label: "En stock chez une personne" },
+                  ]}
+                  onChange={setDispo}
+                  testID="commande-dispo"
+                />
+              ) : null}
+              {!commande && dispo === "personne" ? (
+                <Select
+                  label="Qui l'a avec lui"
+                  value={detenteurChoisi}
+                  options={users
+                    .filter((u) => u.role !== "secretaire")
+                    .map((u) => ({
+                      value: u.uid,
+                      label: u.displayName,
+                    }))}
+                  onChange={setDetenteurChoisi}
+                  testID="commande-detenteur"
+                />
+              ) : null}
+              <Select
+                label="Fournisseur"
+                value={fournisseurId}
+                options={optionsFournisseurs}
+                onChange={(v) => {
+                  fournisseurTouche.current = true;
+                  setFournisseurId(v);
+                }}
+                placeholder="Choisir dans l'annuaire"
+                hint={
+                  !commande && dispo === "fournisseur"
+                    ? "Le fournisseur où la pièce est disponible."
+                    : "Fournisseurs de l'annuaire. Facultatif : le bureau peut le choisir."
+                }
+                required={!commande && dispo === "fournisseur"}
+                error={
+                  essai &&
+                  !commande &&
+                  dispo === "fournisseur" &&
+                  !fournisseurId
+                    ? "Choisissez le fournisseur."
+                    : null
+                }
+                testID="commande-fournisseur"
+              />
+              {fournisseurId === AUTRE ? (
+                <>
+                  <TextField
+                    label="Nom du fournisseur"
+                    value={fNom}
+                    onChangeText={setFNom}
+                    testID="commande-f-nom"
+                  />
+                  <TextField
+                    label="Téléphone (facultatif)"
+                    value={fTel}
+                    onChangeText={setFTel}
+                    keyboardType="phone-pad"
+                  />
+                  {editeur ? (
+                    <TextField
+                      label="Mail (facultatif)"
+                      value={fMail}
+                      onChangeText={setFMail}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              <View style={styles.groupe}>
+                <Text style={[styles.label, { color: colors.text }]}>
+                  Urgence
+                </Text>
+                <View style={styles.chips}>
+                  <Chip
+                    label="Normal"
+                    selected={!urgent}
+                    onPress={() => setUrgent(false)}
+                    testID="commande-normal"
+                  />
+                  <Chip
+                    label="Urgent"
+                    icon={Icons.urgent}
+                    tone="danger"
+                    selected={urgent}
+                    onPress={() => setUrgent(true)}
+                    testID="commande-urgent"
+                  />
+                </View>
+              </View>
+              <TextField
+                label="Notes (facultatif)"
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+                testID="commande-notes"
+              />
+              <Button
+                title={commande ? "Enregistrer" : "Envoyer la demande"}
+                icon={Icons.check}
+                fullWidth
+                loading={saving}
+                onPress={() => void enregistrer()}
+                testID="commande-enregistrer"
+              />
+              {commande &&
+              (editeur || (demandeur && commande.statut === "a_commander")) ? (
+                <Button
+                  title="Supprimer la commande"
+                  icon={Icons.close}
+                  variant="danger"
+                  fullWidth
+                  onPress={supprimer}
+                  testID="commande-supprimer"
+                />
+              ) : null}
+            </>
+          )}
+        </ScrollView>
+      )}
     </Sheet>
   );
 }

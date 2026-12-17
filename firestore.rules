@@ -112,7 +112,7 @@ service cloud.firestore {
       allow create, delete: if isAdmin();
 
       // L'admin modifie tout sauf la couleur et l'apparence des autres (chacun choisit les
-      // siennes) ; un utilisateur ne modifie que sa couleur, son téléphone et son apparence
+      // siennes) ; un utilisateur ne modifie que sa couleur, son téléphone, son apparence et sa photo
       function affichageOk() {
         return !('affichage' in request.resource.data)
             || (request.resource.data.affichage is map
@@ -123,10 +123,18 @@ service cloud.firestore {
                 && request.resource.data.affichage.fond is string
                 && request.resource.data.affichage.fond.size() <= 30);
       }
+      // Photo de profil : adresse de son image dans Storage (users/{uid}/photo.jpg), ou retirée
+      function photoOk() {
+        return !('photo' in request.resource.data)
+            || (request.resource.data.photo is string
+                && request.resource.data.photo.size() <= 1000
+                && request.resource.data.photo.matches('https://.*'));
+      }
       allow update: if affichageOk()
                     && ((isAdmin() && (request.auth.uid == uid || doesNotChange(['color', 'affichage'])))
                         || (hasRole() && request.auth.uid == uid
-                            && onlyChanges(['color', 'phone', 'affichage'])));
+                            && onlyChanges(['color', 'phone', 'affichage', 'photo'])
+                            && photoOk()));
     }
 
     // Téléphones d'une personne pour les notifications : chacun gère les siens ;
@@ -149,17 +157,23 @@ service cloud.firestore {
             && d.assignedTo is list
             && (!('photos' in d) || (d.photos is list && d.photos.size() <= 30));
       }
+      // Dernier auteur : soi-même s'il est renseigné (pour ne pas le prévenir de sa propre modification)
+      function acteurOk() {
+        return !('updatedBy' in request.resource.data) || request.resource.data.updatedBy == request.auth.uid;
+      }
       // Toute l'équipe voit le planning
       allow read: if isStaff() || isSecretaire();
       // Chacun peut ajouter un événement, à son nom
       allow create: if (isStaff() || isSecretaire())
                     && request.resource.data.createdBy == request.auth.uid
+                    && acteurOk()
                     && valide(request.resource.data);
       // Patron et secrétaires modifient tout ; un technicien, ses propres événements
       allow update: if (((isEditor() || resource.data.createdBy == request.auth.uid) && (isStaff() || isSecretaire()))
                         // Congés / maladie : les rendez-vous de l'absent passent au remplaçant
-                        || ((isStaff() || isSecretaire()) && onlyChanges(['assignedTo', 'updatedAt'])))
+                        || ((isStaff() || isSecretaire()) && onlyChanges(['assignedTo', 'updatedAt', 'updatedBy'])))
                     && doesNotChange(['createdBy', 'createdAt'])
+                    && (!changedKeys().hasAny(['updatedBy']) || acteurOk())
                     && valide(request.resource.data);
       allow delete: if (isEditor() || resource.data.createdBy == request.auth.uid) && (isStaff() || isSecretaire());
     }
@@ -217,6 +231,47 @@ service cloud.firestore {
                     && (isEditor() || request.resource.data.uid == request.auth.uid)
                     && valide(request.resource.data);
       allow delete: if isEditor() || (hasRole() && resource.data.uid == request.auth.uid);
+    }
+
+    // ---------- Heures de travail (décompte mensuel) ----------
+    // heures/{uid}_{lundi} : une semaine d'un technicien. Il ne voit que les siennes ; le
+    // patron et les secrétaires voient tout (pas les techniciens qui ont les droits de
+    // secrétaire). Signée, la semaine ne bouge plus ; le bureau peut la valider ou la rouvrir.
+    // Le fichier Excel (Storage heures/{uid}/…) est refait par le serveur (decompteHeures).
+    match /heures/{semaineId} {
+      function bureau() {
+        return isAdmin() || (isSignedIn() && role() == 'secretaire' && compteActif());
+      }
+      function valide(d) {
+        return d.keys().hasOnly(['uid', 'lundi', 'jours', 'statut', 'signature', 'signeLe',
+                                 'validePar', 'valideLe', 'createdAt', 'updatedAt'])
+            && isNonEmptyString(d.uid)
+            && d.lundi is string && d.lundi.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && semaineId == d.uid + '_' + d.lundi
+            && d.jours is map && d.jours.size() <= 7
+            && d.statut in ['brouillon', 'signee', 'validee']
+            && (!('signature' in d) || d.signature == null
+                || (d.signature is string && d.signature.size() <= 200000))
+            && (d.statut == 'brouillon' || (d.signature is string && d.signeLe is number));
+      }
+      allow read: if hasRole() && (bureau() || resource.data.uid == request.auth.uid);
+      // Le technicien (ou le patron qui travaille sur le terrain) remplit et signe sa semaine
+      // tant qu'elle n'est pas signée
+      allow create: if (isOuvrier() || isAdmin())
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.statut in ['brouillon', 'signee']
+                    && valide(request.resource.data);
+      allow update: if ((isOuvrier() || isAdmin())
+                        && resource.data.uid == request.auth.uid
+                        && resource.data.statut == 'brouillon'
+                        && request.resource.data.statut in ['brouillon', 'signee']
+                        && doesNotChange(['uid', 'lundi', 'createdAt', 'validePar', 'valideLe'])
+                        && valide(request.resource.data))
+                    // Le bureau valide ou rouvre, sans toucher aux heures
+                    || (bureau()
+                        && onlyChanges(['statut', 'validePar', 'valideLe', 'updatedAt'])
+                        && valide(request.resource.data));
+      allow delete: if false;
     }
 
     // ---------- Commandes de matériel (fournisseur) ----------
@@ -369,6 +424,15 @@ service cloud.firestore {
     }
 
     // ---------- Attestations / devis ----------
+    // Technicien prévu sur le bon du document (workOrderId) : il travaille sur l'attestation ou
+    // le devis de ce bon comme si c'était le sien (deux techniciens sur la même intervention)
+    function ouvrierDuBon(r) {
+      let w = r.get('workOrderId', '');
+      return isOuvrier() && w is string && w != ''
+          && exists(/databases/$(database)/documents/workOrders/$(w))
+          && request.auth.uid in get(/databases/$(database)/documents/workOrders/$(w)).data.get('assignedTo', []);
+    }
+
     match /reports/{reportId} {
       // Champs Drive : écrits uniquement par les Cloud Functions
       function serverFields() {
@@ -446,13 +510,23 @@ service cloud.firestore {
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())
                         && doesNotChange(serverFields().concat(['authorId'])))
+                    || (ouvrierDuBon(resource.data)
+                        && doesNotChange(serverFields().concat(['authorId', 'workOrderId'])))
                     // Fiche locataire corrigée dans l'annuaire : reportée sur les documents pas encore envoyés
                     || (isOuvrier() && resource.data.status != 'envoye'
                         && onlyChanges(['locataire', 'updatedAt', 'updatedBy'])
                         && request.resource.data.locataire is map
                         && isNonEmptyString(request.resource.data.locataire.nom)));
 
-      allow delete: if isEditor();
+      // Suppression : patron / secrétaires ; l'ouvrier, seulement un brouillon (attestation ou
+      // devis) qu'il a créé, dont il est l'intervenant ou dont il est prévu sur le bon
+      // (bouton « Supprimer le brouillon »).
+      // N° de devis d'un brouillon supprimé : jamais repris (trou accepté par Ludwig)
+      allow delete: if isEditor()
+                    || (isOuvrier()
+                        && resource.data.status == 'brouillon'
+                        && (resource.data.authorId == request.auth.uid || isIntervenant()
+                            || ouvrierDuBon(resource.data)));
     }
 
     // Anciennes versions des attestations / devis : gardées à chaque modification,
@@ -464,7 +538,8 @@ service cloud.firestore {
         let r = get(/databases/$(database)/documents/reports/$(reportId)).data;
         return isEditor()
             || (isOuvrier() && (r.authorId == request.auth.uid
-                                || r.get('intervenant', {}).get('uid', '') == request.auth.uid));
+                                || r.get('intervenant', {}).get('uid', '') == request.auth.uid))
+            || ouvrierDuBon(r);
       }
       allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
                     && peutModifierParent();
@@ -637,6 +712,43 @@ service cloud.firestore {
                     && resource.data.demandeLe <= request.time.toMillis() - 3600000;
       // Retirée par le bureau une fois remboursé (sinon supprimer puis recréer relancerait sans limite)
       allow delete: if isEditor();
+    }
+
+    // ---------- Signalements : bug ou modification souhaitée (Paramètres) ----------
+    // retours/{id} : toute l'équipe envoie, chacun relit les siens et leur état ; le patron
+    // seul les lit tous, répond, les classe (vu, fait, pas retenu) ou les efface.
+    // La Cloud Function notifierRetour prévient le patron, puis l'auteur quand c'est traité.
+    match /retours/{retourId} {
+      function contexteOk(c) {
+        return c is map && c.keys().hasOnly(['plateforme', 'appareil', 'version'])
+            && c.plateforme is string && c.plateforme.size() <= 60
+            && c.appareil is string && c.appareil.size() <= 80
+            && c.version is string && c.version.size() <= 20;
+      }
+      function valide(d) {
+        return d.keys().hasOnly(['type', 'texte', 'photo', 'auteurUid', 'auteurNom', 'createdAt',
+                                 'statut', 'reponse', 'traiteLe', 'contexte'])
+            && d.type in ['bug', 'modification']
+            && isNonEmptyString(d.texte) && d.texte.size() <= 3000
+            && d.auteurUid is string && d.auteurNom is string && d.auteurNom.size() <= 100
+            && d.createdAt is number
+            && d.statut in ['nouveau', 'vu', 'fait', 'refuse']
+            && (!('photo' in d) || d.photo == null
+                || (d.photo is string && d.photo.matches('retours/' + d.auteurUid + '/[^/]+')))
+            && (!('reponse' in d) || d.reponse == null || (d.reponse is string && d.reponse.size() <= 1000))
+            && (!('traiteLe' in d) || d.traiteLe == null || d.traiteLe is number)
+            && contexteOk(d.contexte);
+      }
+      allow read: if isAdmin() || (hasRole() && resource.data.auteurUid == request.auth.uid);
+      allow create: if hasRole()
+                    && request.resource.data.auteurUid == request.auth.uid
+                    && request.resource.data.statut == 'nouveau'
+                    && !('reponse' in request.resource.data)
+                    && !('traiteLe' in request.resource.data)
+                    && valide(request.resource.data);
+      allow update: if isAdmin() && valide(request.resource.data)
+                    && onlyChanges(['statut', 'reponse', 'traiteLe']);
+      allow delete: if isAdmin();
     }
 
     // ---------- Notes de frais (tickets de caisse) ----------

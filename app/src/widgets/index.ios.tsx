@@ -117,7 +117,10 @@ const Prochaine = createWidget<PropsRdv>(
         <ZStack modifiers={[widgetURL(r.lien)]}>
           <AccessoryWidgetBackground />
           <VStack spacing={0}>
-            <Image systemName={r.debut <= t ? "hammer.fill" : "clock"} size={11} />
+            <Image
+              systemName={r.debut <= t ? "hammer.fill" : "clock"}
+              size={11}
+            />
             <Text
               modifiers={[
                 font({ size: 15, weight: "bold", design: "rounded" }),
@@ -251,9 +254,7 @@ const Journee = createWidget<PropsRdv>(
           {!p.pour
             ? "SPM"
             : duJour.length
-              ? duJour.length +
-                " à faire · prochaine " +
-                duJour[0].heure
+              ? duJour.length + " à faire · prochaine " + duJour[0].heure
               : "Journée terminée"}
         </Text>
       );
@@ -443,9 +444,7 @@ const Materiel = createWidget<PropsMateriel>(
             ((p.materiel || []).length ? " (" + p.materiel.length + ")" : "")}
         </Text>
         {!p.pour ? (
-          <Text modifiers={[font({ textStyle: "footnote" })]}>
-            Ouvrez SPM.
-          </Text>
+          <Text modifiers={[font({ textStyle: "footnote" })]}>Ouvrez SPM.</Text>
         ) : l.length === 0 ? (
           <Text modifiers={[font({ textStyle: "footnote" })]}>
             Rien à aller chercher.
@@ -593,7 +592,11 @@ const EnCours = createLiveActivity<PropsEnCours>(
     const sombre = env.colorScheme === "dark";
     const bleu = sombre ? "#93C5FD" : "#1E3A8A";
     const couleur =
-      e.ton === "danger" ? "#DC2626" : e.ton === "warning" ? "#D97706" : "#16A34A";
+      e.ton === "danger"
+        ? "#DC2626"
+        : e.ton === "warning"
+          ? "#D97706"
+          : "#16A34A";
     const depuis = new Date(e.depuis);
     const fin = new Date(Math.max(e.finPrevue, e.depuis + 60000));
     const chrono = (taille: number) => (
@@ -664,9 +667,7 @@ const EnCours = createLiveActivity<PropsEnCours>(
           </HStack>
         </VStack>
       ),
-      compactLeading: (
-        <Image systemName="hammer.fill" size={14} color={bleu} />
-      ),
+      compactLeading: <Image systemName="hammer.fill" size={14} color={bleu} />,
       compactTrailing: chrono(14),
       minimal: <Image systemName="hammer.fill" size={13} color={bleu} />,
       expandedLeading: (

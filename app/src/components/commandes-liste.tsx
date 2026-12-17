@@ -26,7 +26,6 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
-import { useQuandChange } from "@/hooks/use-quand-change";
 import {
   bonsAvecAttestation,
   commandePosee,
@@ -105,15 +104,17 @@ export function CommandesContenu({
     if (user && !m.has(user.uid)) m.set(user.uid, user);
     return m;
   }, [users, user]);
-  // Ouverture directe (notification, Accueil)
-  useQuandChange(`${idParam ?? ""}|${toutes.length}`, () => {
-    if (!idParam) return;
+  // Ouverture directe (notification, Accueil) : une fois par commande demandée,
+  // dès qu'elle est chargée (réglé pendant le rendu, comme le conseille React)
+  const [ouverteDirect, setOuverteDirect] = useState<string | null>(null);
+  if (idParam && idParam !== ouverteDirect) {
     const c = toutes.find((x) => x.id === idParam);
     if (c) {
+      setOuverteDirect(idParam);
       setFiltre(commandePosee(c, attestees) ? "posee" : c.statut);
       setOuverte(c);
     }
-  });
+  }
 
   const groupes =
     editeur && filtre === "a_commander" ? parFournisseur(listeEtape) : [];

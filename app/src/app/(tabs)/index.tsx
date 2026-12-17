@@ -33,6 +33,7 @@ import {
   useOpenWorkOrders,
   useRelances,
   useReports,
+  useSemainesHeures,
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
@@ -70,11 +71,19 @@ import {
   documentsNonTraites,
   fraisATraiter,
   interventionsNonFaites,
+  interventionsPasseesNonFaites,
   interventionsSansAttestation,
 } from "@/lib/accueil";
 import { exportAttestation } from "@/lib/export-attestation";
 import { exportBon } from "@/lib/export-bon";
 import { MaJournee } from "@/components/ma-journee";
+import {
+  ajouterJours,
+  aujourdhuiIso,
+  lundiDe,
+  noteSesHeures,
+  semainesASigner,
+} from "@/lib/heures";
 import { AFinir, LigneSecondaire } from "@/components/ma-journee-a-finir";
 
 type ListeId =
@@ -129,7 +138,7 @@ const TRIS: Record<ListeId, { value: string; label: string }[]> = {
 
 const LISTE_TITRE: Record<ListeId, string> = {
   bons: "Bons non intervenus",
-  interventions: "Interventions non faites",
+  interventions: "Interventions programmées non faites",
   attestations: "Attestations non traitées",
   devis: "Devis non traités",
   frais: "Factures à traiter",
@@ -190,7 +199,7 @@ function Bouton({
       </Text>
       <Text
         style={[styles.statLabel, { color: colors.textSecondary }]}
-        numberOfLines={2}
+        numberOfLines={3}
       >
         {label}
       </Text>
@@ -236,6 +245,18 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   }, [relances, expenses]);
   const { data: contacts } = useContacts();
   const { data: commandes } = useCommandes(user?.uid, editeur);
+  // Technicien (pas le patron) : semaines d'heures à signer
+  const remplitHeures = technicien && noteSesHeures(user);
+  const [aujourdhui] = useState(() => aujourdhuiIso());
+  const { data: mesSemaines } = useSemainesHeures(
+    user?.uid ?? null,
+    ajouterJours(lundiDe(aujourdhui), -28),
+    lundiDe(aujourdhui),
+    remplitHeures && !!user,
+  );
+  const aSigner = remplitHeures
+    ? semainesASigner(mesSemaines ?? [], aujourdhui)
+    : [];
   const nCmd = compterCommandes(commandes ?? []);
   /** Matériel récupéré pas encore posé (l'attestation du bon lié n'est pas faite) */
   const recupereesNonPosees = useMemo(() => {
@@ -350,7 +371,17 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
     () => bonsNonIntervenus(mine, todayIso),
     [mine, todayIso],
   );
-  const nonFaites = useMemo(() => interventionsNonFaites(mine), [mine]);
+  /**
+   * Technicien : tout ce qui est prévu pour lui. Bureau : seulement les interventions
+   * dont la date est passée sans attestation (pas celles à venir).
+   */
+  const nonFaites = useMemo(
+    () =>
+      technicien
+        ? interventionsNonFaites(mine)
+        : interventionsPasseesNonFaites(mine, reports ?? [], now),
+    [technicien, mine, reports, now],
+  );
   const uidFiltre = technicien ? user?.uid : null;
   const attestations = useMemo(
     () => documentsNonTraites(reports ?? [], "attestation", uidFiltre),
@@ -813,12 +844,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         ? groupesListe(grouper(l, cleBon), (items: WorkOrder[]) =>
             items.map((wo, i) =>
               ligneBon(wo, i, items.length, {
-                badge:
-                  id === "interventions" && wo.rdv && wo.rdv.start < Date.now()
-                    ? { label: "Date passée", tone: "danger" }
-                    : id === "bons"
-                      ? badgeBon(wo)
-                      : null,
+                badge: id === "bons" ? badgeBon(wo) : null,
                 avant:
                   id === "interventions" && wo.rdv
                     ? `${tri === "date" ? "" : `${formatDateFr(toIsoDate(wo.rdv.start))} `}${formatTime(wo.rdv.start)} · `
@@ -1032,6 +1058,16 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
               onPress: () => ouvrirListe("devisTech"),
             },
             {
+              id: "heures",
+              titre:
+                aSigner.length > 1
+                  ? "Semaines d'heures à signer"
+                  : "Semaine d'heures à signer",
+              nombre: aSigner.length,
+              action: "Signer",
+              onPress: () => router.push("/heures"),
+            },
+            {
               id: "avances",
               titre: "Factures à me faire rembourser",
               detail: EUROS.format(
@@ -1053,6 +1089,14 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
             onPress={() => ouvrirListe("interventions")}
             testID="stat-interventions"
           />
+          {remplitHeures ? (
+            <LigneSecondaire
+              titre="Mes heures"
+              icon={Icons.calendar}
+              onPress={() => router.push("/heures")}
+              testID="mes-heures"
+            />
+          ) : null}
           <LigneSecondaire
             titre="Saisir un bon reçu"
             icon={Icons.add}
@@ -1110,7 +1154,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
           label={
             technicien
               ? "Mes interventions à faire"
-              : "Interventions non faites"
+              : "Interventions programmées non faites"
           }
           value={nonFaites.length}
           tone="primary"
@@ -1163,7 +1207,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         )}
         {editeur ? (
           <Bouton
-            label="Urgences sans bon"
+            label="Interventions sans bon"
             value={urgences.length}
             tone="danger"
             onPress={() => setUrgOuvert(true)}
@@ -1186,7 +1230,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
       <Sheet
         visible={urgOuvert}
         onClose={() => setUrgOuvert(false)}
-        title="Urgences sans bon"
+        title="Interventions sans bon"
         plein
       >
         <UrgencesSansBon

@@ -243,6 +243,7 @@ export async function transfererRendezVous(
             a.remplacant,
           ),
           updatedAt: now,
+          ...(par ? { updatedBy: par } : {}),
         },
       }),
     ),

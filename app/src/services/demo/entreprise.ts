@@ -11,6 +11,23 @@ import {
 
 import { getState, mutate, newId } from "./store";
 
+/**
+ * Coordonnées 100 % inventées montrées dans la démo publique (aucune vraie donnée :
+ * ni adresse, ni téléphone, ni RIB). L'IBAN est l'exemple bancaire bien connu, faux compte.
+ */
+export const ENTREPRISE_DEMO: Entreprise = {
+  sigle: "S.P.M.",
+  nom: "SPM Démo (entreprise fictive)",
+  adresse: "1 rue de l'Exemple, 06000 Nice",
+  ville: "Nice",
+  telIntervention: "04 00 00 00 01",
+  telFacturation: "04 00 00 00 02",
+  email: "contact@spm-demo.fr",
+  mentions:
+    "Données fictives de démonstration · SARL au capital de 1 000 € · RCS Nice 000 000 000 · SIRET 000 000 000 00000 · APE 0000Z · TVA FR00 000000000",
+  rib: "Banque Exemple · IBAN : FR76 3000 6000 0112 3456 7890 189 · BIC : EXEMFRPPXXX",
+};
+
 const base = () => (globalThis as { __B?: string }).__B ?? "/";
 
 export async function getEntreprise(): Promise<Entreprise> {
@@ -23,6 +40,7 @@ export async function getEntreprise(): Promise<Entreprise> {
   }
   return {
     ...ENTREPRISE_DEFAUT,
+    ...ENTREPRISE_DEMO,
     ...servie,
     ...(getState().parametres?.entreprise ?? {}),
   };

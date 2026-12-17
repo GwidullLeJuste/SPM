@@ -110,6 +110,7 @@ export async function createEvenement(
       createdBy: uid,
       createdAt: now,
       updatedAt: now,
+      updatedBy: uid,
     }),
   });
   return ref.id;
@@ -119,11 +120,11 @@ export async function updateEvenement(
   id: string,
   patch: Partial<EvenementInput>,
 ): Promise<void> {
-  requireUid();
+  const uid = requireUid();
   await ecrireDoc({
     type: "update",
     chemin: `${EVENEMENTS}/${id}`,
-    data: stripUndefined({ ...patch, updatedAt: Date.now() }),
+    data: stripUndefined({ ...patch, updatedAt: Date.now(), updatedBy: uid }),
   });
 }
 

@@ -38,6 +38,21 @@ import type { Report, WorkOrder } from "@/types/models";
 
 type Fichier = { uri: string; name: string; mimeType: string };
 
+/**
+ * Bon régularisé déjà choisi ailleurs (saisie d'un bon dont le n° existe déjà) :
+ * gardé ici le temps d'ouvrir le bon d'origine, puis repris par la fiche.
+ */
+let enAttente: { woId: string; fichier: Fichier } | null = null;
+export function deposerBonRenvoye(woId: string, fichier: Fichier | null) {
+  enAttente = fichier ? { woId, fichier } : null;
+}
+function reprendreBonRenvoye(woId: string): Fichier | null {
+  if (enAttente?.woId !== woId) return null;
+  const f = enAttente.fichier;
+  enAttente = null;
+  return f;
+}
+
 const euros = (n: number) =>
   n.toLocaleString("fr-FR", {
     minimumFractionDigits: 2,
@@ -66,7 +81,7 @@ export function RegularisationBon({
   // À chaque ouverture : les lignes des attestations, sans fichier choisi
   useQuandChange(visible, () => {
     if (!visible) return;
-    setFichier(null);
+    setFichier(reprendreBonRenvoye(wo.id));
     setSaisies(
       Object.fromEntries(
         attestations.map((r) => [r.id, (r.lignes ?? []).map(saisieDe)]),
@@ -147,7 +162,10 @@ export function RegularisationBon({
         modifies.push(r.id);
       }
       await updateWorkOrder(wo.id, {
-        status: "termine",
+        // Déjà facturé ou payé : la suite reste ; sinon le bon est terminé
+        ...(wo.status === "facture" || wo.status === "paye"
+          ? {}
+          : { status: "termine" as const }),
         regularisation: {
           recuLe: Date.now(),
           par: user.uid,

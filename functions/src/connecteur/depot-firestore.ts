@@ -11,7 +11,7 @@ import type {
   WorkOrder,
 } from "../partage/models";
 import { cheminSous } from "../shared/chemins";
-import { ModifieEntreTemps, type Depot, type Plage } from "./depot";
+import { ModifieEntreTemps, type Depot, type Plage, type Signalement } from "./depot";
 
 const lire = <T>(q: Query) =>
   q.get().then((s) => s.docs.map((d) => ({ ...(d.data() as object), id: d.id }) as T));
@@ -118,6 +118,16 @@ export function depotFirestore(): Depot {
     },
     majDocument(id, patch, version) {
       return majVerifiee(`reports/${id}`, sansUndefined(patch), version);
+    },
+    signalements(limite) {
+      return lire<Signalement>(db.collection("retours").orderBy("createdAt", "desc").limit(limite));
+    },
+    async signalement(id) {
+      const s = await db.doc(`retours/${id}`).get();
+      return s.exists ? ({ ...(s.data() as object), id: s.id } as Signalement) : null;
+    },
+    async majSignalement(id, patch) {
+      await db.doc(`retours/${id}`).update(sansUndefined(patch));
     },
     async photo(path) {
       // Jamais un autre dossier que les photos des documents (l'appelant vérifie le document)
