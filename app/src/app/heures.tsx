@@ -41,6 +41,7 @@ import {
   noteSesHeures,
   signable,
 } from "@/lib/heures";
+import { montrerCoche } from "@/lib/coche";
 import { enregistrerSemaine, signerSemaine } from "@/services/heures";
 import type { JourHeures } from "@/types/models";
 
@@ -99,6 +100,7 @@ function MesHeures({ uid, nom }: { uid: string; nom: string }) {
     try {
       await signerSemaine(lundi, joursComplets(jours), signature, semaine);
       setSignature(null);
+      montrerCoche("Semaine signée");
     } catch (e) {
       dire("Semaine non signée", e instanceof Error ? e.message : "Réessaie.");
     } finally {

@@ -17,6 +17,7 @@ import { BandeauHorsLigne } from "@/components/bandeau-hors-ligne";
 import { FileViewerHost } from "@/components/file-viewer";
 import { Verrou } from "@/components/verrou";
 import { ChoiceHost } from "@/components/choice-sheet";
+import { CocheHost } from "@/components/coche";
 import { ToastHost } from "@/components/toast";
 import { PrintPreviewHost } from "@/components/print-preview";
 import { AppHeader } from "@/components/ui/app-header";
@@ -211,6 +212,7 @@ export default function RootLayout() {
             <FileViewerHost />
             <ChoiceHost />
             <ToastHost />
+            <CocheHost />
             <PrintPreviewHost />
             <StatusBar style={dark ? "light" : "dark"} />
           </AuthProvider>

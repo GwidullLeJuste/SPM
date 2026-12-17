@@ -77,6 +77,7 @@ import { documentsDuBon } from "@/lib/liens";
 import { etapeFicheBon } from "@/lib/etape-fiche-bon";
 import { exportBon } from "@/lib/export-bon";
 import { couleurBon, techsDuBon } from "@/lib/technicien";
+import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
 import type { Commande, WorkOrder } from "@/types/models";
 
@@ -181,7 +182,10 @@ export default function BonScreen() {
     if (status === wo.status) return;
     try {
       await updateWorkOrder(wo.id, { status });
-      showToast(`Bon : ${statusLabel(status).toLowerCase()}`);
+      // Bon fait, facturé ou payé : coche de réussite ; autre état : simple message
+      if (SUITE_BON.includes(status) && status !== "a_regulariser")
+        montrerCoche(`Bon ${statusLabel(status).toLowerCase()}`);
+      else showToast(`Bon : ${statusLabel(status).toLowerCase()}`);
     } catch {
       showToast("Impossible d'enregistrer.");
     }
