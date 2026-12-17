@@ -3,10 +3,12 @@
 ## Toujours proposer et demander avant de trancher
 
 - Pour tout changement visuel (mise en page, taille des lignes, couleurs, icônes…) :
-  proposer **plusieurs variantes (2 à 4)**, chacune avec **une capture d'écran**
-  (démo web, téléphone ~390 px de large), avant de garder la version finale.
-- Poser des questions à Ludwig quand un choix lui revient (quoi garder, quoi masquer,
-  sur quels écrans appliquer le changement…), avec une variante recommandée en premier.
+  montrer **plusieurs variantes (2 à 4)**, chacune avec **une capture d'écran**
+  (démo web, téléphone ~390 px de large), la recommandée en premier.
+- **Règle de Ludwig (17/12) : appliquer directement ce que Claude recommande**, à chaque fois,
+  sans attendre sa réponse (variante, choix à faire, question posée…). Garder seulement la
+  version recommandée dans le code, dire ce qui a été choisi et montrer les autres variantes
+  en captures : Ludwig demande un changement s'il préfère une autre version.
 - La démo en ligne est sur GitHub Pages (https://gwidulllejuste.github.io/SPM/), publiée par
   `.github/workflows/demo-pages.yml` à chaque mise à jour de `main`. L'ancien artefact
   « SPM Bons – démo » est supprimé : ne plus créer ni publier d'artefact de démo.
@@ -125,6 +127,11 @@
   liés à un bon relisent le bon (fiche complète) ; autre événement : titre, lieu, notes ; bons créés avec une date de plus de 7 jours (reprise) : aucune notification ; ligne
   grise des sauvegardes = « illisible » (alerte chaque jour). Si `notifierBon` était déjà en
   ligne avec l'ancien déclencheur et que le déploiement refuse : la supprimer puis redéployer.
+- Urgence sans bon, pré-remplie (17/12) : sur « Nouvelle urgence », encart « Retrouver dans
+  l'annuaire » (recherche locataire / résidence / téléphone) + « Coller le mail ou le SMS »
+  (`app/src/lib/urgence-annuaire.ts`, `components/preremplir-urgence.tsx`). Sans IA, sur
+  l'appareil : téléphones, n° BT/RT, locataires, résidences (nom ou rue) et gestionnaires connus ;
+  signature du gestionnaire ignorée (`sansSignatures`) ; objet = la demande. Aucun réglage Firebase.
 - Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
   `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
   `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Droits admin

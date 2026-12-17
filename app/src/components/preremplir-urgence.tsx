@@ -22,9 +22,6 @@ import {
 } from "@/lib/urgence-annuaire";
 import type { Contact } from "@/types/models";
 
-/** Présentations proposées à Ludwig (une seule sera gardée) */
-export type VariantePreremplir = "encart" | "boutons" | "compact";
-
 type Props = {
   contacts: Contact[] | undefined;
   bailleurs: readonly string[];
@@ -32,7 +29,6 @@ type Props = {
   onChoisir: (r: Remplissage, source: "annuaire" | "sms") => void;
   /** SMS lu : remplit ce qui n'est pas dans une fiche (objet, ville, téléphone…) */
   onSms: (l: LectureSms) => void;
-  variante?: VariantePreremplir;
 };
 
 export function PreremplirUrgence({
@@ -40,11 +36,9 @@ export function PreremplirUrgence({
   bailleurs,
   onChoisir,
   onSms,
-  variante = "encart",
 }: Props) {
   const { colors } = useDesign();
   const [q, setQ] = useState("");
-  const [chercher, setChercher] = useState(variante !== "boutons");
   const [zoneSms, setZoneSms] = useState(false);
   const [sms, setSms] = useState("");
   const [lecture, setLecture] = useState<LectureSms | null>(null);
@@ -87,68 +81,28 @@ export function PreremplirUrgence({
     else setZoneSms(true);
   }
 
-  const recherche = chercher ? (
-    <SearchField
-      value={q}
-      onChangeText={setQ}
-      placeholder="Locataire, résidence ou téléphone"
-      autoFocus={variante === "boutons"}
-      testID="urgence-recherche"
-    />
-  ) : null;
-
-  const boutonSms = (
-    <Button
-      title={variante === "boutons" ? "Coller" : "Coller le mail ou le SMS"}
-      icon={Icons.message}
-      variant="secondary"
-      size="medium"
-      onPress={coller}
-      style={variante === "boutons" ? styles.flex : undefined}
-      testID="urgence-coller-sms"
-    />
-  );
-
   return (
     <View style={styles.bloc} testID="preremplir-urgence">
-      {variante === "encart" ? (
-        <Card style={styles.carte}>
-          <Text style={[styles.titre, { color: colors.text }]}>
-            Retrouver dans l&apos;annuaire
-          </Text>
-          {recherche}
-          <Text style={[styles.ou, { color: colors.textSecondary }]}>ou</Text>
-          {boutonSms}
-        </Card>
-      ) : variante === "boutons" ? (
-        <>
-          <View style={styles.ligne}>
-            <Button
-              title="Annuaire"
-              icon={Icons.search}
-              variant="secondary"
-              size="medium"
-              onPress={() => setChercher((v) => !v)}
-              style={styles.flex}
-              testID="urgence-ouvrir-recherche"
-            />
-            {boutonSms}
-          </View>
-          {recherche}
-        </>
-      ) : (
-        <>
-          {recherche}
-          <Button
-            title="Coller le mail ou le SMS reçu"
-            icon={Icons.message}
-            variant="ghost"
-            size="medium"
-            onPress={coller}
-            testID="urgence-coller-sms"
-          />
-        </>
-      )}
+      <Card style={styles.carte}>
+        <Text style={[styles.titre, { color: colors.text }]}>
+          Retrouver dans l&apos;annuaire
+        </Text>
+        <SearchField
+          value={q}
+          onChangeText={setQ}
+          placeholder="Locataire, résidence ou téléphone"
+          testID="urgence-recherche"
+        />
+        <Text style={[styles.ou, { color: colors.textSecondary }]}>ou</Text>
+        <Button
+          title="Coller le mail ou le SMS"
+          icon={Icons.message}
+          variant="secondary"
+          size="medium"
+          onPress={coller}
+          testID="urgence-coller-sms"
+        />
+      </Card>
 
       {q.trim() && resultats.length ? (
         <ListGroup>
@@ -237,8 +191,6 @@ const styles = StyleSheet.create({
   carte: { gap: Spacing.two },
   titre: { fontSize: Type.body, fontWeight: "600" },
   ou: { fontSize: Type.small, textAlign: "center" },
-  ligne: { flexDirection: "row", gap: Spacing.two },
-  flex: { flex: 1 },
   zone: { gap: Spacing.two },
   info: { fontSize: Type.small, paddingHorizontal: Spacing.one },
 });

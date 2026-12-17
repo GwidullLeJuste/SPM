@@ -19,10 +19,7 @@ import {
 } from "react-native";
 
 import { BonAttachment, type AttachedFile } from "@/components/bon-attachment";
-import {
-  PreremplirUrgence,
-  type VariantePreremplir,
-} from "@/components/preremplir-urgence";
+import { PreremplirUrgence } from "@/components/preremplir-urgence";
 import { urgencesSansBon } from "@/components/urgences-sans-bon";
 import {
   Label,
@@ -108,8 +105,6 @@ export default function SaisieBonScreen() {
     time?: string;
     urgence?: string;
     urgenceId?: string;
-    /** Présentation de l'encart « annuaire / SMS » (essais, en attendant le choix de Ludwig) */
-    variante?: VariantePreremplir;
   }>();
   const urgence = params.urgence === "1";
   /** Urgence dont c'est le bon (arrivé après) */
@@ -707,7 +702,6 @@ export default function SaisieBonScreen() {
           bailleurs={BAILLEURS.map((b) => b.nom)}
           onChoisir={appliquerRemplissage}
           onSms={appliquerSms}
-          variante={params.variante}
         />
       ) : null}
 
