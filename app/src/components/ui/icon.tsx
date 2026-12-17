@@ -79,11 +79,11 @@ export const Icons = {
     web: "account_circle",
   },
   person: { ios: "person", android: "person", web: "person" },
-  /** Gestionnaire (annuaire) */
-  mallette: {
-    ios: "briefcase",
-    android: "business_center",
-    web: "business_center",
+  /** Gestionnaire (annuaire) : casque */
+  casque: {
+    ios: "headphones",
+    android: "support_agent",
+    web: "support_agent",
   },
   settings: { ios: "slider.horizontal.3", android: "tune", web: "tune" },
   reglages: { ios: "gearshape", android: "settings", web: "settings" },

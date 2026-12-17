@@ -552,7 +552,7 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
 const ICONE_CATEGORIE: Record<ContactCategory, IconName> = {
   Locataires: Icons.person,
   Résidences: Icons.residence,
-  Gestionnaires: Icons.mallette,
+  Gestionnaires: Icons.casque,
   Fournisseurs: Icons.commander,
   BPU: Icons.documents,
 };
