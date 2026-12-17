@@ -11,6 +11,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
@@ -31,6 +32,12 @@ import { oublierTout } from "@/services/file-envoi";
 import { oublierAppareil } from "@/services/notifications";
 import { auth } from "@/services/firebase";
 import type { AppUser, Role } from "@/types/models";
+import {
+  MESSAGE_FIN_SESSION,
+  codeErreur,
+  genreErreur,
+  surAccesRefuse,
+} from "@/lib/session";
 
 export interface AuthContextValue {
   /** Profil applicatif (users/{uid}) ; null si déconnecté */
@@ -68,8 +75,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Une session était ouverte / la personne a demandé la déconnexion
+  const connecte = useRef(false);
+  const volontaire = useRef(false);
 
   const applySession = useCallback((next: AuthSession | null) => {
+    // Déconnexion qui ne vient pas de la personne (compte désactivé, droits changés,
+    // session coupée par l'administrateur) : on explique pourquoi sur l'écran de connexion
+    if (!next && connecte.current && !volontaire.current)
+      setError((e) => e ?? MESSAGE_FIN_SESSION);
+    connecte.current = !!next?.user && !!next.role && next.user.active;
     if (next && (!next.user || !next.role)) {
       setError(NO_PROFILE_MESSAGE);
       setSession(null);
@@ -86,6 +101,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     return subscribeToSession(applySession, (message) => {
+      connecte.current = false;
       setError(message);
       setSession(null);
       setLoading(false);
@@ -100,6 +116,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signOut = useCallback(async () => {
     setError(null);
+    volontaire.current = true;
     // Sans réseau, le serveur ne répond pas : on n'attend pas plus de 3 s
     // (sinon le bouton « Se déconnecter » semble bloqué)
     await auPlus(3000, oublierAppareil());
@@ -112,7 +129,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (cles.length)
       await AsyncStorage.multiRemove(cles).catch(() => undefined);
     const uid = auth.currentUser?.uid;
-    await signOutService();
+    try {
+      await signOutService();
+    } finally {
+      connecte.current = false;
+      volontaire.current = false;
+    }
     // rien ne reste sur le téléphone de ce compte : données gardées, envois en attente,
     // session. Déconnexions forcées (compte désactivé, profil absent) : rien n'est effacé,
     // mais chaque envoi en attente ne part qu'avec le compte qui l'a fait (file-envoi).
@@ -128,6 +150,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setError(authErrorMessage(e));
     }
   }, [applySession]);
+
+  // Lecture refusée par les règles (compte désactivé, droits changés pendant que l'appli est
+  // ouverte) : le jeton est relu au serveur. Session coupée → déconnexion avec un message ;
+  // rôle changé → l'interface suit sans redémarrer. Sans réseau : rien ne change.
+  useEffect(
+    () =>
+      surAccesRefuse(() => {
+        const current = auth.currentUser;
+        if (!current) return;
+        loadSession(current, true).then(applySession, (e: unknown) => {
+          // Réseau absent ou erreur passagère : la session reste ouverte
+          if (genreErreur(codeErreur(e)) !== "session") return;
+          connecte.current = false;
+          setError(MESSAGE_FIN_SESSION);
+          setSession(null);
+          void signOutService().catch(() => undefined);
+        });
+      }),
+    [applySession],
+  );
 
   const clearError = useCallback(() => setError(null), []);
 

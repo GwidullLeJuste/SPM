@@ -23,6 +23,12 @@ import { appelServeur } from "@/services/users";
 import { FUNCTIONS, type AppUser, type Role } from "@/types/models";
 import { enLigne } from "@/lib/hors-ligne/reseau";
 import { ecrire, lire } from "@/lib/hors-ligne/stockage";
+import {
+  MESSAGE_COMPTE_DESACTIVE,
+  codeErreur,
+  genreErreur,
+  messageAuth,
+} from "@/lib/session";
 
 const CLE_SESSION = "session";
 
@@ -36,8 +42,7 @@ export function isRole(value: unknown): value is Role {
   );
 }
 
-export const ACCOUNT_DISABLED_MESSAGE =
-  "Compte désactivé, contactez l'administrateur.";
+export const ACCOUNT_DISABLED_MESSAGE = MESSAGE_COMPTE_DESACTIVE;
 export const NO_PROFILE_MESSAGE =
   "Votre compte n'est pas encore configuré. Contactez l'administrateur.";
 
@@ -51,38 +56,10 @@ export class AuthError extends Error {
   }
 }
 
-const MESSAGES: Record<string, string> = {
-  "auth/invalid-email": "Adresse e-mail invalide.",
-  "auth/missing-email": "Saisissez votre adresse e-mail.",
-  "auth/missing-password": "Saisissez votre mot de passe.",
-  "auth/wrong-password": "E-mail ou mot de passe incorrect.",
-  "auth/invalid-credential": "E-mail ou mot de passe incorrect.",
-  "auth/invalid-login-credentials": "E-mail ou mot de passe incorrect.",
-  "auth/user-not-found": "E-mail ou mot de passe incorrect.",
-  "auth/user-disabled": ACCOUNT_DISABLED_MESSAGE,
-  "auth/too-many-requests":
-    "Trop de tentatives. Patientez quelques minutes ou réinitialisez votre mot de passe.",
-  "auth/network-request-failed":
-    "Pas de connexion internet. Vérifiez le réseau et réessayez.",
-  "auth/internal-error": "Erreur du serveur. Réessayez dans un instant.",
-  "auth/user-token-expired": "Votre session a expiré. Reconnectez-vous.",
-  "auth/requires-recent-login": "Votre session a expiré. Reconnectez-vous.",
-  "auth/operation-not-allowed":
-    "Ce mode de connexion n'est pas activé. Contactez l'administrateur.",
-  "permission-denied": "Accès refusé. Contactez l'administrateur.",
-  unavailable: "Serveur injoignable. Vérifiez votre connexion internet.",
-};
-
 /** Convertit n'importe quelle erreur (Firebase ou autre) en message français. */
 export function authErrorMessage(error: unknown): string {
   if (error instanceof AuthError) return error.message;
-  const code =
-    error instanceof FirebaseError
-      ? error.code
-      : typeof error === "object" && error && "code" in error
-        ? String((error as { code: unknown }).code)
-        : "";
-  return MESSAGES[code] ?? "Une erreur est survenue. Réessayez.";
+  return messageAuth(codeErreur(error));
 }
 
 function toAuthError(error: unknown): AuthError {
@@ -97,11 +74,14 @@ export async function signIn(
 ): Promise<FirebaseUser> {
   const trimmed = email.trim();
   if (!trimmed)
-    throw new AuthError("auth/missing-email", MESSAGES["auth/missing-email"]);
+    throw new AuthError(
+      "auth/missing-email",
+      messageAuth("auth/missing-email"),
+    );
   if (!password)
     throw new AuthError(
       "auth/missing-password",
-      MESSAGES["auth/missing-password"],
+      messageAuth("auth/missing-password"),
     );
   try {
     const cred = await signInWithEmailAndPassword(auth, trimmed, password);
@@ -127,7 +107,7 @@ export async function confirmerMotDePasse(password: string): Promise<void> {
   if (!password)
     throw new AuthError(
       "auth/missing-password",
-      MESSAGES["auth/missing-password"],
+      messageAuth("auth/missing-password"),
     );
   try {
     await reauthenticateWithCredential(
@@ -262,11 +242,7 @@ export function subscribeToSession(
         });
     } catch (error) {
       // Sans réseau : dernière session de ce compte gardée sur le téléphone
-      const code = (error as { code?: string })?.code ?? "";
-      const reseau =
-        code === "auth/network-request-failed" ||
-        code === "unavailable" ||
-        !enLigne();
+      const reseau = genreErreur(codeErreur(error)) === "reseau" || !enLigne();
       const garde = reseau
         ? await lire<{ uid: string; role: Role; user: AppUser }>(CLE_SESSION)
         : undefined;
