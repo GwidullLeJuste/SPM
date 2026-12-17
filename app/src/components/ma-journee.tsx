@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon, Icons } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { avecAlpha, Spacing, Type } from "@/constants/theme";
+import { avecAlpha, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useDebutsIntervention } from "@/hooks/use-debuts-intervention";
 import { useDesign } from "@/hooks/use-design";
@@ -57,7 +57,7 @@ const openBon = (id: string) =>
   router.push({ pathname: "/bon/[id]", params: { id } });
 
 export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
-  const { colors } = useDesign();
+  const { colors, scheme } = useDesign();
   // Couleur choisie par la personne, sinon l'accent de l'appli
   const { user } = useAuth();
   const couleur = user?.color || colors.primary;
@@ -149,14 +149,14 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                             }
                           : autreEnCours
                             ? {
-                                backgroundColor: colors.warning,
-                                borderColor: colors.warningSoft,
+                                backgroundColor: couleur,
+                                borderColor: avecAlpha(couleur, 0.35),
                                 borderWidth: 3,
                               }
                             : {
                                 backgroundColor: colors.background,
-                                borderColor: colors.textSecondary,
-                                borderWidth: 2,
+                                borderColor: couleur,
+                                borderWidth: 3,
                               },
                     ]}
                   />
@@ -178,7 +178,11 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                     />
                   ) : (
                     <Card
-                      style={[styles.carte, fait && styles.faite]}
+                      style={[
+                        styles.carte,
+                        teinteDouce(couleur, scheme),
+                        fait && styles.faite,
+                      ]}
                       testID={`journee-${wo.id}`}
                     >
                       <PressableScale
