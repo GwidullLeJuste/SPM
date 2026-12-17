@@ -184,6 +184,33 @@ describe("notifications", () => {
     expect(notifsFacture("f1", f, f, ["A"])).toEqual([]);
   });
 
+  it("bon de livraison : sans prix", () => {
+    const b = {
+      authorId: "R",
+      authorName: "Romain",
+      fournisseur: "Point P",
+      montantTTC: 0,
+      date: "2026-12-14",
+      status: "a_traiter",
+      paymentMethod: "carte_societe",
+      nature: "bon_livraison",
+    } as never;
+    expect(notifsFacture("b1", null, b, ["A", "R"])).toEqual([
+      {
+        uids: ["A"],
+        theme: "factures",
+        titre: "Nouveau bon de livraison à traiter",
+        corps: "Romain · Point P · bon de livraison",
+        url: "/facture/b1",
+      },
+    ]);
+    expect(
+      notifsFacture("b1", b, { ...(b as object), status: "refuse" } as never, [
+        "A",
+      ])[0],
+    ).toMatchObject({ titre: "Bon de livraison refusé" });
+  });
+
   it("rappel du soir", () => {
     expect(texteRappel({ attestations: 2, devis: 1, sansAttestation: 0 })).toBe(
       "Il vous reste 2 attestations à finir et 1 devis à finir.",

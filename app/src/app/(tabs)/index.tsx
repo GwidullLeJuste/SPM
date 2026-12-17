@@ -575,7 +575,11 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
     <ListRow
       key={e.id}
       icon={Icons.documents}
-      title={`${e.fournisseur || "Facture"} · ${EUROS.format(e.montantTTC)}`}
+      title={
+        e.nature === "bon_livraison"
+          ? `${e.fournisseur || "Fournisseur"} · Bon de livraison`
+          : `${e.fournisseur || "Facture"} · ${EUROS.format(e.montantTTC)}`
+      }
       subtitle={
         technicien
           ? `${formatDateFr(e.date)} · ${e.status === "valide" ? "Vue par le bureau, à rembourser" : "Envoyée, pas encore vue"}`

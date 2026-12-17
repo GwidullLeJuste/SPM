@@ -499,6 +499,7 @@ export const EXPENSE_DRIVE_FIELDS = [
   "fournisseur",
   "paymentMethod",
   "authorName",
+  "nature",
 ] as const;
 
 /** Champs serveur ajoutés au contrat Expense par la synchro Drive. */
@@ -549,6 +550,8 @@ function paymentTag(method: unknown): string {
 }
 
 interface ExpenseNameSource {
+  /** « bon_livraison » : bon de livraison sans prix ; absent = facture */
+  nature?: string;
   date?: string;
   authorName?: string;
   fournisseur?: string;
@@ -556,9 +559,15 @@ interface ExpenseNameSource {
   paymentMethod?: string;
 }
 
+/** Bon de livraison (matériel reçu ou récupéré, sans prix) */
+export function estBonLivraison(e: { nature?: unknown }): boolean {
+  return e.nature === "bon_livraison";
+}
+
 /**
  * `<yyyy-mm-dd>_<Ouvrier>_<Fournisseur>_<montant>€_<CARTE|A-REMBOURSER>[_<n>].<ext>`
  * (`_<n>` seulement s'il y a plusieurs fichiers ; n commence à 1).
+ * Bon de livraison : `<yyyy-mm-dd>_<Ouvrier>_<Fournisseur>_BON-LIVRAISON[_<n>].<ext>`.
  */
 export function expenseFileName(
   e: ExpenseNameSource,
@@ -575,8 +584,9 @@ export function expenseFileName(
     isoDateOrToday(e.date, now),
     part(e.authorName, "Ouvrier"),
     part(e.fournisseur, "Fournisseur"),
-    `${formatMontant(e.montantTTC)}€`,
-    paymentTag(e.paymentMethod),
+    ...(estBonLivraison(e)
+      ? ["BON-LIVRAISON"]
+      : [`${formatMontant(e.montantTTC)}€`, paymentTag(e.paymentMethod)]),
   ].join("_");
   const suffix = total > 1 ? `_${index + 1}` : "";
   return sanitizeName(`${base}${suffix}.${ext}`);
@@ -628,11 +638,13 @@ function num(v: unknown): number | "" {
 
 /** Montant restant à rembourser à l'ouvrier. */
 export function montantARembourser(e: {
+  nature?: string;
   paymentMethod?: string;
   status?: string;
   montantTTC?: number;
 }): number {
   if (
+    estBonLivraison(e) ||
     e.paymentMethod !== "avance_ouvrier" ||
     e.status === "rembourse" ||
     e.status === "refuse"
@@ -659,6 +671,24 @@ export function buildExpenseRow(
   },
   driveUrl: string | undefined,
 ): (string | number)[] {
+  // Bon de livraison : pas de montant ni de paiement (cases vides)
+  if (estBonLivraison(e))
+    return [
+      dateCell(e.date),
+      textCell(e.authorName),
+      textCell(e.fournisseur),
+      "Bon de livraison",
+      "",
+      "",
+      "",
+      "",
+      EXPENSE_STATUS_LABELS[String(e.status)] ?? textCell(e.status),
+      "",
+      textCell(e.numeroBon),
+      textCell(e.notes),
+      driveUrl ?? "",
+      textCell(id),
+    ];
   return [
     dateCell(e.date),
     textCell(e.authorName),

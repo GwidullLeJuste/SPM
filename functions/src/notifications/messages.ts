@@ -62,6 +62,7 @@ type Facture = Pick<
   | "date"
   | "status"
   | "paymentMethod"
+  | "nature"
 >;
 
 const TZ = "Europe/Paris";
@@ -289,7 +290,12 @@ export function notifsFacture(
 ): Notif[] {
   if (!apres) return [];
   const url = `/facture/${id}`;
-  const quoi = `${apres.fournisseur?.trim() || "Facture"} · ${euros(apres.montantTTC)}`;
+  // Bon de livraison : pas de prix
+  const bl = apres.nature === "bon_livraison";
+  const nom = bl ? "Bon de livraison" : "Facture";
+  const quoi = bl
+    ? `${apres.fournisseur?.trim() || "Fournisseur"} · bon de livraison`
+    : `${apres.fournisseur?.trim() || "Facture"} · ${euros(apres.montantTTC)}`;
   if (!avant) {
     const uids = bureau.filter((u) => u !== apres.authorId);
     return uids.length
@@ -297,7 +303,9 @@ export function notifsFacture(
           {
             uids,
             theme: "factures",
-            titre: "Nouvelle facture à traiter",
+            titre: bl
+              ? "Nouveau bon de livraison à traiter"
+              : "Nouvelle facture à traiter",
             corps: `${apres.authorName?.trim() || "Technicien"} · ${quoi}`,
             url,
           },
@@ -320,7 +328,7 @@ export function notifsFacture(
       {
         uids: [apres.authorId],
         theme: "factures",
-        titre: "Facture refusée",
+        titre: `${nom} refusé${bl ? "" : "e"}`,
         corps: `${quoi} : voyez le bureau.`,
         url,
       },

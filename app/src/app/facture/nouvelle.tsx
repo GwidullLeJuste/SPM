@@ -3,6 +3,7 @@
  * scanner comme un vrai scanner (téléphone) → PDF, ou importer un PDF / une photo.
  * Le ticket est lu sur l'appareil pour pré-remplir fournisseur, date et montant.
  * « Payé de ma poche » : la somme due à l'ouvrier apparaît chez le patron et les secrétaires.
+ * Bon de livraison (matériel reçu ou récupéré, sans prix) : même scan, sans montant ni paiement.
  */
 import * as DocumentPicker from "expo-document-picker";
 import { Stack, router, useLocalSearchParams } from "expo-router";
@@ -35,7 +36,11 @@ import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
 import { createExpenseWithId, newExpenseId } from "@/services/expenses";
 import { envoyerFichierPlusTard } from "@/services/uploads";
-import type { ExpenseCategory, PaymentMethod } from "@/types/models";
+import type {
+  ExpenseCategory,
+  ExpenseNature,
+  PaymentMethod,
+} from "@/types/models";
 
 type Fichier = {
   uri: string;
@@ -54,6 +59,13 @@ const frToIso = (fr: string) => {
 export default function NouvelleFacture() {
   const { colors } = useDesign();
   const { user } = useAuth();
+  // ?nature=bl : ouvert par « Scanner un bon de livraison »
+  const params = useLocalSearchParams<{ scan?: string; nature?: string }>();
+  const [nature, setNature] = useState<ExpenseNature>(
+    params.nature === "bl" ? "bon_livraison" : "facture",
+  );
+  const bl = nature === "bon_livraison";
+  const doc = bl ? "le bon de livraison" : "la facture";
   const [fichier, setFichier] = useState<Fichier | null>(null);
   const [lecture, setLecture] = useState<string | null>(null);
   const [categorie, setCategorie] = useState<ExpenseCategory>("materiel");
@@ -80,18 +92,26 @@ export default function NouvelleFacture() {
       const r = parseReceipt({ lines: ocr.lines });
       if (r.fournisseur) setFournisseur((v) => v || r.fournisseur!);
       if (r.date) setDate(isoToFr(r.date));
-      if (r.montantTTC != null) {
+      if (r.montantTTC != null && !bl) {
         setTtc(String(r.montantTTC).replace(".", ","));
         if (!duTouche) setDu(String(r.montantTTC).replace(".", ","));
       }
       if (r.categorie) setCategorie(r.categorie);
       setLecture(
-        r.montantTTC != null || r.fournisseur
-          ? "Ticket lu : vérifiez les montants."
-          : "Ticket illisible : saisissez les montants.",
+        bl
+          ? r.fournisseur
+            ? "Bon lu : vérifiez le fournisseur et la date."
+            : "Bon illisible : saisissez le fournisseur."
+          : r.montantTTC != null || r.fournisseur
+            ? "Ticket lu : vérifiez les montants."
+            : "Ticket illisible : saisissez les montants.",
       );
     } catch {
-      setLecture("Ticket illisible : saisissez les montants.");
+      setLecture(
+        bl
+          ? "Bon illisible : saisissez le fournisseur."
+          : "Ticket illisible : saisissez les montants.",
+      );
     }
   };
 
@@ -124,7 +144,7 @@ export default function NouvelleFacture() {
     }
   };
   // « Ajouter une facture » ouvre directement le scanner (téléphone)
-  const { scan } = useLocalSearchParams<{ scan?: string }>();
+  const { scan } = params;
   const scanLance = useRef(false);
   useEffect(() => {
     if (scan === "1" && scanAuto && !scanLance.current) {
@@ -150,17 +170,17 @@ export default function NouvelleFacture() {
   };
   const montant = parseMontant(ttc);
   const montantDu =
-    paiement === "avance_ouvrier" ? (parseMontant(du) ?? montant) : null;
+    !bl && paiement === "avance_ouvrier" ? (parseMontant(du) ?? montant) : null;
   const dateIso = frToIso(date);
   const manques = [
-    ...(fichier ? [] : ["la photo ou le PDF de la facture (obligatoire)"]),
+    ...(fichier ? [] : [`la photo ou le PDF de ${doc} (obligatoire)`]),
     ...(fournisseur.trim() ? [] : ["le fournisseur"]),
-    ...(montant == null ? ["le montant"] : []),
+    ...(montant == null && !bl ? ["le montant"] : []),
     ...(dateIso ? [] : ["la date (jj/mm/aaaa)"]),
   ];
 
   const enregistrer = async () => {
-    if (!user || !fichier || montant == null) return;
+    if (!user || !fichier || (montant == null && !bl)) return;
     setSaving(true);
     try {
       const id = newExpenseId();
@@ -176,27 +196,46 @@ export default function NouvelleFacture() {
         authorName: user.displayName,
         date: dateIso,
         fournisseur: fournisseur.trim(),
-        categorie,
-        montantTTC: montant,
-        paymentMethod: paiement,
+        // Bon de livraison : pas de prix, rien à rembourser
+        ...(bl ? { nature } : {}),
+        categorie: bl ? "materiel" : categorie,
+        montantTTC: bl ? 0 : (montant ?? 0),
+        paymentMethod: bl ? "carte_societe" : paiement,
         ...(montantDu != null ? { montantDu } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         photoPaths: [path],
         status: "a_traiter",
       });
-      montrerCoche("Facture enregistrée");
+      montrerCoche(bl ? "Bon de livraison enregistré" : "Facture enregistrée");
       router.replace(`/facture/${id}`);
     } catch {
-      showToast("La facture n'a pas pu être enregistrée.");
+      showToast(
+        bl
+          ? "Le bon de livraison n'a pas pu être enregistré."
+          : "La facture n'a pas pu être enregistrée.",
+      );
       setSaving(false);
     }
   };
 
   return (
     <Screen keyboardAvoiding testID="nouvelle-facture">
-      <Stack.Screen options={{ title: "Nouvelle facture" }} />
+      <Stack.Screen
+        options={{
+          title: bl ? "Nouveau bon de livraison" : "Nouvelle facture",
+        }}
+      />
+      <SegmentedControl
+        options={[
+          { value: "facture", label: "Facture" },
+          { value: "bon_livraison", label: "Bon de livraison" },
+        ]}
+        value={nature}
+        onChange={setNature}
+        testID="facture-nature"
+      />
       <Card>
-        <SectionTitle title="La facture" />
+        <SectionTitle title={bl ? "Le bon de livraison" : "La facture"} />
         {fichier ? (
           <View style={styles.fichier} testID="facture-fichier">
             <Icon
@@ -219,8 +258,8 @@ export default function NouvelleFacture() {
         ) : (
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             {scanAuto
-              ? "Posez la facture à plat : le scanner du téléphone (comme dans Notes) détecte la page, la redresse et en fait un PDF."
-              : "Posez la facture à plat et photographiez-la en entier : la photo est éclaircie comme un scan et mise en PDF. Plusieurs pages ? Ajoutez-les ensuite."}
+              ? `Posez ${doc} à plat : le scanner du téléphone (comme dans Notes) détecte la page, la redresse et en fait un PDF.`
+              : `Posez ${doc} à plat et photographiez-${bl ? "le" : "la"} en entier : la photo est éclaircie comme un scan et mise en PDF. Plusieurs pages ? Ajoutez-les ensuite.`}
           </Text>
         )}
         {lecture ? (
@@ -238,7 +277,7 @@ export default function NouvelleFacture() {
         ) : null}
         {canScan ? (
           <Button
-            title={fichier ? "Scanner à nouveau" : "Scanner la facture"}
+            title={fichier ? "Scanner à nouveau" : `Scanner ${doc}`}
             icon={Icons.camera}
             onPress={scanner}
             testID="scanner"
@@ -267,15 +306,17 @@ export default function NouvelleFacture() {
       </Card>
 
       <Card>
-        <Select
-          label="Type"
-          value={categorie}
-          options={(Object.keys(CATEGORIE_LABELS) as ExpenseCategory[]).map(
-            (k) => ({ value: k, label: CATEGORIE_LABELS[k] }),
-          )}
-          onChange={setCategorie}
-          testID="facture-type"
-        />
+        {bl ? null : (
+          <Select
+            label="Type"
+            value={categorie}
+            options={(Object.keys(CATEGORIE_LABELS) as ExpenseCategory[]).map(
+              (k) => ({ value: k, label: CATEGORIE_LABELS[k] }),
+            )}
+            onChange={setCategorie}
+            testID="facture-type"
+          />
+        )}
         <TextField
           label="Fournisseur"
           value={fournisseur}
@@ -291,48 +332,58 @@ export default function NouvelleFacture() {
           onChangeText={setDate}
           testID="facture-date"
         />
-        <TextField
-          label="Montant TTC (€)"
-          value={ttc}
-          keyboardType="decimal-pad"
-          placeholder="0,00"
-          onChangeText={(t) => {
-            setTtc(t);
-            if (!duTouche) setDu(t);
-          }}
-          testID="facture-ttc"
-        />
-      </Card>
-
-      <Card>
-        <SectionTitle title="Qui a payé ?" />
-        <SegmentedControl
-          options={[
-            { value: "carte_societe", label: "L'entreprise" },
-            { value: "avance_ouvrier", label: "De ma poche" },
-          ]}
-          value={paiement}
-          onChange={setPaiement}
-          testID="facture-paiement"
-        />
-        {paiement === "avance_ouvrier" ? (
+        {bl ? null : (
           <TextField
-            label="Montant qu'on me doit (€)"
-            hint="Il apparaît chez le patron et les secrétaires jusqu'au remboursement."
-            value={du}
+            label="Montant TTC (€)"
+            value={ttc}
             keyboardType="decimal-pad"
             placeholder="0,00"
             onChangeText={(t) => {
-              setDu(t);
-              setDuTouche(true);
+              setTtc(t);
+              if (!duTouche) setDu(t);
             }}
-            testID="facture-du"
+            testID="facture-ttc"
           />
-        ) : null}
+        )}
+      </Card>
+
+      <Card>
+        {bl ? null : (
+          <>
+            <SectionTitle title="Qui a payé ?" />
+            <SegmentedControl
+              options={[
+                { value: "carte_societe", label: "L'entreprise" },
+                { value: "avance_ouvrier", label: "De ma poche" },
+              ]}
+              value={paiement}
+              onChange={setPaiement}
+              testID="facture-paiement"
+            />
+            {paiement === "avance_ouvrier" ? (
+              <TextField
+                label="Montant qu'on me doit (€)"
+                hint="Il apparaît chez le patron et les secrétaires jusqu'au remboursement."
+                value={du}
+                keyboardType="decimal-pad"
+                placeholder="0,00"
+                onChangeText={(t) => {
+                  setDu(t);
+                  setDuTouche(true);
+                }}
+                testID="facture-du"
+              />
+            ) : null}
+          </>
+        )}
         <TextField
           label="Note"
           value={notes}
-          placeholder="Chantier, bon de travaux…"
+          placeholder={
+            bl
+              ? "Matériel reçu, commande, chantier…"
+              : "Chantier, bon de travaux…"
+          }
           multiline
           onChangeText={setNotes}
         />
@@ -344,7 +395,9 @@ export default function NouvelleFacture() {
         </Text>
       ) : null}
       <Button
-        title="Enregistrer la facture"
+        title={
+          bl ? "Enregistrer le bon de livraison" : "Enregistrer la facture"
+        }
         icon={Icons.check}
         disabled={!!manques.length}
         loading={saving}

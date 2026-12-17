@@ -31,7 +31,9 @@ import { useDesign } from "@/hooks/use-design";
 import { todayIso } from "@/lib/dates";
 import {
   CATEGORIE_LABELS,
+  estBonLivraison,
   montantDu,
+  natureFacture,
   parseMontant,
   statutFacture,
 } from "@/lib/factures";
@@ -92,6 +94,9 @@ function Detail({ e }: { e: Expense }) {
   });
   const [busy, setBusy] = useState(false);
   const du = montantDu(e);
+  // Bon de livraison : pas de montant, ni de paiement, ni de remboursement
+  const bl = estBonLivraison(e);
+  const nom = natureFacture(e);
 
   const run = async (fn: () => Promise<void>, ok: string) => {
     setBusy(true);
@@ -107,25 +112,33 @@ function Detail({ e }: { e: Expense }) {
 
   const enregistrer = () => {
     const ttc = parseMontant(f.ttc);
-    if (ttc == null || !f.fournisseur.trim()) return;
-    run(async () => {
-      await updateExpense(e.id, {
-        fournisseur: f.fournisseur.trim(),
-        categorie: f.categorie,
-        montantTTC: ttc,
-        paymentMethod: f.paiement,
-        ...(f.paiement === "avance_ouvrier"
-          ? { montantDu: parseMontant(f.du) ?? ttc }
-          : {}),
-        notes: f.notes.trim(),
-      });
-      setEdit(false);
-    }, "Facture modifiée");
+    if ((ttc == null && !bl) || !f.fournisseur.trim()) return;
+    run(
+      async () => {
+        await updateExpense(
+          e.id,
+          bl
+            ? { fournisseur: f.fournisseur.trim(), notes: f.notes.trim() }
+            : {
+                fournisseur: f.fournisseur.trim(),
+                categorie: f.categorie,
+                montantTTC: ttc ?? 0,
+                paymentMethod: f.paiement,
+                ...(f.paiement === "avance_ouvrier"
+                  ? { montantDu: parseMontant(f.du) ?? ttc ?? 0 }
+                  : {}),
+                notes: f.notes.trim(),
+              },
+        );
+        setEdit(false);
+      },
+      bl ? "Bon de livraison modifié" : "Facture modifiée",
+    );
   };
 
   return (
     <Screen keyboardAvoiding testID="facture">
-      <Stack.Screen options={{ title: "Facture" }} />
+      <Stack.Screen options={{ title: nom }} />
       <Card>
         <View style={styles.head}>
           <Text style={[styles.h1, { color: colors.text }]}>
@@ -145,22 +158,26 @@ function Detail({ e }: { e: Expense }) {
           />
         </View>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {CATEGORIE_LABELS[e.categorie]} · {formatDateFr(e.date)} ·{" "}
-          {e.authorName}
+          {bl ? "Bon de livraison" : CATEGORIE_LABELS[e.categorie]} ·{" "}
+          {formatDateFr(e.date)} · {e.authorName}
         </Text>
-        <Text
-          style={[styles.montant, { color: colors.text }]}
-          testID="facture-montant"
-        >
-          {formatEuro(e.montantTTC)} TTC
-        </Text>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {e.paymentMethod === "avance_ouvrier"
-            ? e.status === "rembourse"
-              ? `Payé de sa poche · remboursé le ${formatDateFr(e.rembourseLe ?? "")}`
-              : `Payé de sa poche · à rembourser : ${formatEuro(du)}`
-            : "Payé par l'entreprise"}
-        </Text>
+        {bl ? null : (
+          <>
+            <Text
+              style={[styles.montant, { color: colors.text }]}
+              testID="facture-montant"
+            >
+              {formatEuro(e.montantTTC)} TTC
+            </Text>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              {e.paymentMethod === "avance_ouvrier"
+                ? e.status === "rembourse"
+                  ? `Payé de sa poche · remboursé le ${formatDateFr(e.rembourseLe ?? "")}`
+                  : `Payé de sa poche · à rembourser : ${formatEuro(du)}`
+                : "Payé par l'entreprise"}
+            </Text>
+          </>
+        )}
         {e.notes ? (
           <Text style={[styles.meta, { color: colors.text }]}>{e.notes}</Text>
         ) : null}
@@ -175,7 +192,9 @@ function Detail({ e }: { e: Expense }) {
               title={
                 e.photoPaths.length > 1
                   ? `Document ${i + 1}`
-                  : "Voir la facture"
+                  : bl
+                    ? "Voir le bon de livraison"
+                    : "Voir la facture"
               }
               chevron
               separator={i < e.photoPaths.length - 1}
@@ -192,7 +211,7 @@ function Detail({ e }: { e: Expense }) {
 
       {gestion && e.status !== "rembourse" && e.status !== "refuse" ? (
         <Card>
-          {e.paymentMethod === "avance_ouvrier" ? (
+          {e.paymentMethod === "avance_ouvrier" && !bl ? (
             <Button
               title={`Marquer remboursé (${formatEuro(du)} à ${e.authorName})`}
               icon={Icons.check}
@@ -218,7 +237,7 @@ function Detail({ e }: { e: Expense }) {
               onPress={() =>
                 run(
                   () => updateExpense(e.id, { status: "valide" }),
-                  "Facture validée",
+                  bl ? "Bon de livraison validé" : "Facture validée",
                 )
               }
             />
@@ -229,7 +248,7 @@ function Detail({ e }: { e: Expense }) {
             onPress={() =>
               run(
                 () => updateExpense(e.id, { status: "refuse" }),
-                "Facture refusée",
+                bl ? "Bon de livraison refusé" : "Facture refusée",
               )
             }
           />
@@ -247,41 +266,47 @@ function Detail({ e }: { e: Expense }) {
       ) : null}
       {edit ? (
         <Card>
-          <Select
-            label="Type"
-            value={f.categorie}
-            options={(Object.keys(CATEGORIE_LABELS) as ExpenseCategory[]).map(
-              (k) => ({ value: k, label: CATEGORIE_LABELS[k] }),
-            )}
-            onChange={(v) => setF({ ...f, categorie: v })}
-          />
+          {bl ? null : (
+            <Select
+              label="Type"
+              value={f.categorie}
+              options={(Object.keys(CATEGORIE_LABELS) as ExpenseCategory[]).map(
+                (k) => ({ value: k, label: CATEGORIE_LABELS[k] }),
+              )}
+              onChange={(v) => setF({ ...f, categorie: v })}
+            />
+          )}
           <TextField
             label="Fournisseur"
             value={f.fournisseur}
             onChangeText={(t) => setF({ ...f, fournisseur: t })}
           />
-          <TextField
-            label="Montant TTC (€)"
-            value={f.ttc}
-            keyboardType="decimal-pad"
-            onChangeText={(t) => setF({ ...f, ttc: t })}
-          />
-          <SegmentedControl
-            options={[
-              { value: "carte_societe", label: "L'entreprise" },
-              { value: "avance_ouvrier", label: "De sa poche" },
-            ]}
-            value={f.paiement}
-            onChange={(v: PaymentMethod) => setF({ ...f, paiement: v })}
-          />
-          {f.paiement === "avance_ouvrier" ? (
-            <TextField
-              label="Montant dû (€)"
-              value={f.du}
-              keyboardType="decimal-pad"
-              onChangeText={(t) => setF({ ...f, du: t })}
-            />
-          ) : null}
+          {bl ? null : (
+            <>
+              <TextField
+                label="Montant TTC (€)"
+                value={f.ttc}
+                keyboardType="decimal-pad"
+                onChangeText={(t) => setF({ ...f, ttc: t })}
+              />
+              <SegmentedControl
+                options={[
+                  { value: "carte_societe", label: "L'entreprise" },
+                  { value: "avance_ouvrier", label: "De sa poche" },
+                ]}
+                value={f.paiement}
+                onChange={(v: PaymentMethod) => setF({ ...f, paiement: v })}
+              />
+              {f.paiement === "avance_ouvrier" ? (
+                <TextField
+                  label="Montant dû (€)"
+                  value={f.du}
+                  keyboardType="decimal-pad"
+                  onChangeText={(t) => setF({ ...f, du: t })}
+                />
+              ) : null}
+            </>
+          )}
           <TextField
             label="Note"
             value={f.notes}
@@ -307,16 +332,23 @@ function Detail({ e }: { e: Expense }) {
       ) : null}
       {(gestion || (auteur && e.status === "a_traiter")) && !edit ? (
         <Button
-          title="Supprimer la facture"
+          title={bl ? "Supprimer le bon de livraison" : "Supprimer la facture"}
           variant="ghost"
           onPress={() =>
             confirmer(
-              "Supprimer la facture",
-              "Elle sera retirée de la base.",
+              bl ? "Supprimer le bon de livraison" : "Supprimer la facture",
+              bl
+                ? "Il sera retiré de la base."
+                : "Elle sera retirée de la base.",
               () =>
                 deleteExpense(e.id).then(
                   () => router.back(),
-                  () => showToast("La facture n'a pas pu être supprimée."),
+                  () =>
+                    showToast(
+                      bl
+                        ? "Le bon de livraison n'a pas pu être supprimé."
+                        : "La facture n'a pas pu être supprimée.",
+                    ),
                 ),
             )
           }

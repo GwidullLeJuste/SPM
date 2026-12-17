@@ -31,9 +31,11 @@ export function statutFacture(
 
 /** Somme due à l'ouvrier pour cette facture (0 si payée avec la carte de l'entreprise ou déjà remboursée). */
 export function montantDu(
-  e: Pick<Expense, "paymentMethod" | "status" | "montantDu" | "montantTTC">,
+  e: Pick<Expense, "paymentMethod" | "status" | "montantDu" | "montantTTC"> &
+    Partial<Pick<Expense, "nature">>,
 ): number {
   if (
+    e.nature === "bon_livraison" ||
     e.paymentMethod !== "avance_ouvrier" ||
     e.status === "rembourse" ||
     e.status === "refuse"
@@ -72,4 +74,14 @@ export function parseMontant(t: string): number | null {
   return t.trim() && Number.isFinite(n) && n >= 0
     ? Math.round(n * 100) / 100
     : null;
+}
+
+/** Bon de livraison (sans prix) plutôt que facture */
+export function estBonLivraison(e: Pick<Expense, "nature">): boolean {
+  return e.nature === "bon_livraison";
+}
+
+/** « Bon de livraison » ou « Facture » */
+export function natureFacture(e: Pick<Expense, "nature">): string {
+  return estBonLivraison(e) ? "Bon de livraison" : "Facture";
 }

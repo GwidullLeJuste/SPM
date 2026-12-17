@@ -85,6 +85,45 @@ function Bubble({ children, safeTop = true, style }: BubbleProps) {
   );
 }
 
+/**
+ * Bouton « Retour » de toute l'appli (pages, fenêtres qui montent du bas, aperçus) :
+ * « ‹ Retour » sur iPhone, flèche ronde ailleurs. Toujours à gauche (choix de Ludwig 17/12).
+ */
+export function BoutonRetour({
+  onPress,
+  testID,
+}: {
+  onPress: () => void;
+  testID?: string;
+}) {
+  const { colors, isIos } = useDesign();
+  const desktop = useLayoutFormat() !== "mobile";
+  if (isIos && !desktop)
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel="Retour"
+        hitSlop={10}
+        style={styles.backIos}
+        testID={testID}
+      >
+        <Icon name={Icons.chevronLeft} size={22} color={colors.primary} />
+        <Text style={[styles.backLabelIos, { color: colors.primary }]}>
+          Retour
+        </Text>
+      </Pressable>
+    );
+  return (
+    <IconButton
+      icon={Icons.back}
+      accessibilityLabel="Retour"
+      onPress={onPress}
+      testID={testID}
+    />
+  );
+}
+
 type AppHeaderProps = {
   title: string;
   /** Petite ligne sous le titre (ex. date, nombre de résultats) */
@@ -115,22 +154,7 @@ export function AppHeader({
   const { colors, isIos } = useDesign();
   const desktop = useLayoutFormat() !== "mobile";
   if (isIos && !desktop) {
-    const retour =
-      left ??
-      (onBack ? (
-        <Pressable
-          onPress={onBack}
-          accessibilityRole="button"
-          accessibilityLabel="Retour"
-          hitSlop={10}
-          style={styles.backIos}
-        >
-          <Icon name={Icons.chevronLeft} size={22} color={colors.primary} />
-          <Text style={[styles.backLabelIos, { color: colors.primary }]}>
-            Retour
-          </Text>
-        </Pressable>
-      ) : null);
+    const retour = left ?? (onBack ? <BoutonRetour onPress={onBack} /> : null);
     return (
       <Bubble safeTop={safeTop} style={style}>
         {retour ? (
@@ -176,14 +200,7 @@ export function AppHeader({
   return (
     <Bubble safeTop={safeTop} style={style}>
       <View style={styles.row}>
-        {left ??
-          (onBack ? (
-            <IconButton
-              icon={Icons.back}
-              accessibilityLabel="Retour"
-              onPress={onBack}
-            />
-          ) : null)}
+        {left ?? (onBack ? <BoutonRetour onPress={onBack} /> : null)}
         <View style={[styles.titles, !left && !onBack && styles.titlesAlone]}>
           <Text
             style={[

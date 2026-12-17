@@ -827,7 +827,13 @@ service cloud.firestore {
             && d.status == 'a_traiter'
             && !d.keys().hasAny(['rembourseLe', 'rembourseParId', 'driveFileId', 'driveFileUrl', 'driveFileIds'])
             && d.paymentMethod in ['carte_societe', 'avance_ouvrier']
-            && d.montantTTC is number && d.montantTTC >= 0;
+            && d.montantTTC is number && d.montantTTC >= 0
+            && natureValide(d);
+      }
+
+      // Facture (par défaut) ou bon de livraison (sans prix)
+      function natureValide(d) {
+        return !('nature' in d) || d.nature in ['facture', 'bon_livraison'];
       }
 
       // Une facture qui a une pièce jointe ne peut pas la perdre
@@ -849,6 +855,7 @@ service cloud.firestore {
       //  - secrétaire : tout sauf champs Drive
       //  - auteur : tant que la note est « à traiter », sans toucher statut / remboursement / Drive
       allow update: if keepsAttachment()
+                    && natureValide(request.resource.data)
                     && (!('photoPaths' in request.resource.data)
                         || (request.resource.data.photoPaths is list && request.resource.data.photoPaths.size() <= 20))
                     && (
