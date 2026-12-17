@@ -12,8 +12,7 @@ import {
   View,
 } from "react-native";
 
-import { Icons } from "@/components/ui/icon";
-import { IconButton } from "@/components/ui/icon-button";
+import { BoutonRetour } from "@/components/ui/app-header";
 import { Spacing, Type } from "@/constants/theme";
 import { nouveauCalque, useCalque } from "@/hooks/use-calque";
 import { useDesign } from "@/hooks/use-design";
@@ -140,6 +139,7 @@ export function FileViewerHost() {
       testID="file-viewer"
     >
       <View style={[styles.head, { borderBottomColor: colors.separator }]}>
+        <BoutonRetour onPress={fermer} />
         <Text
           style={[styles.title, { color: colors.text }]}
           numberOfLines={1}
@@ -152,11 +152,6 @@ export function FileViewerHost() {
             {MAX_PAGES} premières pages sur {pages}
           </Text>
         ) : null}
-        <IconButton
-          icon={Icons.close}
-          accessibilityLabel="Fermer le document"
-          onPress={fermer}
-        />
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
         {state === "loading" ? (

@@ -1407,6 +1407,33 @@ export function buildSeed(): DemoState {
       e.notes = "Repas non pris en charge (chantier à moins de 10 km).";
     expenses.push(e);
   }
+  // Bons de livraison (matériel récupéré, sans prix) : valeurs fixes, sans tirage au hasard
+  // (le reste de la démo garde les mêmes données)
+  (
+    [
+      ["Point P — Nice Ouest", TECHS[0], 1, "Ciment, sable, 2 sacs de colle"],
+      ["Menuiseries Pro Azur", TECHS[1], 3, "Tablier PVC blanc 770 × 2300"],
+      ["Quincaillerie Riviera", TECHS[0], 6, "Cylindres européens 30 × 30 (3)"],
+    ] as const
+  ).forEach(([fournisseur, uid, j, notes], k) => {
+    const at = addDays(today, -j).getTime() + 10 * 3_600_000;
+    expenses.push({
+      id: `bl-${k + 1}`,
+      nature: "bon_livraison",
+      authorId: uid,
+      authorName: userName(uid),
+      date: dayIso(-j),
+      fournisseur,
+      categorie: "materiel",
+      montantTTC: 0,
+      paymentMethod: "carte_societe",
+      notes,
+      photoPaths: [],
+      status: j > 2 ? "valide" : "a_traiter",
+      createdAt: at,
+      updatedAt: at,
+    });
+  });
 
   // Événements sans bon : réunion du lundi, livraisons, rendez-vous divers (inventés)
   const evenements: Evenement[] = [];

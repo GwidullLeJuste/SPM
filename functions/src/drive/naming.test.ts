@@ -216,7 +216,22 @@ describe('notes de frais', () => {
     const e = { date: '2026-02-01', authorName: 'Paul', fournisseur: 'Total', montantTTC: 50, paymentMethod: 'carte_societe' };
     expect(expenseFileName(e, 'x/1.jpg', 0, 1, 'image/jpeg', NOW)).toBe('2026-02-01_Paul_Total_50,00€_CARTE.jpg');
     expect(expenseFileName(e, 'x/2', 1, 3, 'application/pdf', NOW)).toBe('2026-02-01_Paul_Total_50,00€_CARTE_2.pdf');
+    expect(expenseFileName({ ...e, nature: 'bon_livraison', montantTTC: 0 }, 'x/1.pdf', 0, 1, 'application/pdf', NOW)).toBe(
+      '2026-02-01_Paul_Total_BON-LIVRAISON.pdf',
+    );
     expect(formatMontant(3.456)).toBe('3,46');
+  });
+  it('ligne du suivi pour un bon de livraison : ni montant ni paiement', () => {
+    const { buildExpenseRow } = jest.requireActual('./naming');
+    const row = buildExpenseRow(
+      'e1',
+      { nature: 'bon_livraison', date: '2026-02-01', authorName: 'Paul', fournisseur: 'Point P', montantTTC: 0, paymentMethod: 'carte_societe', status: 'a_traiter' },
+      'https://drive/x',
+    );
+    expect(row[3]).toBe('Bon de livraison');
+    expect(row.slice(4, 8)).toEqual(['', '', '', '']);
+    expect(row[12]).toBe('https://drive/x');
+    expect(String(row[13])).toContain('e1');
   });
   it('montant à rembourser', () => {
     expect(montantARembourser({ paymentMethod: 'avance_ouvrier', status: 'valide', montantTTC: 9 })).toBe(9);

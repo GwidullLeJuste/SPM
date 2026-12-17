@@ -768,8 +768,15 @@ export type ExpenseStatus =
   | "rembourse" // avance ouvrier remboursée
   | "refuse";
 
+/**
+ * Nature du document scanné : facture (avec montant) ou bon de livraison (matériel reçu ou
+ * récupéré chez un fournisseur, sans prix : montant 0, payé « entreprise »). Absent = facture.
+ */
+export type ExpenseNature = "facture" | "bon_livraison";
+
 export interface Expense {
   id: string;
+  nature?: ExpenseNature;
   authorId: string; // ouvrier qui envoie le ticket
   authorName: string;
   date: string; // ISO yyyy-mm-dd (date du ticket)

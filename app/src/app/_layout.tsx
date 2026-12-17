@@ -21,8 +21,6 @@ import { CocheHost } from "@/components/coche";
 import { ToastHost } from "@/components/toast";
 import { PrintPreviewHost } from "@/components/print-preview";
 import { AppHeader } from "@/components/ui/app-header";
-import { IconButton } from "@/components/ui/icon-button";
-import { Icons } from "@/components/ui/icon";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Colors, FONDS, type FondId } from "@/constants/theme";
 import { useEffect, type ReactNode } from "react";
@@ -83,9 +81,8 @@ function ThemeFond({ dark, children }: { dark: boolean; children: ReactNode }) {
 }
 
 /**
- * En-tête des écrans empilés. Règle de toute l'appli : une page ouverte par-dessus (venue de
- * la droite) a « Retour » à gauche ; une fenêtre montée du bas (modale, comme les fiches
- * « Commande de matériel ») a une croix à droite.
+ * En-tête des écrans empilés. Règle de toute l'appli (choix de Ludwig 17/12) : « Retour » à
+ * gauche partout, pages comme fenêtres montées du bas (jamais de croix pour fermer).
  */
 function StackHeader({
   back,
@@ -101,29 +98,18 @@ function StackHeader({
     tintColor: colors.primary,
     canGoBack: Boolean(back),
   });
-  // (ouverte sans page d'avant, par un lien : la croix ramène à l'accueil)
-  const croix = modal ? (
-    <IconButton
-      icon={Icons.close}
-      accessibilityLabel="Fermer"
-      onPress={() => (back ? navigation.goBack() : router.replace("/"))}
-      testID="fermer-ecran"
-    />
-  ) : null;
   return (
     <AppHeader
       title={title}
-      onBack={back && !modal ? () => navigation.goBack() : undefined}
-      right={
-        croix ? (
-          <>
-            {droite}
-            {croix}
-          </>
-        ) : (
-          droite
-        )
+      // Ouverte sans page d'avant (par un lien) : une fenêtre montée du bas revient à l'accueil
+      onBack={
+        back
+          ? () => navigation.goBack()
+          : modal
+            ? () => router.replace("/")
+            : undefined
       }
+      right={droite}
       safeTop={!(modal && Platform.OS === "ios")}
     />
   );

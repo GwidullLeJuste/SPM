@@ -3,13 +3,7 @@
  * Attestations et devis se créent depuis un rendez-vous de l'agenda (ou, pour un devis, une fiche de l'annuaire).
  */
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AnnuaireEcran } from "@/components/annuaire-ecran";
 import {
@@ -51,7 +45,13 @@ import { scanAuto } from "@/lib/scan-facture";
 import { useDesign } from "@/hooks/use-design";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
 import { normalizeSearch } from "@/lib/annuaire";
-import { CATEGORIE_LABELS, dettesParOuvrier, montantDu } from "@/lib/factures";
+import {
+  CATEGORIE_LABELS,
+  dettesParOuvrier,
+  estBonLivraison,
+  montantDu,
+} from "@/lib/factures";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { todayIso } from "@/lib/dates";
 import { showToast } from "@/lib/toast";
 import { updateExpense } from "@/services/expenses";
@@ -91,7 +91,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { SectionRepliable } from "@/components/ui/section-repliable";
 import { cleMois, parMois } from "@/lib/par-mois";
 import { Select } from "@/components/ui/select";
-import type { Report, ReportType } from "@/types/models";
+import type { Expense, Report, ReportType } from "@/types/models";
 
 type Onglet = ReportType | "facture" | "bt" | "commande";
 
@@ -480,6 +480,8 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { user, role } = useAuth();
   const gestion = isEditorRole(role);
   const [qui, setQui] = useState<string | null>(null);
+  /** Tout, factures seules ou bons de livraison seuls */
+  const [genre, setGenre] = useState<"tout" | "factures" | "bl">("tout");
   // L'ouvrier ne voit que les siennes ; patron et secrétaires voient tout
   const { data: all } = useExpenses(gestion ? null : user?.uid, !!user);
   const dettes = useMemo(() => dettesParOuvrier(all ?? []), [all]);
@@ -490,17 +492,21 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
     const words = normalizeSearch(q).split(/\s+/).filter(Boolean);
     return (all ?? []).filter((e) => {
       if (qui && (e.authorId !== qui || !montantDu(e))) return false;
+      if (genre === "factures" && estBonLivraison(e)) return false;
+      if (genre === "bl" && !estBonLivraison(e)) return false;
       if (!words.length) return true;
       const t = normalizeSearch(
         e.fournisseur,
         e.authorName,
-        CATEGORIE_LABELS[e.categorie],
+        estBonLivraison(e)
+          ? "bon de livraison BL"
+          : CATEGORIE_LABELS[e.categorie],
         e.numeroBon,
         e.notes,
       );
       return words.every((w) => t.includes(w));
     });
-  }, [all, q, qui]);
+  }, [all, q, qui, genre]);
   const [periodeF, setPeriodeF] = useState(TOUTES);
   const [limiteF, setLimiteF] = useState(PAGE_LIGNES);
   const visiblesF = useMemo(
@@ -524,6 +530,23 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           })
         }
         testID="ajouter-facture"
+      />
+      {/* Bon de livraison (matériel reçu ou récupéré, sans prix) : rangé avec les factures */}
+      <Button
+        title={
+          scanAuto
+            ? "Scanner un bon de livraison"
+            : "Ajouter un bon de livraison"
+        }
+        icon={Icons.commander}
+        variant="secondary"
+        onPress={() =>
+          router.push({
+            pathname: "/facture/nouvelle",
+            params: scanAuto ? { scan: "1", nature: "bl" } : { nature: "bl" },
+          })
+        }
+        testID="ajouter-bon-livraison"
       />
       {gestion ? (
         dettes.length ? (
@@ -614,6 +637,19 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           </View>
         </Card>
       ) : null}
+      <SegmentedControl
+        options={[
+          { value: "tout", label: "Tout" },
+          { value: "factures", label: "Factures" },
+          { value: "bl", label: "Livraisons" },
+        ]}
+        value={genre}
+        onChange={(v) => {
+          setGenre(v);
+          setLimiteF(PAGE_LIGNES);
+        }}
+        testID="genre-factures"
+      />
       <SearchField
         value={q}
         onChangeText={setQ}
@@ -624,8 +660,12 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       {all && !list.length ? (
         <EmptyState
           icon={Icons.documents}
-          title="Aucune facture"
-          message="Scannez ou importez une facture fournisseur ou d'essence."
+          title={genre === "bl" ? "Aucun bon de livraison" : "Aucune facture"}
+          message={
+            genre === "bl"
+              ? "Scannez le bon remis avec le matériel reçu ou récupéré."
+              : "Scannez ou importez une facture fournisseur ou d'essence."
+          }
         />
       ) : null}
       {all && list.length ? (
@@ -642,22 +682,33 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       ) : null}
       {visiblesF.length ? (
         <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-          {`${visiblesF.length} facture${visiblesF.length > 1 ? "s" : ""} · ${formatEuro(visiblesF.reduce((t, e) => t + e.montantTTC, 0))} TTC`}
+          {resumeListe(visiblesF)}
         </Text>
       ) : null}
       <ListGroup>
         {visiblesF.slice(0, limiteF).map((e, i, arr) => {
           const du = montantDu(e);
+          const bl = estBonLivraison(e);
           return (
             <ListRow
               key={e.id}
               icon={
-                e.categorie === "carburant" ? Icons.navigate : Icons.documents
+                bl
+                  ? Icons.commander
+                  : e.categorie === "carburant"
+                    ? Icons.navigate
+                    : Icons.documents
               }
-              title={`${e.fournisseur} · ${formatEuro(e.montantTTC)}`}
+              iconTone={bl ? "success" : "primary"}
+              // Bon de livraison : pas de prix
+              title={
+                bl
+                  ? `${e.fournisseur} · Bon de livraison`
+                  : `${e.fournisseur} · ${formatEuro(e.montantTTC)}`
+              }
               subtitle={[
                 formatDateShortFr(e.date),
-                CATEGORIE_LABELS[e.categorie],
+                bl ? (e.notes ?? "") : CATEGORIE_LABELS[e.categorie],
                 gestion ? e.authorName : "",
                 du ? `À rembourser ${formatEuro(du)}` : "",
               ]
@@ -689,6 +740,20 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       ) : null}
     </>
   );
+}
+
+/** « 3 factures · 120,00 € TTC · 2 bons de livraison » (les bons n'ont pas de prix) */
+function resumeListe(list: readonly Expense[]): string {
+  const factures = list.filter((e) => !estBonLivraison(e));
+  const bons = list.length - factures.length;
+  return [
+    factures.length
+      ? `${factures.length} facture${factures.length > 1 ? "s" : ""} · ${formatEuro(factures.reduce((t, e) => t + e.montantTTC, 0))} TTC`
+      : "",
+    bons ? `${bons} bon${bons > 1 ? "s" : ""} de livraison` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Menu « Période » : toutes les périodes, puis chaque mois (du plus récent au plus ancien). */

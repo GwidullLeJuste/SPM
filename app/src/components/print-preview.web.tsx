@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
+import { BoutonRetour } from "@/components/ui/app-header";
 import { Icons } from "@/components/ui/icon";
 import { Spacing, Type } from "@/constants/theme";
 import { nouveauCalque, useCalque } from "@/hooks/use-calque";
@@ -82,6 +82,7 @@ export function PrintPreviewHost() {
       testID="apercu-pdf"
     >
       <View style={[styles.head, { borderBottomColor: colors.separator }]}>
+        <BoutonRetour onPress={fermer} />
         <Text
           style={[styles.title, { color: colors.text }]}
           numberOfLines={1}
@@ -95,11 +96,6 @@ export function PrintPreviewHost() {
           size="medium"
           onPress={print}
           testID="imprimer-pdf"
-        />
-        <IconButton
-          icon={Icons.close}
-          accessibilityLabel="Fermer l'aperçu"
-          onPress={fermer}
         />
       </View>
       {blocked ? (

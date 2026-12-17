@@ -17,8 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { webStyles } from "@/components/ui/appear";
 import { GlassSurface } from "@/components/ui/glass-surface";
-import { IconButton } from "@/components/ui/icon-button";
-import { Icons } from "@/components/ui/icon";
+import { BoutonRetour } from "@/components/ui/app-header";
 import { Layout, Motion, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
@@ -35,7 +34,7 @@ export type SheetProps = {
 
 /**
  * Feuille modale : en bas de l'écran sur mobile, centrée sur ordinateur.
- * Voile assombri (flouté en Verre), surface verre / opaque, bouton Fermer. Échap ferme (web).
+ * Voile assombri (flouté en Verre), surface verre / opaque, « Retour » à gauche. Échap ferme (web).
  */
 export function Sheet({
   visible,
@@ -119,7 +118,9 @@ export function Sheet({
             ]}
             accessibilityViewIsModal
           >
+            {/* « Retour » à gauche, comme les pages (même bouton partout dans l'appli) */}
             <View style={styles.head}>
+              <BoutonRetour onPress={onClose} testID="sheet-retour" />
               <Text
                 style={[styles.title, { color: colors.text }]}
                 accessibilityRole="header"
@@ -127,12 +128,6 @@ export function Sheet({
               >
                 {title ?? ""}
               </Text>
-              <IconButton
-                icon={Icons.close}
-                accessibilityLabel="Fermer"
-                onPress={onClose}
-                size={40}
-              />
             </View>
             <ScrollView
               style={[styles.scroll, plein && styles.scrollPlein]}
@@ -170,8 +165,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: Spacing.four,
-    paddingRight: Spacing.three,
-    gap: Spacing.two,
+    gap: Spacing.three,
   },
   title: { flex: 1, fontSize: Type.section, fontWeight: "700" },
   body: {

@@ -219,3 +219,11 @@
   (fiche) ou « Sans bon » (`bonRef`, agenda, notifications) ; « Nouvelle urgence » garde son nom. « Ajouter un bon régularisé » sur tout bon fait ; un n° déjà
   saisi propose « Ajouter comme bon régularisé » ; un bon facturé ou payé garde son statut.
   Aucun réglage Firebase.
+- Bons de livraison (17/12) : rangés avec les factures (`expenses`, `nature: "bon_livraison"`,
+  montant 0, payé « entreprise », jamais à rembourser) ; bouton « Scanner un bon de livraison »
+  et filtre Tout / Factures / Livraisons dans l'onglet Factures ; Drive :
+  `<date>_<Ouvrier>_<Fournisseur>_BON-LIVRAISON.pdf`, ligne du suivi sans montant. Règles :
+  `natureValide`. Aucun réglage Firebase (déployer règles et fonctions).
+- Navigation (17/12, choix de Ludwig) : « Retour » à gauche partout (`BoutonRetour` de
+  `components/ui/app-header.tsx`), pages, fenêtres `Sheet`, écrans modaux et aperçus ; plus de
+  croix pour fermer (les croix restantes retirent ou effacent un élément).

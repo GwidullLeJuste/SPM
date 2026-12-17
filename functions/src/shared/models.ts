@@ -450,6 +450,8 @@ export type ExpenseStatus =
 
 export interface Expense {
   id: string;
+  /** « bon_livraison » : bon de livraison sans prix ; absent = facture */
+  nature?: "facture" | "bon_livraison";
   authorId: string; // ouvrier qui envoie le ticket
   authorName: string;
   date: string; // ISO yyyy-mm-dd (date du ticket)
