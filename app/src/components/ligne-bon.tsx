@@ -36,8 +36,45 @@ type Props = {
   testID?: string;
 };
 
-export function LigneBon({
-  wo,
+export function LigneBon({ wo, left, testID, ...props }: Props) {
+  return (
+    <LigneCarte
+      {...props}
+      numero={bonRef(wo)}
+      urgent={!!wo.urgence}
+      qui={quiOuOu(wo)}
+      ou={[wo.residence, wo.adresse?.ville].filter(Boolean).join(" · ")}
+      objet={objetCourt(wo.objet, 90)}
+      testID={testID}
+      left={
+        left ? (
+          <AvecBailleur
+            left={left}
+            bailleur={wo.bailleur}
+            testID={testID ? `${testID}-bailleur` : undefined}
+          />
+        ) : wo.bailleur?.trim() ? (
+          // Pas d'intervenant à montrer : le logo du bailleur seul
+          <BulleBailleur
+            bailleur={wo.bailleur}
+            testID={testID ? `${testID}-bailleur` : undefined}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+/**
+ * Mise en page commune des lignes du Classeur (bons, attestations, devis) : n° en couleur
+ * et infos grises, puis qui (gras), où, objet (gris). `left` : pastilles déjà composées.
+ */
+export function LigneCarte({
+  numero,
+  urgent = false,
+  qui,
+  ou,
+  objet,
   left,
   right,
   marque,
@@ -46,12 +83,15 @@ export function LigneBon({
   chevron = true,
   onPress,
   testID,
-}: Props) {
+}: Omit<Props, "wo"> & {
+  numero: string;
+  /** N° en rouge (urgence) au lieu de la couleur principale */
+  urgent?: boolean;
+  qui: string;
+  ou?: string;
+  objet?: string;
+}) {
   const { colors, isGlass } = useDesign();
-  const numero = bonRef(wo);
-  const qui = quiOuOu(wo);
-  const ou = [wo.residence, wo.adresse?.ville].filter(Boolean).join(" · ");
-  const objet = objetCourt(wo.objet, 90);
   const bouton = (
     <PressableScale
       testID={testID}
@@ -71,25 +111,13 @@ export function LigneBon({
         },
       ]}
     >
-      {left ? (
-        <AvecBailleur
-          left={left}
-          bailleur={wo.bailleur}
-          testID={testID ? `${testID}-bailleur` : undefined}
-        />
-      ) : wo.bailleur?.trim() ? (
-        // Pas d'intervenant à montrer : le logo du bailleur seul
-        <BulleBailleur
-          bailleur={wo.bailleur}
-          testID={testID ? `${testID}-bailleur` : undefined}
-        />
-      ) : null}
+      {left}
       <View style={styles.texts}>
         <Text
           numberOfLines={1}
           style={[
             styles.numero,
-            { color: wo.urgence ? colors.danger : colors.primary },
+            { color: urgent ? colors.danger : colors.primary },
           ]}
         >
           {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}

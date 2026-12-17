@@ -7,17 +7,21 @@
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
-import { ActionsDocument, LIGNE_DOCUMENT } from "@/components/actions-document";
+import { ActionsDocument } from "@/components/actions-document";
 import { AvatarTech } from "@/components/avatar-tech";
 import { AvecBailleur } from "@/components/bulle-bailleur";
 import { Icon, Icons } from "@/components/ui/icon";
-import { ListRow } from "@/components/ui/list-row";
+import { LigneCarte } from "@/components/ligne-bon";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { MinTouchSize, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { objetCourt } from "@/lib/bonLabels";
 import { lieuDocument, titreDocument } from "@/lib/documents-envoi";
-import { formatDateShortFr, formatEuro } from "@/lib/format";
+import {
+  formatDateCourteFr,
+  formatDateShortFr,
+  formatEuro,
+} from "@/lib/format";
 import type { AppUser, Report } from "@/types/models";
 
 type Personne = Pick<AppUser, "uid" | "displayName" | "color">;
@@ -64,6 +68,21 @@ function infosSecondaires(r: Report, voirPrix: boolean): string[] {
  */
 export function objetDocument(r: Report): string {
   return objetCourt(r.objet?.trim() || r.travauxRealises, 80);
+}
+
+/** Infos grises après le n° : date, technicien, n° et montant du devis, révision. */
+function infosCarte(r: Report, voirPrix: boolean): string {
+  return [
+    formatDateCourteFr(r.dateIntervention),
+    r.type === "devis" && r.numeroDevis ? `Devis ${r.numeroDevis}` : "",
+    r.type === "devis" && r.totalHT && voirPrix
+      ? `${formatEuro(r.totalHT)} HT`
+      : "",
+    r.intervenant?.nom ?? "",
+    r.revision ? `v${r.revision.n}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function DocumentLigne(props: Props) {
@@ -172,16 +191,18 @@ function LigneMobile({
       </PressableScale>
     );
   }
+  // Même mise en page que les bons : n° du bon en couleur et infos grises, puis
+  // locataire (gras), lieu, objet (gris)
   return (
-    <ListRow
+    <LigneCarte
+      numero={r.numeroBon ? libelleBon(r.numeroBon) : "Sans bon"}
+      infos={infosCarte(r, voirPrix)}
+      qui={titreDocument(r)}
+      ou={lieu}
+      objet={objet}
       left={<Avatar report={r} equipe={equipe} />}
-      title={titre}
-      detail={objet}
-      subtitle={infos}
-      subtitleSmall
-      {...LIGNE_DOCUMENT}
       right={<ActionsDocument report={r} testID={`statut-${r.id}`} />}
-      separator={separator}
+      chevron={false}
       onPress={() => router.push(`/document/${r.id}`)}
       testID={`doc-${r.id}`}
     />
