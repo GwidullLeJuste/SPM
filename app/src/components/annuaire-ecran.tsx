@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Icons } from "@/components/ui/icon";
+import { Icons, type IconName } from "@/components/ui/icon";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Screen } from "@/components/ui/screen";
@@ -27,6 +27,7 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { AvatarTech } from "@/components/avatar-tech";
+import { BulleBailleur } from "@/components/bulle-bailleur";
 import { StatutIcone } from "@/components/statut-icone";
 import { detailsCommande } from "@/lib/commandes";
 import {
@@ -222,6 +223,16 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
                 key={key}
                 title={c.nom}
                 subtitle={[c.sub, c.ville].filter(Boolean).join(" · ") || c.cat}
+                // Logo du bailleur bien visible à gauche ; sans bailleur, l'icône de la catégorie
+                left={
+                  c.bailleur?.trim() ? (
+                    <BulleBailleur
+                      bailleur={c.bailleur}
+                      testID={`fiche-bailleur-${c.id}`}
+                    />
+                  ) : undefined
+                }
+                icon={ICONE_CATEGORIE[c.cat]}
                 onPress={() => setOpen(c)}
                 // Pas de bouton d'appel dans la liste : on appelle (locataire, gestionnaire,
                 // gardien…) depuis la fiche ouverte
@@ -265,7 +276,14 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
           >
             <View style={styles.badges}>
               <Badge label={open.cat} tone="primary" />
-              {open.bailleur ? <Badge label={open.bailleur} /> : null}
+              {open.bailleur ? (
+                <View style={styles.bailleur}>
+                  <BulleBailleur bailleur={open.bailleur} size={24} />
+                  <Text style={[styles.bailleurNom, { color: colors.text }]}>
+                    {open.bailleur}
+                  </Text>
+                </View>
+              ) : null}
             </View>
             {open.sub ? (
               <Text style={[styles.sub, { color: colors.textSecondary }]}>
@@ -532,6 +550,15 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
   );
 }
 
+/** Icône d'une fiche sans bailleur, selon sa catégorie */
+const ICONE_CATEGORIE: Record<ContactCategory, IconName> = {
+  Locataires: Icons.person,
+  Résidences: Icons.residence,
+  Gestionnaires: Icons.account,
+  Fournisseurs: Icons.commander,
+  BPU: Icons.documents,
+};
+
 /** Valeur « tous » des menus de filtre */
 const TOUS = "__tous__";
 
@@ -547,7 +574,14 @@ const styles = StyleSheet.create({
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   sheetScroll: { maxHeight: 620 },
   sheet: { gap: Spacing.three, paddingBottom: Spacing.three },
-  badges: { flexDirection: "row", gap: Spacing.two, flexWrap: "wrap" },
+  badges: {
+    flexDirection: "row",
+    gap: Spacing.two,
+    flexWrap: "wrap",
+    alignItems: "center",
+  },
+  bailleur: { flexDirection: "row", alignItems: "center", gap: 6 },
+  bailleurNom: { fontSize: Type.small, fontWeight: "700" },
   sub: { fontSize: Type.body, lineHeight: 22 },
   codes: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   noteAcces: { fontSize: Type.body, lineHeight: 22 },
