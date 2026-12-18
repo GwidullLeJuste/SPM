@@ -113,7 +113,8 @@ export const IosColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
   },
   dark: {
     text: "#FFFFFF",
-    background: "#000000",
+    // Gris très très foncé plutôt que noir pur (choix de Ludwig 18/12)
+    background: "#121214",
     backgroundElement: "#2C2C2E",
     backgroundSelected: "#3A3A3C",
     textSecondary: "#AEAEB2",
@@ -149,7 +150,7 @@ export const VerreColors: Record<"light" | "dark", Partial<ThemeColorsBase>> = {
     glassSheen: "rgba(255, 255, 255, 0.60)",
   },
   dark: {
-    background: "#05070C",
+    background: "#121214",
     glass: "rgba(46, 48, 58, 0.40)",
     glassStrong: "rgba(30, 32, 40, 0.62)",
     glassVeil: "rgba(0, 0, 0, 0.20)",
