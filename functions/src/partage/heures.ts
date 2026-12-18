@@ -484,6 +484,30 @@ export function semainesASigner(
   return res;
 }
 
+/**
+ * Jours dont les heures manquent (rappel de Ma journée, sans notification) : la veille, et
+ * aujourd'hui à partir de 18 h. Seulement les jours de travail sans heures ni absence, dans une
+ * semaine pas encore signée.
+ */
+export function joursHeuresARemplir(
+  semaines: Pick<SemaineHeures, "lundi" | "statut" | "jours">[],
+  uid: string,
+  absences: Pick<Absence, "uid" | "du" | "au" | "motif">[],
+  maintenant: Date,
+): string[] {
+  const auj = aujourdhuiIso(maintenant);
+  const jours = [ajouterJours(auj, -1)];
+  if (maintenant.getHours() >= 18) jours.push(auj);
+  return jours.filter((iso) => {
+    const semaine = semaines.find((s) => s.lundi === lundiDe(iso)) ?? null;
+    if (semaine && semaine.statut !== "brouillon") return false;
+    return (
+      jourAffiche(semaine, iso, absenceDuJour(absences, uid, iso)).etat ===
+      "a_remplir"
+    );
+  });
+}
+
 /** Qui note ses heures : les techniciens, et le patron qui travaille sur le terrain (pas le patron seul) */
 export function noteSesHeures(
   u: { role: string; technicien?: boolean } | null | undefined,

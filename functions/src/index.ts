@@ -35,7 +35,7 @@ export {
   rappelDuSoir,
   rappelHeures,
 } from "./notifications";
-export { equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
+export { commandesPosees, equipeCommandesBon, equipeCommandesEvenement } from "./commandes";
 export { montreJeton, montreTournee, montreAction } from "./montre";
 export { etatSauvegardes, exportComptes } from "./sauvegardes";
 export { connecteur, connecteurCouper } from "./connecteur";

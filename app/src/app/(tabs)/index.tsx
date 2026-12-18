@@ -63,7 +63,7 @@ import { cleMois, libelleMois } from "@/lib/par-mois";
 import { enCeMoment } from "@/lib/en-ce-moment";
 import { dettesParOuvrier } from "@/lib/factures";
 import {
-  bonsAvecAttestation,
+  attestationsFaites,
   commandePosee,
   compterCommandes,
   LIBELLE_STATUT,
@@ -273,14 +273,14 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
     ajouterJours(aujourdhui, -1),
     remplitHeures && !!user,
   );
-  const nCmd = compterCommandes(commandes ?? []);
+  const faitesCmd = useMemo(() => attestationsFaites(reports ?? []), [reports]);
+  const nCmd = compterCommandes(commandes ?? [], faitesCmd);
   /** Matériel récupéré pas encore posé (l'attestation du bon lié n'est pas faite) */
   const recupereesNonPosees = useMemo(() => {
-    const attestees = bonsAvecAttestation(reports ?? []);
     return (commandes ?? []).filter(
-      (c) => c.statut === "recuperee" && !commandePosee(c, attestees),
+      (c) => c.statut === "recuperee" && !commandePosee(c, faitesCmd),
     );
-  }, [commandes, reports]);
+  }, [commandes, faitesCmd]);
   // Nombre de commandes récupérées (pas encore posées) par personne
   const recupereurs = [
     ...recupereesNonPosees

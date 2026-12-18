@@ -44,15 +44,15 @@ export type Notif = {
 
 type Bon = FicheBonData &
   Pick<
-  WorkOrder,
-  | "rdv"
-  | "assignedTo"
-  | "updatedBy"
-  | "status"
-  | "urgence"
-  | "createdBy"
-  | "createdAt"
->;
+    WorkOrder,
+    | "rdv"
+    | "assignedTo"
+    | "updatedBy"
+    | "status"
+    | "urgence"
+    | "createdBy"
+    | "createdAt"
+  >;
 type Facture = Pick<
   Expense,
   | "authorId"
@@ -128,7 +128,10 @@ export function ficheBon(b: FicheBonData): string[] {
   );
   const loc = joindre(
     [
-      locataireLabel({ locataire: b.locataire ?? null, lieuType: b.lieuType ?? "logement_occupe" }),
+      locataireLabel({
+        locataire: b.locataire ?? null,
+        lieuType: b.lieuType ?? "logement_occupe",
+      }),
       b.locataire?.telephone,
     ],
     " · ",
@@ -190,7 +193,9 @@ const SEPT_JOURS = 7 * 86_400_000;
  * du BT. Il ne prévient personne.
  */
 const bonRepris = (avant: Bon | null, apres: Bon, now: number) =>
-  !avant && typeof apres.createdAt === "number" && apres.createdAt < now - SEPT_JOURS;
+  !avant &&
+  typeof apres.createdAt === "number" &&
+  apres.createdAt < now - SEPT_JOURS;
 
 const memeCreneau = (
   a: CalendarSlot | null | undefined,
@@ -345,6 +350,7 @@ export type CommandeNotif = {
   details?: Record<string, string>;
   demandePar: string;
   statut?: string;
+  poseeAuto?: boolean;
   dispo?: string | null;
   fournisseur?: { nom?: string } | null;
   recuperateur?: string | null;
@@ -412,6 +418,8 @@ export function notifsCommande(
       },
     ];
   }
+  // Passée « récupérée » par le serveur parce que l'attestation est faite : pas de notification
+  if (apres.poseeAuto && !avant.poseeAuto) return [];
   const acteur = apres.updatedBy ?? "";
   const pour = (...uids: (string | null | undefined)[]) => [
     ...new Set(uids.filter((u): u is string => !!u && u !== acteur)),
@@ -492,9 +500,10 @@ export function texteRappel(r: {
 /* ------------------------------------------------------------------ */
 
 /** Retire les vides, les doublons et la personne qui vient d'agir. */
-const sansActeur = (uids: (string | null | undefined)[], acteur?: string | null) => [
-  ...new Set(uids.filter((u): u is string => !!u && u !== acteur)),
-];
+const sansActeur = (
+  uids: (string | null | undefined)[],
+  acteur?: string | null,
+) => [...new Set(uids.filter((u): u is string => !!u && u !== acteur))];
 
 export type SemaineNotif = Pick<
   SemaineHeures,
@@ -520,7 +529,9 @@ export function notifsHeures(
   const url = "/heures";
   const une = (uids: string[], titre: string, corps: string): Notif[] => {
     const pour = sansActeur(uids, acteur);
-    return pour.length ? [{ uids: pour, theme: "heures", titre, corps, url }] : [];
+    return pour.length
+      ? [{ uids: pour, theme: "heures", titre, corps, url }]
+      : [];
   };
   if (apres.statut === "signee")
     return une(
@@ -590,7 +601,8 @@ export function notifsEvenement(
   const out: Notif[] = [];
   const ajouter = (uids: string[], titre: string, corps: string) => {
     const pour = sansActeur(uids, acteur);
-    if (pour.length) out.push({ uids: pour, theme: "agenda", titre, corps, url });
+    if (pour.length)
+      out.push({ uids: pour, theme: "agenda", titre, corps, url });
   };
 
   if (apres?.rdv && apres.rdv.end > now) {
@@ -632,7 +644,9 @@ function jourFr(iso: string): string {
 }
 
 const periode = (a: AbsenceNotif) =>
-  a.du === a.au ? `le ${jourFr(a.du)}` : `du ${jourFr(a.du)} au ${jourFr(a.au)}`;
+  a.du === a.au
+    ? `le ${jourFr(a.du)}`
+    : `du ${jourFr(a.du)} au ${jourFr(a.au)}`;
 
 /** Point final, sans le doubler après « déc. » */
 const phrase = (t: string) => (t.endsWith(".") ? t : `${t}.`);
@@ -680,7 +694,11 @@ export function notifsAbsence(
 }
 
 /** Bons qu'on peut encore « confier » (pas planifié, ni fini, ni facturé…) */
-const A_CONFIER: WorkOrder["status"][] = ["a_planifier", "en_cours", "devis_a_faire"];
+const A_CONFIER: WorkOrder["status"][] = [
+  "a_planifier",
+  "en_cours",
+  "devis_a_faire",
+];
 
 /**
  * Suivi des bons : urgence créée (le bureau, sauf son auteur) ; bon à planifier, en cours ou
@@ -700,7 +718,9 @@ export function notifsBonSuivi(
   const url = `/bon/${id}`;
   const out: Notif[] = [];
   if (!avant && apres.urgence) {
-    const uids = sansActeur(bureau, acteur).filter((u) => u !== apres.createdBy);
+    const uids = sansActeur(bureau, acteur).filter(
+      (u) => u !== apres.createdBy,
+    );
     if (uids.length)
       out.push({
         uids,
@@ -773,8 +793,7 @@ export function notifsDocument(
   );
   const out: Notif[] = [];
   const ajouter = (uids: string[], titre: string) => {
-    if (uids.length)
-      out.push({ uids, theme: "documents", titre, corps, url });
+    if (uids.length) out.push({ uids, theme: "documents", titre, corps, url });
   };
   if (avant?.status !== apres.status) {
     if (apres.status === "finalise")
@@ -821,7 +840,9 @@ export type NiveauSauvegardes = "vert" | "orange" | "rouge" | "illisible";
  * « illisible », qui passe avant l'orange (sinon un orange cacherait une lecture ratée).
  * Aucune ligne : illisible aussi.
  */
-export function niveauSauvegardes(etat: Pick<EtatSauvegardes, "lignes">): NiveauSauvegardes {
+export function niveauSauvegardes(
+  etat: Pick<EtatSauvegardes, "lignes">,
+): NiveauSauvegardes {
   const c = etat.lignes.map((l) => l.couleur);
   if (c.includes("rouge")) return "rouge";
   if (!c.length || c.includes("gris")) return "illisible";
@@ -834,7 +855,11 @@ export function alerterSauvegardes(
   niveau: NiveauSauvegardes,
   lundi: boolean,
 ): niveau is Exclude<NiveauSauvegardes, "vert"> {
-  return niveau === "rouge" || niveau === "illisible" || (niveau === "orange" && lundi);
+  return (
+    niveau === "rouge" ||
+    niveau === "illisible" ||
+    (niveau === "orange" && lundi)
+  );
 }
 
 /**
@@ -896,7 +921,8 @@ export function avisDuJour(
   maintenant: number,
 ): { ok: boolean; jour: string; nombre: number } {
   const jour = new Date(maintenant).toISOString().slice(0, 10);
-  const deja = total?.jour === jour && typeof total.nombre === "number" ? total.nombre : 0;
+  const deja =
+    total?.jour === jour && typeof total.nombre === "number" ? total.nombre : 0;
   return deja >= PLANTAGE_AVIS_PAR_JOUR
     ? { ok: false, jour, nombre: deja }
     : { ok: true, jour, nombre: deja + 1 };
@@ -920,7 +946,8 @@ export function notifsPlantage(
     {
       uids,
       theme: "signalements",
-      titre: nombre > 1 ? `L'appli a planté (${nombre}e fois)` : "L'appli a planté",
+      titre:
+        nombre > 1 ? `L'appli a planté (${nombre}e fois)` : "L'appli a planté",
       corps: `${extrait(ecran, 40)} : ${extrait(texte)}`,
       url: "/plantages",
     },

@@ -7,7 +7,7 @@
  */
 import {
   bonDeCommande,
-  bonsAvecAttestation,
+  attestationsFaites,
   commandePosee,
   detailsCommande,
   LIBELLE_FILTRE,
@@ -133,7 +133,7 @@ export default function BonScreen() {
     [commandes, id],
   );
   const attestees = useMemo(
-    () => bonsAvecAttestation(reports ?? []),
+    () => attestationsFaites(reports ?? []),
     [reports],
   );
   const nomDe = (uid?: string | null) =>

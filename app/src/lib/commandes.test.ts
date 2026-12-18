@@ -1,8 +1,8 @@
 import type { Commande } from "@/types/models";
 
 import {
+  aRecupererEncore,
   attestationsFaites,
-  bonsAvecAttestation,
   champsCreation,
   champsEtape,
   champsRecuperation,
@@ -204,7 +204,6 @@ it("cylindre ou verrou ; cylindre à bouton", () => {
   );
 });
 
-
 it("prépare le mail de commande sans infos du locataire", () => {
   const f = { nom: "Fournisseur Test", mail: "contact@fournisseur.test" };
   const a = c({
@@ -258,17 +257,67 @@ it("prépare le mail de commande sans infos du locataire", () => {
 });
 
 it("commande posée : récupérée et attestation du bon faite", () => {
-  const att = bonsAvecAttestation([
-    { id: "r1", type: "attestation", status: "finalise", workOrderId: "wo1" },
-    { id: "r2", type: "attestation", status: "brouillon", workOrderId: "wo2" },
+  const rep = (id: string, wo: string, status: string, t: number) => ({
+    id,
+    type: "attestation" as const,
+    status: status as never,
+    workOrderId: wo,
+    valideLe: t,
+    updatedAt: t,
+  });
+  const att = attestationsFaites([
+    rep("r1", "wo1", "finalise", 500),
+    rep("r2", "wo2", "brouillon", 500),
+    rep("r3", "wo3", "finalise", 50),
   ]);
-  const rec = c({ id: "a", statut: "recuperee", workOrderId: "wo1" });
-  const rec2 = c({ id: "b", statut: "recuperee", workOrderId: "wo2" });
+  const rec = c({
+    id: "a",
+    statut: "recuperee",
+    workOrderId: "wo1",
+    createdAt: 100,
+  });
+  const rec2 = c({
+    id: "b",
+    statut: "recuperee",
+    workOrderId: "wo2",
+    createdAt: 100,
+  });
   expect(commandePosee(rec, att)).toBe(true);
   expect(commandePosee(rec2, att)).toBe(false);
   expect(dansFiltre(rec, "recuperee", att)).toBe(false);
   expect(dansFiltre(rec, "posee", att)).toBe(true);
   expect(dansFiltre(rec2, "recuperee", att)).toBe(true);
+  // Resté « à récupérer » (personne ne l'a marqué) : posé aussi, plus à récupérer
+  const arec = c({
+    id: "d",
+    statut: "a_recuperer",
+    planning: { type: "bon", id: "wo1", libelle: "x" },
+    createdAt: 100,
+  });
+  expect(commandePosee(arec, att)).toBe(true);
+  expect(aRecupererEncore(arec, att)).toBe(false);
+  expect(dansFiltre(arec, "a_recuperer", att)).toBe(false);
+  expect(dansFiltre(arec, "posee", att)).toBe(true);
+  // Attestation d'un premier passage, avant la commande : pas posé
+  const avant = c({
+    id: "e",
+    statut: "a_recuperer",
+    workOrderId: "wo3",
+    createdAt: 100,
+  });
+  expect(commandePosee(avant, att)).toBe(false);
+  expect(aRecupererEncore(avant, att)).toBe(true);
+  // Commandée seulement (pas encore prête) : reste visible
+  expect(
+    commandePosee(
+      c({ id: "f", statut: "commandee", workOrderId: "wo1", createdAt: 100 }),
+      att,
+    ),
+  ).toBe(false);
+  expect(compterCommandes([rec, arec, avant], att)).toMatchObject({
+    recuperee: 0,
+    a_recuperer: 1,
+  });
   expect(
     mailCommande([c({ id: "x", reference: "REF9" })], {
       entreprise: { sigle: "S.P.M.", nom: "E" },
@@ -337,14 +386,12 @@ it("porte de garage basculante et fenêtre : cotes hors tout ou de l’existant"
   ).toContain("1 partie fixe · Fixe en haut (imposte)");
 });
 
-
 it("ne double pas le « BT »", () => {
   expect(libelleBon("BT 2026 128027")).toBe("BT 2026 128027");
   expect(libelleBon("OS-26-000123")).toBe("OS-26-000123");
   expect(libelleBon("123")).toBe("BT 123");
   expect(libelleBon("")).toBe("");
 });
-
 
 it("rendez-vous du planning à rattacher", () => {
   const now = Date.UTC(2026, 11, 14, 9);
@@ -596,7 +643,6 @@ test("disponibilité, récupération et où est le matériel", () => {
     )?.court,
   ).toBe("Matériel : Romain");
 });
-
 
 describe("equipeRdv", () => {
   it("les techniciens du rendez-vous, sans doublon", () => {

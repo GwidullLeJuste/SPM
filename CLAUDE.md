@@ -241,6 +241,11 @@
   (fiche) ou « Sans bon » (`bonRef`, agenda, notifications) ; « Nouvelle urgence » garde son nom. « Ajouter un bon régularisé » sur tout bon fait ; un n° déjà
   saisi propose « Ajouter comme bon régularisé » ; un bon facturé ou payé garde son statut.
   Aucun réglage Firebase.
+- Matériel posé (18/12, choix de Ludwig) : commande « à récupérer » ou « récupérée » dont l'attestation du bon
+  (ou de l'intervention sans bon, ou liée) est faite après la demande = « Posée », cachée des deux listes
+  (`commandePosee`, `aRecupererEncore`, `lib/commandes.ts`, date via `attestationsFaites`). Fonction
+  `commandesPosees` (reports/{id}) : passe la commande « à récupérer » en `recuperee` (`poseeAuto`, sans
+  notification), seulement si l'auteur est du bureau ou prévu sur le bon ; date ramenée à maintenant. Guide partie K.
 - Bons de livraison (17/12) : rangés avec les factures (`expenses`, `nature: "bon_livraison"`,
   montant 0, payé « entreprise », jamais à rembourser) ; bouton « Scanner un bon de livraison »
   et filtre Tout / Factures / Livraisons dans l'onglet Factures ; Drive :

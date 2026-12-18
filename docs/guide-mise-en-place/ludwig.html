@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 18 décembre 2026 (v22) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 18 décembre 2026 (v23) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -543,6 +543,7 @@ firebase deploy --only functions</div>
 <tr><td>Dans Firebase</td><td>6 fonctions de plus : <span class="mono">notifierHeures</span>, <span class="mono">notifierEvenement</span>, <span class="mono">notifierAbsence</span>, <span class="mono">notifierDocument</span>, <span class="mono">rappelHeures</span> (vendredi 17 h) et <span class="mono">alerteSauvegardes</span> (8 h), en plus de celles qui existaient déjà (bons, factures, commandes, rappel de 18 h). Le serveur sait quel compte de l'appli a fait chaque modification (rien à régler) : il ne prévient pas cette personne.</td></tr>
 <tr><td>Coût</td><td><b>Négligeable</b> : le service d'envoi d'Expo est gratuit, et il n'y a que quelques exécutions de fonctions par jour (largement dans le gratuit). Deux tâches programmées de plus (17 h et 8 h), soit 4 en tout avec l'export de nuit et le rappel de 18 h : la 4ᵉ dépasse les 3 gratuites, environ 0,10 $ par mois.</td></tr>
 </table>
+<div class="box ok"><p><b>Matériel posé (18/12) :</b> quand l'attestation d'un bon (ou d'une intervention sans bon) est faite <b>après</b> la demande de matériel, ce matériel ne s'affiche plus dans « À récupérer » ni « Récupérée » (il passe dans « Posée »). S'il était resté « à récupérer », la fonction <span class="mono">commandesPosees</span> le passe en « récupéré », sans notification, au nom de l'intervenant. Seule l'attestation du bureau ou d'un technicien prévu sur le bon compte. Une fois commandé, un technicien ne peut plus modifier sa demande ; seuls le patron et les secrétaires le peuvent. <b>Rien à régler</b> : la fonction part avec la mise à jour habituelle.</p></div>
 
 <!-- ============ PARTIE L ============ -->
 <h2>Partie L · Les comptes : photo, mot de passe, adresse mail, mot de passe temporaire</h2>

@@ -59,24 +59,6 @@ export function bonDeCommande(
   );
 }
 
-/** Bons (et attestations, « r:<id> ») dont l'attestation est faite (pas un brouillon) */
-export function bonsAvecAttestation(
-  reports: readonly {
-    id: string;
-    type: string;
-    status: string;
-    workOrderId: string | null;
-  }[],
-): Set<string> {
-  const s = new Set<string>();
-  for (const r of reports) {
-    if (r.type !== "attestation" || r.status === "brouillon") continue;
-    s.add(`r:${r.id}`);
-    if (r.workOrderId) s.add(r.workOrderId);
-  }
-  return s;
-}
-
 /**
  * Attestations faites (pas brouillon), par bon et par attestation (« r:<id> ») : date de
  * validation (sinon de dernière modification), la plus récente.
@@ -116,23 +98,42 @@ export function interventionFaite(
   return t > 0 && t >= c.createdAt;
 }
 
-/** Matériel récupéré et posé : l'attestation liée (ou celle du bon lié) est faite */
-export function commandePosee(c: Commande, attestees: Set<string>): boolean {
-  if (c.statut !== "recuperee") return false;
-  if (c.reportId && attestees.has(`r:${c.reportId}`)) return true;
-  const bon = bonDeCommande(c);
-  return !!bon && attestees.has(bon);
+/**
+ * Matériel posé : récupéré, ou encore « à récupérer » (personne ne l'a marqué récupéré),
+ * et l'attestation du bon ou de l'intervention sans bon (ou celle liée) est faite après la
+ * demande. Il ne s'affiche plus dans « À récupérer » ni « Récupérée » ; le serveur le passe
+ * aussi en « récupérée » (functions/src/commandes).
+ */
+export function commandePosee(
+  c: Pick<
+    Commande,
+    "statut" | "workOrderId" | "planning" | "reportId" | "createdAt"
+  >,
+  faites: ReadonlyMap<string, number> | undefined,
+): boolean {
+  return (
+    (c.statut === "recuperee" || c.statut === "a_recuperer") &&
+    interventionFaite(c, faites)
+  );
+}
+
+/** Encore à aller chercher : « à récupérer » et pas déjà posé */
+export function aRecupererEncore(
+  c: Commande,
+  faites: ReadonlyMap<string, number> | undefined,
+): boolean {
+  return c.statut === "a_recuperer" && !commandePosee(c, faites);
 }
 
 /** La commande est-elle dans ce filtre ? */
 export function dansFiltre(
   c: Commande,
   f: FiltreCommande,
-  attestees: Set<string>,
+  faites: ReadonlyMap<string, number> | undefined,
 ): boolean {
-  if (f === "posee") return commandePosee(c, attestees);
-  if (f === "recuperee")
-    return c.statut === "recuperee" && !commandePosee(c, attestees);
+  if (f === "posee") return commandePosee(c, faites);
+  if (f === "recuperee" || f === "a_recuperer")
+    return c.statut === f && !commandePosee(c, faites);
   return c.statut === f;
 }
 
@@ -194,7 +195,11 @@ type CompteCommandes = Record<CommandeStatut, number> & {
   urgentes: number;
 };
 
-export function compterCommandes(l: readonly Commande[]): CompteCommandes {
+/** Compteurs par étape (le matériel déjà posé ne compte plus dans « à récupérer » / « récupérée ») */
+export function compterCommandes(
+  l: readonly Commande[],
+  faites?: ReadonlyMap<string, number>,
+): CompteCommandes {
   const c: CompteCommandes = {
     a_commander: 0,
     commandee: 0,
@@ -203,6 +208,7 @@ export function compterCommandes(l: readonly Commande[]): CompteCommandes {
     urgentes: 0,
   };
   for (const x of l) {
+    if (commandePosee(x, faites)) continue;
     c[x.statut] += 1;
     if (x.urgent && x.statut === "a_commander") c.urgentes += 1;
   }

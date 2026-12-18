@@ -29,7 +29,7 @@ import {
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
 import {
-  bonsAvecAttestation,
+  attestationsFaites,
   commandePosee,
   dansFiltre,
   detailsCommande,
@@ -74,7 +74,7 @@ export function CommandesContenu({
       );
   }, [bons, attestations]);
   const attestees = useMemo(
-    () => bonsAvecAttestation(attestations ?? []),
+    () => attestationsFaites(attestations ?? []),
     [attestations],
   );
   const [filtre, setFiltre] = useState<FiltreCommande>(

@@ -53,6 +53,7 @@ import {
 import { DocumentsLies } from "@/components/documents-lies";
 import { MaterielRdv } from "@/components/materiel-rdv";
 import {
+  aRecupererEncore,
   attestationsFaites,
   cleLien,
   commandesParRdv,
@@ -416,9 +417,9 @@ export default function AgendaScreen() {
   const aRecuperer = useMemo(
     () =>
       (commandes ?? []).filter(
-        (c) => c.statut === "a_recuperer" && !c.evenementId,
+        (c) => aRecupererEncore(c, faites) && !c.evenementId,
       ),
-    [commandes],
+    [commandes, faites],
   );
   const aPlanifierFiltres = useMemo(
     () => filtrerBons(aPlanifier, rechAPlanifier, (wo) => contactOf(wo)?.nom),

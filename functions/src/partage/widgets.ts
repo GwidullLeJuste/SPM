@@ -20,6 +20,7 @@ import {
 } from "./accueil";
 import { bonRef } from "./bonLabels";
 import {
+  aRecupererEncore,
   attestationsFaites,
   cleLien,
   commandesParRdv,
@@ -228,11 +229,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
           .join(", ")
       : "";
   const materielDe = (type: "bon" | "evenement", id: string) =>
-    etatMateriel(
-      parRdv.get(cleLien({ type, id })),
-      (u) => e.nomDe(u),
-      faites,
-    );
+    etatMateriel(parRdv.get(cleLien({ type, id })), (u) => e.nomDe(u), faites);
 
   const rdvs: RdvWidget[] = [
     ...bons.map((w): RdvWidget => {
@@ -288,7 +285,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
   const materiel = e.commandes
     .filter(
       (c) =>
-        c.statut === "a_recuperer" &&
+        aRecupererEncore(c, faites) &&
         (editeur ||
           c.recuperateur === e.uid ||
           (!c.recuperateur &&
@@ -396,7 +393,9 @@ function interventionEnCours(
     heureFin: heureCourte(w.rdv.end),
     materiel: m?.court ?? "",
     ton: m?.ton ?? "",
-    ensuite: suivant ? `${suivant.heure} · ${suivant.qui || suivant.titre}` : "",
+    ensuite: suivant
+      ? `${suivant.heure} · ${suivant.qui || suivant.titre}`
+      : "",
     lien: `spmbons:///bon/${encodeURIComponent(w.id)}`,
   };
 }

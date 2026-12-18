@@ -384,6 +384,8 @@ export interface Commande {
   recupereeLe?: number | null;
   /** Personne qui l'a récupérée chez le fournisseur, ou qui a reçu la livraison */
   recupereePar?: string | null;
+  /** Passée « récupérée » par le serveur : l'attestation de l'intervention a été faite */
+  poseeAuto?: boolean;
   /** Récupérée au comptoir (false) ou livrée par le fournisseur (true) */
   livree?: boolean;
   /**
