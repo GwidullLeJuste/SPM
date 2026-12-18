@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 18 décembre 2026 (v21) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 18 décembre 2026 (v22) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -464,6 +464,7 @@ firebase deploy --only functions</div>
 <table>
 <tr><th>Quoi</th><th>Comment</th></tr>
 <tr><td>Qui note ses heures</td><td>Les techniciens (et le patron qui travaille sur le terrain), dans <b>Mes heures</b>. Horaire normal de <b>39 h</b> déjà proposé : lundi et mercredi 8 h–12 h / 14 h–18 h, mardi et jeudi 7 h 30–12 h / 12 h 30–17 h 30, vendredi 8 h–12 h. Option <b>« Pas de pause »</b>. Congés et maladie repris tout seuls du planning des absences ; samedis, dimanches et <b>jours fériés</b> marqués « non travaillés » (on peut quand même y noter des heures).</td></tr>
+<tr><td>Rappel du jour</td><td>Dans <b>Ma journée</b>, bloc « À finir » : ligne <b>« Heures à remplir »</b> si les heures d'hier ne sont pas notées, et dès <b>18 h</b> celles du jour. Aucune notification push pour ça. La ligne disparaît seule une fois les heures notées (ou une absence). Rien à régler.</td></tr>
 <tr><td>Signature</td><td>Chaque fin de semaine (à partir du vendredi), le technicien <b>signe la semaine</b> au doigt. Signée, elle ne bouge plus ; le bureau peut la <b>valider</b> ou la <b>rouvrir</b> pour correction.</td></tr>
 <tr><td>Qui voit quoi</td><td>Chaque technicien ne voit <b>que ses heures</b>. Le patron et les secrétaires voient tout (« Heures des salariés »). Un technicien qui a les droits de secrétaire ne voit pas les heures des autres.</td></tr>
 <tr><td>Le fichier Excel</td><td>Le <b>modèle du comptable, sans rien changer à sa présentation</b> : seules les cases sont remplies. Un onglet par mois, d'octobre à septembre. Le serveur le <b>refait tout seul à chaque changement</b> et le range dans le stockage : <span class="mono">heures/&lt;salarié&gt;/decompte-2026-2027.xlsx</span>. Il est donc copié avec les autres fichiers dans les <b>sauvegardes</b> (secours Pays-Bas et copie du bureau).</td></tr>

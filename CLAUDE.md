@@ -139,6 +139,8 @@
   `absencesPrive` par le serveur. Règle « bureau » des heures : patron ou secrétaire avec compte
   actif (`compteActif()`). Partie I du guide.
   Jours fériés (France) calculés dans `lib/heures.ts` (aussi dans l'agenda).
+  Rappel du jour (18/12, choix de Ludwig) : ligne « Heures à remplir » dans « À finir » de Ma journée
+  (`joursHeuresARemplir`) : la veille, et le jour même après 18 h ; pas de push ; cachée à 0.
   Le comptable garde son modèle avec « au-delà de 35 h » : ne jamais changer ses formules ;
   vérifié : les 1 788 formules recalculées = valeurs écrites par l'appli.
 - Plantages (17/12) : suivi des erreurs sans service extérieur. L'appli envoie (file hors ligne)

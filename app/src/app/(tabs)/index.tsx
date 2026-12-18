@@ -35,6 +35,7 @@ import {
   useOpenWorkOrders,
   useRelances,
   useReports,
+  useAbsences,
   useSemainesHeures,
   useUsers,
 } from "@/hooks/use-collection";
@@ -85,6 +86,7 @@ import {
   ajouterJours,
   aujourdhuiIso,
   lundiDe,
+  joursHeuresARemplir,
   noteSesHeures,
   semainesASigner,
 } from "@/lib/heures";
@@ -266,6 +268,11 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   const aSigner = remplitHeures
     ? semainesASigner(mesSemaines ?? [], aujourdhui)
     : [];
+  // Heures de la veille (et du jour après 18 h) pas remplies : rappel ici, pas de notification
+  const { data: mesAbsences } = useAbsences(
+    ajouterJours(aujourdhui, -1),
+    remplitHeures && !!user,
+  );
   const nCmd = compterCommandes(commandes ?? []);
   /** Matériel récupéré pas encore posé (l'attestation du bon lié n'est pas faite) */
   const recupereesNonPosees = useMemo(() => {
@@ -290,6 +297,18 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
+  const heuresARemplir = useMemo(
+    () =>
+      remplitHeures && user
+        ? joursHeuresARemplir(
+            mesSemaines ?? [],
+            user.uid,
+            mesAbsences ?? [],
+            new Date(now),
+          )
+        : [],
+    [remplitHeures, user, mesSemaines, mesAbsences, now],
+  );
   const [liste, setListe] = useState<ListeId | null>(null);
   // Urgences dont le bon n'est pas arrivé (patron, secrétaires)
   const urgences = useMemo(
@@ -1080,6 +1099,19 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
               nombre: brouillonsDevis.length,
               action: "Finir",
               onPress: () => ouvrirListe("devisTech"),
+            },
+            {
+              id: "heures-jour",
+              titre: "Heures à remplir",
+              detail: heuresARemplir
+                .map((iso) =>
+                  iso === aujourdhuiIso(new Date(now)) ? "aujourd'hui" : "hier",
+                )
+                .join(" et ")
+                .replace(/^./, (c) => c.toUpperCase()),
+              nombre: heuresARemplir.length,
+              action: "Remplir",
+              onPress: () => router.push("/heures"),
             },
             {
               id: "heures",

@@ -9,6 +9,7 @@ import {
   erreurPlages,
   HORAIRE_NORMAL,
   joursAffiches,
+  joursHeuresARemplir,
   joursComplets,
   journeeNormale,
   lundiDe,
@@ -178,5 +179,56 @@ describe("heures", () => {
     const v = joursAffiches(s, "2026-12-21", "u", [])[4];
     expect(v.etat).toBe("rempli");
     expect(ecartJour(v)).toBe(240);
+  });
+});
+
+describe("heures de la veille (et du jour après 18 h) à remplir", () => {
+  // Mercredi 16/12/2026 ; mardi 15/12 = la veille
+  const semaine = (
+    jours: Record<string, { plages: { debut: string; fin: string }[] }>,
+    statut: "brouillon" | "signee" = "brouillon",
+  ) => ({
+    lundi: "2026-12-14",
+    statut,
+    jours,
+  });
+  const plein = { plages: [{ debut: "08:00", fin: "12:00" }] };
+
+  it("avant 18 h : seulement la veille", () => {
+    expect(
+      joursHeuresARemplir([], "u", [], new Date(2026, 11, 16, 10)),
+    ).toEqual(["2026-12-15"]);
+  });
+  it("après 18 h : la veille et aujourd'hui", () => {
+    expect(
+      joursHeuresARemplir([], "u", [], new Date(2026, 11, 16, 18, 5)),
+    ).toEqual(["2026-12-15", "2026-12-16"]);
+  });
+  it("rien si c'est rempli, absent ou signé", () => {
+    const m = new Date(2026, 11, 16, 19);
+    expect(
+      joursHeuresARemplir(
+        [semaine({ "2026-12-15": plein, "2026-12-16": plein })],
+        "u",
+        [],
+        m,
+      ),
+    ).toEqual([]);
+    expect(
+      joursHeuresARemplir(
+        [semaine({ "2026-12-16": plein })],
+        "u",
+        [{ uid: "u", du: "2026-12-15", au: "2026-12-15", motif: "conges" }],
+        m,
+      ),
+    ).toEqual([]);
+    expect(joursHeuresARemplir([semaine({}, "signee")], "u", [], m)).toEqual(
+      [],
+    );
+  });
+  it("lundi matin : dimanche n'est pas à remplir", () => {
+    expect(joursHeuresARemplir([], "u", [], new Date(2026, 11, 14, 9))).toEqual(
+      [],
+    );
   });
 });
