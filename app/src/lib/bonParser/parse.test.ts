@@ -170,7 +170,7 @@ TOTAL HT. 86,00
     expect(f.adresse).toEqual({
       codePostal: "06400",
       ville: "Cannes",
-      rue: "8 impasse des Essais, Esc 08, Étage 1, Apt 147",
+      rue: "8 impasse des Essais, Esc 08, Étage 1, Apt 147, Module E10000147L",
     });
     expect(f.locataire).toEqual({
       nom: "M. ou Mme Martin Claire et Luc",

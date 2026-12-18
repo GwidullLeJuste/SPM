@@ -7,7 +7,7 @@
  *   LOCALISATION  (occupant éventuel)   ADRESSE  6 AVENUE …
  *   Programme 58  LES LOGIS DE LA MER          06800 CAGNES SUR MER
  *   Tranche … Ensemble A  Escalier 00  Étage 04
- *   Logement 24  Module …                      Tél. personnel / mobile …
+ *   Logement 24  Module E…                      Tél. personnel / mobile …
  *   Commentaire : …
  *   DÉLAI D'EXÉCUTION 5 JOURS   PÉRIODE DU 26-10-2026 AU 30-10-2026
  *   ARTICLE  DÉSIGNATION …
@@ -195,11 +195,15 @@ export function parseErilia(doc: Doc, fileName?: string): Draft {
   const esc = pick(/ESCALIER\s+([A-Z0-9]{1,3})\b/);
   const etage = pick(/ETAGE\s+(\d{1,2})\b/);
   const lgt = pick(/LOGEMENT\s+(\d{1,5}[A-Z]?)\b/);
+  // Module : référence Erilia du logement (ex. E10000147L), avec au moins un chiffre
+  const mod = pick(/MODULE\s+([A-Z0-9]{4,15})\b/);
+  const module = mod && /\d/.test(mod) ? mod : undefined;
   const complement = [
     bat && `Bât ${bat}`,
     esc && esc !== "00" && `Esc ${esc}`,
     etage && (/^0+$/.test(etage) ? "RDC" : `Étage ${Number(etage)}`),
     lgt && `Apt ${lgt}`,
+    module && `Module ${module}`,
   ]
     .filter(Boolean)
     .join(", ");
