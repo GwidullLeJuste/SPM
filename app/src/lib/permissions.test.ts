@@ -26,15 +26,6 @@ it("patron et secrétaire modifient tout, l’ouvrier seulement ce qu’il a cr�
   ).toBe(false);
   expect(canEditWorkOrder("ouvrier", "c", { createdBy: "a" })).toBe(false);
   expect(canEditWorkOrder("secretaire", "c", { createdBy: "a" })).toBe(true);
-  // Historique : bureau, et le technicien qui a fait le document seulement
-  expect(canSeeVersions("ouvrier", "c", { authorId: "a" })).toBe(false);
-  expect(canSeeVersions("ouvrier", "c", { authorId: "c" })).toBe(true);
-  expect(
-    canSeeVersions("ouvrier", "c", {
-      authorId: "a",
-      intervenant: { uid: "c", nom: "C", image: "", signedAt: 0 },
-    }),
-  ).toBe(true);
-  expect(canSeeVersions("ouvrier", null, { authorId: "c" })).toBe(false);
-  expect(canSeeVersions("secretaire", "s", { authorId: "a" })).toBe(true);
+  expect(canSeeVersions("ouvrier")).toBe(false);
+  expect(canSeeVersions("secretaire")).toBe(true);
 });

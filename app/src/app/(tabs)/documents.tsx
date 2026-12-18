@@ -407,7 +407,9 @@ function DocumentsEcran({
                     {items.map((r) => (
                       <DocumentLigne
                         key={r.id}
-                        report={r}
+                        // « Modifié · v2 » : pour le bureau seulement (le technicien
+                        // revoit son attestation telle qu'il l'a validée)
+                        report={role === "ouvrier" ? { ...r, revision: null } : r}
                         equipe={equipe}
                         voirPrix={canSeePrices(role)}
                         colonnes={colonnes}

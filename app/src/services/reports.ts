@@ -265,6 +265,35 @@ export async function addReportVersion(
   });
 }
 
+/**
+ * Versions « validation » enregistrées par cette personne (le technicien relit l'attestation
+ * telle qu'il l'a validée, jamais les modifications faites ensuite par le bureau).
+ */
+export function subscribeMesValidations(
+  reportId: string,
+  uid: string,
+  cb: (versions: ReportVersion[]) => void,
+  onError?: ErrorCallback,
+): Unsubscribe {
+  return onSnapshot(
+    query(
+      collection(db, REPORTS, reportId, "versions"),
+      where("savedBy", "==", uid),
+      where("motif", "==", "validation"),
+    ),
+    (snap) =>
+      cb(
+        snap.docs
+          .map((d) => ({
+            ...(d.data() as Omit<ReportVersion, "id">),
+            id: d.id,
+          }))
+          .sort((a, b) => b.savedAt - a.savedAt),
+      ),
+    (e: FirestoreError) => onError?.(e),
+  );
+}
+
 /** Versions d'un document, les plus récentes d'abord (patron et secrétaires). */
 export function subscribeReportVersions(
   reportId: string,

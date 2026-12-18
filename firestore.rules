@@ -530,16 +530,13 @@ service cloud.firestore {
     }
 
     // Anciennes versions des attestations / devis : gardées à chaque modification,
-    // jamais modifiées ni supprimées. Partout ailleurs seule la dernière version se voit ;
-    // l'historique est lisible par le patron, les secrétaires et le technicien qui a fait
-    // le document (auteur ou intervenant), pas par les autres techniciens.
+    // jamais modifiées ni supprimées. Historique complet : patron et secrétaires seulement.
+    // Le technicien lit seulement les versions qu'il a validées lui-même : il revoit son
+    // attestation telle qu'il l'a faite, jamais les modifications faites ensuite.
     match /reports/{reportId}/versions/{versionId} {
-      function aFaitLeDocument() {
-        let r = get(/databases/$(database)/documents/reports/$(reportId)).data;
-        return isOuvrier() && (r.authorId == request.auth.uid
-                               || r.get('intervenant', {}).get('uid', '') == request.auth.uid);
-      }
-      allow read: if isAdmin() || isSecretaire() || aFaitLeDocument();
+      allow read: if isAdmin() || isSecretaire()
+                  || (isOuvrier() && resource.data.savedBy == request.auth.uid
+                      && resource.data.motif == 'validation');
       // Seul quelqu'un qui peut modifier le document en garde une version
       function peutModifierParent() {
         let r = get(/databases/$(database)/documents/reports/$(reportId)).data;
@@ -549,6 +546,7 @@ service cloud.firestore {
             || ouvrierDuBon(r);
       }
       allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
+                    && request.resource.data.get('motif', '') in ['avant_modification', 'validation', 'conflit']
                     && peutModifierParent();
       allow update, delete: if false;
     }

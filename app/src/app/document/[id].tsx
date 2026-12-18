@@ -3,7 +3,8 @@
  * compte-rendu, état (terminée / à reprendre), pièces du BPU, mesures, signatures
  * (intervenant + personne présente), export PDF avec le cachet.
  * Enregistrement automatique ; chaque modification garde la version précédente
- * (historique visible par le patron, les secrétaires et le technicien qui l'a fait).
+ * (historique visible par le patron et les secrétaires ; le technicien revoit l'attestation
+ * telle qu'il l'a validée, sans les modifications faites ensuite).
  */
 import {
   detailsCommande,
@@ -21,6 +22,7 @@ import {
   useBpus,
   useContacts,
   useModelesCompteRendu,
+  useMesValidations,
   useReport,
   useReportVersions,
   useReports,
@@ -110,6 +112,7 @@ import {
 } from "@/lib/attestation";
 import { bpuPourBon } from "@/lib/bpu";
 import { exportAttestation } from "@/lib/export-attestation";
+import { versionDuTechnicien } from "@/lib/version-technicien";
 import {
   formatAdresse,
   formatDateFr,
@@ -324,7 +327,21 @@ function patchFrom(f: Form): ReportPatch {
 export default function AttestationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: report, loading } = useReport(id);
-  if (!report) {
+  const { user, role } = useAuth();
+  const uid = user?.uid ?? null;
+  // Technicien : une fois son attestation validée, il la revoit telle qu'il l'a faite,
+  // jamais les modifications faites ensuite par le bureau (lib/version-technicien)
+  const technicien = role === "ouvrier" && report?.type === "attestation";
+  const { data: mesValidations, loading: chargeValidations } =
+    useMesValidations(report?.id, uid, technicien);
+  const vue = report ? versionDuTechnicien(report, uid, mesValidations) : null;
+  // Même objet tant que la version montrée ne change pas (pas de remise à zéro de la fiche)
+  const cleVue = vue
+    ? `${mesValidations?.[0]?.id}|${vue.status}|${vue.envoyeLe ?? ""}`
+    : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const vueStable = useMemo(() => vue, [cleVue]);
+  if (!report || (technicien && chargeValidations)) {
     return (
       <Screen>
         <Stack.Screen options={{ title: "Attestation" }} />
@@ -340,18 +357,29 @@ export default function AttestationScreen() {
       </Screen>
     );
   }
-  return <Editor key={report.id} report={report} />;
+  return vueStable ? (
+    <Editor key={`${report.id}|technicien`} report={vueStable} lectureSeule />
+  ) : (
+    <Editor key={report.id} report={report} />
+  );
 }
 
-function Editor({ report }: { report: Report }) {
+function Editor({
+  report,
+  lectureSeule = false,
+}: {
+  report: Report;
+  /** Version validée du technicien (modifiée ensuite par le bureau) : lecture seule */
+  lectureSeule?: boolean;
+}) {
   const { colors } = useDesign();
   const { user, role } = useAuth();
   const uid = user?.uid ?? null;
   // Un document validé est verrouillé ; on le déverrouille à la main pour le modifier
   const verrouille = report.status !== "brouillon";
-  // Historique (anciennes versions) : bureau et technicien qui a fait le document ;
-  // ailleurs, seule la dernière version se voit
-  const showVersions = canSeeVersions(role, uid, report);
+  // Historique (anciennes versions) : bureau seulement ; ailleurs seule la dernière version
+  // se voit (le technicien, lui, revoit la version qu'il a validée)
+  const showVersions = !lectureSeule && canSeeVersions(role);
   const voitPrix = canSeePrices(role);
   const devis = report.type === "devis";
   const { data: bpus } = useBpus();
@@ -368,7 +396,7 @@ function Editor({ report }: { report: Report }) {
   const { data: tousDocs } = useReports();
   const bon = bonDirect ?? (tousBons ? bonDuDocument(report, tousBons) : null);
   // Le bon lu par `workOrderId` seulement (comme les règles du serveur)
-  const editable = canEditReport(role, uid, report, bonDirect);
+  const editable = !lectureSeule && canEditReport(role, uid, report, bonDirect);
   const associes = useMemo(
     () => (tousDocs ? documentsAssocies(report, bon, tousDocs) : []),
     [tousDocs, report, bon],
@@ -492,7 +520,8 @@ function Editor({ report }: { report: Report }) {
   /** Brouillon supprimé : plus rien n'est envoyé */
   const supprime = useRef(false);
   const sauver = async () => {
-    if (!nonEnvoye.current || supprime.current) return;
+    // Lecture seule (version validée du technicien) : rien ne part jamais au serveur
+    if (!editable || !nonEnvoye.current || supprime.current) return;
     nonEnvoye.current = false;
     try {
       if (firstChange.current) {

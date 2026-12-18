@@ -30,6 +30,9 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'contacts/c1'), { cat: 'Résidences', nom: 'R', sub: '', tels: [] });
   await setDoc(doc(f, 'contacts/c-ouv'), { cat: 'Locataires', nom: 'L', sub: '', tels: [], createdBy: 'O' });
   await setDoc(doc(f, 'reports/r-old/versions/v1'), { savedBy: 'A' });
+  await setDoc(doc(f, 'reports/r-val'), { type: 'attestation', authorId: 'O', constat: '', status: 'finalise' });
+  await setDoc(doc(f, 'reports/r-val/versions/v-tech'), { savedBy: 'O', motif: 'validation', savedAt: 1 });
+  await setDoc(doc(f, 'reports/r-val/versions/v-sec'), { savedBy: 'S', motif: 'validation', savedAt: 2 });
   await setDoc(doc(f, 'evenements/e-sec'), { titre: 'Réunion', rdv: { start: 1, end: 2 }, assignedTo: [], createdBy: 'S', createdAt: 1, updatedAt: 1 });
   await setDoc(doc(f, 'evenements/e-ouv'), { titre: 'Garage', rdv: { start: 1, end: 2 }, assignedTo: ['O'], createdBy: 'O', createdAt: 1, updatedAt: 1 });
   await setDoc(doc(f, 'evenements/e-photo'), { titre: 'Livraison', rdv: { start: 1, end: 2 }, assignedTo: ['O'], createdBy: 'O', createdAt: 1, updatedAt: 1 });
@@ -89,7 +92,7 @@ await t("ouvrier supprime son brouillon de devis (n° non repris)", deleteDoc(do
 await t("ouvrier ne supprime pas le brouillon de devis d'un autre", deleteDoc(doc(ouv, 'reports/d-brouillon-a')), false);
 await t("ouvrier ne supprime pas un devis validé", deleteDoc(doc(ouv, 'reports/d-fini')), false);
 await t("collègue prévu sur le bon complète l'attestation", updateDoc(doc(ouv, 'reports/r-duo'), { constat: 'fait', intervenant: { uid: 'O', nom: 'O' } }), true);
-await t("collègue prévu sur le bon garde une version", addDoc(collection(ouv, 'reports/r-duo/versions'), { savedBy: 'O' }), true);
+await t("collègue prévu sur le bon garde une version", addDoc(collection(ouv, 'reports/r-duo/versions'), { savedBy: 'O', motif: 'avant_modification' }), true);
 await t("collègue prévu sur le bon ne change pas le bon du document", updateDoc(doc(ouv, 'reports/r-duo-fixe'), { workOrderId: 'w-ouv' }), false);
 await t("collègue prévu sur le bon ne change pas l'auteur", updateDoc(doc(ouv, 'reports/r-duo-fixe'), { authorId: 'O' }), false);
 await t("technicien pas prévu sur le bon ne la modifie pas", updateDoc(doc(ouv, 'reports/r-hors-bon'), { constat: 'x' }), false);
@@ -108,14 +111,15 @@ await t('ouvrier intervenant modifie l\'attestation', updateDoc(doc(ouv2, 'repor
 await t('ouvrier NE modifie PAS celle d\'un autre', updateDoc(doc(ouv, 'reports/r-old'), { constat: 'a' }), false);
 await t('ouvrier NE lit PAS l\'historique', getDoc(doc(ouv, 'reports/r-old/versions/v1')), false);
 await t('secrétaire lit l\'historique', getDoc(doc(sec, 'reports/r-old/versions/v1')), true);
-await t('technicien auteur lit l\'historique de son attestation', getDocs(collection(ouv, 'reports/r-ouv/versions')), true);
-await t('technicien intervenant lit l\'historique', getDocs(collection(ouv2, 'reports/r-inter/versions')), true);
-await t('autre technicien NE lit PAS l\'historique', getDocs(collection(ouv2, 'reports/r-ouv/versions')), false);
-await t('collègue prévu sur le bon NE lit PAS l\'historique', getDocs(collection(ouv, 'reports/r-duo-fixe/versions')), false);
-await t('ouvrier crée une version (en modifiant)', addDoc(collection(ouv, 'reports/r-ouv/versions'), { savedBy: 'O' }), true);
-await t('ouvrier NE crée PAS de version sur le document d’un autre', addDoc(collection(ouv2, 'reports/r-ouv/versions'), { savedBy: 'O2' }), false);
-await t('intervenant crée une version', addDoc(collection(ouv2, 'reports/r-inter/versions'), { savedBy: 'O2' }), true);
-await t('secrétaire crée une version', addDoc(collection(sec, 'reports/r-ouv/versions'), { savedBy: 'S' }), true);
+await t('technicien auteur NE lit PAS tout l\'historique', getDocs(collection(ouv, 'reports/r-val/versions')), false);
+await t('technicien lit sa version validée', getDocs(query(collection(ouv, 'reports/r-val/versions'), where('savedBy', '==', 'O'), where('motif', '==', 'validation'))), true);
+await t('technicien NE lit PAS la version validée par la secrétaire', getDoc(doc(ouv, 'reports/r-val/versions/v-sec')), false);
+await t('autre technicien NE lit PAS la version validée d\'un collègue', getDocs(query(collection(ouv2, 'reports/r-val/versions'), where('savedBy', '==', 'O'), where('motif', '==', 'validation'))), false);
+await t('ouvrier crée une version (en modifiant)', addDoc(collection(ouv, 'reports/r-ouv/versions'), { savedBy: 'O', motif: 'avant_modification' }), true);
+await t('ouvrier NE crée PAS de version sur le document d’un autre', addDoc(collection(ouv2, 'reports/r-ouv/versions'), { savedBy: 'O2', motif: 'avant_modification' }), false);
+await t('intervenant crée une version', addDoc(collection(ouv2, 'reports/r-inter/versions'), { savedBy: 'O2', motif: 'avant_modification' }), true);
+await t('secrétaire crée une version', addDoc(collection(sec, 'reports/r-ouv/versions'), { savedBy: 'S', motif: 'avant_modification' }), true);
+await t('version avec un motif inconnu refusée', addDoc(collection(sec, 'reports/r-ouv/versions'), { savedBy: 'S', motif: 'n_importe' }), false);
 await t('personne NE modifie une version', updateDoc(doc(admin, 'reports/r-old/versions/v1'), { savedBy: 'X' }), false);
 // Annuaire
 await t('ouvrier lie un gestionnaire (mise à jour auto)', updateDoc(doc(ouv, 'contacts/c1'), { gestionnaireContactId: 'g', updatedAt: 1 }), true);

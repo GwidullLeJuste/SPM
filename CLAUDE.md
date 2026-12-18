@@ -161,9 +161,14 @@
 - Versions des documents (17/12, choix de Ludwig) : une attestation / un devis modifié (secrétaire,
   patron, régularisation…) reste **un seul document** ; partout (Classeur, à traiter, Drive : même
   fichier remplacé) seule la dernière version se voit. Les anciennes sont seulement dans « Historique
-  des versions » (`reports/{id}/versions`), lisible par le patron, les secrétaires et **le technicien
-  qui a fait le document** (auteur ou intervenant ; `canSeeVersions`, règle `aFaitLeDocument`), pas
-  par les autres techniciens. Aucun réglage Firebase (règles déployées automatiquement).
+  des versions » (`reports/{id}/versions`), lisible par **le patron et les secrétaires seulement**.
+  Le technicien qui a validé une attestation la revoit **telle qu'il l'a validée** (lecture seule),
+  jamais les modifications faites ensuite par une autre personne (choix de Ludwig 18/12) :
+  `lib/version-technicien.ts` (sa dernière version `motif: "validation"`, si le contenu a changé
+  depuis ; statut d'envoi repris du document), règle : un technicien ne lit que les versions
+  `validation` qu'il a enregistrées (`savedBy`). « Modifié · vN » caché aux techniciens dans le
+  Classeur. Limite : listes et rappels du soir suivent le document (ex. attestation rouverte par
+  le bureau = brouillon). Aucun réglage Firebase (règles déployées automatiquement).
 - Deux techniciens sur un bon (16/12) : tout technicien de `assignedTo` du bon (`workOrderId`)
   modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien
   (fonction `ouvrierDuBon` de `firestore.rules`, `canEditReport(…, bon)` côté appli), sans

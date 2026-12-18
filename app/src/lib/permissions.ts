@@ -31,18 +31,11 @@ export function canEditReport(
 }
 
 /**
- * Historique des versions : patron, secrétaires et le technicien qui a fait le document
- * (auteur ou intervenant). Partout ailleurs, seule la dernière version se voit.
+ * Historique des versions : patron et secrétaires seulement. Le technicien relit son
+ * attestation telle qu'il l'a validée (lib/version-technicien), sans les modifications d'après.
  */
-export function canSeeVersions(
-  role: Role | null | undefined,
-  uid: string | null | undefined,
-  r: Pick<Report, "authorId" | "intervenant">,
-): boolean {
-  if (isEditorRole(role)) return true;
-  if (role !== "ouvrier" || !uid) return false;
-  return r.authorId === uid || r.intervenant?.uid === uid;
-}
+export const canSeeVersions = (role: Role | null | undefined) =>
+  isEditorRole(role);
 
 /** Modifier le contenu d'un bon (hors rendez-vous). */
 export function canEditWorkOrder(

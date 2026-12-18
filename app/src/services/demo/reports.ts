@@ -184,6 +184,26 @@ export async function addReportVersion(
   });
 }
 
+export function subscribeMesValidations(
+  reportId: string,
+  uid: string,
+  cb: (versions: ReportVersion[]) => void,
+  _onError?: ErrorCallback,
+): Unsubscribe {
+  return watch(
+    (s) =>
+      Object.values(s.reportVersions ?? {})
+        .filter(
+          (v) =>
+            v.reportId === reportId &&
+            v.savedBy === uid &&
+            v.motif === "validation",
+        )
+        .sort((a, b) => b.savedAt - a.savedAt),
+    cb,
+  );
+}
+
 export function subscribeReportVersions(
   reportId: string,
   cb: (versions: ReportVersion[]) => void,

@@ -36,6 +36,7 @@ import { subscribeRelances } from "@/services/relances";
 import {
   subscribeReport,
   subscribeReports,
+  subscribeMesValidations,
   subscribeReportVersions,
 } from "@/services/reports";
 import { subscribeUsers } from "@/services/users";
@@ -477,6 +478,19 @@ export function useReport(
           }
         : undefined,
     },
+  );
+}
+
+/** Mes versions « validation » d'un document (technicien) ; `enabled` faux => pas d'abonnement. */
+export function useMesValidations(
+  id: string | null | undefined,
+  uid: string | null | undefined,
+  enabled = true,
+): SubscriptionState<ReportVersion[]> {
+  return useSubscription<ReportVersion[]>(
+    (ok, ko) =>
+      id && uid && enabled ? subscribeMesValidations(id, uid, ok, ko) : null,
+    [id, uid, enabled],
   );
 }
 
