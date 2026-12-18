@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 17 décembre 2026 (v20) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 18 décembre 2026 (v21) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -389,6 +389,7 @@ firebase deploy --only functions</div>
 <div class="step"><div class="n">2</div><div>
 <h3>Lire et relier <span class="tag t-cla">Claude</span></h3>
 <p>Sur l'ordinateur de Ludwig, Claude lit les colonnes de l'Excel (n° de BT, bailleur, adresse, locataire, date, état…) et chaque PDF de BT avec le <b>lecteur de bons de l'appli</b> (le même que pour un nouveau bon). Il relie chaque ligne de l'Excel à son PDF par le <b>n° de BT</b>.</p>
+<p>Bons <b>Erilia</b> : le lecteur reprend le n° de logement (« Logement 147 » → « Apt 147 ») <b>et le code « Module »</b> du logement (ex. « Module E10000147L »), ajoutés à la fin de l'adresse. Seuls les bons lus après le 18/12 l'ont : les bons repris par ce script l'auront donc. Rien à régler dans Firebase.</p>
 </div></div>
 
 <div class="step"><div class="n">3</div><div>

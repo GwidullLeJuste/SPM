@@ -229,6 +229,8 @@
 - Logos des bailleurs (17/12) : `app/assets/images/bailleurs/` (Erilia, CDC Habitat, Batigère, Fac-Habitat,
   Crous, Régie Parcs d'Azur, Enedis, Métropole), montrés dans `BulleBailleur` (bons, agenda, Ma journée) ;
   liste des bailleurs proposés : `app/src/lib/bailleurs.ts` (Côte d'Azur Habitat retiré, choix de Ludwig).
+- Bons Erilia (18/12) : le lecteur (`lib/bonParser/erilia.ts`) ajoute à l'adresse « Apt <n°> » et le code
+  « Module <code> » du logement (ex. E10000147L). Guides : Ludwig partie G, secrétaire étape 11 et « Au quotidien ».
 - Accueil et bon régularisé (17/12) : bureau, « Interventions programmées non faites » = seulement les
   rendez-vous d'hier ou d'avant (jamais ceux du jour, choix de Ludwig 17/12), sans attestation (`interventionsPasseesNonFaites`,
   `lib/accueil.ts`) ; le technicien garde toutes ses interventions à faire. « Urgences sans bon »
