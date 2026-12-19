@@ -78,7 +78,13 @@ export const calendarFeed = onRequest({ cors: false }, async (req, res) => {
     return;
   }
   const since = Date.now() - PAST_DAYS * 86_400_000;
-  const snap = await db.collection('workOrders').where('assignedTo', 'array-contains', uid).get();
+  // Seulement les rendez-vous récents (index assignedTo + rdv.start) : jamais tout l'historique
+  // à chaque passage de l'agenda du téléphone. Marge d'un jour pour un RDV commencé avant `since`.
+  const snap = await db
+    .collection('workOrders')
+    .where('assignedTo', 'array-contains', uid)
+    .where('rdv.start', '>=', since - 86_400_000)
+    .get();
   const bons = snap.docs
     .map((d) => ({ ...(d.data() as Omit<WorkOrder, 'id'>), id: d.id }))
     .filter((w) => w.rdv && w.rdv.end >= since);

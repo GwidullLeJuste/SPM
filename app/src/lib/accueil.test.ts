@@ -230,6 +230,8 @@ describe("technicien", () => {
         f("b", { date: "2026-12-05", status: "valide" }),
         f("a", {}),
         f("rembourse", { status: "rembourse" }),
+        f("refusee", { status: "refuse" }),
+        f("bl", { nature: "bon_livraison" }),
         f("carte", { paymentMethod: "carte_societe" }),
         f("autre", { authorId: "u2" }),
       ],

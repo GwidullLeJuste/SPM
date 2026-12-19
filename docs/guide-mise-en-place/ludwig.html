@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 18 décembre 2026 (v23) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 19 décembre 2026 (v24) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -601,6 +601,11 @@ firebase deploy --only functions</div>
 <div class="step"><div class="n">4</div><div>
 <h3>Premier essai <span class="tag t-lud">Ludwig</span> ou <span class="tag t-cla">Claude</span></h3>
 <p>GitHub → onglet <b>Actions</b> → <b>« Mise à jour de Firebase »</b> → <b>Run workflow</b>. Coche verte : Firebase est à jour. Croix rouge : ouvrir le détail et le donner à Claude.</p>
+</div></div>
+
+<div class="step"><div class="n">5</div><div>
+<h3>Vérifier que les photos s'ouvrent <span class="tag t-lud">Ludwig</span></h3>
+<p>Depuis le 19/12, les règles du stockage relisent la fiche du compte à chaque photo ou PDF (un compte désactivé ne voit plus rien tout de suite, sans attendre une heure). Après la première mise à jour, ouvrir une attestation avec photos depuis un compte actif : les photos et le PDF doivent s'afficher. Si plus rien ne s'ouvre pour personne, le lien entre le stockage et la base manque : <b>Console Firebase → Storage → Règles</b>, Firebase propose alors d'accorder l'accès à la base ; accepter (ou donner le message à Claude).</p>
 </div></div>
 
 <table>

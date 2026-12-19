@@ -17,7 +17,7 @@ import type {
   WorkOrder,
   WorkOrderStatus,
 } from "../partage/models";
-import { cheminDuDocument } from "../shared/chemins";
+import { cheminDuDocument, cheminSous } from "../shared/chemins";
 import type { RoleMontre } from "../montre/regles";
 import {
   creneauLisible,
@@ -127,10 +127,15 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
     return trouves[0];
   }
 
-  async function bonExige(numero: string): Promise<WorkOrder> {
-    const w = await depot.bonParNumero(numero);
-    if (!w) throw new Refus(`Aucun bon n° ${numero}. Vérifie le numéro (ou cherche avec chercher_bons).`);
-    return w;
+  /** Bon par son n° ; deux bailleurs peuvent avoir le même n° : il faut alors préciser le bailleur. */
+  async function bonExige(numero: string, bailleur?: string): Promise<WorkOrder> {
+    const tous = await depot.bonsParNumero(numero);
+    if (!tous.length) throw new Refus(`Aucun bon n° ${numero}. Vérifie le numéro (ou cherche avec chercher_bons).`);
+    const b = normaliser(bailleur ?? "");
+    const l = b && tous.length > 1 ? tous.filter((w) => normaliser(w.bailleur ?? "").includes(b)) : tous;
+    if (l.length === 1) return l[0];
+    const bailleurs = [...new Set(tous.map((w) => w.bailleur || "bailleur ?"))].join(", ");
+    throw new Refus(`Plusieurs bons portent le n° ${numero} (${bailleurs}). Redemande en précisant le bailleur.`);
   }
 
   async function bonLisible(w: WorkOrder, detail = false): Promise<string> {
@@ -351,8 +356,8 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       };
     },
 
-    async voir_bon(a: { numero_bon: string }): Promise<Resultat> {
-      const w = await bonExige(a.numero_bon);
+    async voir_bon(a: { numero_bon: string; bailleur?: string }): Promise<Resultat> {
+      const w = await bonExige(a.numero_bon, a.bailleur);
       const docs = await depot.documentsDuBon(w.id);
       const textes = await Promise.all(docs.map(documentLisible));
       return {
@@ -378,8 +383,8 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       };
     },
 
-    async photos_du_bon(a: { numero_bon: string }): Promise<Resultat> {
-      const w = await bonExige(a.numero_bon);
+    async photos_du_bon(a: { numero_bon: string; bailleur?: string }): Promise<Resultat> {
+      const w = await bonExige(a.numero_bon, a.bailleur);
       const docs = await depot.documentsDuBon(w.id);
       const quoi = { defaut: "défaut déjà présent", avant: "avant", apres: "après" } as const;
       // Seulement les photos rangées sous le document lui-même (reports/{id}/…)
@@ -407,6 +412,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
 
     async programmer_rdv(a: {
       numero_bon: string;
+      bailleur?: string;
       date: string;
       heure: string;
       duree_minutes?: number;
@@ -414,7 +420,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       confirmer?: boolean;
       version?: number;
     }): Promise<Resultat> {
-      const w = await bonExige(a.numero_bon);
+      const w = await bonExige(a.numero_bon, a.bailleur);
       peutPlanifier(w);
       const slot = lireCreneau(a.date, a.heure, a.duree_minutes);
       let uids = w.assignedTo;
@@ -439,8 +445,8 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       };
     },
 
-    async retirer_rdv(a: { numero_bon: string; confirmer?: boolean; version?: number }): Promise<Resultat> {
-      const w = await bonExige(a.numero_bon);
+    async retirer_rdv(a: { numero_bon: string; bailleur?: string; confirmer?: boolean; version?: number }): Promise<Resultat> {
+      const w = await bonExige(a.numero_bon, a.bailleur);
       peutPlanifier(w);
       if (!w.rdv) throw new Refus(`Le bon ${w.numeroBon} n'a pas de rendez-vous.`);
       const resume = `Retirer le RDV du ${creneauLisible(w.rdv)} (bon ${w.numeroBon}, ${w.adresse.rue}). Le bon repasse « à planifier ».`;
@@ -523,6 +529,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
 
     async rediger_attestation(a: {
       numero_bon: string;
+      bailleur?: string;
       constat: string;
       travaux_realises: string;
       lignes: { code: string; quantite: number }[];
@@ -533,7 +540,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       confirmer?: boolean;
       version?: number;
     }): Promise<Resultat> {
-      const w = await bonExige(a.numero_bon);
+      const w = await bonExige(a.numero_bon, a.bailleur);
       const docs = (await depot.documentsDuBon(w.id)).filter((r) => r.type === "attestation");
       const existant = docs.find((r) => r.status === "brouillon") ?? null;
       if (!existant && docs.length)
@@ -674,7 +681,8 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       patronSeul();
       const r = await depot.signalement(a.id);
       if (!r) throw new Refus(`Aucun signalement ${a.id}.`);
-      const p = r.photo ? await depot.photo(r.photo) : null;
+      // Capture rangée sous retours/{auteur}/… (comme le veulent firestore.rules et storage.rules)
+      const p = cheminSous(r.photo, `retours/${r.auteurUid}/`) ? await depot.photo(r.photo) : null;
       return {
         texte: signalementLisible(r, true),
         images: p ? [{ legende: "Capture jointe", ...p }] : undefined,

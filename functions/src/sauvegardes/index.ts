@@ -8,7 +8,8 @@
  * Chaque lecture est indépendante : une qui échoue donne une ligne grise, pas une erreur.
  * Droits du compte du serveur : voir scripts/sauvegardes.sh (étape 9).
  */
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
+import { exigerAdminActif } from '../users/compte-actif';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { getAuth, type UserRecord } from 'firebase-admin/auth';
 import { logger } from 'firebase-functions/v2';
@@ -111,10 +112,7 @@ export async function lireEtatBrut(): Promise<EtatBrut> {
 }
 
 export const etatSauvegardes = onCall(async (request): Promise<EtatSauvegardes> => {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Vous devez être connecté.');
-  if (request.auth.token.role !== 'admin') {
-    throw new HttpsError('permission-denied', 'Écran réservé au patron.');
-  }
+  await exigerAdminActif(request, 'Écran réservé au patron.');
   return evaluerSauvegardes(await lireEtatBrut(), Date.now());
 });
 

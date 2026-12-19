@@ -45,7 +45,8 @@ export interface Depot {
   absences(du: string, au: string, avecMotif?: boolean): Promise<Absence[]>;
   /** Bons encore ouverts (pas facturés / payés / annulés), les plus récents d'abord */
   bonsOuverts(limite: number): Promise<WorkOrder[]>;
-  bonParNumero(numero: string): Promise<WorkOrder | null>;
+  /** Bons portant ce n° (plusieurs si deux bailleurs ont le même n°), 5 au plus */
+  bonsParNumero(numero: string): Promise<WorkOrder[]>;
   bon(id: string): Promise<WorkOrder | null>;
   /**
    * `version` : updatedAt lu juste avant ; si le bon a changé entre-temps (appli), rien
@@ -62,7 +63,7 @@ export interface Depot {
   signalements(limite: number): Promise<Signalement[]>;
   signalement(id: string): Promise<Signalement | null>;
   majSignalement(id: string, patch: Pick<Signalement, "statut" | "reponse" | "traiteLe">): Promise<void>;
-  /** Photo du stockage (chemin Storage), réduite pour Claude ; null si introuvable */
+  /** Photo du stockage (reports/… ou retours/…), réduite pour Claude ; null si introuvable */
   photo(path: string): Promise<{ mimeType: string; base64: string } | null>;
 }
 

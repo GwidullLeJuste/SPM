@@ -19,7 +19,13 @@ await env.withSecurityRulesDisabled(async (c) => {
   await uploadBytes(ref(c.storage(), 'expenses/O/e-new/1.jpg'), data, { contentType: 'image/jpeg' });
   await setDoc(doc(c.firestore(), 'expenses/e-ok'), { authorId: 'O', status: 'valide' });
   await setDoc(doc(c.firestore(), 'expenses/e-new'), { authorId: 'O', status: 'a_traiter' });
+  // Fiches des comptes : O actif (relue par compteActif), D secrétaire désactivée
+  await setDoc(doc(c.firestore(), 'users/O'), { active: true, role: 'ouvrier' });
+  await setDoc(doc(c.firestore(), 'users/D'), { active: false, role: 'secretaire' });
+  await setDoc(doc(c.firestore(), 'users/R'), { active: true, role: 'ouvrier' });
 });
+const desactivee = st('D', { role: 'secretaire' });
+const roleRetire = st('R', { role: 'secretaire' });
 const r = [];
 const t = async (name, p, ok) => { try { await (ok ? assertSucceeds(p) : assertFails(p)); r.push(['OK', name]); } catch (e) { r.push(['ÉCHEC', name, e.message.slice(0, 120)]); } };
 await t('anonyme ne lit pas un PDF', getBytes(ref(anon, 'reports/r1/attestation.pdf')), false);
@@ -80,6 +86,10 @@ await t('photo non signée refusée', up(ouv, 'users/O/photo.jpg', 'image/jpeg')
 await t('collègue NE retire PAS la photo', deleteObject(ref(ouv2, 'users/O/photo.jpg')), false);
 await t('technicien retire sa photo', deleteObject(ref(ouv, 'users/O/photo.jpg')), true);
 await t('anonyme NE lit PAS les photos', getBytes(ref(anon, 'users/O/photo.jpg')), false);
+// Compte désactivé ou rôle retiré : jeton encore valable (1 h), accès coupé tout de suite
+await t('secrétaire désactivée NE lit PAS un PDF', getBytes(ref(desactivee, 'reports/r1/attestation.pdf')), false);
+await t('secrétaire désactivée NE supprime PAS un PDF', deleteObject(ref(desactivee, 'reports/r1/attestation.pdf')), false);
+await t('rôle retiré : ancien jeton secrétaire NE supprime PAS', deleteObject(ref(roleRetire, 'reports/r1/attestation.pdf')), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

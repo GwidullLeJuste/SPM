@@ -246,8 +246,8 @@ export function depotDemo(now = Date.now()): Depot {
           .slice(0, limite),
       );
     },
-    async bonParNumero(numero) {
-      return copie(bons.find((b) => b.numeroBon === numero.trim()) ?? null);
+    async bonsParNumero(numero) {
+      return copie(bons.filter((b) => b.numeroBon === numero.trim()).slice(0, 5));
     },
     async bon(i) {
       return copie(bons.find((b) => b.id === i) ?? null);

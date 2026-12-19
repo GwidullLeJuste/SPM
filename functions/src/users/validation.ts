@@ -96,3 +96,16 @@ export function selfUpdateViolation(callerUid: string, req: UpdateUserRequest): 
   }
   return null;
 }
+
+/** Administrateur au compte actif (fiche users/{uid} relue, voir compte-actif.ts) */
+export type FicheCompte = { active?: unknown; role?: unknown } | null | undefined;
+
+/** Refus (message) ou null si l'appelant est un administrateur au compte actif. Pure, testée. */
+export function refusAdmin(roleJeton: unknown, fiche: FicheCompte): string | null {
+  if (roleJeton !== 'admin') return 'Action réservée aux administrateurs.';
+  // Pas de fiche : premier compte créé par le script d'installation (même règle que firestore.rules)
+  if (!fiche) return null;
+  if (fiche.active === false) return 'Ce compte est désactivé.';
+  if (fiche.role !== undefined && fiche.role !== roleJeton) return 'Action réservée aux administrateurs.';
+  return null;
+}

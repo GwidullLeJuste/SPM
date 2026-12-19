@@ -28,6 +28,11 @@ const version = z
   .number()
   .optional()
   .describe("Avec confirmer = true : le n° de version donné par l'aperçu (refus si la fiche a changé entre-temps).");
+const bailleur = z
+  .string()
+  .max(200)
+  .optional()
+  .describe("Seulement si deux bons ont le même n° chez deux bailleurs : le bailleur du bon, ex. Erilia");
 const lignes = z
   .array(z.object({ code: z.string().describe("Code BPU, ex. ME2-7"), quantite: z.number().positive() }))
   .min(1)
@@ -104,7 +109,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
     {
       title: "Voir un bon",
       description: "Détail d'un bon de travaux et de ses documents (attestations, devis, avec leur id).",
-      inputSchema: { numero_bon: z.string().describe("N° du bon, ex. 1234 ou URG-20261215-101500") },
+      inputSchema: { numero_bon: z.string().describe("N° du bon, ex. 1234 ou URG-20261215-101500"), bailleur },
       annotations: LECTURE,
     },
     (a) => lancer(() => o.voir_bon(a)),
@@ -127,7 +132,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
     {
       title: "Photos du bon",
       description: "Montre les photos prises dans l'appli pour ce bon (défauts, avant, après), réduites. Pour rédiger l'attestation.",
-      inputSchema: { numero_bon: z.string() },
+      inputSchema: { numero_bon: z.string(), bailleur },
       annotations: LECTURE,
     },
     (a) => lancer(() => o.photos_du_bon(a)),
@@ -140,6 +145,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
         "Fixe ou déplace le rendez-vous d'un bon. Sans confirmer : aperçu (avec conflits). Refusé si le technicien est absent ce jour-là.",
       inputSchema: {
         numero_bon: z.string(),
+        bailleur,
         date,
         heure,
         duree_minutes: z.number().int().optional().describe("60 par défaut"),
@@ -155,7 +161,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
     {
       title: "Retirer un rendez-vous",
       description: "Retire le rendez-vous d'un bon, qui repasse « à planifier ». Sans confirmer : aperçu.",
-      inputSchema: { numero_bon: z.string(), confirmer, version },
+      inputSchema: { numero_bon: z.string(), bailleur, confirmer, version },
       annotations: MODIFICATION,
     },
     (a) => lancer(() => o.retirer_rdv(a)),
@@ -196,6 +202,7 @@ export function serveurMcp(depot: Depot, moi: Moi, maintenant?: () => number): M
         "Complète le brouillon déjà ouvert dans l'appli (ses photos restent). Sans confirmer : aperçu. Signature et envoi : dans l'appli.",
       inputSchema: {
         numero_bon: z.string(),
+        bailleur,
         constat: z.string().max(4000),
         travaux_realises: z.string().max(4000),
         lignes,

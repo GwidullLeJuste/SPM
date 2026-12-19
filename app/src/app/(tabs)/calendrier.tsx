@@ -1240,7 +1240,8 @@ export default function AgendaScreen() {
               testID="agenda-mois"
             />
           </View>
-          {bandeauSemaine}
+          {/* Écran large : la semaine prend toute une ligne, sous les flèches et les boutons */}
+          {desktop ? null : bandeauSemaine}
           <View style={styles.actions}>
             <Button
               title="Aujourd'hui"
@@ -1259,6 +1260,8 @@ export default function AgendaScreen() {
             />
           </View>
         </View>
+
+        {desktop ? bandeauSemaine : null}
 
         {!isOuvrier && ouvriers.length > 0 ? (
           <MultiSelect
@@ -2056,7 +2059,8 @@ const styles = StyleSheet.create({
   dotEv: { backgroundColor: "transparent", borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
   pile: { gap: Spacing.two },
-  toolbar: { gap: Spacing.two },
+  // Un double appui sur les flèches ne sélectionne pas le texte (fond gris sur le web)
+  toolbar: { gap: Spacing.two, userSelect: "none" },
   toolbarDesktop: {
     flexDirection: "row",
     alignItems: "center",
@@ -2124,6 +2128,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.5 },
   dots: { flexDirection: "row", gap: 3 },
   semaine: {
+    userSelect: "none",
     flexDirection: "row",
     alignItems: "center",
     padding: Spacing.one,

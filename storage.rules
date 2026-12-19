@@ -23,8 +23,20 @@ service firebase.storage {
       return request.auth.token.role;
     }
 
+    // Compte pas désactivé et rôle du jeton encore celui de la fiche users/{uid} (comme
+    // compteActif de firestore.rules) : un jeton reste valable jusqu'à 1 h après la
+    // désactivation, le compte coupé ne lit ni n'efface plus rien pendant ce temps.
+    function compteActif() {
+      let u = /databases/(default)/documents/users/$(request.auth.uid);
+      return !firestore.exists(u)
+          || (firestore.get(u).data.get('active', true) != false
+              && firestore.get(u).data.get('role', role()) == role()
+              && firestore.get(u).data.get('droitsSecretaire', false)
+                 == request.auth.token.get('droitsSecretaire', false));
+    }
+
     function hasRole() {
-      return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'];
+      return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'] && compteActif();
     }
 
     // Admin ou ouvrier
@@ -35,7 +47,8 @@ service firebase.storage {
     // Patron, secrétaire, ou technicien avec les droits de secrétaire
     function isEditor() {
       return isSignedIn() && (role() in ['admin', 'secretaire']
-        || (role() == 'ouvrier' && request.auth.token.get('droitsSecretaire', false) == true));
+        || (role() == 'ouvrier' && request.auth.token.get('droitsSecretaire', false) == true))
+        && compteActif();
     }
 
     // Fichier envoyé valide : 25 Mo max, PDF ou photo (pas de SVG ni de HTML,
@@ -162,7 +175,7 @@ service firebase.storage {
     // de 2 Mo au plus, après avoir retapé son mot de passe (moins de 5 minutes). Jamais supprimé.
     match /parametres/{fileName} {
       allow read: if hasRole();
-      allow create, update: if isSignedIn() && role() == 'admin'
+      allow create, update: if isSignedIn() && role() == 'admin' && compteActif()
                             && fileName == 'cachet.jpg'
                             && request.resource.size <= 2 * 1024 * 1024
                             && request.resource.contentType.matches('image/(jpeg|png)')

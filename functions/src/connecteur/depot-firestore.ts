@@ -83,11 +83,8 @@ export function depotFirestore(): Depot {
       );
       return l.filter((w) => !FERMES.includes(w.status));
     },
-    async bonParNumero(numero) {
-      const l = await lire<WorkOrder>(
-        db.collection("workOrders").where("numeroBon", "==", numero.trim()).limit(1),
-      );
-      return l[0] ?? null;
+    bonsParNumero(numero) {
+      return lire<WorkOrder>(db.collection("workOrders").where("numeroBon", "==", numero.trim()).limit(5));
     },
     async bon(id) {
       const s = await db.doc(`workOrders/${id}`).get();
@@ -130,8 +127,9 @@ export function depotFirestore(): Depot {
       await db.doc(`retours/${id}`).update(sansUndefined(patch));
     },
     async photo(path) {
-      // Jamais un autre dossier que les photos des documents (l'appelant vérifie le document)
-      if (!cheminSous(path, "reports/")) return null;
+      // Jamais un autre dossier que les photos des documents et les captures des signalements
+      // (l'appelant vérifie le document ou l'auteur du signalement)
+      if (!cheminSous(path, "reports/") && !cheminSous(path, "retours/")) return null;
       const f = getStorage().bucket().file(path);
       const [existe] = await f.exists();
       if (!existe) return null;

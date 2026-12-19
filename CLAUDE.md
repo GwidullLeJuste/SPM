@@ -79,14 +79,17 @@
   (serveur MCP + connexion OAuth) et `connecteurCouper`, « rewrites » Hosting `/mcp`,
   `/oauth/**`, `/.well-known/oauth-*` (déployer Hosting aussi), collections fermées
   `connecteurClients/Codes/Jetons/Essais` (règle TTL sur `supprimeLe`), paramètres
-  `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`. Les outils passent par l'Admin SDK :
+  `SPM_WEB_API_KEY`, `CONNECTEUR_URL`, `CONNECTEUR_PAGE`. Deux bons au même n° (deux bailleurs) : le connecteur
+  demande le bailleur (`bonsParNumero`, paramètre `bailleur`). Les outils passent par l'Admin SDK :
   toute nouvelle écriture doit vérifier les droits dans `functions/src/connecteur/outils.ts`
   comme `firestore.rules`. TTL `supprimeLe` aussi sur `connecteurClients` (client inutilisé
   30 j, repoussé à chaque jeton) ; `/oauth/register` limité (10/h par IP, 100/h en tout) ;
   mot de passe : 5 essais / 15 min par e-mail + IP, 30 par e-mail (`oauth.ts`).
 - Sécurité (16/12) : `hasRole()`/`isAdmin()`/… des règles Firestore relisent `users/{uid}`
   (`active` != false, `role` et `droitsSecretaire` = ceux du jeton) ; `updateUser` révoque les
-  sessions sur désactivation ou changement de rôle/droits. Motif, notes et arrêt d'une absence :
+  sessions sur désactivation ou changement de rôle/droits. Fonctions réservées aux administrateurs (« Équipe »,
+  « Sauvegardes ») : `exigerAdminActif` (`functions/src/users/compte-actif.ts`) relit aussi la fiche
+  (19/12) ; règles Storage : `compteActif()` relit la fiche (`firestore.get`), testé dans `tests/rules`. Motif, notes et arrêt d'une absence :
   collection `absencesPrive/{id}` (bureau + la personne ; `absences/{id}` n'a plus ni motif ni
   notes ; données déjà en base à migrer si l'appli tournait). Arrêt de travail effacé de
   Storage par la fonction `onAbsencePriveEcrite` (absence supprimée, arrêt retiré ou

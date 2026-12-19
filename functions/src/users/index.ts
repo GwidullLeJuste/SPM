@@ -11,7 +11,7 @@
  * Paramètres : SMTP_HOST, SMTP_PORT, MAIL_FROM, APP_LOGIN_URL.
  */
 import { randomBytes } from 'node:crypto';
-import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
@@ -20,21 +20,13 @@ import { APP_LOGIN_URL, SMTP_PASSWORD, SMTP_USER } from './config';
 import { buildInviteEmail } from './email';
 import { motDePasseTemporaire as tirerMotDePasse, refusMotDePasseTemporaire } from './mot-de-passe';
 import { sendMail } from './mailer';
+import { exigerAdminActif } from './compte-actif';
 import { pickUserColor } from './roles';
 import { parseInvite, parseResend, parseUpdate, selfUpdateViolation, type ValidationResult } from './validation';
 
 const USERS = 'users';
 const callableOptions = { secrets: [SMTP_USER, SMTP_PASSWORD] };
 
-function requireAdmin(request: CallableRequest<unknown>): string {
-  if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'Vous devez être connecté.');
-  }
-  if (request.auth.token.role !== 'admin') {
-    throw new HttpsError('permission-denied', 'Action réservée aux administrateurs.');
-  }
-  return request.auth.uid;
-}
 
 function unwrap<T>(res: ValidationResult<T>): T {
   if (!res.ok) throw new HttpsError('invalid-argument', res.message);
@@ -69,7 +61,7 @@ async function getAuthUserOrThrow(uid: string) {
 }
 
 export const inviteUser = onCall(callableOptions, async (request): Promise<{ uid: string }> => {
-  const adminUid = requireAdmin(request);
+  const adminUid = await exigerAdminActif(request);
   const data = unwrap(parseInvite(request.data));
   const auth = getAuth();
   const db = getFirestore();
@@ -133,7 +125,7 @@ export const inviteUser = onCall(callableOptions, async (request): Promise<{ uid
 });
 
 export const resendInvite = onCall(callableOptions, async (request): Promise<{ ok: true }> => {
-  requireAdmin(request);
+  await exigerAdminActif(request);
   const { uid } = unwrap(parseResend(request.data));
   const user = await getAuthUserOrThrow(uid);
   if (!user.email) {
@@ -156,7 +148,7 @@ export const resendInvite = onCall(callableOptions, async (request): Promise<{ o
 });
 
 export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
-  const adminUid = requireAdmin(request);
+  const adminUid = await exigerAdminActif(request);
   const req: UpdateUserRequest = unwrap(parseUpdate(request.data));
   const violation = selfUpdateViolation(adminUid, req);
   if (violation) throw new HttpsError('failed-precondition', violation);
@@ -224,7 +216,7 @@ export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
  * suivante, l'appli l'oblige à en choisir un nouveau. Le mot de passe n'est gardé nulle part.
  */
 export const motDePasseTemporaire = onCall(async (request): Promise<{ motDePasse: string }> => {
-  const adminUid = requireAdmin(request);
+  const adminUid = await exigerAdminActif(request);
   const { uid } = unwrap(parseResend(request.data));
   const user = await getAuthUserOrThrow(uid);
   const refus = refusMotDePasseTemporaire(adminUid, uid, user.disabled);

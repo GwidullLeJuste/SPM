@@ -142,7 +142,11 @@ export function avancesNonRemboursees(
       (e) =>
         e.authorId === uid &&
         e.paymentMethod === "avance_ouvrier" &&
-        e.status !== "rembourse",
+        // Même règle que l'écran Factures (montantDu) : ni remboursée, ni refusée, ni bon de
+        // livraison ; une avance au montant pas encore lu (0) reste visible
+        e.nature !== "bon_livraison" &&
+        e.status !== "rembourse" &&
+        e.status !== "refuse",
     )
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

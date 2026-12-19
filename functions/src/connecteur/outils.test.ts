@@ -23,6 +23,14 @@ describe("lecture", () => {
     expect(seul.texte).toContain("bon 1236");
     expect(seul.texte).not.toContain("bon 1235");
   });
+  it("même n° chez deux bailleurs : demande le bailleur", async () => {
+    const { depot, o } = monter();
+    const b = (await depot.bonsParNumero("1234"))[0];
+    const { id: _id, ...copie } = b;
+    await depot.creerBon({ ...copie, bailleur: "CDC Habitat" });
+    await expect(o.voir_bon({ numero_bon: "1234" })).rejects.toThrow(/précisant le bailleur/);
+    expect((await o.voir_bon({ numero_bon: "1234", bailleur: "cdc" })).texte).toContain("CDC Habitat");
+  });
   it("cherche un bon par locataire", async () => {
     const { o } = monter();
     expect((await o.chercher_bons({ texte: "martin" })).texte).toContain("Bon 1234");
@@ -46,10 +54,10 @@ describe("rendez-vous", () => {
     const { o, depot } = monter();
     const apercu = await o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00" });
     expect(apercu.texte).toContain("APERÇU");
-    expect((await depot.bonParNumero("1234"))?.rdv).toBeNull();
+    expect((await depot.bonsParNumero("1234"))[0]?.rdv).toBeNull();
     const ok = await o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00", confirmer: true });
     expect(ok.texte).toContain("C'est fait");
-    const b = await depot.bonParNumero("1234");
+    const b = (await depot.bonsParNumero("1234"))[0];
     expect(b?.rdv?.start).toBe(parisVersMs(demain, "10:00"));
     expect(b?.assignedTo).toEqual([DEMO.ludwig]);
     expect(b?.status).toBe("planifie");
@@ -73,7 +81,7 @@ describe("rendez-vous", () => {
   });
   it("refuse un bon facturé, et un technicien sur un bon à régulariser", async () => {
     const { o, depot } = monter();
-    const b = await depot.bonParNumero("1234");
+    const b = (await depot.bonsParNumero("1234"))[0];
     await depot.majBon(b!.id, { status: "facture" });
     await expect(o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "15:00" })).rejects.toBeInstanceOf(Refus);
     await depot.majBon(b!.id, { status: "a_regulariser" });
@@ -87,12 +95,12 @@ describe("rendez-vous", () => {
     const { o, depot } = monter();
     const r = await o.programmer_rdv({ numero_bon: "1236", date: plusJours(today, 2), heure: "08:00", confirmer: true });
     expect(r.texte).toContain("Ancien RDV");
-    expect((await depot.bonParNumero("1236"))?.assignedTo).toEqual([DEMO.romain]);
+    expect((await depot.bonsParNumero("1236"))[0]?.assignedTo).toEqual([DEMO.romain]);
   });
   it("retire un rendez-vous", async () => {
     const { o, depot } = monter();
     await o.retirer_rdv({ numero_bon: "1235", confirmer: true });
-    const b = await depot.bonParNumero("1235");
+    const b = (await depot.bonsParNumero("1235"))[0];
     expect(b?.rdv).toBeNull();
     expect(b?.status).toBe("a_planifier");
   });
@@ -186,7 +194,7 @@ describe("modifié en même temps dans l'appli", () => {
     const apercu = await o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00", techniciens: ["Romain"] });
     const version = Number(/version (\d+)/.exec(apercu.texte)?.[1]);
     expect(Number.isFinite(version)).toBe(true);
-    const b = await depot.bonParNumero("1234");
+    const b = (await depot.bonsParNumero("1234"))[0];
     await depot.majBon(b!.id, { notes: "changé au bureau", updatedAt: version + 1 });
     await expect(
       o.programmer_rdv({ numero_bon: "1234", date: demain, heure: "10:00", techniciens: ["Romain"], confirmer: true, version }),
