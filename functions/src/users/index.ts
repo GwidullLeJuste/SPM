@@ -243,6 +243,8 @@ export const motDePasseChoisi = onCall(async (request): Promise<{ ok: true }> =>
   const user = await getAuthUserOrThrow(uid);
   // Le mot de passe doit avoir été changé après le temporaire (connexion récente avec le nouveau)
   const snap = await getFirestore().collection(USERS).doc(uid).get();
+  // Jamais de fiche créée ici : seul un compte de l'équipe (créé par « Équipe ») en a une
+  if (!snap.exists) throw new HttpsError('permission-denied', "Ce compte ne fait pas partie de l'équipe.");
   const donneLe = (snap.get('mdpTemporaireLe') as number | undefined) ?? 0;
   const changeLe = user.tokensValidAfterTime ? Date.parse(user.tokensValidAfterTime) : 0;
   if (snap.get('mdpTemporaire') === true && changeLe <= donneLe) {
@@ -251,10 +253,11 @@ export const motDePasseChoisi = onCall(async (request): Promise<{ ok: true }> =>
   const claims: Record<string, unknown> = { ...(user.customClaims ?? {}) };
   delete claims.mdpTemporaire;
   await getAuth().setCustomUserClaims(uid, claims);
-  await snap.ref.set(
-    { mdpTemporaire: FieldValue.delete(), mdpTemporaireLe: FieldValue.delete(), mdpTemporairePar: FieldValue.delete() },
-    { merge: true },
-  );
+  await snap.ref.update({
+    mdpTemporaire: FieldValue.delete(),
+    mdpTemporaireLe: FieldValue.delete(),
+    mdpTemporairePar: FieldValue.delete(),
+  });
   return { ok: true };
 });
 
@@ -267,7 +270,10 @@ export const majMonEmail = onCall(async (request): Promise<{ email: string }> =>
   const user = await getAuthUserOrThrow(request.auth.uid);
   if (!user.email) throw new HttpsError('failed-precondition', "Ce compte n'a pas d'adresse e-mail.");
   const email = user.email.toLowerCase();
-  await getFirestore().collection(USERS).doc(user.uid).set({ email }, { merge: true });
+  // update (pas set) : un compte sans fiche ne s'en crée pas une (il apparaîtrait dans l'équipe)
+  const fiche = getFirestore().collection(USERS).doc(user.uid);
+  if (!(await fiche.get()).exists) throw new HttpsError('permission-denied', "Ce compte ne fait pas partie de l'équipe.");
+  await fiche.update({ email });
   logger.info('majMonEmail', { uid: user.uid });
   return { email };
 });
