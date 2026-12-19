@@ -10,7 +10,7 @@ import type {
   Report,
   WorkOrder,
 } from "../partage/models";
-import { cheminSous } from "../shared/chemins";
+import { cheminSous, docDe } from "../shared/chemins";
 import { ModifieEntreTemps, type Depot, type Plage, type Signalement } from "./depot";
 
 const lire = <T>(q: Query) =>
@@ -24,14 +24,28 @@ const FERMES = ["facture", "paye", "annule"];
 /** Taille max d'une photo envoyée à Claude (le résultat d'un outil est limité). */
 const LARGEUR_PHOTO = 1024;
 
+/** Id reçu d'un outil : jamais un chemin vers un autre document (« id/versions/x ») */
+function chemin(collection: string, id: string): string {
+  const c = docDe(collection, id);
+  if (!c) throw new Error(`Identifiant invalide : ${String(id).slice(0, 80)}`);
+  return c;
+}
+
+async function lireDoc<T>(collection: string, id: string): Promise<T | null> {
+  const c = docDe(collection, id);
+  if (!c) return null;
+  const s = await getFirestore().doc(c).get();
+  return s.exists ? ({ ...(s.data() as object), id: s.id } as T) : null;
+}
+
 /**
  * Écriture en transaction : si le document a changé depuis la lecture (`version` =
  * updatedAt lu), rien n'est écrit (deux personnes en même temps : la personne revoit
  * l'aperçu).
  */
-async function majVerifiee(chemin: string, patch: object, version?: number): Promise<void> {
+async function majVerifiee(collection: string, id: string, patch: object, version?: number): Promise<void> {
   const db = getFirestore();
-  const ref = db.doc(chemin);
+  const ref = db.doc(chemin(collection, id));
   if (version === undefined) {
     await ref.update(patch as Record<string, unknown>);
     return;
@@ -86,12 +100,11 @@ export function depotFirestore(): Depot {
     bonsParNumero(numero) {
       return lire<WorkOrder>(db.collection("workOrders").where("numeroBon", "==", numero.trim()).limit(5));
     },
-    async bon(id) {
-      const s = await db.doc(`workOrders/${id}`).get();
-      return s.exists ? ({ ...(s.data() as object), id: s.id } as WorkOrder) : null;
+    bon(id) {
+      return lireDoc<WorkOrder>("workOrders", id);
     },
     majBon(id, patch, version) {
-      return majVerifiee(`workOrders/${id}`, sansUndefined(patch), version);
+      return majVerifiee("workOrders", id, sansUndefined(patch), version);
     },
     async creerBon(data) {
       const ref = db.collection("workOrders").doc();
@@ -104,9 +117,8 @@ export function depotFirestore(): Depot {
     documentsDuBon(workOrderId) {
       return lire<Report>(db.collection("reports").where("workOrderId", "==", workOrderId));
     },
-    async document(id) {
-      const s = await db.doc(`reports/${id}`).get();
-      return s.exists ? ({ ...(s.data() as object), id: s.id } as Report) : null;
+    document(id) {
+      return lireDoc<Report>("reports", id);
     },
     async creerDocument(data) {
       const ref = db.collection("reports").doc();
@@ -114,17 +126,16 @@ export function depotFirestore(): Depot {
       return ref.id;
     },
     majDocument(id, patch, version) {
-      return majVerifiee(`reports/${id}`, sansUndefined(patch), version);
+      return majVerifiee("reports", id, sansUndefined(patch), version);
     },
     signalements(limite) {
       return lire<Signalement>(db.collection("retours").orderBy("createdAt", "desc").limit(limite));
     },
-    async signalement(id) {
-      const s = await db.doc(`retours/${id}`).get();
-      return s.exists ? ({ ...(s.data() as object), id: s.id } as Signalement) : null;
+    signalement(id) {
+      return lireDoc<Signalement>("retours", id);
     },
     async majSignalement(id, patch) {
-      await db.doc(`retours/${id}`).update(sansUndefined(patch));
+      await db.doc(chemin("retours", id)).update(sansUndefined(patch));
     },
     async photo(path) {
       // Jamais un autre dossier que les photos des documents et les captures des signalements

@@ -13,6 +13,11 @@ function idSur(id: unknown): id is string {
   return typeof id === 'string' && id.length > 0 && id.length <= 200 && !/[/\\]/.test(id) && id !== '.' && id !== '..';
 }
 
+/** Document `collection/id`, ou null si l'id reçu sortirait de la collection (« a/versions/b », « .. ») */
+export function docDe(collection: string, id: unknown): string | null {
+  return idSur(id) ? `${collection}/${id}` : null;
+}
+
 /** Chemin sous `prefixe` (qui finit par « / »), sans segment vide, « . » ni « .. » */
 export function cheminSous(path: unknown, prefixe: string): path is string {
   if (typeof path !== 'string' || path.length > LONGUEUR_MAX) return false;

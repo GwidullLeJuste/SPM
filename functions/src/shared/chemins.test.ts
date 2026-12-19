@@ -1,4 +1,4 @@
-import { cheminDeLaNote, cheminDuBon, cheminDuDocument, cheminSous } from './chemins';
+import { cheminDeLaNote, cheminDuBon, cheminDuDocument, cheminSous, docDe } from './chemins';
 
 describe('chemins Storage des documents', () => {
   it('accepte les chemins rangés sous le document', () => {
@@ -34,5 +34,17 @@ describe('chemins Storage des documents', () => {
     expect(cheminDeLaNote('expenses/a/b/c/1.jpg', 'a/b', 'c')).toBe(false);
     expect(cheminDeLaNote('expenses//e1/1.jpg', '', 'e1')).toBe(false);
     expect(cheminSous('reports/x.jpg', 'reports/')).toBe(true);
+  });
+});
+
+describe('docDe (chemin Firestore depuis un id reçu)', () => {
+  it("donne le document de la collection", () => {
+    expect(docDe('reports', 'r1')).toBe('reports/r1');
+  });
+  it("refuse un id qui ferait sortir de la collection (sous-collection, « .. », vide)", () => {
+    expect(docDe('reports', 'r1/versions/r2')).toBeNull();
+    expect(docDe('reports', '..')).toBeNull();
+    expect(docDe('reports', '')).toBeNull();
+    expect(docDe('reports', undefined)).toBeNull();
   });
 });
