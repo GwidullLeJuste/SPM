@@ -12,7 +12,7 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 | **iOS** (défaut) | cartes et champs pleins sans bordure, fond gris système ; barres et feuilles en verre | idem en sombre |
 | **iOS + verre** | cartes et champs translucides, fond dégradé doux | idem en sombre |
 
-- Réglages par défaut (19/12, critique Impeccable) : **iOS sans verre**, thème **Marine**, mode **sombre**. L'effet verre est un interrupteur de la feuille « Paramètres » (roue dentée dans l'en-tête de Ma journée / Suivi). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style` : `'ios'` ou `'verre'`, verre seulement si `'verre'`) et sur le compte : `const { verre, setVerre } = useAppStyle()`. `useDesign()` donne `isIos` (toujours vrai) et `isGlass`.
+- Réglages par défaut (19/12, critique Impeccable) : **iOS sans verre**, thème **Marine**, mode **sombre**. L'effet verre est un interrupteur de la feuille « Paramètres » (roue dentée dans l'en-tête de Ma journée / Suivi). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style-2` : `'ios'` ou `'verre'`, verre seulement si `'verre'` ; l'ancienne clé `spm-style` n'est plus relue) et sur le compte : `const { verre, setVerre } = useAppStyle()`. `useDesign()` donne `isIos` (toujours vrai) et `isGlass`.
 - Le schéma clair / sombre suit **le système**.
 - Les couleurs passent **uniquement par les jetons** : `const { colors, isGlass, elevation, scheme } = useDesign()` (ou `useTheme()` pour les couleurs seules). Aucune couleur en dur dans les écrans.
 - Ne dessinez pas vous-même de verre : utilisez `GlassSurface`, `Card`, `ListGroup` ou `useSurface()`.
