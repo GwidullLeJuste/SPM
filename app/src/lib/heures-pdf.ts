@@ -137,7 +137,7 @@ export function heuresHtml(
   const ligne = (l: LigneJour) => {
     const dim = l.jour === "Dimanche" ? ' class="dim"' : "";
     return `<tr${dim}><td>${l.date}</td><td>${l.jour}</td>${l.cases
-      .map((c) => `<td class="j">${c ?? ""}</td>`)
+      .map((c) => `<td class="j">${esc(String(c ?? ""))}</td>`)
       .join(
         "",
       )}<td>${l.minutes != null ? hm(l.minutes) : ""}</td><td>${esc(l.note)}</td></tr>`;
