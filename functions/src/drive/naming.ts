@@ -331,7 +331,7 @@ export const DELETED_LABEL = "Supprimé";
 export function statusLabel(status: unknown): string {
   return (
     (STATUS_LABELS as Record<string, string>)[String(status)] ??
-    String(status ?? "")
+    textCell(status)
   );
 }
 
