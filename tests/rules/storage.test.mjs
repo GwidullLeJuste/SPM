@@ -90,6 +90,10 @@ await t('anonyme NE lit PAS les photos', getBytes(ref(anon, 'users/O/photo.jpg')
 await t('secrétaire désactivée NE lit PAS un PDF', getBytes(ref(desactivee, 'reports/r1/attestation.pdf')), false);
 await t('secrétaire désactivée NE supprime PAS un PDF', deleteObject(ref(desactivee, 'reports/r1/attestation.pdf')), false);
 await t('rôle retiré : ancien jeton secrétaire NE supprime PAS', deleteObject(ref(roleRetire, 'reports/r1/attestation.pdf')), false);
+// Envois temporaires (lecture d'un bon, d'une facture) : comptes de l'équipe seulement
+await t('technicien envoie un fichier à lire', up(ouv, 'uploads/O/x.pdf', 'application/pdf'), true);
+await t('compte sans rôle N’envoie PAS dans uploads', up(st('N', {}), 'uploads/N/x.pdf', 'application/pdf'), false);
+await t('compte désactivé N’envoie PAS dans uploads', up(desactivee, 'uploads/D/x.pdf', 'application/pdf'), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

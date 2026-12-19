@@ -76,7 +76,8 @@ service firebase.storage {
     // ---------- Uploads temporaires (extraction) ----------
     match /uploads/{uid}/{allPaths=**} {
       allow read, delete: if isSignedIn() && request.auth.uid == uid;
-      allow create, update: if isSignedIn() && request.auth.uid == uid && isValidFile();
+      // Comptes de l'équipe seulement (rôle, compte actif) : pas un compte sans rôle
+      allow create, update: if hasRole() && request.auth.uid == uid && isValidFile();
     }
 
     // ---------- Fichiers d'origine des bons ----------
