@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 import {
   TEXTE_TEMOIN,
@@ -202,3 +202,18 @@ export async function verifierDestination(dest) {
 }
 
 export { cheminCopie };
+
+/**
+ * Chemin d'un fichier restauré, toujours sous `sortie/dossier` : un nom d'objet piégé
+ * (« x/../../comptes/a.json », chemin absolu) est refusé au lieu d'écrire ailleurs.
+ */
+export function cheminRestaure(sortie, dossier, ...relatif) {
+  // Aucun segment vide, « . » ou « .. », ni « \\ » (séparateur sous Windows) : le fichier garde
+  // exactement le nom de l'objet, il ne remonte jamais vers comptes/ ou le fichier d'un autre
+  if (relatif.some((r) => String(r).split("/").some((x) => x === "" || x === "." || x === ".." || x.includes("\\"))))
+    throw new Error(`Chemin refusé : ${relatif.join("/")}`);
+  const racine = resolve(sortie, dossier);
+  const chemin = resolve(racine, ...relatif);
+  if (!chemin.startsWith(racine + sep)) throw new Error(`Chemin refusé : ${relatif.join("/")}`);
+  return chemin;
+}

@@ -10,11 +10,11 @@
  * Le mot de passe est demandé (ou lu dans SPM_SAUVEGARDE_MOT_DE_PASSE).
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 
 import { dechiffrer } from "./src/chiffrement.mjs";
-import { cheminCopie, ouvrirDestination, verifierDestination } from "./src/copie.mjs";
+import { cheminCopie, cheminRestaure, ouvrirDestination, verifierDestination } from "./src/copie.mjs";
 
 const args = process.argv.slice(2);
 const [source, sortie] = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--date");
@@ -40,13 +40,6 @@ if (verifier) {
   process.exit(abimes.length === 0 ? 0 : 1);
 }
 
-/** Refuse tout chemin qui sortirait du dossier de sortie. */
-function cible(...parties) {
-  const chemin = normalize(join(sortie, ...parties));
-  if (!chemin.startsWith(normalize(sortie))) throw new Error(`Chemin refusé : ${parties.join("/")}`);
-  return chemin;
-}
-
 let nbFichiers = 0;
 let nbAbimes = 0;
 for (const [chemin, versions] of Object.entries(dest.index.fichiers)) {
@@ -54,7 +47,7 @@ for (const [chemin, versions] of Object.entries(dest.index.fichiers)) {
   if (!version) continue;
   try {
     const donnees = dechiffrer(dest.cle, await readFile(cheminCopie(dest, version.f)));
-    const fichier = cible("fichiers", chemin);
+    const fichier = cheminRestaure(sortie, "fichiers", chemin);
     await mkdir(dirname(fichier), { recursive: true });
     await writeFile(fichier, donnees);
     nbFichiers += 1;
@@ -68,7 +61,7 @@ const base = dest.index.bases.filter((b) => b.id <= limite).at(-1) ?? null;
 if (base) {
   for (const [relatif, nom] of Object.entries(base.fichiers)) {
     const donnees = dechiffrer(dest.cle, await readFile(join(dest.dossier, "base", base.dossier, `${nom}.spm`)));
-    const fichier = cible("base", base.id, relatif);
+    const fichier = cheminRestaure(sortie, "base", String(base.id), relatif);
     await mkdir(dirname(fichier), { recursive: true });
     await writeFile(fichier, donnees);
   }
