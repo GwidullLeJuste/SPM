@@ -4,6 +4,7 @@
  * maintenant est la carte pleine couleur (`CarteMaintenant`). Journée vide : la première
  * intervention du prochain jour qui en a une.
  */
+import { BoutonParametres } from "@/components/bouton-parametres";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icon, Icons } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { avecAlpha, Spacing, teinteDouce, Type } from "@/constants/theme";
+import { avecAlpha, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useDebutsIntervention } from "@/hooks/use-debuts-intervention";
 import { useDesign } from "@/hooks/use-design";
@@ -57,7 +58,7 @@ const openBon = (id: string) =>
   router.push({ pathname: "/bon/[id]", params: { id } });
 
 export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
-  const { colors, scheme } = useDesign();
+  const { colors } = useDesign();
   // Couleur choisie par la personne, sinon l'accent de l'appli
   const { user } = useAuth();
   const couleur = user?.color || colors.primary;
@@ -77,9 +78,12 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
   return (
     <View style={styles.page} testID="ma-journee">
       <View style={styles.tete}>
-        <Text style={[styles.date, { color: colors.textSecondary }]}>
-          {majuscule(formatDateLongFr(now).replace(/ \d{4}$/, ""))}
-        </Text>
+        <View style={styles.ligneDate}>
+          <Text style={[styles.date, { color: colors.textSecondary }]}>
+            {majuscule(formatDateLongFr(now).replace(/ \d{4}$/, ""))}
+          </Text>
+          <BoutonParametres />
+        </View>
         <Text
           style={[styles.titre, { color: colors.text }]}
           accessibilityRole="header"
@@ -178,11 +182,9 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
                     />
                   ) : (
                     <Card
-                      style={[
-                        styles.carte,
-                        teinteDouce(couleur, scheme),
-                        fait && styles.faite,
-                      ]}
+                      // Carte normale : la couleur de la personne reste sur la carte
+                      // « maintenant » et sur la frise, pas sur toutes les cartes
+                      style={[styles.carte, fait && styles.faite]}
                       testID={`journee-${wo.id}`}
                     >
                       <PressableScale
@@ -287,7 +289,8 @@ export function MaJournee({ uid, bons, reports, contacts, now }: Props) {
 const styles = StyleSheet.create({
   page: { gap: Spacing.four },
   tete: { gap: 2, marginTop: Spacing.two },
-  date: { fontSize: Type.body, fontWeight: "600" },
+  date: { flex: 1, fontSize: Type.body, fontWeight: "600" },
+  ligneDate: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   titre: { fontSize: Type.largeTitle, fontWeight: "800", letterSpacing: -0.3 },
   resume: { fontSize: Type.body, marginTop: Spacing.one },
   frise: {},

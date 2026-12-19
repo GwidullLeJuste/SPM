@@ -4,6 +4,7 @@
  * Ordinateur : colonnes (locataire, lieu, technicien, date, n° de bon), comme un tableau.
  * Mode « sélection » : une case à cocher à gauche ; toucher la ligne coche ou décoche.
  */
+import { statutDocumentDe } from "@/lib/statut-visuel";
 import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -201,7 +202,12 @@ function LigneMobile({
       ou={lieu}
       objet={objet}
       left={<Avatar report={r} equipe={equipe} />}
-      right={<ActionsDocument report={r} testID={`statut-${r.id}`} />}
+      statut={statutDocumentDe(r)}
+      right={
+        r.status === "brouillon" ? undefined : (
+          <ActionsDocument report={r} avecStatut={false} />
+        )
+      }
       chevron={false}
       onPress={() => router.push(`/document/${r.id}`)}
       testID={`doc-${r.id}`}

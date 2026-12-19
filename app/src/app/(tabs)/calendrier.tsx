@@ -82,8 +82,10 @@ import {
   formatAdresse,
   formatDateLongFr,
   formatDateShortFr,
+  formatJourCourtFr,
   formatPhoneFr,
   formatTime,
+  majusculeInitiale,
 } from "@/lib/format";
 import {
   contactMail,
@@ -532,7 +534,10 @@ export default function AgendaScreen() {
             .filter(Boolean)
             .join(", ");
 
-  const title = formatDateLongFr(day);
+  // Titre court (« Samedi 19 déc. ») : tient entre les flèches sur téléphone
+  const title = desktop
+    ? majusculeInitiale(formatDateLongFr(day))
+    : formatJourCourtFr(day);
   /** Choix d'une date dans la fenêtre du mois : on y va et la fenêtre se ferme */
   const allerA = (iso: string) => {
     setDay(iso);
@@ -968,7 +973,8 @@ export default function AgendaScreen() {
                 { color: choisi ? colors.onPrimary : colors.textSecondary },
               ]}
             >
-              {n || "–"}
+              {/* Nombre de rendez-vous du jour ; rien s'il n'y en a pas */}
+              {n || " "}
             </Text>
           </PressableScale>
         );
@@ -2038,7 +2044,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
-    borderLeftWidth: 4,
+    // Fond teinté et icône, sans bande de couleur sur le côté
     borderRadius: Radius.medium,
   },
   absenceTexte: { flex: 1, minWidth: 0 },
@@ -2070,7 +2076,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: Type.section,
     fontWeight: "700",
-    textTransform: "capitalize",
   },
   actions: {
     flexDirection: "row",

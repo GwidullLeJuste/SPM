@@ -748,9 +748,12 @@ export function buildSeed(): DemoState {
     const tech = TECHS[i % 2 === 0 ? 0 : 1];
     let rdv: WorkOrder["rdv"] = null;
     const heure = r.pick([8, 8.5, 9, 10, 10.5, 11, 14, 14.5, 15, 16]);
-    const slotAt = (offset: number) => {
+    // Week-end : jour ouvré suivant, ou précédent pour ce qui est passé ou en cours
+    // (une intervention « en cours » ne peut pas avoir commencé lundi prochain)
+    const slotAt = (offset: number, versLePasse = offset < 0) => {
       const d = addDays(today, offset);
-      while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+      while (d.getDay() === 0 || d.getDay() === 6)
+        d.setDate(d.getDate() + (versLePasse ? -1 : 1));
       d.setHours(Math.floor(heure), (heure % 1) * 60, 0, 0);
       return {
         start: d.getTime(),
@@ -760,7 +763,7 @@ export function buildSeed(): DemoState {
     if (status === "planifie") rdv = slotAt(r.int(0, 18));
     // Interventions en cours : seulement aujourd'hui (les plus anciennes sont terminées)
     else if (status === "en_cours") {
-      if (r.chance(0.25)) rdv = slotAt(0);
+      if (r.chance(0.25)) rdv = slotAt(0, true);
       else {
         status = "termine";
         rdv = slotAt(-r.int(1, 8));

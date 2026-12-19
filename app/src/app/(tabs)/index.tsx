@@ -5,14 +5,13 @@
  * Un technicien ne voit que ses bons et ses documents : son accueil est « Ma journée »
  * (frise du jour, carte « maintenant » avec Je commence / Terminé, puis « À finir »).
  */
+import { BoutonParametres } from "@/components/bouton-parametres";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import Animated from "react-native-reanimated";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cascadeEnfants } from "@/components/ui/appear";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
@@ -40,13 +39,12 @@ import {
   useUsers,
 } from "@/hooks/use-collection";
 import { useDesign } from "@/hooks/use-design";
-import { useCompteur } from "@/hooks/use-compteur";
-import { usePop } from "@/hooks/use-pop";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { daysLate, daysUntilDue, toIsoDate } from "@/lib/dates";
 import {
   formatDateFr,
   formatDateLongFr,
+  majusculeInitiale,
   formatEuro,
   formatTime,
 } from "@/lib/format";
@@ -171,52 +169,6 @@ const EUROS = new Intl.NumberFormat("fr-FR", {
   style: "currency",
   currency: "EUR",
 });
-
-function Bouton({
-  label,
-  value,
-  tone,
-  onPress,
-  testID,
-}: {
-  label: string;
-  value: number;
-  tone: "danger" | "primary" | "warning";
-  onPress: () => void;
-  testID?: string;
-}) {
-  const { colors } = useDesign();
-  const desktop = useIsDesktop();
-  // Le chiffre change (un bon traité ailleurs) : petit pop
-  const pop = usePop(value);
-  // Le chiffre défile jusqu'à sa valeur
-  const affiche = useCompteur(value);
-  return (
-    <Card
-      style={[styles.stat, desktop ? styles.statDesktop : styles.statPhone]}
-      accent={value > 0 ? tone : undefined}
-      onPress={onPress}
-      accessibilityLabel={`${label} : ${value}, voir la liste`}
-      testID={testID}
-    >
-      <Animated.Text
-        style={[
-          styles.statValue,
-          { color: value > 0 ? colors[tone] : colors.text },
-          pop,
-        ]}
-      >
-        {affiche}
-      </Animated.Text>
-      <Text
-        style={[styles.statLabel, { color: colors.textSecondary }]}
-        numberOfLines={3}
-      >
-        {label}
-      </Text>
-    </Card>
-  );
-}
 
 /** Premier onglet : « Ma journée » pour un technicien, « Suivi » pour le patron et les secrétaires. */
 export default function AccueilScreen() {
@@ -955,7 +907,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
           style={[styles.momentTitre, { color: colors.text }]}
           accessibilityRole="header"
         >
-          Matériel à commander
+          {editeur ? "Matériel" : "Matériel récupéré"}
         </Text>
         <ListGroup>
           {(editeur
@@ -979,10 +931,9 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                   : undefined
               }
               right={
-                <Badge
-                  label={String(nCmd[st])}
-                  tone={nCmd[st] ? TON_STATUT[st] : "neutral"}
-                />
+                nCmd[st] ? (
+                  <Badge label={String(nCmd[st])} tone={TON_STATUT[st]} />
+                ) : undefined
               }
               chevron
               separator={i < 3}
@@ -1010,10 +961,12 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                 : "Matériel récupéré, pas encore posé"
             }
             right={
-              <Badge
-                label={String(recupereesNonPosees.length)}
-                tone={recupereesNonPosees.length ? "success" : "neutral"}
-              />
+              recupereesNonPosees.length ? (
+                <Badge
+                  label={String(recupereesNonPosees.length)}
+                  tone="success"
+                />
+              ) : undefined
             }
             chevron
             onPress={() =>
@@ -1169,13 +1122,16 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   return (
     <Screen testID="accueil">
       <View style={[styles.hello, desktop && styles.helloDesktop]}>
-        <View style={styles.flex}>
-          <Text style={[styles.helloTitle, { color: colors.text }]}>
-            {firstName ? `Bonjour ${firstName}` : "Bonjour"}
-          </Text>
-          <Text style={[styles.helloDate, { color: colors.textSecondary }]}>
-            {formatDateLongFr(now)}
-          </Text>
+        <View style={styles.helloLigne}>
+          <View style={styles.flex}>
+            <Text style={[styles.helloTitle, { color: colors.text }]}>
+              {firstName ? `Bonjour ${firstName}` : "Bonjour"}
+            </Text>
+            <Text style={[styles.helloDate, { color: colors.textSecondary }]}>
+              {majusculeInitiale(formatDateLongFr(now))}
+            </Text>
+          </View>
+          <BoutonParametres />
         </View>
         <Button
           title="Saisir un bon"
@@ -1196,94 +1152,103 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         </Card>
       ) : null}
 
-      <View
-        style={styles.stats}
-        // Web : les tuiles arrivent l'une après l'autre
-        {...cascadeEnfants}
-      >
-        {technicien ? null : (
-          <Bouton
-            label="Bons non intervenus"
-            value={nonIntervenus.length}
-            tone="danger"
-            onPress={() => ouvrirListe("bons")}
-            testID="stat-bons"
-          />
-        )}
-        <Bouton
-          label={
-            technicien
+      <AFinir
+        titre="À traiter"
+        vide="Rien à traiter pour l'instant."
+        testID="a-traiter"
+        choses={[
+          ...(technicien
+            ? []
+            : [
+                {
+                  id: "bons",
+                  titre: "Bons non intervenus",
+                  nombre: nonIntervenus.length,
+                  action: "Voir",
+                  urgent: true,
+                  onPress: () => ouvrirListe("bons"),
+                  testID: "stat-bons",
+                },
+              ]),
+          {
+            id: "interventions",
+            titre: technicien
               ? "Mes interventions à faire"
-              : "Interventions programmées non faites"
-          }
-          value={nonFaites.length}
-          tone="primary"
-          onPress={() => ouvrirListe("interventions")}
-          testID="stat-interventions"
-        />
-        {technicien ? (
-          <>
-            <Bouton
-              label="Mes attestations à faire"
-              value={sansAttestation.length + brouillonsAtt.length}
-              tone="warning"
-              onPress={() => ouvrirListe("attTech")}
-              testID="stat-attestations"
-            />
-            <Bouton
-              label="Mes devis à finir"
-              value={brouillonsDevis.length}
-              tone="warning"
-              onPress={() => ouvrirListe("devisTech")}
-              testID="stat-devis"
-            />
-            {avances.length ? (
-              <Bouton
-                label="Mes factures à me faire rembourser"
-                value={avances.length}
-                tone="danger"
-                onPress={() => ouvrirListe("avances")}
-                testID="stat-avances"
-              />
-            ) : null}
-          </>
-        ) : (
-          <>
-            <Bouton
-              label="Attestations non traitées"
-              value={attestations.length}
-              tone="warning"
-              onPress={() => ouvrirListe("attestations")}
-              testID="stat-attestations"
-            />
-            <Bouton
-              label="Devis non traités"
-              value={devis.length}
-              tone="warning"
-              onPress={() => ouvrirListe("devis")}
-              testID="stat-devis"
-            />
-          </>
-        )}
-        {editeur ? (
-          <Bouton
-            label="Interventions sans bon"
-            value={urgences.length}
-            tone="danger"
-            onPress={() => setUrgOuvert(true)}
-            testID="stat-urgences"
-          />
-        ) : null}
-        {editeur ? (
-          <Bouton
-            label="Factures à traiter"
-            value={frais.length}
-            tone="primary"
-            onPress={() => ouvrirListe("frais")}
-            testID="stat-frais"
-          />
-        ) : null}
-      </View>
+              : "Interventions programmées non faites",
+            nombre: nonFaites.length,
+            action: "Voir",
+            onPress: () => ouvrirListe("interventions"),
+            testID: "stat-interventions",
+          },
+          ...(technicien
+            ? [
+                {
+                  id: "attTech",
+                  titre: "Mes attestations à faire",
+                  nombre: sansAttestation.length + brouillonsAtt.length,
+                  action: "Faire",
+                  onPress: () => ouvrirListe("attTech"),
+                  testID: "stat-attestations",
+                },
+                {
+                  id: "devisTech",
+                  titre: "Mes devis à finir",
+                  nombre: brouillonsDevis.length,
+                  action: "Finir",
+                  onPress: () => ouvrirListe("devisTech"),
+                  testID: "stat-devis",
+                },
+                {
+                  id: "avances",
+                  titre: "Mes factures à me faire rembourser",
+                  nombre: avances.length,
+                  action: "Voir",
+                  urgent: true,
+                  onPress: () => ouvrirListe("avances"),
+                  testID: "stat-avances",
+                },
+              ]
+            : [
+                {
+                  id: "attestations",
+                  titre: "Attestations non traitées",
+                  nombre: attestations.length,
+                  action: "Traiter",
+                  onPress: () => ouvrirListe("attestations"),
+                  testID: "stat-attestations",
+                },
+                {
+                  id: "devis",
+                  titre: "Devis non traités",
+                  nombre: devis.length,
+                  action: "Traiter",
+                  onPress: () => ouvrirListe("devis"),
+                  testID: "stat-devis",
+                },
+              ]),
+          ...(editeur
+            ? [
+                {
+                  id: "urgences",
+                  titre: "Interventions sans bon",
+                  nombre: urgences.length,
+                  action: "Voir",
+                  urgent: true,
+                  onPress: () => setUrgOuvert(true),
+                  testID: "stat-urgences",
+                },
+                {
+                  id: "frais",
+                  titre: "Factures à traiter",
+                  nombre: frais.length,
+                  action: "Traiter",
+                  onPress: () => ouvrirListe("frais"),
+                  testID: "stat-frais",
+                },
+              ]
+            : []),
+        ]}
+      />
 
       {feuilleListe}
 
@@ -1330,10 +1295,18 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                     rien
                       ? "Tout est à jour"
                       : [
-                          `Sans attestation : ${sans.length}`,
-                          `Brouillons attestation : ${bAtt.length}`,
-                          `Brouillons devis : ${bDevis.length}`,
-                        ].join("\n")
+                          sans.length
+                            ? `${sans.length} sans attestation`
+                            : "",
+                          bAtt.length
+                            ? `${bAtt.length} brouillon${bAtt.length > 1 ? "s" : ""} d'attestation`
+                            : "",
+                          bDevis.length
+                            ? `${bDevis.length} brouillon${bDevis.length > 1 ? "s" : ""} de devis`
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join("\n")
                   }
                   right={
                     rien ? undefined : (
@@ -1406,7 +1379,6 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
             return (
               <Card
                 key={t.uid}
-                accentColor={couleur}
                 style={styles.momentCarte}
                 testID={`moment-${t.uid}`}
               >
@@ -1502,30 +1474,15 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1 },
   hello: { gap: Spacing.three },
+  helloLigne: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.two },
   helloDesktop: { flexDirection: "row", alignItems: "center" },
   helloTitle: { fontSize: Type.title, fontWeight: "700" },
   helloDate: {
     fontSize: Type.body,
     marginTop: Spacing.one,
-    textTransform: "capitalize",
   },
-  stats: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
-  stat: {
-    paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.two,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statPhone: { flexBasis: "47%", flexGrow: 1 },
-  statDesktop: { flexBasis: 0, flexGrow: 1 },
   droite: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   colonneDroite: { alignItems: "center", gap: 6 },
-  statValue: { fontSize: Type.title, fontWeight: "700" },
-  statLabel: {
-    fontSize: Type.caption,
-    marginTop: Spacing.one,
-    textAlign: "center",
-  },
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   group: { gap: Spacing.two },
   city: {

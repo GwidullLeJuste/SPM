@@ -24,6 +24,8 @@ export function plageHeures(
   creneaux: readonly Creneau[],
   jour0: number,
 ): { debut: number; fin: number } {
+  // Jour vide : la journée de travail seulement, pour planifier sans défiler
+  if (!creneaux.length) return { debut: 7, fin: 19 };
   let debut = HEURE_DEBUT;
   let fin = HEURE_FIN;
   for (const c of creneaux) {

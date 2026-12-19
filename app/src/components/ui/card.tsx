@@ -13,12 +13,12 @@ type CardProps = PropsWithChildren<{
   /** Libellé lu par VoiceOver / TalkBack si pressable */
   accessibilityLabel?: string;
   /**
-   * État de la carte. Seul 'danger' (en retard, à rembourser…) dessine un liseré rouge à gauche :
+   * État de la carte. Seul 'danger' (en retard, à rembourser…) dessine un contour rouge :
    * la hiérarchie passe par la taille et le poids du texte, la couleur est réservée à l'alerte.
    * Les autres valeurs sont acceptées (compatibilité) mais n'ajoutent plus de décor.
    */
   accent?: "primary" | "danger" | "success" | "warning";
-  /** Liseré d'une couleur libre (ex. couleur du technicien assigné) ; prioritaire sur accent */
+  /** Contour d'une couleur libre (ex. couleur du technicien assigné) ; prioritaire sur accent */
   accentColor?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -40,24 +40,16 @@ export function Card({
   testID,
   index,
 }: CardProps) {
-  const { colors, isGlass, isIos } = useDesign();
+  const { colors, isGlass } = useDesign();
   const surface = useSurface({ variant: "card" });
 
-  // Liseré : couleur libre (technicien assigné) ou alerte uniquement
+  // Contour complet (jamais de bande sur un côté) : couleur libre (technicien) ou alerte
   const lisere = accentColor ?? (accent === "danger" ? colors.danger : null);
-  const stripe = lisere ? (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.stripe,
-        isIos && styles.stripeIos,
-        {
-          backgroundColor: lisere,
-        },
-      ]}
-    />
-  ) : null;
-  const base = [styles.card, surface.style, lisere ? styles.withStripe : null];
+  const base = [
+    styles.card,
+    surface.style,
+    lisere ? { borderWidth: 1.5, borderColor: lisere } : null,
+  ];
 
   const content = onPress ? (
     <PressableScale
@@ -72,18 +64,16 @@ export function Card({
             ? colors.glassStrong
             : colors.backgroundSelected,
         },
-        hovered && isGlass && { borderColor: colors.primary },
+        hovered && isGlass && !lisere && { borderColor: colors.primary },
         style,
       ]}
     >
       {surface.layers}
-      {stripe}
       {children}
     </PressableScale>
   ) : (
     <View testID={testID} style={[base, style]}>
       {surface.layers}
-      {stripe}
       {children}
     </View>
   );
@@ -97,14 +87,4 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  // overflow caché : la bande suit l'arrondi de la carte au lieu de dépasser.
-  // Marge symétrique : un contenu centré (tuile chiffrée) reste bien au milieu.
-  withStripe: {
-    paddingLeft: Spacing.three + 8,
-    paddingRight: Spacing.three + 8,
-    overflow: "hidden",
-  },
-  stripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
-  // iOS : barre de couleur arrondie, comme les événements du Calendrier
-  stripeIos: { left: 8, top: 12, bottom: 12, width: 4, borderRadius: 2 },
 });

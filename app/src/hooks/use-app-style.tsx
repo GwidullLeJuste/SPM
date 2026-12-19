@@ -30,7 +30,7 @@ const APPARENCE_STORAGE_KEY = "spm-apparence";
 type Affichage = { verre: boolean; fond: FondId; apparence: Apparence };
 
 type AppStyleContextValue = {
-  /** Couche verre par-dessus le style iOS (défaut : oui) */
+  /** Couche verre par-dessus le style iOS (défaut : non, style iOS plein) */
   verre: boolean;
   setVerre: (verre: boolean) => void;
   /** Couleur de fond choisie (défaut : marine) */
@@ -48,7 +48,7 @@ type AppStyleContextValue = {
 };
 
 const AppStyleContext = createContext<AppStyleContextValue>({
-  verre: true,
+  verre: false,
   setVerre: () => {},
   fond: "marine",
   setFond: () => {},
@@ -68,7 +68,7 @@ const enregistrerLocal = (a: Affichage) => {
 };
 
 export function AppStyleProvider({ children }: PropsWithChildren) {
-  const [verre, setVerreState] = useState(true);
+  const [verre, setVerreState] = useState(false);
   const [fond, setFondState] = useState<FondId>("marine");
   const [apparence, setApparenceState] = useState<Apparence>("sombre");
   const [ready, setReady] = useState(false);
@@ -82,7 +82,7 @@ export function AppStyleProvider({ children }: PropsWithChildren) {
     ])
       .then(([stored, storedFond, storedApparence]) => {
         if (cancelled) return;
-        setVerreState(stored !== "ios");
+        setVerreState(stored === "verre");
         if (FOND_IDS.includes(storedFond as FondId))
           setFondState(storedFond as FondId);
         if (storedApparence === "clair") {

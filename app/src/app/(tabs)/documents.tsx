@@ -84,7 +84,7 @@ import {
   patchEnvoi,
   type IdGroupe,
 } from "@/lib/documents-envoi";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Type } from "@/constants/theme";
 import { ETATS_BON, statutBon, statutFactureVisuel } from "@/lib/statut-visuel";
 import { exportBon } from "@/lib/export-bon";
 import { SectionTitle } from "@/components/ui/section-title";
@@ -102,15 +102,14 @@ const dateEnvoi = (r: Report) => r.envoyeLe ?? r.updatedAt;
 const CHOIX_VALIDES: readonly string[] = [
   "attestation",
   "devis",
-  "bt",
   "facture",
   "commande",
   "annuaire",
 ];
 
 /**
- * Onglet « Classeur » : 6 gros boutons en haut (Attestations, Devis, Bons, Factures,
- * Commandes, Annuaire), puis la liste choisie.
+ * Onglet « Classeur » : 5 gros boutons en haut (Attestations, Devis, Factures,
+ * Commandes, Annuaire), puis la liste choisie. Les bons ont leur onglet (bons.tsx).
  */
 export default function Classeur() {
   // Ouvert par un lien (ex. factures depuis l'accueil) : ?onglet=facture, ?onglet=annuaire…
@@ -132,7 +131,7 @@ export default function Classeur() {
   );
 }
 
-function DocumentsEcran({
+export function DocumentsEcran({
   entete,
   onglet,
 }: {
@@ -475,6 +474,7 @@ function confirmer(titre: string, message: string, ok: () => void) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   outils: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
+  filtres: { flexDirection: "row", gap: Spacing.two },
 });
 
 function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
@@ -778,7 +778,7 @@ function MenuPeriode<T>({
       label="Période"
       value={value}
       options={[
-        { value: TOUTES, label: `Toutes les périodes (${items.length})` },
+        { value: TOUTES, label: `Toutes (${items.length})` },
         ...mois.map((g) => ({
           value: g.key,
           label: `${g.label} (${g.items.length})`,
@@ -857,13 +857,13 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       <SearchField
         value={q}
         onChangeText={setQ}
-        placeholder="N° de bon, locataire, tél., résidence, adresse, objet…"
+        placeholder="N°, locataire, tél., résidence…"
         onClear={() => setQ("")}
       />
       {!bons ? <ActivityIndicator color={colors.primary} /> : null}
       {bons ? (
         <Text
-          style={{ color: colors.textSecondary, fontSize: 13 }}
+          style={{ color: colors.textSecondary, fontSize: Type.small }}
           testID="bt-compte"
         >
           {q.trim()
@@ -883,34 +883,39 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
         />
       ) : null}
       {bons && list.length ? (
-        <MenuPeriode
-          items={list}
-          date={(w) => w.dateEmission}
-          value={periode}
-          onChange={(v) => {
-            setPeriode(v);
-            setLimite(PAGE_LIGNES);
-          }}
-          testID="periode-bt"
-        />
-      ) : null}
-      {bons && list.length ? (
-        <Select
-          label="État"
-          value={etat}
-          options={[
-            { value: TOUTES, label: `Tous les états (${duMois.length})` },
-            ...parEtat.map((e) => ({
-              value: e.value,
-              label: `${e.label} (${e.count})`,
-            })),
-          ]}
-          onChange={(v) => {
-            setEtat(v);
-            setLimite(PAGE_LIGNES);
-          }}
-          testID="etat-bt"
-        />
+        // Période et état côte à côte : la liste commence plus haut
+        <View style={styles.filtres}>
+          <View style={styles.flex}>
+            <MenuPeriode
+              items={list}
+              date={(w) => w.dateEmission}
+              value={periode}
+              onChange={(v) => {
+                setPeriode(v);
+                setLimite(PAGE_LIGNES);
+              }}
+              testID="periode-bt"
+            />
+          </View>
+          <View style={styles.flex}>
+            <Select
+              label="État"
+              value={etat}
+              options={[
+                { value: TOUTES, label: `Tous (${duMois.length})` },
+                ...parEtat.map((e) => ({
+                  value: e.value,
+                  label: `${e.label} (${e.count})`,
+                })),
+              ]}
+              onChange={(v) => {
+                setEtat(v);
+                setLimite(PAGE_LIGNES);
+              }}
+              testID="etat-bt"
+            />
+          </View>
+        </View>
       ) : null}
       <ListGroup>
         {visibles.slice(0, limite).map((w) => (
@@ -927,27 +932,20 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
             infos={[formatDateCourteFr(w.dateEmission), w.bailleur]
               .filter(Boolean)
               .join(" · ")}
+            statut={statutBon(w.status)}
             right={
-              // PDF au-dessus de l'état : la colonne de droite reste étroite, le texte garde la place
-              <View style={{ alignItems: "center", gap: 6 }}>
-                <BoutonPdf
-                  label="PDF du bon, afficher et partager"
-                  onExport={() =>
-                    exportBon(w, {
-                      noms: w.assignedTo
-                        .map((u) => nomDe.get(u))
-                        .filter((n): n is string => !!n),
-                    })
-                  }
-                  size={34}
-                  testID={`pdf-bt-${w.id}`}
-                />
-                <StatutIcone
-                  statut={statutBon(w.status)}
-                  etroit
-                  testID={`statut-bt-${w.id}`}
-                />
-              </View>
+              <BoutonPdf
+                label="PDF du bon, afficher et partager"
+                onExport={() =>
+                  exportBon(w, {
+                    noms: w.assignedTo
+                      .map((u) => nomDe.get(u))
+                      .filter((n): n is string => !!n),
+                  })
+                }
+                size={34}
+                testID={`pdf-bt-${w.id}`}
+              />
             }
             chevron={false}
             onPress={() =>
