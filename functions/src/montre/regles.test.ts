@@ -1,4 +1,4 @@
-import { aLHeureDeNice, fenetre, roleEffectif } from "./regles";
+import { aLHeureDeNice, fenetre, roleEffectif, sessionCoupee } from "./regles";
 import { MONTRE_VIDE } from "../partage/montre";
 
 describe("montre : règles serveur", () => {
@@ -26,5 +26,21 @@ describe("montre : règles serveur", () => {
       rdvs: [{ debut: Date.UTC(2026, 6, 1, 12, 30) } as never],
     });
     expect(d.rdvs[0].heure).toBe("14:30");
+  });
+});
+
+describe("sessionCoupee", () => {
+  const coupe = "Sat, 19 Dec 2026 20:00:00 GMT"; // tokensValidAfterTime
+  const t = Date.parse(coupe) / 1000;
+  it("refuse une session ouverte avant la coupure", () => {
+    expect(sessionCoupee({ auth_time: t - 60 }, coupe)).toBe(true);
+  });
+  it("accepte une session ouverte après la coupure ou sans coupure", () => {
+    expect(sessionCoupee({ auth_time: t + 60 }, coupe)).toBe(false);
+    expect(sessionCoupee({ auth_time: t }, coupe)).toBe(false);
+    expect(sessionCoupee({ auth_time: t - 60 }, undefined)).toBe(false);
+  });
+  it("refuse un jeton sans date de connexion lisible", () => {
+    expect(sessionCoupee({}, coupe)).toBe(true);
   });
 });

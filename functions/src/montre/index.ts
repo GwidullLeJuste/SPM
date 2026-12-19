@@ -26,7 +26,7 @@ import {
   lireAction,
   type MontreDonnees,
 } from "../partage/montre";
-import { aLHeureDeNice, fenetre, roleEffectif, type RoleMontre } from "./regles";
+import { aLHeureDeNice, fenetre, roleEffectif, sessionCoupee, type RoleMontre } from "./regles";
 
 type Appelant = { uid: string; role: RoleMontre; prenom: string };
 
@@ -34,6 +34,11 @@ async function appelant(req: CallableRequest<unknown>): Promise<Appelant> {
   if (!req.auth) throw new HttpsError("unauthenticated", "Connectez la montre depuis l'iPhone.");
   const role = roleEffectif(req.auth.token as Record<string, unknown>);
   if (!role) throw new HttpsError("permission-denied", "Compte sans accès à SPM Bons.");
+  // Session coupée (désactivation, changement de rôle) : refusée même si son jeton vit encore
+  // (une fonction appelable ne le vérifie pas d'elle-même ; montreJeton en ouvrirait une neuve)
+  const compte = await getAuth().getUser(req.auth.uid);
+  if (compte.disabled || sessionCoupee(req.auth.token, compte.tokensValidAfterTime))
+    throw new HttpsError("unauthenticated", "Session expirée : reconnectez-vous sur l'iPhone.");
   const u = await getFirestore().doc(`users/${req.auth.uid}`).get();
   if (!u.exists || u.get("active") === false)
     throw new HttpsError("permission-denied", "Compte désactivé.");

@@ -13,6 +13,16 @@ export function roleEffectif(claims: Record<string, unknown>): RoleMontre | null
   return r === "ouvrier" && claims.droitsSecretaire === true ? "secretaire" : r;
 }
 
+/**
+ * Session coupée (revokeRefreshTokens : désactivation, changement de rôle) : connexion
+ * ouverte avant `tokensValidAfterTime`. Une fonction appelable ne le vérifie pas d'elle-même.
+ */
+export function sessionCoupee(token: { auth_time?: unknown }, tokensValidAfterTime?: string): boolean {
+  if (typeof token.auth_time !== "number") return true;
+  if (!tokensValidAfterTime) return false;
+  return token.auth_time * 1000 < Date.parse(tokensValidAfterTime);
+}
+
 /** Du début du jour (heure de Nice) à J+8 */
 export function fenetre(now: number): { debut: number; fin: number } {
   const jour = new Intl.DateTimeFormat("en-CA", {
