@@ -26,7 +26,8 @@ import type {
 
 import { buildSeed, DEMO_UIDS } from "./seed";
 
-const STORAGE_KEY = "spm-demo-state-v7";
+// v8 (19/12) : nouvelle démo, comptes sans l'ancien réglage « verre » enregistré
+const STORAGE_KEY = "spm-demo-state-v8";
 
 export interface DemoState {
   version: 1;

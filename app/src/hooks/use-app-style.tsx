@@ -23,7 +23,9 @@ import {
   type PropsWithChildren,
 } from "react";
 
-const APP_STYLE_STORAGE_KEY = "spm-style";
+// « -2 » (19/12) : le défaut passe à « sans verre » ; l'ancien choix enregistré sur
+// l'appareil (souvent le défaut d'avant, verre) n'est plus relu
+const APP_STYLE_STORAGE_KEY = "spm-style-2";
 const FOND_STORAGE_KEY = "spm-fond";
 const APPARENCE_STORAGE_KEY = "spm-apparence";
 
