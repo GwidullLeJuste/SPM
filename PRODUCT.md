@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Rédigé à partir du dépôt (CLAUDE.md, docs/PLAN.md, docs/DESIGN.md, guides de mise en place).
+> Rédigé à partir du dépôt (CLAUDE.md, docs/PLAN.md, DESIGN.md, guides de mise en place).
 > Règle de Ludwig : les points marqués *(déduit)* sont la recommandation de Claude, appliquée
 > sans attendre ; Ludwig les corrige s'il le souhaite.
 
@@ -12,7 +12,7 @@ ios
 
 *(déduit)* Un seul code Expo (React Native) pour iPhone, Android, Mac (appli iPhone sur puce
 Apple), web (Firebase Hosting) et Windows (fenêtre Tauri qui ouvre le site). Le langage visuel
-est **iOS partout**, par choix, y compris sur Android et ordinateur (voir docs/DESIGN.md) :
+est **iOS partout**, par choix, y compris sur Android et ordinateur (voir DESIGN.md) :
 on ne l'adapte pas à chaque système.
 
 ## Users
@@ -68,7 +68,7 @@ d'heures du comptable rempli tel quel. Fonctionne hors ligne et sans service d'I
 
 - Nom : **SPM** (entreprise S.P.M.). Logos des bailleurs dans `app/assets/images/bailleurs/`.
 - Règle du gérant : **aucun emoji**, nulle part.
-- Pas de motif religieux, parchemin, dorures ni polices anciennes (voir docs/DESIGN.md).
+- Pas de motif religieux, parchemin, dorures ni polices anciennes (voir DESIGN.md).
 - Chaque personne a sa couleur (Ludwig : « Jaune » #FEBD17).
 - « Retour » à gauche partout, pas de croix pour fermer.
 - Textes simples, sans jargon technique, écrits pour des gens de terrain.
@@ -76,7 +76,7 @@ d'heures du comptable rempli tel quel. Fonctionne hors ligne et sans service d'I
 ## Evidence on Hand
 
 - Démo en ligne avec données inventées : https://gwidulllejuste.github.io/SPM/
-- Système de design existant : docs/DESIGN.md ; jetons dans `app/src/constants/theme.ts`.
+- Système de design existant : DESIGN.md ; jetons dans `app/src/constants/theme.ts`.
 - Guides de mise en place : `docs/guide-mise-en-place/`.
 - Pas de témoignages, chiffres ni captures clients réels : ne pas en inventer.
 
