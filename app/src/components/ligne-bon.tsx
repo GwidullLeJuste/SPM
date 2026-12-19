@@ -6,11 +6,13 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { AvecBailleur, BulleBailleur } from "@/components/bulle-bailleur";
+import { StatutMot } from "@/components/statut-mot";
 import { Icon, Icons } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { bonRef, objetCourt, quiOuOu } from "@/lib/bonLabels";
+import type { StatutVisuel } from "@/lib/statut-visuel";
 import type { WorkOrder } from "@/types/models";
 
 type MarqueBon = {
@@ -30,6 +32,8 @@ type Props = {
   avant?: string;
   /** Infos en gris après le n° (bailleur, date, statut, techniciens…) */
   infos?: string;
+  /** État écrit en entier à droite du locataire (« À planifier », « Validé ») */
+  statut?: StatutVisuel;
   /** Flèche › à droite (défaut : oui) */
   chevron?: boolean;
   onPress: () => void;
@@ -80,6 +84,7 @@ export function LigneCarte({
   marque,
   avant,
   infos,
+  statut,
   chevron = true,
   onPress,
   testID,
@@ -98,7 +103,16 @@ export function LigneCarte({
       onPress={onPress}
       pressedScale={0.985}
       accessibilityRole="button"
-      accessibilityLabel={[avant, numero, marque?.label, qui, ou, objet, infos]
+      accessibilityLabel={[
+        avant,
+        numero,
+        marque?.label,
+        qui,
+        statut?.libelle,
+        ou,
+        objet,
+        infos,
+      ]
         .filter(Boolean)
         .join(", ")}
       style={({ pressed, hovered }) => [
@@ -133,9 +147,20 @@ export function LigneCarte({
             </Text>
           ) : null}
         </Text>
-        <Text style={[styles.qui, { color: colors.text }]} numberOfLines={1}>
-          {qui}
-        </Text>
+        <View style={styles.ligneQui}>
+          <Text
+            style={[styles.qui, styles.flex, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            {qui}
+          </Text>
+          {statut ? (
+            <StatutMot
+              statut={statut}
+              testID={testID ? `${testID}-statut` : undefined}
+            />
+          ) : null}
+        </View>
         {ou ? (
           <Text style={[styles.ou, { color: colors.text }]} numberOfLines={1}>
             {ou}
@@ -198,8 +223,11 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.2,
   },
-  qui: { fontSize: Type.small + 1, lineHeight: 21, fontWeight: "700" },
-  ou: { fontSize: Type.caption, lineHeight: 18, fontWeight: "600" },
-  objet: { fontSize: Type.caption, lineHeight: 18 },
-  infos: { fontSize: Type.caption - 1, fontWeight: "400" },
+  // Locataire en texte courant ; lieu et objet en 15 (jamais sous 15 pour une info utile)
+  qui: { fontSize: Type.body, lineHeight: 22, fontWeight: "700" },
+  ligneQui: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  flex: { flex: 1 },
+  ou: { fontSize: Type.small, lineHeight: 20, fontWeight: "600" },
+  objet: { fontSize: Type.small, lineHeight: 20 },
+  infos: { fontSize: Type.caption, fontWeight: "400" },
 });

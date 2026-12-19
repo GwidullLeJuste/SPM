@@ -24,9 +24,12 @@ export const LIGNE_DOCUMENT = {
 export function ActionsDocument({
   report: r,
   testID,
+  avecStatut = true,
 }: {
   report: Report;
   testID?: string;
+  /** false : l'état est déjà écrit dans la ligne (LigneCarte), PDF seul ici */
+  avecStatut?: boolean;
 }) {
   const { user, role } = useAuth();
   return (
@@ -45,7 +48,9 @@ export function ActionsDocument({
           testID={`pdf-${r.id}`}
         />
       )}
-      <StatutIcone statut={statutDocumentDe(r)} etroit testID={testID} />
+      {avecStatut ? (
+        <StatutIcone statut={statutDocumentDe(r)} etroit testID={testID} />
+      ) : null}
     </View>
   );
 }

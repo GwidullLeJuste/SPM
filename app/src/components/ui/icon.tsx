@@ -171,10 +171,11 @@ export const Icons = {
     android: "undo",
     web: "undo",
   },
+  // Rédiger un document (attestation, devis) : feuille et crayon, pas de baguette magique
   rediger: {
-    ios: "wand.and.stars",
-    android: "auto_fix_high",
-    web: "auto_fix_high",
+    ios: "square.and.pencil",
+    android: "edit_square",
+    web: "edit_square",
   },
   conges: {
     ios: "sun.max.fill",

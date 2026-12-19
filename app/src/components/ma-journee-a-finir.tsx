@@ -20,21 +20,42 @@ type ChoseAFinir = {
   /** Texte de la pilule (« Faire », « Finir », « Voir ») */
   action: string;
   onPress: () => void;
+  /** Chiffre en rouge (en retard, urgent) ; sinon couleur du texte */
+  urgent?: boolean;
+  testID?: string;
 };
 
-export function AFinir({ choses }: { choses: ChoseAFinir[] }) {
+export function AFinir({
+  choses,
+  titre = "À finir",
+  vide,
+  testID = "a-finir",
+}: {
+  choses: ChoseAFinir[];
+  /** Titre du bloc (« À finir », « À traiter ») */
+  titre?: string;
+  /** Phrase montrée quand il n'y a rien (sinon le bloc disparaît) */
+  vide?: string;
+  testID?: string;
+}) {
   const { colors } = useDesign();
   const surface = useSurface({ variant: "card" });
   const visibles = choses.filter((c) => c.nombre > 0);
-  if (!visibles.length) return null;
+  if (!visibles.length && !vide) return null;
   return (
-    <View style={styles.bloc} testID="a-finir">
+    <View style={styles.bloc} testID={testID}>
       <Text
         style={[styles.titre, { color: colors.text }]}
         accessibilityRole="header"
       >
-        À finir
+        {titre}
       </Text>
+      {!visibles.length ? (
+        <Text style={[styles.libelle, { color: colors.textSecondary }]}>
+          {vide}
+        </Text>
+      ) : null}
+      {visibles.length ? (
       <View style={[surface.style, styles.groupe]}>
         {surface.layers}
         {visibles.map((c, i) => (
@@ -54,10 +75,13 @@ export function AFinir({ choses }: { choses: ChoseAFinir[] }) {
                 backgroundColor: colors.backgroundSelected,
               },
             ]}
-            testID={`a-finir-${c.id}`}
+            testID={c.testID ?? `a-finir-${c.id}`}
           >
             <Text
-              style={[styles.nombre, { color: colors.text }]}
+              style={[
+                styles.nombre,
+                { color: c.urgent ? colors.danger : colors.text },
+              ]}
               accessibilityElementsHidden
             >
               {c.nombre}
@@ -82,6 +106,7 @@ export function AFinir({ choses }: { choses: ChoseAFinir[] }) {
           </PressableScale>
         ))}
       </View>
+      ) : null}
     </View>
   );
 }

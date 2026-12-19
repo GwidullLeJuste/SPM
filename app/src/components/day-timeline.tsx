@@ -154,6 +154,11 @@ export function DayTimeline({
       {heures.map((h, i) => {
         const label = `${String(h).padStart(2, "0")}:00`;
         const courante = h === heureCourante;
+        // L'heure exacte (trait rouge) s'affiche à moins de 25 min : on cache « 09:00 » dessous
+        const cachee =
+          isToday &&
+          minMaintenant >= 0 &&
+          Math.abs(minMaintenant - i * 60) < 25;
         return (
           <Pressable
             key={h}
@@ -187,6 +192,7 @@ export function DayTimeline({
                 styles.heureTexte,
                 { color: colors.textSecondary },
                 courante && { color: colors.danger, fontWeight: "800" },
+                cachee && styles.invisible,
               ]}
             >
               {label}
@@ -517,6 +523,7 @@ const styles = StyleSheet.create({
   ligne: { flexDirection: "row", alignItems: "center", gap: 4 },
   flex: { flex: 1, minWidth: 0 },
   rdvTexte: { fontSize: Type.small, lineHeight: LIGNE },
+  invisible: { opacity: 0 },
   heureRdv: { fontWeight: "800", fontVariant: ["tabular-nums"] },
   rdvTitre: { fontSize: Type.body, lineHeight: 22, fontWeight: "700" },
   qui: { fontWeight: "800" },

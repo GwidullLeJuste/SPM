@@ -1,7 +1,7 @@
 # SPM Bons — Système de design
 
 Style **iOS** (comme les applis Apple : couleurs système, listes groupées, titres larges), avec ou sans la couche **verre**.
-Interdits : textures parchemin, cadres ou bordures dorés, polices à empattement anciennes, vitraux, tout motif religieux, **tout emoji** (règle du gérant). Police : police système moderne uniquement. Icônes : icônes au trait via `components/ui/icon.tsx` (`<Icon name={Icons.xxx} />`).
+Interdits : textures parchemin, cadres ou bordures dorés, polices à empattement anciennes, vitraux, tout motif religieux, **tout emoji** (règle du gérant). Police : police système moderne uniquement. Icônes : icônes au trait via `app/src/components/ui/icon.tsx` (`<Icon name={Icons.xxx} />`).
 
 ## 1. Règle des 4 versions
 
@@ -12,12 +12,12 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 | **iOS** (défaut) | cartes et champs pleins sans bordure, fond gris système ; barres et feuilles en verre | idem en sombre |
 | **iOS + verre** | cartes et champs translucides, fond dégradé doux | idem en sombre |
 
-- L'effet verre est un interrupteur de la feuille « Paramètres » (bouton compte). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style` : `'ios'` ou `'verre'`) : `const { verre, setVerre } = useAppStyle()`. `useDesign()` donne `isIos` (toujours vrai) et `isGlass`.
+- Réglages par défaut (19/12, critique Impeccable) : **iOS sans verre**, thème **Marine**, mode **sombre**. L'effet verre est un interrupteur de la feuille « Paramètres » (roue dentée dans l'en-tête de Ma journée / Suivi). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style` : `'ios'` ou `'verre'`, verre seulement si `'verre'`) et sur le compte : `const { verre, setVerre } = useAppStyle()`. `useDesign()` donne `isIos` (toujours vrai) et `isGlass`.
 - Le schéma clair / sombre suit **le système**.
 - Les couleurs passent **uniquement par les jetons** : `const { colors, isGlass, elevation, scheme } = useDesign()` (ou `useTheme()` pour les couleurs seules). Aucune couleur en dur dans les écrans.
 - Ne dessinez pas vous-même de verre : utilisez `GlassSurface`, `Card`, `ListGroup` ou `useSurface()`.
 
-## 2. Jetons (`src/constants/theme.ts`)
+## 2. Jetons (`app/src/constants/theme.ts`)
 
 ### Couleurs (`Colors.light` / `Colors.dark`)
 
@@ -55,6 +55,9 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 **Sans verre (défaut)**
 - Style « Bleu SPM sobre » : fond uni `background` (#F2F3F6 en clair, gris très clair et net ; noir en sombre), cartes `card` blanches (#1C1C1E en sombre) et champs `backgroundElement` (#E6E8ED en clair) pleins, sans bordure ni ombre (angles 16 / 10 px). Texte secondaire `textSecondary` #55565C en clair.
 - Hiérarchie par la taille et le poids du texte, pas par des liserés de couleur : la couleur sert aux états (rouge en retard, vert fait, orange attention) et à l'action principale.
+- **Jamais de bande de couleur sur un côté** d'une carte, d'une tuile ou d'un bandeau (contour complet, fond teinté ou icône à la place). Seule exception : les blocs de rendez-vous de la grille de l'Agenda (comme le Calendrier d'iOS).
+- **Couleur de la personne** : la carte « maintenant » de Ma journée (pleine couleur, choix de Ludwig), la frise et les pastilles ; les autres cartes restent normales.
+- **Pas d'icône « magique »** (baguette, étoiles) : l'appli n'a pas d'IA. « Faire l'attestation » = feuille et crayon (`Icons.rediger`).
 - Barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26+).
 
 **Avec verre**
@@ -73,7 +76,9 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 L'app est **verrouillée en portrait** sur téléphone et tablette. Il n'y a que deux formats (`useLayoutFormat()`) :
 
 ### Mobile (`'mobile'` : iOS, Android, et web < 700 px)
-- **Bulle d'en-tête flottante** en haut (`AppHeader`, rayon 22, à 12 px des bords, sous la zone sûre) : titre de l'écran + boutons ronds 44 px (`IconButton`) à droite. Le bouton compte (`Icons.account`) ouvre « Compte et affichage ».
+- **Bulle d'en-tête flottante** en haut (`AppHeader`, rayon 22, à 12 px des bords, sous la zone sûre) : titre de l'écran + boutons ronds 44 px (`IconButton`) à droite.
+- **Paramètres** : roue dentée (`BoutonParametres`, `app/src/components/bouton-parametres.tsx`) dans l'en-tête de Ma journée et du Suivi ; elle défile avec la page, jamais posée par-dessus les cartes.
+- **Onglets** (téléphone) : Ma journée / Suivi, (Ma journée du patron), Agenda, **Bons**, Classeur. Le Classeur garde Attestations, Devis, Factures, Commandes, Annuaire.
 - **Barre d'onglets flottante** en bas (rayon 28, marges 12 px, ombre) : icône au-dessus d'un libellé court ; onglet actif = pilule `primarySoft`.
 - Le contenu défile **sous** la bulle et la barre : `<Screen>` réserve la place tout seul.
 
@@ -97,9 +102,11 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 | Composant | Props principales |
 |---|---|
 | `Screen` | `scroll?`, `edges?`, `keyboardAvoiding?`, `refreshControl?`, `padded?`, `contentStyle?` |
-| `Card` | `onPress?`, `accessibilityLabel?`, `accent?: 'primary'\|'danger'\|'success'\|'warning'` (seul `danger` dessine un liseré rouge à gauche ; les autres valeurs ne dessinent plus rien — pour un avertissement, fond `warningSoft` + icône `Icons.warning`), `accentColor?` (liseré d'une couleur libre, ex. technicien), `style?`, `index?` (apparition en cascade) |
+| `Card` | `onPress?`, `accessibilityLabel?`, `accent?: 'primary'\|'danger'\|'success'\|'warning'` (seul `danger` dessine un **contour** rouge complet ; les autres valeurs ne dessinent plus rien — pour un avertissement, fond `warningSoft` + icône `Icons.warning`), `accentColor?` (contour d'une couleur libre, ex. technicien), `style?`, `index?` (apparition en cascade) |
 | `Button` | `title`, `onPress?`, `variant?: 'primary'\|'secondary'\|'danger'\|'ghost'\|'inverse'\|'inverseOutline'` (`inverse` = fond blanc `card`, texte accent, et `inverseOutline` = contour clair, texte `onPrimary` : à poser sur une carte couleur d'accent, toujours pleins même en verre), `loading?`, `disabled?`, `icon?`, `size?: 'xl'(64, texte 19 gras ; en verre, un `primary` xl reste plein)\|'large'(56)\|'medium'(52)`, `fullWidth?` |
-| `Badge` | `label`, `tone?: 'neutral'\|'primary'\|'danger'\|'success'\|'warning'` |
+| `Badge` | `label`, `tone?: 'neutral'\|'primary'\|'danger'\|'success'\|'warning'` (texte seul dans une pilule, sans point ; ne pas afficher un compteur à 0) |
+| `StatutMot` | `statut` (`StatutVisuel`) : état écrit en entier (pictogramme + mot, 14 px, une ligne) ; passé à `LigneCarte` / `LigneBon` par `statut`, à droite du locataire |
+| `AFinir` | `choses`, `titre?` (« À finir », « À traiter »), `vide?` : liste nombre + libellé + verbe ; « À finir » de Ma journée et « À traiter » du Suivi (plus de grille de compteurs) |
 | `TextField` | props de `TextInput` + `label`, `error?`, `hint?`, `required?`, `secureToggle?`, `containerStyle?` |
 | `EmptyState` | `title`, `message?`, `icon?`, `actionLabel?`, `onAction?` |
 | `LoadingView` | `message?` |
@@ -118,14 +125,14 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 | `SegmentedControl` | `options: {value,label,icon?}[]`, `value`, `onChange`, `accessibilityLabel?` |
 | `Sheet` | `visible`, `onClose`, `title?`, `children` (en bas sur mobile, centrée sur ordinateur) |
 | `SettingsSheet` | `visible`, `onClose`, `userName?`, `userEmail?`, `roleLabel?`, `onSignOut?` (contient l’interrupteur « Effet verre ») |
-| `TabBar`, `Sidebar` | utilisés par `app/(tabs)/_layout.tsx` uniquement |
+| `TabBar`, `Sidebar` | utilisés par `app/src/app/(tabs)/_layout.tsx` uniquement |
 | `PressableScale` | props de `Pressable` ; `style` / `children` peuvent être des fonctions de `{ pressed, hovered, focused }` |
 | `Appear` / `appearAnimation(i)` | apparition en fondu + glissement, en cascade selon l'index |
 | `AppBackground` | fond (dégradé avec verre / uni sans) |
 
 Hooks : `useAppStyle`, `useDesign`, `useTheme`, `useLayoutFormat`, `useIsDesktop`, `useChromeInsets`, `useReduceMotion`, `useKeyboardNavigation`.
 
-Conventions : « en retard » = `danger` (Card `accent="danger"`, seul liseré de couleur, Badge `tone="danger"`, SectionTitle `tone="danger"`) ; terminé = `success` ; à planifier = `warning`.
+Conventions : « en retard » = `danger` (Card `accent="danger"`, contour rouge, Badge `tone="danger"`, SectionTitle `tone="danger"`) ; terminé = `success` ; à planifier = `warning`.
 
 ## 6. Animations
 
@@ -147,7 +154,7 @@ Conventions : « en retard » = `danger` (Card `accent="danger"`, seul liseré d
 - Pastilles bailleur + technicien : agenda (à côté du logo du bailleur, `AvatarTech size={20}` : rond, initiale ou photo, contour blanc), fenêtre d'un rendez-vous et fiche du bon (`PastillesBon`), bons d'un contact de l'annuaire, attestations / devis de l'accueil (bureau), « En ce moment » (photo ou lettres de la personne). Jamais dans Ma journée (sa propre journée). Capture : `docs/animations/pastilles.png`.
 - Téléphone : les blocs de chaque page (`Screen`) apparaissent aussi en cascade, seulement ceux qui s'affichent toujours (Card, ListGroup, SectionRepliable, SectionTitle, SegmentedControl, SearchField, EmptyState, Button, View, Text) : un composant qui peut ne rien afficher laisserait un espace vide.
 - Messages brefs (`showToast`) : iPhone = bulle en bas qui s'efface seule (`ToastHost`, au-dessus des fenêtres ouvertes via `FullWindowOverlay`, lue par VoiceOver) au lieu d'une alerte « OK » ; Android = toast du système ; web = bulle.
-- Variantes comparées (17/12) : `docs/animations/variante-A|B|C.png` ; A (discrète) retenue.
+- Variantes comparées (17/12) : `docs/animations/variante-A.png`, `docs/animations/variante-B.png`, `docs/animations/variante-C.png` ; A (discrète) retenue.
 
 ## 7. Accessibilité
 

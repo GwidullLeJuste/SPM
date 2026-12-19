@@ -1,7 +1,7 @@
 /**
- * Haut de l'onglet « Classeur » : 6 gros boutons (icône + nom entier) pour choisir
- * Attestations, Devis, Bons, Factures, Commandes ou Annuaire. 3 par ligne sur téléphone,
- * tous sur une ligne sur grand écran.
+ * Haut de l'onglet « Classeur » : 5 gros boutons (icône + nom entier) pour choisir
+ * Attestations, Devis, Factures, Commandes ou Annuaire (les bons ont leur propre onglet).
+ * 3 par ligne sur téléphone, tous sur une ligne sur grand écran.
  */
 import { StyleSheet, Text, View } from "react-native";
 
@@ -24,7 +24,6 @@ const CHOIX: readonly { value: ChoixClasseur; label: string; icon: IconName }[] 
   [
     { value: "attestation", label: "Attestations", icon: Icons.attestation },
     { value: "devis", label: "Devis", icon: Icons.devis },
-    { value: "bt", label: "Bons", icon: Icons.bon },
     { value: "facture", label: "Factures", icon: Icons.facture },
     { value: "commande", label: "Commandes", icon: Icons.commander },
     { value: "annuaire", label: "Annuaire", icon: Icons.directory },

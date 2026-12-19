@@ -33,6 +33,19 @@ export function formatDateLongFr(input: DateInput | null | undefined): string {
   return format(d, "EEEE d MMMM yyyy", { locale: fr });
 }
 
+/** Première lettre en majuscule : « samedi 19 décembre » → « Samedi 19 décembre » */
+export function majusculeInitiale(s: string): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+/** « Samedi 19 déc. » : date courte d'un titre étroit (Agenda) */
+export function formatJourCourtFr(input: DateInput | null | undefined): string {
+  if (input == null || input === "") return "";
+  const d = toDate(input);
+  if (Number.isNaN(d.getTime())) return "";
+  return majusculeInitiale(format(d, "EEEE d MMM", { locale: fr }));
+}
+
 /** « 12/12/2026 » */
 export function formatDateShortFr(input: DateInput | null | undefined): string {
   if (input == null || input === "") return "";

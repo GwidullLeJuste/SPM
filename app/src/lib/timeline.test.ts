@@ -32,7 +32,11 @@ describe("timeline", () => {
     expect(by.d).toMatchObject({ colonne: 0, colonnes: 1 });
   });
   it("élargit la plage pour un rendez-vous tôt ou tard", () => {
-    expect(plageHeures([], j0)).toEqual({ debut: 6, fin: 22 });
+    // Jour vide : seulement la journée de travail (7 h – 19 h), pour planifier sans défiler
+    expect(plageHeures([], j0)).toEqual({ debut: 7, fin: 19 });
+    expect(
+      plageHeures([{ id: "b", start: h(10), end: h(11) }], j0),
+    ).toEqual({ debut: 6, fin: 22 });
     expect(
       plageHeures([{ id: "a", start: h(5, 30), end: h(23, 15) }], j0),
     ).toEqual({ debut: 5, fin: 24 });

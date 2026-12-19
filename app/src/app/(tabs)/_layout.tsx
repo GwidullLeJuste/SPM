@@ -4,7 +4,7 @@ import {
   type BottomTabBarProps,
 } from "expo-router/js-tabs";
 import { noteSesHeures } from "@/lib/heures";
-import { router, usePathname } from "expo-router";
+import { router } from "expo-router";
 import { opsEnAttente, useRefusees } from "@/services/file-envoi";
 import { use, useEffect, useState } from "react";
 import {
@@ -21,6 +21,7 @@ import {
   AppBackground,
   BackgroundProvidedContext,
 } from "@/components/ui/app-background";
+import { OuvrirParametresContext } from "@/components/bouton-parametres";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { ListRow } from "@/components/ui/list-row";
@@ -32,13 +33,13 @@ import { useAuth } from "@/hooks/use-auth";
 import { libelleCompte } from "@/lib/format";
 import { useLayoutFormat } from "@/hooks/use-layout-format";
 import { useReduceMotion } from "@/hooks/use-reduce-motion";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Onglets : icône au trait + libellé court. */
 const TAB_ICONS: Record<string, IconName> = {
   index: Icons.home,
   "ma-journee": Icons.enCours,
   calendrier: Icons.calendar,
+  bons: Icons.bon,
   documents: Icons.documents,
 };
 
@@ -156,27 +157,6 @@ function AppTabBar({
   );
 }
 
-/** Mobile : Paramètres en roue dentée en haut à droite du premier écran (plus de place dans la barre du bas). */
-function BoutonParametres({ onPress }: { onPress: () => void }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.parametres,
-        { top: insets.top + 8, right: insets.right + 12 },
-      ]}
-    >
-      <IconButton
-        icon={Icons.reglages}
-        accessibilityLabel="Paramètres"
-        testID="account-button"
-        onPress={onPress}
-      />
-    </View>
-  );
-}
-
 /** Changement d'onglet : fondu + léger glissement (aucun si « Réduire les animations »). */
 const sceneInterpolator = ({
   current,
@@ -209,11 +189,11 @@ export default function TabsLayout() {
   const refusees = useRefusees().length;
   const [calendarOpen, setCalendarOpen] = useState(false);
   const desktop = format !== "mobile";
-  const pathname = usePathname();
   const openAccount = () => setAccountOpen(true);
 
   return (
     <BackgroundProvidedContext value={desktop}>
+      <OuvrirParametresContext value={desktop ? null : openAccount}>
       <View style={styles.flex}>
         {desktop ? <AppBackground /> : null}
         <Tabs
@@ -258,19 +238,16 @@ export default function TabsLayout() {
             }}
           />
           <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
+          <Tabs.Screen name="bons" options={{ title: "Bons" }} />
           <Tabs.Screen
             name="documents"
             options={{
               title: "Classeur",
               tabBarAccessibilityLabel:
-                "Classeur : documents, bons, factures, commandes et annuaire",
+                "Classeur : attestations, devis, factures, commandes et annuaire",
             }}
           />
         </Tabs>
-        {/* Mobile : la roue dentée n'est que sur le premier écran (Suivi / Ma journée), où le haut est libre */}
-        {!desktop && (pathname === "/" || pathname === "/ma-journee") ? (
-          <BoutonParametres onPress={openAccount} />
-        ) : null}
         <SettingsSheet
           visible={accountOpen}
           onClose={() => setAccountOpen(false)}
@@ -355,6 +332,7 @@ export default function TabsLayout() {
           onClose={() => setCalendarOpen(false)}
         />
       </View>
+      </OuvrirParametresContext>
     </BackgroundProvidedContext>
   );
 }
@@ -363,6 +341,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   transparent: { backgroundColor: "transparent" },
   center: { alignItems: "center" },
-  parametres: { position: "absolute" },
   accountRow: { paddingHorizontal: 8, borderRadius: 999 },
 });

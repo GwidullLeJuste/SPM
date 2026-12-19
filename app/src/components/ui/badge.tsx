@@ -1,7 +1,6 @@
 import {
   StyleSheet,
   Text,
-  View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -58,7 +57,6 @@ export function Badge({ label, tone = "neutral", style }: BadgeProps) {
       accessible
       accessibilityLabel={label}
     >
-      <View style={[styles.dot, { backgroundColor: palette.fg }]} />
       <Text
         style={[styles.text, ChiffresAlignes, { color: palette.fg }]}
         numberOfLines={1}
@@ -74,11 +72,9 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.one,
   },
-  dot: { width: 7, height: 7, borderRadius: 4 },
   text: { fontSize: Type.caption, fontWeight: "700" },
 });

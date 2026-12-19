@@ -1,5 +1,5 @@
 /**
- * Jetons de design SPM Bons (voir docs/DESIGN.md).
+ * Jetons de design SPM Bons (voir DESIGN.md).
  *
  * Style iOS (couleurs système d'Apple, listes groupées), avec ou sans l'effet verre
  * (surfaces translucides floutées sur un fond dégradé doux), en clair ou en sombre.
