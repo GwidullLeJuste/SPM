@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}body{font-family:Inter;-webkit-font-smoothing:antialiased;width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--txt);letter-spacing:-.01em}
+.D{font-family:'Inter Display'}
+.sb{height:50px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 6px 34px;font:600 16px 'Inter Display'}
+.sb i{display:inline-block;width:25px;height:12px;border:1.5px solid currentColor;border-radius:4px;opacity:.9;position:relative}.sb i:after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:currentColor;border-radius:1.5px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;padding:8px 20px 12px}.dt{font:600 13px Inter;color:var(--sec);text-transform:none}
+h1{font:700 34px/1.1 'Inter Display';letter-spacing:-.025em}
+.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(145deg,#FFD25A,#F5A800);color:#3A2A00;font:700 13px 'Inter Display';display:grid;place-items:center}
+.live{margin:0 16px;border-radius:26px;padding:16px;background:var(--live);color:#fff;box-shadow:var(--lsh);position:relative;overflow:hidden}
+.live .top{display:flex;justify-content:space-between;align-items:center}.tag{font:600 13px Inter;color:#ffffffB0;display:flex;gap:6px;align-items:center}.tag b{width:8px;height:8px;border-radius:50%;background:#FEBD17;box-shadow:0 0 0 4px #FEBD1733}
+.logo{width:40px;height:40px;border-radius:11px;background:#fff;display:grid;place-items:center}.logo img{width:31px}
+.h{font:700 46px/1 'Inter Display';letter-spacing:-.035em;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.h small{font:500 16px Inter;color:#ffffffA0;letter-spacing:0;margin-left:8px}
+.who{font:600 17px Inter}.adr{font:400 14.5px/1.35 Inter;color:#ffffffB0;margin-top:2px}
+.bar{height:4px;border-radius:2px;background:#ffffff26;margin:14px 0 14px}.bar div{width:62%;height:100%;border-radius:2px;background:#FEBD17}
+.btns{display:flex;gap:10px}.b{flex:1;height:48px;border-radius:24px;font:600 16px Inter;display:flex;align-items:center;justify-content:center;gap:7px}.b svg{width:18px;height:18px}
+.b1{background:#FEBD17;color:#1C1400}.b2{background:#ffffff24;color:#fff;backdrop-filter:blur(10px)}
+.w{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 16px 0}
+.wi{background:var(--card);border-radius:20px;padding:12px;box-shadow:var(--csh);border:var(--cb)}
+.ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;margin-bottom:10px}.ic svg{width:15px;height:15px;stroke:#fff}
+.wi b{font:700 22px/1 'Inter Display';display:block;letter-spacing:-.02em}.wi span{font:500 12px/1.25 Inter;color:var(--sec);display:block;margin-top:3px}
+.sec{font:600 20px 'Inter Display';margin:20px 20px 8px;letter-spacing:-.02em}
+.grp{margin:0 16px;background:var(--card);border-radius:20px;box-shadow:var(--csh);border:var(--cb);overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;padding:11px 14px;position:relative}.r+.r:before{content:"";position:absolute;top:0;left:66px;right:0;height:.5px;background:var(--sep)}
+.r .logo{width:38px;height:38px;border-radius:10px;border:.5px solid var(--sep)}.r .logo img{width:29px}
+.r b{font:600 15.5px Inter;display:block}.r span{font:400 13.5px Inter;color:var(--sec)}.r .t{margin-left:auto;font:500 15px Inter;color:var(--sec);font-variant-numeric:tabular-nums}
+.ok{color:#34C759!important;font-weight:600!important}
+.tab{position:absolute;bottom:22px;left:18px;right:18px;height:64px;border-radius:32px;background:var(--glass);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:.5px solid var(--gb);box-shadow:0 10px 30px -8px #0000002e;display:flex;justify-content:space-around;align-items:center;padding:0 6px}
+.tab a{flex:1;height:52px;border-radius:26px;color:var(--sec);font:500 10.5px Inter;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.tab a.on{color:var(--acc);background:var(--onbg)}.tab svg{width:22px;height:22px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(transparent,var(--bg) 70%)}
+body{--bg:#F2F2F7;--txt:#000;--sec:#8A8A8E;--card:#fff;--sep:#C6C6C8;--csh:0 1px 2px #0000000a;--cb:0;--live:linear-gradient(155deg,#1B3C66,#0B2545 60%);--lsh:0 20px 40px -20px #0B2545aa;--glass:#ffffffb8;--gb:#ffffff;--acc:#0B2545;--onbg:#0B254512}
+
+.nb{display:flex;justify-content:space-between;align-items:center;padding:6px 16px 0;height:44px}.back{color:#0B2545;font:500 17px Inter;display:flex;align-items:center;gap:2px}.back:before{content:"";width:11px;height:11px;border-left:2.5px solid #0B2545;border-bottom:2.5px solid #0B2545;transform:rotate(45deg);margin-right:4px}
+.circ{width:36px;height:36px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 2px #0000000f}.circ svg{width:18px;height:18px}
+.pillx{font:600 13px Inter;padding:5px 11px;border-radius:14px;display:inline-block}
+.search{margin:4px 16px 10px;height:38px;border-radius:12px;background:#7676801F;display:flex;align-items:center;gap:8px;padding:0 10px;color:#8A8A8E;font:400 16px Inter}.search svg{width:17px;height:17px}
+.seg{margin:0 16px 12px;height:34px;border-radius:10px;background:#7676801F;display:flex;padding:2px}.seg span{flex:1;display:grid;place-items:center;font:500 13.5px Inter;border-radius:8px}.seg .on{background:#fff;box-shadow:0 2px 6px #0000001f;font-weight:600}
+.ch{color:#C4C4C7;font-size:20px;margin-left:6px}
+.cell{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;font:400 16px Inter;position:relative}.cell+.cell:before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:#C6C6C8}.cell .v{color:#8A8A8E;font-weight:400}
+.cell .ib{display:flex;gap:12px;align-items:center}.ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center}.ico svg{width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2.2}
+.cta{position:absolute;bottom:30px;left:16px;right:16px;height:54px;border-radius:27px;background:#0B2545;color:#fff;font:600 17px Inter;display:grid;place-items:center;box-shadow:0 14px 28px -12px #0B2545aa}
+.lab{font:400 13px Inter;color:#8A8A8E;margin:18px 32px 6px;text-transform:uppercase;letter-spacing:.02em}
+</style></head><body><div class="sb"><span>9:41</span><i></i></div><div class="nb"><span class="back">Bons</span><div style="display:flex;gap:8px"><div class="circ"><svg viewBox="0 0 24 24" fill="none" stroke="#0B2545" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></svg></div><div class="circ"><svg viewBox="0 0 24 24" fill="#0B2545"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div></div></div>
+<div style="display:flex;gap:14px;align-items:center;padding:12px 20px 4px"><div class="logo" style="width:56px;height:56px;border-radius:15px;box-shadow:0 1px 3px #0000001a"><img src="cdc-habitat.png" style="width:44px"></div><div><div class="dt">CDC Habitat</div><h1 style="font-size:28px">BT 2026-11843</h1></div></div>
+<div style="padding:6px 20px 0"><span class="pillx" style="background:#FEBD1733;color:#8A6400">Rendez-vous pris</span> <span class="pillx" style="background:#FF3B3018;color:#D70015">Urgent</span></div>
+<div class="grp" style="margin-top:16px"><div style="padding:14px 16px"><b style="font:600 17px Inter">M. Ortega</b><div style="color:#8A8A8E;font-size:15px;margin-top:2px;line-height:1.35">Résidence Les Oliviers, bât. B, apt 7<br>12 avenue Borriglione, 06100 Nice</div>
+<div class="btns" style="margin-top:12px"><div class="b b1"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>Y aller</div><div class="b" style="background:#0B254512;color:#0B2545"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></svg>Appeler</div></div></div></div>
+<div class="lab">Intervention</div><div class="grp">
+<div class="cell"><span class="ib"><div class="ico" style="background:#007AFF"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16"/></svg></div>Rendez-vous</span><span class="v">Lun. 21 déc., 10:45</span></div>
+<div class="cell"><span class="ib"><div class="ico" style="background:#FF9500"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2 2"/></svg></div>Code d'accès</span><span class="v">B 4721</span></div>
+<div class="cell"><span class="ib"><div class="ico" style="background:#5856D6"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></div>Technicien</span><span class="v">Ludwig</span></div></div>
+<div class="lab">Demande</div><div class="grp"><div style="padding:13px 16px;font:400 15.5px/1.4 Inter">Serrure palière bloquée, la clé ne tourne plus. Locataire présent le matin.</div></div>
+<div class="cta">Faire l'attestation</div></body></html>
