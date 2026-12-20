@@ -3,6 +3,13 @@
 Fichier de reprise : un autre Claude (autre compte, autre session) doit pouvoir continuer seul
 à partir d'ici. Lire d'abord `CLAUDE.md` (consignes du projet), puis ce fichier.
 
+## Mise en place de la session (autre compte)
+
+- Dépôt `GwidullLeJuste/SPM` attaché, droit de pousser sur `main` (autorisé par Ludwig pour ces corrections).
+- Réseau : registres de paquets autorisés (npm, pour `npm ci`). Pour le skill `find-skills`, autoriser
+  aussi `skills.sh` dans le réseau de l'environnement (réglages de l'environnement cloud).
+- `npm ci` dans `tests/rules/`, `functions/` et `app/` avant les tests.
+
 ## Comment travailler (obligatoire, une faille à la fois)
 
 Skills fournis dans le dépôt (`.claude/skills/`, chargés tout seuls, même sans plugin) :
