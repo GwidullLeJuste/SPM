@@ -128,13 +128,22 @@ service cloud.firestore {
         return !('photo' in request.resource.data)
             || (request.resource.data.photo is string
                 && request.resource.data.photo.size() <= 1000
-                && request.resource.data.photo.matches('https://.*'));
+                // Seulement sa photo dans le stockage de l'appli : une image d'un autre site
+                // révélerait à ce site l'adresse IP et les heures de connexion de toute l'équipe
+                && request.resource.data.photo.matches(
+                     'https://firebasestorage[.]googleapis[.]com/v0/b/[^/?#]+/o/users%2F' + uid + '%2Fphoto[.]jpg([?].*)?'));
       }
-      allow update: if affichageOk()
+      // Couleur #RRGGBB et téléphone court (mêmes règles que la fonction updateUser) :
+      // un autre type ferait planter les écrans de toute l'équipe (avatars)
+      function profilOk() {
+        let d = request.resource.data;
+        return (!('color' in d) || d.color == null || (d.color is string && d.color.matches('#[0-9A-Fa-f]{6}')))
+            && texteBorne(d, 'phone', 30);
+      }
+      allow update: if affichageOk() && profilOk() && photoOk()
                     && ((isAdmin() && (request.auth.uid == uid || doesNotChange(['color', 'affichage'])))
                         || (hasRole() && request.auth.uid == uid
-                            && onlyChanges(['color', 'phone', 'affichage', 'photo'])
-                            && photoOk()));
+                            && onlyChanges(['color', 'phone', 'affichage', 'photo'])));
     }
 
     // Téléphones d'une personne pour les notifications : chacun gère les siens ;

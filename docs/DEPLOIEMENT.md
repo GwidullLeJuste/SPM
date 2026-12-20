@@ -9,7 +9,9 @@ secret se saisit dans la console Firebase, la console Apple ou EAS, jamais ici.
 1. Vérifier que le projet `spm-bons` existe (fichier `.firebaserc`) et qu'il est
    en formule Blaze (obligatoire pour les fonctions du serveur).
 2. Activer : Authentication (e-mail + mot de passe), Firestore (région Europe),
-   Storage, Functions (région `europe-west1`).
+   Storage, Functions (région `europe-west1`). Authentication → Paramètres → Actions des
+   utilisateurs : décocher « Activer la création (inscription) » (comptes créés par « Équipe »
+   ou `bootstrap-admin.ts` seulement ; ce script refuse un compte créé hors de l'appli).
 3. Ajouter les applications iOS (`fr.spm.bons`), Android (`fr.spm.bons`) et Web.
 4. Remplir `app/.env` à partir de `app/.env.example` (les six valeurs
    `EXPO_PUBLIC_FIREBASE_*`). Ce fichier reste sur l'ordinateur, il n'est pas

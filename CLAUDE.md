@@ -235,7 +235,9 @@
   (`app/equipe.tsx`, administrateurs : Phillipe, Samantha, Ludwig) : créer un compte, mot de passe temporaire (`motDePasseTemporaire`,
   jamais pour soi, sessions coupées, `mdpTemporaire` → écran obligatoire, `motDePasseChoisi`),
   renvoyer l'invitation, désactiver. Console : modèles de mails Authentication en français.
-  Partie L du guide.
+  Partie L du guide. Inscription libre coupée dans la console (Authentication → Paramètres, partie B) ;
+  `bootstrap-admin.ts` refuse un compte existant sans fiche ni rôle (à supprimer d'abord). Photo de profil :
+  seulement `…/o/users%2F<uid>%2Fphoto.jpg` du stockage de l'appli ; couleur `#RRGGBB`, téléphone ≤ 30 (règles).
 - Logos des bailleurs (17/12) : `app/assets/images/bailleurs/` (Erilia, CDC Habitat, Batigère, Fac-Habitat,
   Crous, Régie Parcs d'Azur, Enedis, Métropole), montrés dans `BulleBailleur` (bons, agenda, Ma journée) ;
   liste des bailleurs proposés : `app/src/lib/bailleurs.ts` (Côte d'Azur Habitat retiré, choix de Ludwig).

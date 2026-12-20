@@ -16,7 +16,8 @@
  *   patron, mais affiché « Technicien » dans l'appli.
  *
  * Effet :
- *   - crée le compte Firebase Auth (ou réutilise celui qui existe déjà),
+ *   - crée le compte Firebase Auth, ou réutilise celui d'une personne de l'équipe (mot de passe
+ *     remplacé, sessions coupées) ; un compte créé hors de l'appli est refusé (à supprimer),
  *   - pose le custom claim { role: 'admin' } et réactive le compte si besoin,
  *   - écrit / met à jour le document users/{uid},
  *   - affiche un lien pour choisir le mot de passe (valable 1 heure).
@@ -60,7 +61,19 @@ async function main() {
   try {
     user = await auth.getUserByEmail(email);
     console.log(`Compte existant trouvé : ${user.uid}`);
-    if (user.disabled) await auth.updateUser(user.uid, { disabled: false });
+    // Compte créé hors de l'appli (inscription libre ?) : on ne sait pas qui l'a créé ni quels
+    // moyens de connexion il porte (téléphone, Google, second facteur). Jamais promu : à supprimer.
+    const fiche = await db.collection('users').doc(user.uid).get();
+    if (!fiche.exists && !user.customClaims?.role) {
+      usage(
+        `le compte ${email} existe déjà mais n'a pas été créé par l'appli. Supprimez-le dans la ` +
+          'console Firebase (Authentication → Utilisateurs), puis relancez ce script.',
+      );
+    }
+    // Compte de l'équipe : nouveau mot de passe inconnu et sessions coupées, seul le lien
+    // ci-dessous permet d'entrer.
+    await auth.updateUser(user.uid, { disabled: false, password: randomBytes(32).toString('base64url') + 'aA1!' });
+    await auth.revokeRefreshTokens(user.uid);
   } catch (err) {
     if ((err as { code?: string }).code !== 'auth/user-not-found') throw err;
     user = await auth.createUser({

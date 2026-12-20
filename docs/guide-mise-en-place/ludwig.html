@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 20 décembre 2026 (v25) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 20 décembre 2026 (v26) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -127,6 +127,7 @@ gcloud auth application-default login</div>
 <li><b>Firestore Database</b> → Créer une base de données → édition <b>Standard</b> → emplacement <b>europe-west1 (Belgique)</b> → mode <b>production</b>.</li>
 <li><b>Storage</b> → Commencer → emplacement <b>europe-west1 (Belgique)</b> → mode <b>production</b>.</li>
 <li><b>Authentication</b> → Commencer → <b>E-mail/Mot de passe</b> → Activer (pas le « lien par e-mail »).</li>
+<li><b>Authentication</b> → <b>Paramètres</b> → <b>Actions des utilisateurs</b> : <b>décocher « Activer la création (inscription) »</b>. Les comptes ne sont créés que par l'écran « Équipe » de l'appli (et par le script du premier patron) : personne ne peut s'inscrire seul avec l'adresse d'un autre.</li>
 </ol>
 <p class="small">Pourquoi europe-west1 : les fonctions du serveur sont déjà réglées sur cette région dans le code. Tout au même endroit = plus rapide et moins cher. Claude peut aussi créer la base en ligne de commande, mais seulement après accord de Ludwig sur la région.</p>
 </div></div>
