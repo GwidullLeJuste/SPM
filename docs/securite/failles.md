@@ -5,6 +5,11 @@ Fichier de reprise : un autre Claude (autre compte, autre session) doit pouvoir 
 
 ## Comment travailler (obligatoire, une faille à la fois)
 
+Skills fournis dans le dépôt (`.claude/skills/`, chargés tout seuls, même sans plugin) :
+`systematic-debugging` (étape 1), `test-driven-development` (étapes 2-3),
+`verification-before-completion` (étape 4). Relecture (étape 5) : skill `security-review` s'il existe,
+sinon un sous-agent indépendant.
+
 1. Lire le code concerné ; vérifier que la faille est toujours là (le code a pu changer).
 2. Écrire d'abord un **test qui échoue** :
    - règles Firestore / Storage : `tests/rules/firestore.test.mjs` ou `storage.test.mjs`, lancés par

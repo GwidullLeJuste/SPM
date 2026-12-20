@@ -29,6 +29,8 @@
   méthode de correction. **Chaque nouvelle faille trouvée y est ajoutée tout de suite**, et son
   état mis à jour dans le commit qui la corrige. Un autre Claude peut reprendre à partir de ce fichier.
 - Dire à Ludwig chaque faille trouvée, en mots simples.
+- Skills de méthode copiés dans `.claude/skills/` (superpowers, MIT, 20/12) : `systematic-debugging`,
+  `test-driven-development`, `verification-before-completion` — pour les sessions sans le plugin.
 
 ## Guides de mise en place — règle de Ludwig
 
