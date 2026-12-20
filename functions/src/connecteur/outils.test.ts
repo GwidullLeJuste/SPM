@@ -164,19 +164,27 @@ describe("attestation", () => {
   it("crée un brouillon s'il n'y en a pas", async () => {
     const { o, depot } = monter();
     await o.rediger_attestation({
-      numero_bon: "1234",
+      numero_bon: "1235",
       constat: "c",
       travaux_realises: "t",
       lignes: [{ code: "ME2-7", quantite: 1 }],
       confirmer: true,
     });
-    const docs = await depot.documentsDuBon("b1");
+    const docs = await depot.documentsDuBon("b2");
     expect(docs[0]).toMatchObject({ type: "attestation", authorId: DEMO.ludwig, status: "brouillon", totalHT: 100 });
+  });
+  it("technicien pas prévu sur le bon : pas de nouvelle attestation (N6)", async () => {
+    const { o, depot } = monter("ouvrier", DEMO.romain);
+    const a = { numero_bon: "1234", constat: "c", travaux_realises: "t", lignes: [{ code: "ME2-7", quantite: 1 }] };
+    await expect(o.rediger_attestation({ ...a, confirmer: true })).rejects.toThrow(/pas prévu sur ce bon/);
+    expect(await depot.documentsDuBon("b1")).toHaveLength(0);
+    // le bureau, oui
+    await monter("secretaire", DEMO.bureau).o.rediger_attestation({ ...a, confirmer: true });
   });
   it("refuse un code absent du BPU", async () => {
     const { o } = monter();
     await expect(
-      o.rediger_attestation({ numero_bon: "1234", constat: "c", travaux_realises: "t", lignes: [{ code: "XX9", quantite: 1 }] }),
+      o.rediger_attestation({ numero_bon: "1235", constat: "c", travaux_realises: "t", lignes: [{ code: "XX9", quantite: 1 }] }),
     ).rejects.toThrow(/XX9/);
   });
   it("ne touche pas à un document validé ni au brouillon d'un autre", async () => {

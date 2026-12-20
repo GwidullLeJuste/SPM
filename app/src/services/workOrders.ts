@@ -154,7 +154,8 @@ export function subscribeAllWorkOrders(
 /** Bons de plus de 12 mois (archives), lus une fois à la demande, les plus récents d'abord. */
 /** Contact copié de l'annuaire : textes coupés aux limites des règles (sinon le bon ne s'enregistre plus). */
 function contactBorne(c: ContactSurPlace): ContactSurPlace {
-  const cut = (x: string | undefined, n: number) => (typeof x === "string" ? x.slice(0, n) : x);
+  const cut = (x: string | undefined, n: number) =>
+    typeof x === "string" ? x.slice(0, n) : x;
   return {
     ...c,
     nom: cut(c.nom, 200) ?? "",
@@ -253,7 +254,14 @@ export async function createWorkOrder(input: WorkOrderInput): Promise<string> {
     // Même bon créé par une version d'avant (id sans la ponctuation du n°)
     // (seulement s'il a le même n°, ponctuation comprise)
     ...(ancien && ancien !== ref.id
-      ? { aussi: [{ chemin: `${WORK_ORDERS}/${ancien}`, si: { numeroBon: data.numeroBon } }] }
+      ? {
+          aussi: [
+            {
+              chemin: `${WORK_ORDERS}/${ancien}`,
+              si: { numeroBon: data.numeroBon },
+            },
+          ],
+        }
       : {}),
   });
   creesIci.set(ref.id, { createdAt: now, createdBy: uid });
@@ -324,6 +332,31 @@ export async function updateWorkOrder(
     chemin: `${WORK_ORDERS}/${id}`,
     data: stripUndefined(data),
   });
+}
+
+/**
+ * Le technicien s'ajoute au bon (avant d'y rattacher un document, N6). Mise à jour vérifiée :
+ * si les techniciens du bon ont changé ailleurs entre-temps, la liste est fusionnée (rien n'est écrasé). Renvoie le
+ * chemin du bon, à donner en `apres` au document (il part une fois l'ajout arrivé).
+ */
+export async function ajouterAuBon(
+  wo: Pick<WorkOrder, "id" | "assignedTo">,
+  uid: string,
+): Promise<string> {
+  const chemin = `${WORK_ORDERS}/${wo.id}`;
+  await ecrireDoc({
+    garde: { assignedTo: wo.assignedTo ?? [] },
+    // changé ailleurs entre-temps : on s'ajoute à la liste du serveur (rien n'est perdu)
+    fusion: ["assignedTo"],
+    type: "update",
+    chemin,
+    data: {
+      assignedTo: [...(wo.assignedTo ?? []), uid],
+      updatedAt: Date.now(),
+      updatedBy: uid,
+    },
+  });
+  return chemin;
 }
 
 /**

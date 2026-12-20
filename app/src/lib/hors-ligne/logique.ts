@@ -31,6 +31,10 @@ export type OpDoc = {
    * téléphone) ; sinon rien n'est écrit.
    */
   condition?: Donnees;
+  /** Autre document (« workOrders/b1 ») dont les opérations plus anciennes doivent arriver d'abord */
+  apres?: string;
+  /** Listes fusionnées en cas de changement ailleurs (au lieu d'un conflit), ex. ["assignedTo"] */
+  fusion?: string[];
   /** Compte qui a fait la modification : seul ce compte l'envoie */
   uid?: string;
   /** Essais déjà faits (transaction gênée par d'autres écritures) */
@@ -209,8 +213,8 @@ export function doitAttendre(ops: readonly Op[], op: OpDoc): boolean {
   return avant.some(
     (o) =>
       o.type !== "fichier" &&
-      o.chemin === op.chemin &&
-      (verifiee(o) || verifiee(op)),
+      ((o.chemin === op.chemin && (verifiee(o) || verifiee(op))) ||
+        (!!op.apres && o.chemin === op.apres)),
   );
 }
 

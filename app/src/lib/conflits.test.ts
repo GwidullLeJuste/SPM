@@ -27,6 +27,10 @@ describe("champsChanges", () => {
 });
 
 describe("resoudre", () => {
+  it("liste à fusionner pour cette écriture : ajout gardé avec les changements d'ailleurs (N6)", () => {
+    const r = resoudre({ assignedTo: ["A"] }, { assignedTo: ["A", "O"] }, { assignedTo: ["A", "C"] }, ["assignedTo"]);
+    expect(r).toEqual({ aEcrire: { assignedTo: ["A", "C", "O"] }, conflits: [] });
+  });
   const base = { constat: "fuite", travaux: "", photos: ["p1"] };
 
   it("écrit un champ que personne d'autre n'a touché", () => {

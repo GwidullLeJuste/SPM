@@ -527,8 +527,19 @@ service cloud.firestore {
             && (!('photos' in d) || d.photos == null || (d.photos is list && d.photos.size() <= 100));
       }
 
+      // Bon du document : aucun, ou un bon où l'on est prévu ou qu'on a créé ; bureau : tous (N6)
+      function lienBonOk(d) {
+        let w = d.get('workOrderId', null);
+        let chemin = /databases/$(database)/documents/workOrders/$(w);
+        return w == null || w == '' || isEditor()
+            || (w is string && exists(chemin)
+                && (request.auth.uid in get(chemin).data.get('assignedTo', [])
+                    || get(chemin).data.get('createdBy', '') == request.auth.uid));
+      }
+
       // Création : tout le monde, auteur = soi-même, sans champs Drive, sans n° de devis
       allow create: if hasRole()
+                    && lienBonOk(request.resource.data)
                     && photosOk(request.resource.data)
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
@@ -563,7 +574,9 @@ service cloud.firestore {
         return r.status == 'brouillon' && r.get('signature', null) == null;
       }
       allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data)
-                    && photosOk(request.resource.data) && (
+                    && photosOk(request.resource.data)
+                    // Bon du document changé : seulement vers aucun bon ou un bon où l'on est prévu (N6)
+                    && (doesNotChange(['workOrderId']) || lienBonOk(request.resource.data)) && (
                        (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())

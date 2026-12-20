@@ -124,7 +124,10 @@ import {
   canEditReport,
   canSeePrices,
   canSeeVersions,
+  doitSAjouterAuBon,
   isEditorRole,
+  MESSAGE_AJOUT_BUREAU,
+  peutSAjouterAuBon,
 } from "@/lib/permissions";
 import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
@@ -152,7 +155,7 @@ import {
   type ReportPatch,
 } from "@/services/reports";
 import { envoyerFichierPlusTard } from "@/services/uploads";
-import { updateWorkOrder } from "@/services/workOrders";
+import { ajouterAuBon, updateWorkOrder } from "@/services/workOrders";
 import type {
   WorkOrder,
   DevisPoste,
@@ -902,7 +905,15 @@ function Editor({
   const associerBon = async (wo: WorkOrder | null) => {
     setChoixBon(false);
     if (wo?.id === report.workOrderId) return;
+    // Pas prévu sur ce bon : s'y ajouter d'abord (le serveur refuse sinon, N6)
+    const ajouter = !!wo && doitSAjouterAuBon(role, user?.uid, wo);
+    if (wo && ajouter && !peutSAjouterAuBon(wo)) {
+      showToast(MESSAGE_AJOUT_BUREAU);
+      return;
+    }
     try {
+      const apres =
+        wo && ajouter && user ? await ajouterAuBon(wo, user.uid) : undefined;
       await updateReport(
         report.id,
         wo
@@ -912,6 +923,8 @@ function Editor({
               ...(f.objet.trim() ? {} : { objet: wo.objet }),
             }
           : { workOrderId: null, numeroBon: "" },
+        undefined,
+        apres,
       );
       if (wo && !f.objet.trim()) setF((cur) => ({ ...cur, objet: wo.objet }));
       showToast(wo ? `Associé au ${libelleBon(wo.numeroBon)}` : "Bon retiré");

@@ -151,7 +151,12 @@ async function executerAvecGarde(op: OpDoc): Promise<void> {
     const data = op.data ?? {};
     // Champs gardés mais pas modifiés ici : rien à écrire pour eux
     const ici = champsChanges(garde, choisir(data, champs));
-    const { aEcrire, conflits } = resoudre(garde, choisir(data, ici), serveur);
+    const { aEcrire, conflits } = resoudre(
+      garde,
+      choisir(data, ici),
+      serveur,
+      op.fusion,
+    );
     const reste = Object.fromEntries(
       Object.entries(data).filter(([k]) => !champs.includes(k)),
     );
@@ -299,7 +304,8 @@ function lancerDoc(op: OpDoc) {
 /** Lance les opérations du même document qui attendaient celle qui vient de finir. */
 function relancerSuite(chemin: string) {
   for (const o of ops)
-    if (o.type !== "fichier" && o.chemin === chemin) lancerDoc(o);
+    if (o.type !== "fichier" && (o.chemin === chemin || o.apres === chemin))
+      lancerDoc(o);
 }
 
 async function envoyerFichier(op: OpFichier): Promise<boolean> {
@@ -392,6 +398,8 @@ export async function ecrireDoc(o: {
   aussi?: OpDoc["aussi"];
   totaux?: boolean;
   condition?: Donnees;
+  apres?: string;
+  fusion?: string[];
 }): Promise<void> {
   if (!stockageDisponible) {
     await executerDoc({ ...o, id: "", cree: 0 });

@@ -124,6 +124,8 @@ async function getReport(id: string): Promise<Report | null> {
 /** Crée un document ; totaux recalculés depuis les lignes. Retourne l'id. */
 export async function createReport(
   draft: ReportDraft | Omit<ReportDraft, "createdAt" | "updatedAt">,
+  /** Chemin d'une écriture à attendre (ajout au bon, voir ajouterAuBon) */
+  apres?: string,
 ): Promise<string> {
   const now = Date.now();
   const ref = doc(collection(db, REPORTS));
@@ -140,6 +142,7 @@ export async function createReport(
     type: "set",
     chemin: `${REPORTS}/${ref.id}`,
     data: stripUndefined(data),
+    ...(apres ? { apres } : {}),
   });
   return ref.id;
 }
@@ -159,6 +162,8 @@ export async function updateReport(
     garde: Partial<Record<keyof ReportPatch, unknown>>;
     by: { uid: string; nom: string };
   },
+  /** Chemin d'une écriture à attendre (ajout au bon, voir ajouterAuBon) */
+  apres?: string,
 ): Promise<void> {
   // Qui a modifié : les autres appareils qui ont le document ouvert se mettent à jour
   const data: Record<string, unknown> = {
@@ -195,6 +200,7 @@ export async function updateReport(
           perdu: verif.by,
         }
       : {}),
+    ...(apres ? { apres } : {}),
   });
 }
 

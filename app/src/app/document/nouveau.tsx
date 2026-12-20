@@ -41,7 +41,13 @@ import { isIsoDate, todayIso } from "@/lib/dates";
 import { reportFromContact } from "@/lib/devis";
 import { formatDateShortFr, formatTime } from "@/lib/format";
 import { findGestionnaire, findResidence } from "@/lib/gestionnaire";
+import {
+  doitSAjouterAuBon,
+  MESSAGE_AJOUT_BUREAU,
+  peutSAjouterAuBon,
+} from "@/lib/permissions";
 import { createReport, reportFromWorkOrder } from "@/services/reports";
+import { ajouterAuBon } from "@/services/workOrders";
 import type { ReportType, WorkOrder } from "@/types/models";
 
 const DAY = 86_400_000;
@@ -126,16 +132,30 @@ function useCreate(
       type === "attestation" && (user.role === "ouvrier" || role === "admin")
         ? { uid: user.uid, nom: user.displayName, image: null, signedAt: null }
         : null;
-    createReport({
-      ...draft,
-      ...(type === "attestation"
-        ? { etatIntervention: "terminee" as const, signature: null }
-        : {}),
-      ...(intervenant ? { intervenant } : {}),
-      defautsConstates: "",
-      photos: [],
-      mesures: [],
-    })
+    // Pas prévu sur le bon : s'y ajouter d'abord (le serveur refuse sinon le document, N6).
+    // Écritures simples envoyées dans l'ordre, même hors ligne.
+    const ajouter = !!woId && !!wo && doitSAjouterAuBon(role, user.uid, wo);
+    const ajout: Promise<string | undefined> = !ajouter
+      ? Promise.resolve(undefined)
+      : peutSAjouterAuBon(wo)
+        ? ajouterAuBon(wo, user.uid)
+        : Promise.reject(new Error(MESSAGE_AJOUT_BUREAU));
+    ajout
+      .then((apres) =>
+        createReport(
+          {
+            ...draft,
+            ...(type === "attestation"
+              ? { etatIntervention: "terminee" as const, signature: null }
+              : {}),
+            ...(intervenant ? { intervenant } : {}),
+            defautsConstates: "",
+            photos: [],
+            mesures: [],
+          },
+          apres ?? undefined,
+        ),
+      )
       .then((id) => router.replace(`/document/${id}`))
       .catch((e: unknown) =>
         setError(

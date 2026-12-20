@@ -89,7 +89,7 @@ les corrections partent en ligne au premier déploiement.
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 6 nouvelles en fin de liste (N1 à N6). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : N6, connecteur F11 F16 F17 F27, verrou iPhone
+Ordre conseillé pour les « À FAIRE » : connecteur F11 F16 F17 F27, verrou iPhone
 F15 F33, puis le reste.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
@@ -427,7 +427,7 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 
 ### N6 · LOW · A report can be attached to any bon, so its official PDF lands in a colleague's Drive folder
 
-- **État :** À FAIRE (trouvée en relecture de F20, 20/12)
+- **État :** CORRIGÉE (20/12) : règle `lienBonOk` (création, et changement du bon d'un document) : aucun bon, ou un bon où l'on est prévu ou qu'on a créé ; bureau : tous. Connecteur : `rediger_attestation` refuse une nouvelle attestation sur un bon où l'on n'est pas. Appli : le technicien qui commence ou associe un document sur un bon où il n'est pas prévu s'y ajoute d'abord (`ajouterAuBon`, vérifié ; le document attend avec `apres`) ; bon déjà classé (à régulariser, facturé, payé) : « demande au bureau ». Limite acceptée : un technicien peut toujours s'ajouter à un bon ouvert (choix de Ludwig), mais c'est visible (son nom sur le bon).
 - **Où :** `firestore.rules` (création de `reports`, ~ligne 531) ; `functions/src/drive/sync.ts` (`syncReport`)
 - **Impact :** Un faux document (attestation ou devis) rangé dans le dossier Drive d'un bon dont la personne n'est pas chargée.
 - **Scénario :** Un technicien crée une attestation avec `workOrderId` = le bon d'un collègue (qu'il n'a pas dans `assignedTo`), puis la valide. Le PDF officiel est fait par le serveur et copié dans le dossier Drive de ce bon.

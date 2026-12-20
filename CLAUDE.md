@@ -210,7 +210,8 @@
   modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien, **tant que c'est un
   brouillon non signé** (20/12, choix de Ludwig : validé ou signé = auteur, intervenant ou bureau, `brouillonNonSigne`)
   (fonction `ouvrierDuBon` de `firestore.rules`, `canEditReport(…, bon)` côté appli), sans
-  changer `authorId` ni `workOrderId`. Intervenant enregistré dès la création ; bouton
+  changer `authorId` ni `workOrderId`. Document rattaché seulement à un bon où l'on est prévu ou qu'on a créé
+  (`lienBonOk`, 20/12 ; l'appli ajoute d'abord le technicien au bon : `ajouterAuBon`, option `apres` de la file). Intervenant enregistré dès la création ; bouton
   « C'est moi qui interviens ». Le technicien choisit l'intervenant parmi lui-même et les
   techniciens prévus sur le bon (liste aussi dans la carte de signature). Règle `allow delete` de
   `reports` dans `firestore.rules` (testée dans `tests/rules`). Photos déjà envoyées gardées

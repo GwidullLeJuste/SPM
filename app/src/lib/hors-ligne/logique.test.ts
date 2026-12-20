@@ -120,6 +120,13 @@ describe("file d'envoi", () => {
     expect(doitAttendre([maj, autre], maj)).toBe(false);
   });
 
+  it("un document qui dépend d'un bon attend l'ajout au bon (N6)", () => {
+    const ajout = op({ type: "update", chemin: "workOrders/b1", data: { assignedTo: ["T"] }, garde: { assignedTo: [] } });
+    const docu = op({ type: "set", chemin: "reports/r1", data: {}, apres: "workOrders/b1" }) as OpDoc;
+    expect(doitAttendre([ajout, docu], docu)).toBe(true);
+    expect(doitAttendre([docu], docu)).toBe(false);
+  });
+
   it("une mise à jour vérifiée attend un document créé hors ligne", () => {
     const set = op({ type: "set", chemin: "reports/r1", data: {} });
     const garde = op({
