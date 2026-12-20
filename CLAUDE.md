@@ -113,7 +113,8 @@
   1 instance, puppeteer-core + @sparticuz/chromium, réseau bloqué sauf data:, JS coupé) : PDF
   des attestations et devis `finalise`/`envoye` refait avec `attestationHtml`/`devisHtml`
   (copiés par `partage.js`) dans `reports/{id}/<nom>.pdf` + `pdfPath`, seulement si l'empreinte
-  du contenu change (`pdfServeur/{id}`), 200 / jour (`pdfCompteurs/{jour}`), collections
+  du contenu change (`pdfServeur/{id}`), 200 / jour et 40 par compte (`pdfCompteurs/{jour}`, compte lu dans le contexte de l'écriture) ; reprise Kizeo par script = compte « serveur », donc 40 PDF / jour (reprise étalée) ; si `genererPdfDocument`
+  était déjà en ligne avant le 20/12 (déclencheur changé) et que le déploiement refuse : la supprimer puis redéployer, collections
   fermées. Le téléphone ne téléverse plus son PDF (partage seul). Alerte budget 5 €/mois
   conseillée (guide Ludwig partie B).
 - Index (17/12) : `expenses` (authorId, createdAt desc) ; `reports` (authorId, status,

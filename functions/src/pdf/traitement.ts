@@ -5,13 +5,21 @@
  * panne refait le PDF, jamais une boucle (pdfPath ne change pas l'empreinte).
  */
 import type { Report } from "../partage/models";
-import { cheminPdf, estFinal, PDF_PAR_JOUR, reserver, type DocPdf, type Marqueur, type Reservation } from "./decision";
+import { cheminPdf, empreintePdf, estFinal, PDF_PAR_COMPTE, PDF_PAR_JOUR, reserver, type DocPdf, type Marqueur, type Reservation } from "./decision";
 
 export type DepsPdf = {
   jour: string;
   lireDoc(id: string): Promise<DocPdf | null>;
-  /** Transaction : lit pdfServeur/{id} et pdfCompteurs/{jour}, compte +1 si `decider` dit de faire */
-  transaction(id: string, jour: string, decider: (m: Marqueur, faits: number | undefined) => Reservation): Promise<Reservation>;
+  /**
+   * Transaction : lit pdfServeur/{id} et pdfCompteurs/{jour} (total et part de `compte`),
+   * compte +1 aux deux si `decider` dit de faire
+   */
+  transaction(
+    id: string,
+    jour: string,
+    compte: string,
+    decider: (m: Marqueur, faits: number | undefined, faitsDuCompte: number | undefined) => Reservation,
+  ): Promise<Reservation>;
   html(id: string, doc: Report): Promise<string>;
   rendre(html: string): Promise<Buffer>;
   ecrirePdf(chemin: string, pdf: Buffer): Promise<void>;
@@ -22,9 +30,19 @@ export type DepsPdf = {
 
 export type Resultat = "rien" | "plein" | "nom-refuse" | "fait";
 
-export async function traiterDocument(deps: DepsPdf, id: string, avant: DocPdf | null, apres: DocPdf | null): Promise<Resultat> {
+/** `compte` : uid du compte de l'appli qui a écrit, « serveur » sinon (connecteur, fonctions) */
+export async function traiterDocument(
+  deps: DepsPdf,
+  id: string,
+  avant: DocPdf | null,
+  apres: DocPdf | null,
+  compte = "serveur",
+): Promise<Resultat> {
   // Document pas validé (le plus souvent) : rien à lire
   if (!estFinal(apres)) return "rien";
+  // Écriture du serveur (pdfPath, champs Drive…) sans effet sur le PDF : rien. Sinon elle rendrait
+  // une modification plus récente d'une personne aux frais du serveur (limite par personne contournée)
+  if (compte === "serveur" && estFinal(avant) && empreintePdf(avant) === empreintePdf(apres)) return "rien";
   // Relit le document : c'est toujours la dernière version qui est rendue
   const doc = await deps.lireDoc(id);
   if (!estFinal(doc)) return "rien";
@@ -33,10 +51,10 @@ export async function traiterDocument(deps: DepsPdf, id: string, avant: DocPdf |
     deps.log.warn("genererPdfDocument : nom de fichier refusé", { id });
     return "nom-refuse";
   }
-  const r = await deps.transaction(id, deps.jour, (m, faits) => reserver(avant, doc, m, faits));
+  const r = await deps.transaction(id, deps.jour, compte, (m, faits, fc) => reserver(avant, doc, m, faits, fc));
   if (!r.faire) {
     if (r.plein) {
-      deps.log.warn(`genererPdfDocument : ${PDF_PAR_JOUR} PDF faits aujourd'hui, limite atteinte`, { id, jour: deps.jour });
+      deps.log.warn(`genererPdfDocument : limite du jour atteinte (${PDF_PAR_JOUR} en tout, ${PDF_PAR_COMPTE} par personne)`, { id, jour: deps.jour, compte });
       return "plein";
     }
     return "rien";

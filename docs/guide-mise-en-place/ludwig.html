@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 19 décembre 2026 (v24) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 20 décembre 2026 (v25) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -227,7 +227,7 @@ firebase deploy --only functions</div>
 
 <!-- ============ PARTIE C ============ -->
 <h3>PDF officiels des attestations et devis (17/12)</h3>
-<p>Le PDF officiel de chaque attestation et devis terminé (« finalisé » ou « envoyé ») est fabriqué par le <b>serveur</b> (fonction <span class="mono">genererPdfDocument</span>, 2 Go, une seule à la fois), avec la même mise en page que l'appli, puis rangé dans le stockage et copié dans le Drive. Il est refait seulement si le contenu du document change ensuite. Que le document soit fait sur téléphone ou sur ordinateur, le résultat est le même ; le téléphone fabrique encore son PDF, mais seulement pour le partager tout de suite (mail, SMS), même sans réseau. Le navigateur caché du serveur n'a aucun accès à Internet. Garde-fou : <b>200 PDF par jour au plus</b> (au-delà, il s'arrête et le note dans les journaux).</p>
+<p>Le PDF officiel de chaque attestation et devis terminé (« finalisé » ou « envoyé ») est fabriqué par le <b>serveur</b> (fonction <span class="mono">genererPdfDocument</span>, 2 Go, une seule à la fois), avec la même mise en page que l'appli, puis rangé dans le stockage et copié dans le Drive. Il est refait seulement si le contenu du document change ensuite. Que le document soit fait sur téléphone ou sur ordinateur, le résultat est le même ; le téléphone fabrique encore son PDF, mais seulement pour le partager tout de suite (mail, SMS), même sans réseau. Le navigateur caché du serveur n'a aucun accès à Internet. Garde-fou : <b>200 PDF par jour au plus, et 40 par personne</b>, pour qu'un seul compte ne prive pas les autres (au-delà, il s'arrête et le note dans les journaux).</p>
 <p><b>À faire une fois : une alerte de budget</b> (aucun coût attendu, c'est une sécurité) — console Google Cloud du projet › <b>Facturation</b> › <b>Budgets et alertes</b> › <b>Créer un budget</b> : nom « SPM », montant <b>5 €</b> par mois, alertes à 50 %, 90 % et 100 %, envoyées aux administrateurs de la facturation. Une alerte ne bloque rien : elle prévient par mail.</p>
 <p class="small">À vérifier au premier PDF fait par le serveur : l'étoile ★ de l'avis du locataire s'affiche bien (polices limitées sur le serveur).</p>
 

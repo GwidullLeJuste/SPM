@@ -17,6 +17,8 @@ import { cheminDuDocument } from "../shared/chemins";
 
 /** PDF faits par jour au plus (garde-fou de coût) */
 export const PDF_PAR_JOUR = 200;
+/** Et par personne : un seul compte ne prive pas les autres de leurs PDF */
+export const PDF_PAR_COMPTE = 40;
 
 /**
  * Champs lus par attestationHtml / devisHtml / noms de fichier (partage/attestation-pdf.ts,
@@ -123,8 +125,9 @@ export function reserver(
   doc: DocPdf | null,
   marqueur: Marqueur,
   faitsDuJour: number | undefined,
+  faitsDuCompte?: number,
 ): Reservation {
   const d = faireLePdf(avant, doc, marqueur);
   if (!d.faire) return d;
-  return placeDuJour(faitsDuJour) ? d : { faire: false, plein: true };
+  return placeDuJour(faitsDuJour) && (faitsDuCompte ?? 0) < PDF_PAR_COMPTE ? d : { faire: false, plein: true };
 }

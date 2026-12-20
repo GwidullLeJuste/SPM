@@ -5,15 +5,15 @@
  *
  *  - Refait seulement si les champs qui changent le PDF ont changé (decision.ts).
  *  - pdfServeur/{id} : empreinte du dernier PDF fait ; pdfCompteurs/{jour} : PDF du jour
- *    (200 au plus, avertissement dans les journaux au-delà). Collections fermées aux règles
+ *    (200 au plus, et 40 par compte dans `comptes.<uid>` ; avertissement dans les journaux au-delà). Collections fermées aux règles
  *    (aucune règle : refusées aux clients), écrites par le serveur seul.
  *  - Une instance, un événement à la fois : pas de rendu en double ni de course.
  *  - L'écriture de pdfPath ne change pas l'empreinte : jamais de boucle.
  */
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { logger } from "firebase-functions/v2";
-import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onDocumentWrittenWithAuthContext } from "firebase-functions/v2/firestore";
 
 import { isTransientError, todayIso } from "../drive/naming";
 import { htmlDuDocument, IMAGE_MAX, versDataUri, type LecteurFichiers } from "./contenu";
@@ -64,13 +64,20 @@ function dependances(): DepsPdf {
       const s = await db.collection("reports").doc(id).get();
       return s.exists ? (s.data() as DocPdf) : null;
     },
-    transaction: (id, jour, decider) =>
+    transaction: (id, jour, compte, decider) =>
       db.runTransaction(async (tx) => {
         const refJour = db.collection(COMPTEURS).doc(jour);
         const marqueur = ((await tx.get(db.collection(MARQUEURS).doc(id))).data() ?? null) as Marqueur;
-        const faits = (await tx.get(refJour)).get("faits") as number | undefined;
-        const r = decider(marqueur, faits);
-        if (r.faire) tx.set(refJour, { faits: FieldValue.increment(1), le: Date.now() }, { merge: true });
+        const jourSnap = await tx.get(refJour);
+        const faits = jourSnap.get("faits") as number | undefined;
+        const faitsDuCompte = jourSnap.get(new FieldPath("comptes", compte)) as number | undefined;
+        const r = decider(marqueur, faits, faitsDuCompte);
+        if (r.faire)
+          tx.set(
+            refJour,
+            { faits: FieldValue.increment(1), comptes: { [compte]: FieldValue.increment(1) }, le: Date.now() },
+            { merge: true },
+          );
         return r;
       }),
     html: (id, doc) => htmlDuDocument(id, doc, lecteur()),
@@ -92,7 +99,7 @@ function dependances(): DepsPdf {
   };
 }
 
-export const genererPdfDocument = onDocumentWritten(
+export const genererPdfDocument = onDocumentWrittenWithAuthContext(
   {
     document: "reports/{id}",
     memory: "2GiB",
@@ -113,7 +120,9 @@ export const genererPdfDocument = onDocumentWritten(
     const apres = event.data?.after?.exists ? (event.data.after.data() as DocPdf) : null;
     if (!estFinal(apres)) return; // brouillon : rien à lire
     try {
-      await traiterDocument(dependances(), id, avant, apres);
+      // Compte de l'appli qui a écrit (contexte du serveur, jamais un champ du document)
+      const compte = String(event.authType) === "app_user" && event.authId ? event.authId : "serveur";
+      await traiterDocument(dependances(), id, avant, apres, compte);
     } catch (err) {
       const info = { id, error: err instanceof Error ? err.message : String(err) };
       if (isTransientError(err)) {

@@ -45,7 +45,7 @@ Depuis la racine du dépôt :
 3. `firebase deploy --only functions,hosting` (Hosting porte les adresses du connecteur Claude ;
    le site est reconstruit avant l'envoi par `npm --prefix app run build:web`, version normale).
    `genererPdfDocument` (2 Go) fabrique le PDF officiel des attestations et devis terminés
-   (200 par jour au plus) ; poser une alerte de budget à 5 €/mois (guide Ludwig).
+   (200 par jour au plus, 40 par personne) ; poser une alerte de budget à 5 €/mois (guide Ludwig).
    Deux fonctions sont déclenchées par Storage ou par la base (`onReportFileFinalized` : PDF et
    photos d'un document copiés dans Drive dès leur arrivée ; `onAbsencePriveEcrite` : arrêt de
    travail effacé de Storage quand l'absence est supprimée ou l'arrêt retiré). Au premier

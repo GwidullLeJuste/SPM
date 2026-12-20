@@ -1,4 +1,4 @@
-import { PDF_PAR_JOUR, type DocPdf, type Marqueur, type Reservation } from "./decision";
+import { PDF_PAR_COMPTE, PDF_PAR_JOUR, type DocPdf, type Marqueur, type Reservation } from "./decision";
 import { traiterDocument, type DepsPdf } from "./traitement";
 
 /** Faux Firestore / Storage / Chromium en mémoire */
@@ -7,6 +7,7 @@ function monde(doc: DocPdf | null, faitsDuJour = 0) {
     doc,
     marqueurs: new Map<string, Marqueur>(),
     faits: faitsDuJour,
+    parCompte: new Map<string, number>(),
     fichiers: new Map<string, Buffer>(),
     rendus: 0,
     cheminsPoses: 0,
@@ -15,9 +16,12 @@ function monde(doc: DocPdf | null, faitsDuJour = 0) {
   const deps: DepsPdf = {
     jour: "2026-12-17",
     lireDoc: async () => etat.doc,
-    transaction: async (id, _jour, decider: (m: Marqueur, f: number | undefined) => Reservation) => {
-      const r = decider(etat.marqueurs.get(id) ?? null, etat.faits);
-      if (r.faire) etat.faits++;
+    transaction: async (id, _jour, compte, decider: (m: Marqueur, f: number | undefined, fc: number | undefined) => Reservation) => {
+      const r = decider(etat.marqueurs.get(id) ?? null, etat.faits, etat.parCompte.get(compte));
+      if (r.faire) {
+        etat.faits++;
+        etat.parCompte.set(compte, (etat.parCompte.get(compte) ?? 0) + 1);
+      }
       return r;
     },
     html: async (_id, d) => `<p>${d.constat}</p>`,
@@ -83,7 +87,7 @@ describe("traiterDocument", () => {
     const { etat, deps } = monde(valide, PDF_PAR_JOUR);
     expect(await traiterDocument(deps, "a", brouillon, valide)).toBe("plein");
     expect(etat.rendus).toBe(0);
-    expect(etat.avertis[0]).toMatch(/limite atteinte/);
+    expect(etat.avertis[0]).toMatch(/limite du jour atteinte/);
   });
 
   it("rendu en panne : marqueur non posé, un nouvel essai refait le PDF", async () => {
@@ -100,6 +104,27 @@ describe("traiterDocument", () => {
   it("document repassé en brouillon entre-temps : rien", async () => {
     const { etat, deps } = monde(brouillon);
     expect(await traiterDocument(deps, "a", null, valide)).toBe("rien");
+    expect(etat.rendus).toBe(0);
+  });
+});
+
+describe("limite par personne", () => {
+  it("une personne qui a fait sa part du jour n'en fait plus, les autres si", async () => {
+    const { etat, deps } = monde(valide);
+    etat.parCompte.set("O", PDF_PAR_COMPTE);
+    expect(await traiterDocument(deps, "a", brouillon, valide, "O")).toBe("plein");
+    expect(etat.rendus).toBe(0);
+    expect(await traiterDocument(deps, "a", brouillon, valide, "S")).toBe("fait");
+    expect(etat.parCompte.get("S")).toBe(1);
+  });
+});
+
+describe("écriture du serveur", () => {
+  it("qui ne change pas le PDF : rien (le PDF est compté à la personne, sur son propre évènement)", async () => {
+    const { etat, deps } = monde({ ...valide, constat: "Nouveau" });
+    const avant = { ...valide, pdfPath: "x" };
+    const apres = { ...valide, pdfPath: "x", drivePdfMd5: "m" };
+    expect(await traiterDocument(deps, "a", avant, apres, "serveur")).toBe("rien");
     expect(etat.rendus).toBe(0);
   });
 });
