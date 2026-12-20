@@ -53,3 +53,28 @@ export function canEditWorkOrder(
 /** Prix (lignes, totaux, BPU, PDF du devis) : patron et secrétaires ; jamais les techniciens. */
 export const canSeePrices = (role: Role | null | undefined) =>
   isEditorRole(role);
+
+/**
+ * Document commencé sur un bon : le technicien qui n'y est pas prévu (et ne l'a pas créé)
+ * s'y ajoute d'abord, sinon le serveur refuse le document (firestore.rules, N6).
+ */
+export function doitSAjouterAuBon(
+  role: Role | null | undefined,
+  uid: string | null | undefined,
+  wo: Pick<WorkOrder, "assignedTo" | "createdBy">,
+): boolean {
+  return (
+    !isEditorRole(role) &&
+    !!uid &&
+    wo.createdBy !== uid &&
+    !(wo.assignedTo ?? []).includes(uid)
+  );
+}
+
+/** Statuts où un technicien peut s'ajouter au bon (comme firestore.rules) ; sinon le bureau l'ajoute */
+export const peutSAjouterAuBon = (wo: Pick<WorkOrder, "status">) =>
+  ["a_planifier", "planifie", "en_cours", "termine"].includes(wo.status);
+
+/** Message quand le technicien ne peut pas s'ajouter lui-même (bon à régulariser, facturé, payé…) */
+export const MESSAGE_AJOUT_BUREAU =
+  "Tu n'es pas prévu sur ce bon et il est déjà classé : demande au bureau de t'y ajouter.";

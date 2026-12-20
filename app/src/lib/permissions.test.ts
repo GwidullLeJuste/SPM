@@ -1,4 +1,9 @@
-import { canEditReport, canEditWorkOrder, canSeeVersions } from "./permissions";
+import {
+  canEditReport,
+  canEditWorkOrder,
+  canSeeVersions,
+  doitSAjouterAuBon,
+} from "./permissions";
 
 it("patron et secrétaire modifient tout, l’ouvrier seulement ce qu’il a créé", () => {
   const r = {
@@ -34,4 +39,17 @@ it("patron et secrétaire modifient tout, l’ouvrier seulement ce qu’il a cr�
   expect(canEditWorkOrder("secretaire", "c", { createdBy: "a" })).toBe(true);
   expect(canSeeVersions("ouvrier")).toBe(false);
   expect(canSeeVersions("secretaire")).toBe(true);
+});
+
+describe("doitSAjouterAuBon (N6)", () => {
+  const bon = { assignedTo: ["T2"], createdBy: "B" };
+  it("technicien pas prévu ni auteur du bon : s'ajoute avant le document", () => {
+    expect(doitSAjouterAuBon("ouvrier", "T1", bon)).toBe(true);
+  });
+  it("déjà prévu, auteur du bon ou bureau : rien à faire", () => {
+    expect(doitSAjouterAuBon("ouvrier", "T2", bon)).toBe(false);
+    expect(doitSAjouterAuBon("ouvrier", "B", bon)).toBe(false);
+    expect(doitSAjouterAuBon("secretaire", "S", bon)).toBe(false);
+    expect(doitSAjouterAuBon("admin", "A", bon)).toBe(false);
+  });
 });

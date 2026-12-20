@@ -551,6 +551,9 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       if (!existant && docs.length)
         throw new Refus(`Le bon ${w.numeroBon} a déjà une attestation validée : modifie-la dans l'appli.`);
       if (existant) peutModifierDocument(existant);
+      // Nouveau document : seulement sur un bon où l'on est prévu ou qu'on a créé (comme firestore.rules, N6)
+      else if (!estEditeur(moi) && !(w.assignedTo ?? []).includes(moi.uid) && w.createdBy !== moi.uid)
+        throw new Refus(`Tu n'es pas prévu sur ce bon : ajoute-toi au bon ${w.numeroBon} dans l'appli, puis recommence.`);
       if (a.date_intervention && debutJour(a.date_intervention) == null) throw new Refus("Date d'intervention invalide (format 2026-12-16).");
       const { bpu, lignes } = await lignesBpu(w.bailleur, a.lignes);
       const taux = existant?.tauxTVA ?? TVA_DEFAUT;

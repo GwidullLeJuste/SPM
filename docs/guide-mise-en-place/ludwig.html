@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 20 décembre 2026 (v28) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 20 décembre 2026 (v30) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -81,7 +81,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 <li>passe au forfait <b>Blaze</b> avec la carte de l'entreprise et règle l'<b>alerte de budget à 10 €</b> par mois ;</li>
 <li>ne crée <b>ni Firestore ni Storage</b> (c'est Ludwig, en Belgique, partie B) ;</li>
 <li>donne à Ludwig le rôle <b>Propriétaire</b> du projet ;</li>
-<li>si Google Workspace : crée le Drive partagé « SPM Interventions » et la feuille « Suivi SPM » ;</li>
+<li>si Google Workspace : crée le Drive partagé « SPM Interventions » et la feuille « Suivi SPM », laissée vide (le serveur écrit l'en-tête et une colonne « ID » masquée) ;</li>
 <li>crée le <b>mot de passe d'application</b> pour l'envoi des mails d'invitation ;</li>
 <li>achète un <b>disque dur externe</b> de 2 To ;</li>
 <li>partage <b>en lecture</b> l'Excel et le dossier des BT, vérifie l'essai à blanc et fixe avec Ludwig la date de bascule (partie G) ;</li>
@@ -447,6 +447,7 @@ firebase deploy --only functions</div>
 <div class="step"><div class="n">2</div><div>
 <h3>Ménage automatique des jetons <span class="tag t-cla">Claude</span></h3>
 <p>Console Firebase → Firestore → <b>TTL</b> (durée de vie) : une règle sur le champ <span class="mono">supprimeLe</span> pour les collections <span class="mono">connecteurClients</span>, <span class="mono">connecteurCodes</span>, <span class="mono">connecteurJetons</span> et <span class="mono">connecteurEssais</span> (et, pour les plantages de la partie J, <span class="mono">plantages</span> et <span class="mono">plantagesAvis</span>). Les codes et jetons périmés s'effacent alors tout seuls, et une connexion Claude inutilisée depuis 30 jours aussi.</p>
+<p><b>Adresse des appareils</b> <span class="tag t-cla">Claude</span> : une fois le connecteur en ligne, Claude vérifie quelle adresse Google transmet de façon sûre (essai par Hosting et en direct), puis la règle dans le connecteur. Sans cela, les limites d'essais de mot de passe se contournent plus facilement (faille F16 de la liste de sécurité).</p>
 <p>Protections déjà prévues, rien à régler : 10 nouvelles connexions Claude par heure et par adresse (100 en tout) ; 5 essais de mot de passe par quart d'heure pour une même adresse e-mail depuis un même endroit (un collègue ne peut pas bloquer le compte d'un autre).</p>
 </div></div>
 

@@ -468,6 +468,53 @@ describe('syncWorkOrder', () => {
     expect(drive.files.get(dossier)!.parents).toEqual([drive.byPath('Zz', '2026')!.id]);
   });
 
+  it("un autre bon au même n° a sa propre ligne : celle du collègue n'est jamais écrasée (F21)", async () => {
+    const { deps, sheets } = makeDeps();
+    const sansBt = { ...baseWo, sourceFilePath: undefined };
+    await syncWorkOrder(deps, 'w1', null, sansBt);
+    await syncWorkOrder(deps, 'w2', null, { ...sansBt, status: 'paye', locataire: { nom: 'Faux' } } as WorkOrderData);
+    expect(sheets.grid[1][10]).toBe('À planifier');
+    expect(sheets.grid[1][5]).not.toBe('Faux');
+    expect(sheets.grid[1][16]).toBe('w1');
+    expect(sheets.grid[2][16]).toBe('w2');
+    // suppression de w2 : seule sa ligne est marquée
+    await syncWorkOrder(deps, 'w2', { ...sansBt }, null);
+    expect(sheets.grid[1][10]).toBe('À planifier');
+    expect(sheets.grid[2][10]).toBe('Supprimé');
+    expect(sheets.hidden).toContainEqual({ tab: 'Suivi', col: 16 });
+  });
+
+  it("un id de bon presque pareil (espace en plus) n'écrase pas la ligne du collègue (F21)", async () => {
+    const { deps, sheets } = makeDeps();
+    const sansBt = { ...baseWo, sourceFilePath: undefined };
+    await syncWorkOrder(deps, 'w1', null, sansBt);
+    await syncWorkOrder(deps, 'w1 ', null, { ...sansBt, status: 'paye' } as WorkOrderData);
+    expect(sheets.grid[1][10]).toBe('À planifier');
+    expect(sheets.grid[2][16]).toBe('w1 ');
+  });
+
+  it("une nouvelle ligne est écrite d'un seul coup, id compris (F21)", async () => {
+    const { deps, sheets } = makeDeps();
+    let ecritures = 0;
+    const update = sheets.api.spreadsheets.values.update;
+    sheets.api.spreadsheets.values.update = async (p) => {
+      ecritures++;
+      return update(p);
+    };
+    await upsertRow(deps.sheets, 'S', ['=1+1'], ['1', 'a']);
+    expect(ecritures).toBe(2); // en-tête + la ligne
+    expect(sheets.grid[1][16]).toBe('=1+1'); // texte, jamais une formule
+  });
+
+  it('n° du bon corrigé : la même ligne est mise à jour (F21)', async () => {
+    const { deps, sheets } = makeDeps();
+    const sansBt = { ...baseWo, sourceFilePath: undefined };
+    await syncWorkOrder(deps, 'w1', null, sansBt);
+    await syncWorkOrder(deps, 'w1', sansBt, { ...sansBt, numeroBon: '124' });
+    expect(sheets.grid[1][0]).toBe('124');
+    expect(sheets.grid[2]).toBeUndefined();
+  });
+
   it('suppression : statut "Supprimé" dans le Suivi', async () => {
     const { deps, sheets } = makeDeps();
     await syncWorkOrder(deps, 'w1', null, { ...baseWo, sourceFilePath: undefined });
@@ -498,6 +545,18 @@ describe('syncReport', () => {
     const dossierW1 = workOrders.get('w1')!.driveFolderId!;
     await syncReport(deps, 'r9', null, { ...report, workOrderId: 'inconnu', photoPaths: [], pdfPath: 'reports/r9/report.pdf' });
     expect(drive.children(dossierW1).map((f) => f.name)).toEqual(['Photos']);
+  });
+
+  it("lien d'un document rangé sur la ligne de son bon, jamais sur celle d'un autre bon au même n° (F21)", async () => {
+    const storage = { 'reports/r8/report.pdf': { content: 'V1', md5: 'm8' } };
+    const { deps, sheets, workOrders } = makeDeps({ storage });
+    const sansBt = { ...baseWo, sourceFilePath: undefined };
+    await syncWorkOrder(deps, 'w1', null, sansBt);
+    await syncWorkOrder(deps, 'w2', null, { ...sansBt, numeroBon: '999' });
+    workOrders.set('w2', { ...sansBt, numeroBon: '999', ...workOrders.get('w2') });
+    await syncReport(deps, 'r8', null, { ...report, workOrderId: 'w2', numeroBon: '123', photoPaths: [], pdfPath: 'reports/r8/report.pdf' });
+    expect(sheets.grid[1][14] ?? '').toBe('');
+    expect(sheets.grid[2][14]).toContain('https://drive/');
   });
 
   it('copie PDF + photos dans le dossier du bon, met à jour le Suivi, puis met à jour sans doublon', async () => {

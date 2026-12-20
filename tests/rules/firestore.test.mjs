@@ -9,6 +9,8 @@ await env.withSecurityRulesDisabled(async (c) => {
   const f = c.firestore();
   await setDoc(doc(f, 'workOrders/w-admin'), wo('A'));
   await setDoc(doc(f, 'workOrders/w-ouv'), wo('O'));
+  await setDoc(doc(f, 'workOrders/w-n6'), wo('O'));
+  await setDoc(doc(f, 'workOrders/w-n6b'), wo('A'));
   await setDoc(doc(f, 'reports/r-ouv'), { type: 'attestation', authorId: 'O', constat: '' });
   await setDoc(doc(f, 'reports/r-inter'), { type: 'attestation', authorId: 'A', constat: '', intervenant: { uid: 'O2', nom: 'x' } });
   await setDoc(doc(f, 'reports/r-envoye'), { type: 'attestation', authorId: 'A', constat: '', status: 'envoye', locataire: { nom: 'X' } });
@@ -135,6 +137,18 @@ await t("collègue prévu sur le bon garde une version", addDoc(collection(ouv, 
 await t("collègue prévu sur le bon ne change pas le bon du document", updateDoc(doc(ouv, 'reports/r-duo-fixe'), { workOrderId: 'w-ouv' }), false);
 await t("collègue prévu sur le bon ne change pas l'auteur", updateDoc(doc(ouv, 'reports/r-duo-fixe'), { authorId: 'O' }), false);
 await t("technicien pas prévu sur le bon ne la modifie pas", updateDoc(doc(ouv, 'reports/r-hors-bon'), { constat: 'x' }), false);
+// N6 : un document n'est rattaché qu'à un bon où l'on est prévu (ou qu'on a créé) ; bureau : tous
+const docBon = (uid, w) => ({ type: 'attestation', authorId: uid, workOrderId: w, constat: '' });
+await t("N6 : technicien NE rattache PAS un document au bon d'un collègue", setDoc(doc(ouv2, 'reports/n6-a'), docBon('O2', 'w-n6')), false);
+await t("N6 : technicien NE rattache PAS un document à un bon inconnu", setDoc(doc(ouv2, 'reports/n6-b'), docBon('O2', 'w-inconnu')), false);
+await t("N6 : technicien prévu sur le bon crée le document", setDoc(doc(ouv2, 'reports/n6-c'), docBon('O2', 'w-duo')), true);
+await t("N6 : technicien crée le document de son bon", setDoc(doc(ouv, 'reports/n6-d'), docBon('O', 'w-n6')), true);
+await t("N6 : document sans bon accepté", setDoc(doc(ouv2, 'reports/n6-e'), { type: 'attestation', authorId: 'O2', workOrderId: null, constat: '' }), true);
+await t("N6 : secrétaire rattache à tout bon", setDoc(doc(sec, 'reports/n6-f'), docBon('S', 'w-n6')), true);
+await t("N6 : l'auteur NE déplace PAS son document vers le bon d'un collègue", updateDoc(doc(ouv, 'reports/r-ouv'), { workOrderId: 'w-n6b' }), false);
+await t("N6 : l'auteur associe son document à un bon où il est prévu", updateDoc(doc(ouv, 'reports/r-ouv'), { workOrderId: 'w-n6' }), true);
+await t("N6 : l'auteur retire le bon de son document", updateDoc(doc(ouv, 'reports/r-ouv'), { workOrderId: null }), true);
+await t("N6 : la secrétaire change le bon d'un document", updateDoc(doc(sec, 'reports/r-ouv'), { workOrderId: 'w-n6b' }), true);
 await t("collègue prévu sur le bon supprime le brouillon", deleteDoc(doc(ouv, 'reports/r-duo-del')), true);
 await t("ouvrier supprime son brouillon d'attestation", deleteDoc(doc(ouv, 'reports/r-brouillon')), true);
 // Suite d'un devis

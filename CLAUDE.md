@@ -107,7 +107,9 @@
   toute nouvelle écriture doit vérifier les droits dans `functions/src/connecteur/outils.ts`
   comme `firestore.rules`. TTL `supprimeLe` aussi sur `connecteurClients` (client inutilisé
   30 j, repoussé à chaque jeton) ; `/oauth/register` limité (10/h par IP, 100/h en tout) ;
-  mot de passe : 5 essais / 15 min par e-mail + IP, 30 par e-mail (`oauth.ts`).
+  mot de passe : 5 essais / 15 min par e-mail + IP, 30 par e-mail sauf appareil déjà connecté (`oauth.ts`, 20/12).
+  Famille de jetons coupée : marque `coupee-<famille>` dans `connecteurJetons` (TTL déjà posée). À la mise en
+  service : régler l'adresse IP fiable dans `ipDe` (`http.ts`, F16 de `docs/securite/failles.md`).
 - Sécurité (16/12) : `hasRole()`/`isAdmin()`/… des règles Firestore relisent `users/{uid}`
   (`active` != false, `role` et `droitsSecretaire` = ceux du jeton) ; `updateUser` révoque les
   sessions sur désactivation ou changement de rôle/droits. Fonctions réservées aux administrateurs (« Équipe »,
@@ -132,7 +134,8 @@
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`
   (collection fermée, transaction) ; fichiers copiés marqués `appProperties.spmCle` (pas de
   doublon après une relance). Dossier d'un bon marqué `appProperties.spmBon` (20/12) : jamais repris par
-  son nom seul (aucun réglage). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
+  son nom seul (aucun réglage). Suivi SPM : ligne trouvée par l'id du bon (colonne Q « ID »
+  masquée, 20/12) ; feuille laissée vide au départ (l'en-tête est écrit par le serveur). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
 - PDF officiels (17/12) : fonction `genererPdfDocument` (déclencheur `reports/{id}`, 2 Go,
   1 instance, puppeteer-core + @sparticuz/chromium, réseau bloqué sauf data:, JS coupé) : PDF
   des attestations et devis `finalise`/`envoye` refait avec `attestationHtml`/`devisHtml`
@@ -212,7 +215,8 @@
   modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien, **tant que c'est un
   brouillon non signé** (20/12, choix de Ludwig : validé ou signé = auteur, intervenant ou bureau, `brouillonNonSigne`)
   (fonction `ouvrierDuBon` de `firestore.rules`, `canEditReport(…, bon)` côté appli), sans
-  changer `authorId` ni `workOrderId`. Intervenant enregistré dès la création ; bouton
+  changer `authorId` ni `workOrderId`. Document rattaché seulement à un bon où l'on est prévu ou qu'on a créé
+  (`lienBonOk`, 20/12 ; l'appli ajoute d'abord le technicien au bon : `ajouterAuBon`, option `apres` de la file). Intervenant enregistré dès la création ; bouton
   « C'est moi qui interviens ». Le technicien choisit l'intervenant parmi lui-même et les
   techniciens prévus sur le bon (liste aussi dans la carte de signature). Règle `allow delete` de
   `reports` dans `firestore.rules` (testée dans `tests/rules`). Photos déjà envoyées gardées

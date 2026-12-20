@@ -83,13 +83,15 @@ export function resoudre(
   base: Donnees,
   local: Donnees,
   serveur: Donnees,
+  /** Autres listes à fusionner pour cette écriture (ex. assignedTo d'un ajout au bon) */
+  fusion: readonly string[] = [],
 ): Resolution {
   const aEcrire: Donnees = {};
   const conflits: string[] = [];
   for (const k of Object.keys(local)) {
     if (egal(serveur[k], base[k]) || egal(serveur[k], local[k])) {
       aEcrire[k] = local[k];
-    } else if (LISTES_FUSIONNEES.has(k)) {
+    } else if (LISTES_FUSIONNEES.has(k) || fusion.includes(k)) {
       aEcrire[k] = fusionnerListe(base[k], local[k], serveur[k]);
     } else {
       conflits.push(k);
