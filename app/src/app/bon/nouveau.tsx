@@ -6,6 +6,8 @@
  * ?urgenceId=… quand le bon d'une urgence arrive après : l'urgence devient ce bon. Un bon saisi
  * normalement qui correspond à une urgence (même adresse ou même locataire) le propose aussi.
  */
+import { ErreurEcran } from "@/components/erreur-ecran";
+import { avecVerrou } from "@/components/verrou";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -97,7 +99,7 @@ function notify(title: string, message: string) {
   else Alert.alert(title, message);
 }
 
-export default function SaisieBonScreen() {
+function SaisieBonScreen() {
   const params = useLocalSearchParams<{
     date?: string;
     time?: string;
@@ -542,7 +544,9 @@ export default function SaisieBonScreen() {
     }
     setSaving(true);
     try {
-      const existing = urgence ? null : await findByNumeroBon(bailleur.trim(), numero);
+      const existing = urgence
+        ? null
+        : await findByNumeroBon(bailleur.trim(), numero);
       if (existing) {
         askChoice({
           title: "Bon déjà saisi",
@@ -1163,4 +1167,7 @@ const styles = StyleSheet.create({
   titreUrgence: { fontSize: Type.body, fontWeight: "600" },
 });
 
-export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";
+export const ErrorBoundary = avecVerrou(ErreurEcran);
+
+// Couverture du verrou dans cette page modale (au-dessus du verrou de l'appli sur iPhone, F15)
+export default avecVerrou(SaisieBonScreen);

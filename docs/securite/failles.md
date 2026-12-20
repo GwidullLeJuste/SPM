@@ -89,8 +89,7 @@ les corrections partent en ligne au premier déploiement.
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 6 nouvelles en fin de liste (N1 à N6). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : verrou iPhone
-F15 F33, puis le reste ; F16 à la mise en service du connecteur.
+Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le reste ; F16 à la mise en service du connecteur.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
 
@@ -206,7 +205,7 @@ F15 F33, puis le reste ; F16 à la mise en service du connecteur.
 
 ### F15 · LOW · On iOS, the native-modal routes document/nouveau and bon/nouveau open above the app lock, including through a spmbons:// deep link while locked
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (20/12) : chaque couche dessine sa propre couverture du verrou (`CouvercleVerrou` de `components/verrou.tsx`) : page de base, Sheet, signature, pages modales `bon/nouveau` et `document/nouveau` (`avecVerrou`, en-tête caché, écran d'erreur compris) ; état partagé publié avant l'affichage ; au reverrouillage, clavier et liste de choix iPhone fermés ; toasts cachés. Limite acceptée : une alerte (`Alert.alert`) ou la fenêtre de partage du PDF restées ouvertes au moment du reverrouillage restent visibles (iOS ne permet pas de les fermer depuis l'appli). À essayer sur un vrai iPhone au prochain build.
 - **Où :** `app/src/app/_layout.tsx:171`
 - **Impact :** The app's biometric lock is bypassed for two routes. Tenant names, addresses and work-order details are disclosed, and documents or work orders can be created as the victim.
 - **Scénario :** A colleague or visitor picks up an unlocked iPhone where SPM shows 'SPM est verrouillé'. They type spmbons://document/nouveau?type=devis into Safari. iOS returns to SPM, and expo-router presents the 'Nouveau devis' modal sheet above the lock. They scroll the agenda list of tenants, addresses and bon objets, search the directory for any name, and can create devis/attestations or new bons (spmbons://bon/nouveau) under the victim's account. None of this asks for biometrics or the phone code.
@@ -350,7 +349,7 @@ F15 F33, puis le reste ; F16 à la mise en service du connecteur.
 
 ### F33 · LOW · Relock overlay is an in-tree View, so any open RN Modal (Sheet) stays visible and usable above the app lock
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (20/12) : chaque couche dessine sa propre couverture du verrou (`CouvercleVerrou` de `components/verrou.tsx`) : page de base, Sheet, signature, pages modales `bon/nouveau` et `document/nouveau` (`avecVerrou`, en-tête caché, écran d'erreur compris) ; état partagé publié avant l'affichage ; au reverrouillage, clavier et liste de choix iPhone fermés ; toasts cachés. Limite acceptée : une alerte (`Alert.alert`) ou la fenêtre de partage du PDF restées ouvertes au moment du reverrouillage restent visibles (iOS ne permet pas de les fermer depuis l'appli). À essayer sur un vrai iPhone au prochain build.
 - **Où :** `app/src/components/verrou.tsx:72`
 - **Impact :** The app lock fails for whatever modal was open. Tenant personal data and building access codes are disclosed, and the actions inside that modal (editing a contact, saving fields) can be run as the victim.
 - **Scénario :** A technician has a residence's contact card open, switches apps and leaves the unlocked phone on a desk. More than 5 minutes later someone else brings SPM back to the foreground. Verrou relocks, but the contact Sheet is drawn above the lock. That person can read the door and access codes, the address and the phone numbers, and can tap 'Modifier la fiche' to edit the record, all without Face ID or the phone code.

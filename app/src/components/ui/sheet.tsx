@@ -1,3 +1,4 @@
+import { CouvercleVerrou } from "@/components/verrou";
 import type { ReactNode } from "react";
 import {
   Modal,
@@ -139,6 +140,7 @@ export function Sheet({
           </GlassSurface>
         </Animated.View>
       </View>
+      <CouvercleVerrou />
     </Modal>
   );
 }

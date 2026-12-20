@@ -7,6 +7,7 @@
  * l'appareil, et la fois suivante un gros bouton « Utiliser ma signature » la reprend
  * d'un geste (jamais sans appui). Jamais pour le locataire ni la personne sur place.
  */
+import { CouvercleVerrou } from "@/components/verrou";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Image } from "expo-image";
 import { useEffect, useState } from "react";
@@ -272,6 +273,7 @@ export function SignatureField({
             </>
           )}
         </SafeAreaView>
+        <CouvercleVerrou />
       </Modal>
     </View>
   );

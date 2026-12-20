@@ -3,6 +3,7 @@
  * Android : celui du système (lib/toast). iPhone : bulle en bas de l'écran, au-dessus des
  * fenêtres ouvertes, au lieu d'une alerte qu'il fallait fermer avec « OK ».
  */
+import { useVerrouille } from "@/components/verrou";
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -18,6 +19,7 @@ import { Motion, Spacing, Type } from "@/constants/theme";
 import { onToast } from "@/lib/toast";
 
 export function ToastHost() {
+  const verrouille = useVerrouille();
   const [toast, setToast] = useState<{ message: string; n: number } | null>(
     null,
   );
@@ -36,7 +38,8 @@ export function ToastHost() {
     const t = setTimeout(() => setToast(null), 2200);
     return () => clearTimeout(t);
   }, [toast]);
-  if (!toast) return null;
+  // Verrouillé : rien par-dessus le verrou (fenêtre au-dessus de tout sur iPhone)
+  if (!toast || verrouille) return null;
   return (
     <Portail layer={null}>
       <View
