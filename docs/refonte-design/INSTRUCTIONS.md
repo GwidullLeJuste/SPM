@@ -256,6 +256,20 @@ Apple) suivent les mêmes règles. La seule différence est la mise en page des 
 
 ---
 
+## 3 quater. Logo (maquettes 23, déjà fait le 20/12)
+
+Le nouveau logo est **déjà en place** dans le dépôt : clé et « SPM » en blanc sur un fond coucher de
+soleil (variante A). Il remplace la clé dorée sur fond bleu marine. Fichiers modifiés :
+- l'icône iPhone : `app/assets/expo.icon` (couches blanches et fond en dégradé) ;
+- les autres icônes : `app/assets/images/icon.png`, `splash-icon.png`, `android-icon-*`, `favicon.png` ;
+- l'icône Windows et Mac : `bureau/src-tauri/icons/*` ;
+- la couleur de l'écran de démarrage, `#2B3F5C` dans `app.json`.
+
+Les dessins sont refaits par `maquettes-html/logo-gen.py`. **Il n'y a rien à refaire.** Le logo de
+l'écran de connexion (`splash-icon.png`) suit tout seul.
+
+---
+
 ## 4. Règles du dépôt à respecter (rappel)
 
 - **Couleurs** : uniquement par les jetons (`useDesign()` / `useTheme()`), jamais en dur dans
