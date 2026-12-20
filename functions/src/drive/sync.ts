@@ -124,19 +124,17 @@ async function upsertWorkOrderRow(
   deps: SyncDeps,
   wo: WorkOrderData,
   folderId: string | undefined,
-  previousNumero?: string,
 ): Promise<void> {
   const numero = String(wo.numeroBon ?? '').trim();
-  if (!deps.sheetId) return;
+  if (!deps.sheetId || !wo.id) return;
   if (!numero) {
     deps.log.warn('Bon sans numéro : pas de ligne dans le Suivi SPM', { id: wo.id });
     return;
   }
   const names = await deps.userNames(wo.assignedTo ?? []);
   const row = buildSheetRow(wo, names, folderId ? driveFolderUrl(folderId) : undefined);
-  const keys = [numero];
-  if (previousNumero && previousNumero.trim() && previousNumero.trim() !== numero) keys.push(previousNumero.trim());
-  const rowNumber = await upsertRow(deps.sheets, deps.sheetId, keys, row);
+  // Ligne trouvée par l'id du bon (colonne masquée), jamais par le n° saisi (F21)
+  const rowNumber = await upsertRow(deps.sheets, deps.sheetId, [wo.id], row);
   deps.log.info('Suivi SPM mis à jour', { numeroBon: numero, rowNumber });
 }
 
@@ -153,7 +151,7 @@ export async function syncWorkOrder(
   if (!after) {
     const numero = String(before?.numeroBon ?? '').trim();
     if (deps.sheetId && numero) {
-      const ok = await setCell(deps.sheets, deps.sheetId, numero, COL.statut, DELETED_LABEL);
+      const ok = await setCell(deps.sheets, deps.sheetId, id, COL.statut, DELETED_LABEL);
       deps.log.info('Bon supprimé', { id, numeroBon: numero, sheetRowFound: ok });
     }
     return 'deleted';
@@ -226,7 +224,7 @@ export async function syncWorkOrder(
   if (Object.keys(updates).length) await deps.updateWorkOrder(id, updates);
 
   // --- Google Sheet
-  await upsertWorkOrderRow(deps, wo, folderId, before?.numeroBon);
+  await upsertWorkOrderRow(deps, wo, folderId);
   return 'synced';
 }
 
@@ -363,13 +361,15 @@ export async function syncReport(
   if (Object.keys(updates).length) await deps.updateReport(id, updates);
 
   // --- Lien dans le Suivi SPM
-  const numero = String(after.numeroBon ?? wo?.numeroBon ?? '').trim();
+  // n° du bon lui-même (celui du document est saisi par le client) : sans n°, pas de ligne
+  const numero = String(wo?.numeroBon ?? '').trim();
   if (pdfChanged && deps.sheetId && !isSansBon(after) && numero && fileUrl) {
     const col = after.type === 'devis' ? COL.devis : COL.attestation;
-    let ok = await setCell(deps.sheets, deps.sheetId, numero, col, fileUrl);
+    const bonId = String(after.workOrderId);
+    let ok = await setCell(deps.sheets, deps.sheetId, bonId, col, fileUrl);
     if (!ok && wo) {
-      await upsertWorkOrderRow(deps, { ...wo, id: after.workOrderId as string }, folderId);
-      ok = await setCell(deps.sheets, deps.sheetId, String(wo.numeroBon ?? numero), col, fileUrl);
+      await upsertWorkOrderRow(deps, { ...wo, id: bonId }, folderId);
+      ok = await setCell(deps.sheets, deps.sheetId, bonId, col, fileUrl);
     }
     if (!ok) deps.log.warn('Ligne du bon absente du Suivi SPM', { id, numeroBon: numero });
   }

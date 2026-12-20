@@ -1,11 +1,11 @@
 /**
  * Google Sheet "Suivi SPM".
- *  - 1er onglet : une ligne par bon, clé = N° bon en colonne A.
+ *  - 1er onglet : une ligne par bon, clé = id du bon en dernière colonne (masquée).
  *  - onglet "Frais" : une ligne par note de frais, clé = ID en dernière colonne (masquée).
  * Les fonctions prennent un client `sheets_v4.Sheets` (testables avec un faux client).
  */
 import type { sheets_v4 } from 'googleapis';
-import { EXPENSE_SHEET_HEADERS, EXPENSE_TAB, SHEET_HEADERS, columnLetter, findRowIndex } from './naming';
+import { COL, EXPENSE_SHEET_HEADERS, EXPENSE_TAB, SHEET_HEADERS, columnLetter, findRowIndex } from './naming';
 
 export type Sheets = sheets_v4.Sheets;
 type CellValue = string | number;
@@ -21,7 +21,7 @@ interface TabSpec {
   hiddenCols?: number[];
 }
 
-const SUIVI_TAB: TabSpec = { headers: SHEET_HEADERS, keyCol: 0 };
+const SUIVI_TAB: TabSpec = { headers: SHEET_HEADERS, keyCol: COL.id, hiddenCols: [COL.id] };
 export const FRAIS_TAB: TabSpec = {
   title: EXPENSE_TAB,
   headers: EXPENSE_SHEET_HEADERS,
@@ -39,6 +39,22 @@ function quote(title: string): string {
   return `'${title.replace(/'/g, "''")}'`;
 }
 
+async function masquer(sheets: Sheets, spreadsheetId: string, sheetId: number | null | undefined, cols?: number[]) {
+  if (!cols?.length || typeof sheetId !== 'number') return;
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: cols.map((c) => ({
+        updateDimensionProperties: {
+          range: { sheetId, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 },
+          properties: { hiddenByUser: true },
+          fields: 'hiddenByUser',
+        },
+      })),
+    },
+  });
+}
+
 /**
  * Nom (entre apostrophes, notation A1) de l'onglet ; crée l'onglet nommé s'il
  * n'existe pas (avec ses colonnes masquées).
@@ -52,6 +68,8 @@ async function resolveTab(sheets: Sheets, spreadsheetId: string, spec: TabSpec):
   let title: string;
   if (!spec.title) {
     title = props[0]?.title ?? 'Feuille 1';
+    // 1er onglet déjà là : colonnes masquées reposées à chaque démarrage (sans effet si déjà masquées)
+    await masquer(sheets, spreadsheetId, props[0]?.sheetId, spec.hiddenCols);
   } else {
     title = spec.title;
     if (!props.some((p) => p.title === spec.title)) {
@@ -60,20 +78,7 @@ async function resolveTab(sheets: Sheets, spreadsheetId: string, spec: TabSpec):
         requestBody: { requests: [{ addSheet: { properties: { title: spec.title } } }] },
       });
       const sheetId = created.data.replies?.[0]?.addSheet?.properties?.sheetId;
-      if (spec.hiddenCols?.length && typeof sheetId === 'number') {
-        await sheets.spreadsheets.batchUpdate({
-          spreadsheetId,
-          requestBody: {
-            requests: spec.hiddenCols.map((c) => ({
-              updateDimensionProperties: {
-                range: { sheetId, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 },
-                properties: { hiddenByUser: true },
-                fields: 'hiddenByUser',
-              },
-            })),
-          },
-        });
-      }
+      await masquer(sheets, spreadsheetId, sheetId, spec.hiddenCols);
     }
   }
   const quoted = quote(title);
@@ -115,7 +120,7 @@ async function readKeys(
 /**
  * Met à jour (ou ajoute) la ligne. `row` commence en colonne A ; les colonnes
  * au-delà de row.length ne sont pas touchées.
- * `lookupKeys` : clés à rechercher, par ordre de priorité (ex. [nouveau n°,
+ * `lookupKeys` : clés à rechercher, par ordre de priorité (la 1re est écrite sur une nouvelle ligne ;
  * ancien n°] quand le n° du bon a été corrigé).
  * Renvoie le numéro de ligne (1-based) écrit.
  */
@@ -136,11 +141,17 @@ export async function upsertRowIn(
   // Nouvelle ligne : écriture explicite à la première ligne libre (plutôt que
   // values.append, qui peut décaler les colonnes si le tableau a des trous).
   const rowNumber = idx >= 0 ? idx + 1 : used + 1;
+  // Nouvelle ligne dont la clé est hors de `row` (colonne masquée) : écrite dans le même appel,
+  // en texte (apostrophe), jamais une ligne sans clé
+  const values: CellValue[] =
+    idx < 0 && spec.keyCol >= row.length
+      ? [...row, ...Array<string>(spec.keyCol - row.length).fill(''), `'${lookupKeys[0]}`]
+      : row;
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: `${tab}!A${rowNumber}:${columnLetter(row.length - 1)}${rowNumber}`,
+    range: `${tab}!A${rowNumber}:${columnLetter(values.length - 1)}${rowNumber}`,
     valueInputOption: 'USER_ENTERED',
-    requestBody: { values: [row] },
+    requestBody: { values: [values] },
   });
   return rowNumber;
 }
@@ -167,11 +178,11 @@ export async function setCellIn(
   return true;
 }
 
-/** Suivi des bons (1er onglet, clé = N° bon en colonne A). */
+/** Suivi des bons (1er onglet, clé = id du bon). */
 export function upsertRow(sheets: Sheets, spreadsheetId: string, lookupKeys: string[], row: CellValue[]) {
   return upsertRowIn(sheets, spreadsheetId, SUIVI_TAB, lookupKeys, row);
 }
 
-export function setCell(sheets: Sheets, spreadsheetId: string, numeroBon: string, colIndex: number, value: CellValue) {
-  return setCellIn(sheets, spreadsheetId, SUIVI_TAB, numeroBon, colIndex, value);
+export function setCell(sheets: Sheets, spreadsheetId: string, bonId: string, colIndex: number, value: CellValue) {
+  return setCellIn(sheets, spreadsheetId, SUIVI_TAB, bonId, colIndex, value);
 }

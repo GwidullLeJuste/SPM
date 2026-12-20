@@ -89,7 +89,7 @@ les corrections partent en ligne au premier déploiement.
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 6 nouvelles en fin de liste (N1 à N6). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : Drive F21 N6, connecteur F11 F16 F17 F27, verrou iPhone
+Ordre conseillé pour les « À FAIRE » : N6, connecteur F11 F16 F17 F27, verrou iPhone
 F15 F33, puis le reste.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
@@ -254,7 +254,7 @@ F15 F33, puis le reste.
 
 ### F21 · LOW · Suivi sheet rows are chosen by the client-supplied numeroBon, so a technician can overwrite or mark another bon's tracking row
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (20/12) : ligne du Suivi trouvée par l'id du bon (colonne Q « ID » masquée, comparaison exacte), jamais par le n° saisi ; suppression et liens des documents par l'id du bon (`workOrderId`) ; nouvelle ligne écrite en un seul appel, id en texte. Feuille « Suivi SPM » à laisser vide au départ (l'en-tête est écrit par le serveur). Tests F21 dans `functions/src/drive/sync.test.ts`.
 - **Où :** `functions/src/drive/sync.ts:135`
 - **Impact :** Integrity of the office's work-order tracking and billing sheet: other bons' rows can be overwritten or marked deleted.
 - **Scénario :** A technician creates a work order with a random id, numeroBon '00123' (a bon handled by a colleague) and status 'paye'. The Suivi row for 00123 now reads 'Payé' with the attacker's tenant and folder link, so the office may skip invoicing it. A report created with numeroBon '00123' puts a forged attestation link into that row.

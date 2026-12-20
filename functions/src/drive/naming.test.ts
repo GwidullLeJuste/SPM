@@ -140,7 +140,7 @@ describe('Google Sheet', () => {
     expect(columnLetter(0)).toBe('A');
     expect(columnLetter(15)).toBe('P');
     expect(columnLetter(26)).toBe('AA');
-    expect(SHEET_HEADERS).toHaveLength(16);
+    expect(SHEET_HEADERS).toHaveLength(17);
   });
   it('formatRdv en heure de Paris', () => {
     const start = Date.parse('2026-07-01T07:30:00Z'); // 09:30 Paris (été)
@@ -182,8 +182,11 @@ describe('Google Sheet', () => {
     ]);
   });
   it('findRowIndex ignore l’en-tête', () => {
-    const col = [['N° bon'], ['1'], [], ['123 ']];
+    const col = [['N° bon'], ['1'], [], ['123']];
     expect(findRowIndex(col, '123')).toBe(3);
+    // clé exacte : un id « 123 » avec une espace n'est pas la ligne « 123 » (F21)
+    expect(findRowIndex([['ID'], ['123']], '123 ')).toBe(-1);
+    expect(findRowIndex([['ID'], ['123 ']], '123')).toBe(-1);
     expect(findRowIndex(col, 'N° bon')).toBe(-1);
     expect(findRowIndex(col, '')).toBe(-1);
   });

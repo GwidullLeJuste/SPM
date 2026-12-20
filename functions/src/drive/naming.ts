@@ -291,6 +291,7 @@ export const SHEET_HEADERS = [
   "Lien dossier Drive",
   "Attestation",
   "Devis",
+  "ID",
 ] as const;
 
 /** Index (0-based) des colonnes utiles. */
@@ -300,6 +301,8 @@ export const COL = {
   lienDossier: 13,
   attestation: 14,
   devis: 15,
+  /** Id du bon (colonne masquée) : clé de la ligne, jamais le n° saisi (F21) */
+  id: 16,
 } as const;
 
 /** Lettre de colonne A1 pour un index 0-based (0 -> A, 15 -> P, 26 -> AA). */
@@ -405,16 +408,16 @@ export function buildSheetRow(
   ];
 }
 
-/** Trouve l'index (0-based, ligne d'en-tête comprise) du n° de bon dans la colonne A. */
+/** Trouve l'index (0-based, ligne d'en-tête comprise) de la clé dans la colonne lue. */
 export function findRowIndex(
   columnA: unknown[][] | null | undefined,
-  numeroBon: string,
+  key: string,
 ): number {
-  const target = numeroBon.trim();
-  if (!target || !columnA) return -1;
+  if (!key || !columnA) return -1;
+  // comparaison exacte : un id « X » avec une espace n'est pas la ligne « X » (F21)
   for (let i = 1; i < columnA.length; i++) {
     const cell = columnA[i]?.[0];
-    if (cell !== undefined && String(cell).trim() === target) return i;
+    if (cell !== undefined && String(cell) === key) return i;
   }
   return -1;
 }

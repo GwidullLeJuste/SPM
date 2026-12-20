@@ -129,7 +129,8 @@
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`
   (collection fermée, transaction) ; fichiers copiés marqués `appProperties.spmCle` (pas de
   doublon après une relance). Dossier d'un bon marqué `appProperties.spmBon` (20/12) : jamais repris par
-  son nom seul (aucun réglage). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
+  son nom seul (aucun réglage). Suivi SPM : ligne trouvée par l'id du bon (colonne Q « ID »
+  masquée, 20/12) ; feuille laissée vide au départ (l'en-tête est écrit par le serveur). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
 - PDF officiels (17/12) : fonction `genererPdfDocument` (déclencheur `reports/{id}`, 2 Go,
   1 instance, puppeteer-core + @sparticuz/chromium, réseau bloqué sauf data:, JS coupé) : PDF
   des attestations et devis `finalise`/`envoye` refait avec `attestationHtml`/`devisHtml`
