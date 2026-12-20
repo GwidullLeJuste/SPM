@@ -23,6 +23,13 @@
   changes » sur la branche si l'outil Workflow est disponible ; sinon, revue de sécurité du diff
   par un sous-agent indépendant (qui n'a pas écrit le code), puis corriger avant de commiter.
 
+## Failles de sécurité — suivi
+
+- Toutes les failles (trouvées, corrigées, à faire) sont dans `docs/securite/failles.md`, avec la
+  méthode de correction. **Chaque nouvelle faille trouvée y est ajoutée tout de suite**, et son
+  état mis à jour dans le commit qui la corrige. Un autre Claude peut reprendre à partir de ce fichier.
+- Dire à Ludwig chaque faille trouvée, en mots simples.
+
 ## Guides de mise en place — règle de Ludwig
 
 - **Toute information à faire pour la mise en place de l'appli** (Firebase : services, régions,
