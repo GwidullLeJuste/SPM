@@ -229,6 +229,33 @@ changer.
 
 ---
 
+## 3 ter. Ordinateur et Mac (maquettes 20 à 22)
+
+Le logiciel Windows (`bureau/`, qui ouvre l'appli web) et le Mac (l'appli iPhone sur un Mac à puce
+Apple) suivent les mêmes règles. La seule différence est la mise en page des écrans larges
+(`useLayoutFormat` différent de `"mobile"`).
+
+- **Retenu (maquettes 20 et 21)** : on garde la **barre latérale** qui existe déjà, mais en verre et
+  détachée du bord. Elle contient :
+  - en haut, Suivi (Ma journée pour un technicien), Bons, Agenda et Documents, avec le nombre de choses
+    à faire ;
+  - puis Réglages ;
+  - en bas, la personne connectée.
+  Le fond d'écran (coucher de soleil, ou le soir en mode sombre) prend toute la fenêtre.
+- **Bons sur ordinateur** : la liste à gauche et la fiche du bon sélectionné à droite, sans changer de
+  page. La fiche garde les boutons « Y aller », « Appeler » et « SMS ». La recherche, les filtres
+  « Ouverts / À planifier / Faits » et « Nouveau bon » sont en haut à droite du titre.
+- **Agenda sur ordinateur** : une colonne par technicien (maquette 21), comme décrit au §3, avec les
+  jours de la semaine en haut à droite.
+- Les autres écrans (Documents, Suivi) suivent le même principe : contenu en cartes de verre, détail
+  à droite quand il y a une liste.
+- **Non retenu (maquette 22)** : les onglets en haut, au centre, sans barre latérale. Cette version
+  perd de la place et n'affiche pas la fiche à côté de la liste.
+- Windows : les boutons de fenêtre (réduire, agrandir, fermer) restent ceux du système. Mac : les
+  boutons ronds de la fenêtre se trouvent dans le coin de la barre latérale.
+
+---
+
 ## 4. Règles du dépôt à respecter (rappel)
 
 - **Couleurs** : uniquement par les jetons (`useDesign()` / `useTheme()`), jamais en dur dans
@@ -276,7 +303,7 @@ changer.
 3. Barre d'onglets et renommage en « Documents ».
 4. Ma journée, avec le bouton SMS et les tests des messages.
 5. Bons, puis Documents.
-6. Agenda : téléphone, bureau, ordinateur.
+6. Agenda : téléphone, bureau, ordinateur (et liste + fiche des bons sur ordinateur, §3 ter).
 7. Fiche d'un bon, Suivi, puis le reste des écrans.
 7 bis. Widgets (iPhone, Android, activité en direct), puis Apple Watch et widgets du cadran.
 8. Documentation et guides.
