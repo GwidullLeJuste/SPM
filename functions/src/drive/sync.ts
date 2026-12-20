@@ -413,8 +413,8 @@ export async function syncExpense(
   );
   if (before && changed.length === 0) return 'skipped';
 
-  let authorName = String(after.authorName ?? '').trim();
-  if (!authorName && after.authorId) authorName = (await deps.userNames([after.authorId]))[0] ?? '';
+  // Nom de la fiche users/{authorId}, jamais celui écrit par le téléphone
+  const authorName = after.authorId ? ((await deps.userNames([after.authorId]))[0] ?? '') : '';
   const expense: ExpenseData = { ...after, authorName };
 
   // Seulement les tickets rangés sous la note elle-même (expenses/{auteur}/{id}/…)

@@ -257,7 +257,8 @@ export const notifierRetour = onDocumentWritten(
       ? (event.data.after.data() as RetourNotif)
       : null;
     if (!apres) return;
-    const notifs = notifsRetour(avant, apres, await patrons());
+    const auteurNom = await nomDeFiche(apres.auteurUid);
+    const notifs = notifsRetour(avant, { ...apres, auteurNom }, await patrons());
     if (notifs.length) await envoyer(notifs);
   },
 );
@@ -330,15 +331,23 @@ export const notifierFacture = onDocumentWritten(
       ? (event.data.after.data() as Expense)
       : null;
     if (!apres || (avant && avant.status === apres.status)) return;
+    const authorName = await nomDeFiche(apres.authorId);
     const notifs = notifsFacture(
       event.params.id,
       avant,
-      apres,
+      { ...apres, authorName },
       avant ? [] : await bureau(),
     );
     if (notifs.length) await envoyer(notifs);
   },
 );
+
+/** Nom de confiance : celui de la fiche users/{uid} (les noms écrits par le téléphone ne comptent pas). */
+async function nomDeFiche(uid: unknown): Promise<string> {
+  if (typeof uid !== "string" || !uid || uid.includes("/")) return "";
+  const fiche = await getFirestore().doc(`users/${uid}`).get();
+  return String(fiche.get("displayName") ?? "").trim();
+}
 
 export const notifierRelance = onDocumentWritten(
   "relancesRemboursement/{uid}",
@@ -351,8 +360,7 @@ export const notifierRelance = onDocumentWritten(
       : null;
     if (!apres) return;
     // Nom de confiance : celui de la fiche (authorName est écrit par le téléphone)
-    const fiche = await getFirestore().doc(`users/${event.params.uid}`).get();
-    const nom = String(fiche.get("displayName") ?? "").trim();
+    const nom = await nomDeFiche(event.params.uid);
     const notifs = notifsRelance(
       avant,
       { ...apres, authorId: event.params.uid, authorName: nom || "Technicien" },

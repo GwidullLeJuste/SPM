@@ -134,8 +134,8 @@ export function FicheEdition({
         ...patch,
         searchText: contactSearchText({ ...fiche, ...patch }),
       });
-      // Reporte le nom et le téléphone sur les bons, le planning et les documents pas encore envoyés
-      const plan = planPropagation(fiche, { ...fiche, ...patch }, bons, docs);
+      // Reporte le nom et le téléphone sur les bons, le planning et les brouillons (bureau : documents pas encore envoyés)
+      const plan = planPropagation(fiche, { ...fiche, ...patch }, bons, docs, editeur);
       const res = await Promise.allSettled([
         ...plan.bons.map((b) =>
           updateWorkOrder(b.id, { locataire: b.locataire }),

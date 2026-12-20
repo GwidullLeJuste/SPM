@@ -973,12 +973,6 @@ function Editor({
           }
         : {};
       const m = modifsIci(f);
-      await updateReport(
-        report.id,
-        { ...m.patch, ...suite, status: "finalise", valideLe },
-        m.verif,
-      );
-      baseRef.current = f;
       const fresh = {
         ...latest.current,
         ...patchFrom(f),
@@ -986,7 +980,14 @@ function Editor({
         status: "finalise" as const,
         valideLe,
       };
+      // Version gardée avant la validation : les règles l'acceptent encore tant que c'est un brouillon
       await addReportVersion(fresh as Report, "validation", by);
+      await updateReport(
+        report.id,
+        { ...m.patch, ...suite, status: "finalise", valideLe },
+        m.verif,
+      );
+      baseRef.current = f;
       versAnnuaire(fresh as Report);
       if (devis) majBatLogt();
       if (report.workOrderId && !devis) {

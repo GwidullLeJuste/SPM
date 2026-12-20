@@ -41,11 +41,15 @@ type MajLocataire = {
   docs: { id: string; locataire: Locataire }[];
 };
 
-export function planPropagation<R extends DocFiche & { status: string }>(
+export function planPropagation<
+  R extends DocFiche & { status: string; signature?: unknown },
+>(
   avant: Contact,
   apres: Contact,
   bons: readonly WorkOrder[],
   docs: readonly R[],
+  /** Patron / secrétaire : aussi les documents validés pas encore envoyés */
+  editeur = false,
 ): MajLocataire {
   if (avant.cat !== "Locataires") return { bons: [], docs: [] };
   const lies = interventionsDeFiche(avant, bons, docs);
@@ -58,6 +62,8 @@ export function planPropagation<R extends DocFiche & { status: string }>(
   }
   for (const r of lies.docs) {
     if (r.status === "envoye") continue;
+    // Technicien : jamais un document validé ou signé (règles : brouillon non signé)
+    if (!editeur && (r.status !== "brouillon" || r.signature)) continue;
     const l = locataireMisAJour(r.locataire, avant, apres);
     if (l) out.docs.push({ id: r.id, locataire: l });
   }

@@ -15,14 +15,17 @@ export function canEditReport(
   role: Role | null | undefined,
   uid: string | null | undefined,
   r: Pick<Report, "authorId" | "intervenant"> &
-    Partial<Pick<Report, "workOrderId">>,
+    Partial<Pick<Report, "workOrderId" | "status" | "signature">>,
   /** Bon du document (lu par `workOrderId`) : le technicien prévu dessus peut le modifier */
   bon?: Pick<WorkOrder, "id" | "assignedTo"> | null,
 ): boolean {
   if (isEditorRole(role)) return true;
   if (role !== "ouvrier" || !uid) return false;
   if (r.authorId === uid || r.intervenant?.uid === uid) return true;
+  // Seulement prévu sur le bon : brouillon pas encore signé (comme les règles)
   return (
+    r.status === "brouillon" &&
+    !r.signature &&
     !!bon &&
     !!r.workOrderId &&
     bon.id === r.workOrderId &&

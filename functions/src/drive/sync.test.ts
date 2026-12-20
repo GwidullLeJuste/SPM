@@ -241,7 +241,7 @@ function makeDeps(opts: { storage?: Record<string, { content: string; contentTyp
     updateExpense: async (id, data) => {
       expenses.set(id, { ...(expenses.get(id) ?? {}), ...data });
     },
-    userNames: async (uids) => uids.map((u) => ({ u1: 'Jean' } as Record<string, string>)[u] ?? u),
+    userNames: async (uids) => uids.map((u) => ({ u1: 'Jean Dupont' } as Record<string, string>)[u] ?? u),
     log: { info: () => undefined, warn: () => undefined, error: () => undefined },
     now: () => NOW,
   };
@@ -406,7 +406,7 @@ describe('syncWorkOrder', () => {
     ]);
     expect(sheets.grid[1][0]).toBe('123');
     expect(sheets.grid[1][10]).toBe('À planifier');
-    expect(sheets.grid[1][11]).toBe('Jean, u2');
+    expect(sheets.grid[1][11]).toBe('Jean Dupont, u2');
     expect(sheets.grid[1][13]).toContain(folder.id);
   });
 
@@ -573,7 +573,7 @@ describe('syncReport', () => {
 describe('syncExpense', () => {
   const expense: ExpenseData = {
     authorId: 'u1',
-    authorName: 'Jean Dupont',
+    authorName: 'Faux Nom', // ignoré : nom de la fiche users/u1,
     date: '2026-03-04',
     fournisseur: 'Leroy/Merlin',
     categorie: 'materiel',

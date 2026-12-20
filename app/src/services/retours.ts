@@ -72,7 +72,7 @@ export async function envoyerRetour(input: {
       texte: input.texte.trim(),
       photo,
       auteurUid: uid,
-      auteurNom: input.auteurNom.trim().slice(0, 100),
+      auteurNom: input.auteurNom, // vérifié par les règles : nom de la fiche
       createdAt: Date.now(),
       statut: "nouveau",
       contexte: input.contexte,

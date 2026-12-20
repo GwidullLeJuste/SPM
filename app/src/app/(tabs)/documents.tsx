@@ -625,7 +625,7 @@ function Factures({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 }
                 try {
                   await demanderRemboursement(
-                    user?.displayName ?? "Technicien",
+                    user?.displayName ?? "",
                     moi.total,
                     moi.nombre,
                     !!deja,

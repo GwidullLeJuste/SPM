@@ -136,6 +136,8 @@
   était déjà en ligne avant le 20/12 (déclencheur changé) et que le déploiement refuse : la supprimer puis redéployer, collections
   fermées. Le téléphone ne téléverse plus son PDF (partage seul). Alerte budget 5 €/mois
   conseillée (guide Ludwig partie B).
+- Noms (20/12) : `authorName` (factures, relances) et `auteurNom` (signalements) = nom de la fiche `users/{uid}`
+  (`monNom()` des règles), figé ensuite ; notifications et Drive relisent la fiche. Aucun réglage.
 - Agenda (.ics, 20/12) : flux `calendarFeed` limité (60 j avant, 400 j après, 500 par requête, index
   `assignedTo` + `rdv.start` desc) ; règles : rendez-vous 1970-2100 de 31 j au plus, textes bornés, champs
   d'un événement listés (`hasOnly`) : tout nouveau champ d'événement doit y être ajouté. Aucun réglage.
@@ -202,7 +204,8 @@
   Classeur. Limite : listes et rappels du soir suivent le document (ex. attestation rouverte par
   le bureau = brouillon). Aucun réglage Firebase (règles déployées automatiquement).
 - Deux techniciens sur un bon (16/12) : tout technicien de `assignedTo` du bon (`workOrderId`)
-  modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien
+  modifie, valide, supprime (brouillon) l'attestation ou le devis de ce bon comme le sien, **tant que c'est un
+  brouillon non signé** (20/12, choix de Ludwig : validé ou signé = auteur, intervenant ou bureau, `brouillonNonSigne`)
   (fonction `ouvrierDuBon` de `firestore.rules`, `canEditReport(…, bon)` côté appli), sans
   changer `authorId` ni `workOrderId`. Intervenant enregistré dès la création ; bouton
   « C'est moi qui interviens ». Le technicien choisit l'intervenant parmi lui-même et les

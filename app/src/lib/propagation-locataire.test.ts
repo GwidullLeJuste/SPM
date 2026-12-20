@@ -83,7 +83,7 @@ describe("planPropagation", () => {
       objet: "",
       updatedAt: 0,
     }) as unknown as Report;
-  it("met à jour les bons ouverts, les brouillons et les documents non envoyés", () => {
+  it("met à jour les bons ouverts et les brouillons, jamais un document validé", () => {
     const plan = planPropagation(
       avant,
       apres,
@@ -100,7 +100,9 @@ describe("planPropagation", () => {
     );
     expect(plan.bons.map((x) => x.id).sort()).toEqual(["w1", "w3"]);
     expect(plan.bons).toHaveLength(2);
-    expect(plan.docs.map((x) => x.id).sort()).toEqual(["r1", "r2"]);
+    expect(plan.docs.map((x) => x.id).sort()).toEqual(["r1"]);
+    const bureau = planPropagation(avant, apres, [], [d("r2", "w3", "finalise"), d("r3", "w3", "envoye")], true);
+    expect(bureau.docs.map((x) => x.id)).toEqual(["r2"]);
     expect(plan.docs[0].locataire.telephone).toBe("06 00 00 00 99");
   });
   it("ne touche à rien pour une résidence", () => {

@@ -59,6 +59,15 @@ les corrections partent en ligne au premier déploiement.
 - `motDePasseTemporaire` peut créer une fiche vide (administrateurs seulement).
 - Admin : peut écrire un `displayName` d'un autre type dans `users/{uid}` (faible, admin de confiance).
 - Connecteur `creer_urgence` : message « Un texte est trop long. » sans dire lequel.
+- Storage `reports/{id}/…` (relecture F5/F6, 20/12) : celui qui a envoyé une photo quand le document était
+  brouillon peut encore la remplacer au même chemin après validation (recopiée dans le Drive si elle est dans
+  `photoPaths`). Correction : dans `storage.rules`, pour `reports/{id}/{f}`, remplacement seulement si
+  `resource == null || isEditor()` (une photo n'est jamais remplacée sur place par l'appli, à vérifier).
+- Deuxième technicien seulement prévu sur le bon, quand l'intervenant choisi est quelqu'un d'autre : après la
+  signature du locataire, le formulaire passe en lecture seule pour lui (il doit d'abord faire « C'est moi qui
+  interviens »). Accepté.
+- Noms (20/12) : facture créée hors ligne juste avant un changement de nom par l'administrateur → refusée
+  (gardée dans « Changements pas enregistrés »), rare, accepté. `plantages.auteurNom` pas vérifié (lu par Ludwig seul).
 - Création d'un document : `suiteDevis` n'est pas contrôlé (valeur inconnue possible) ; ensuite toute
   modification échoue sur `suiteDevisOk`. Correction : à la création, `suiteDevis` null ou dans
   ['accepte','refuse','travaux_faits'], ou ['facture','paye'] pour le bureau.
@@ -68,14 +77,14 @@ les corrections partent en ligne au premier déploiement.
 ## Limites connues (choix, ne pas corriger sans Ludwig)
 
 - Prix visibles en base par les techniciens (cachés seulement à l'écran) : voir `CLAUDE.md`.
-- Un technicien peut s'ajouter à n'importe quel bon puis modifier ses documents (F5, F6).
+- Un technicien peut s'ajouter à n'importe quel bon (voulu, choix de Ludwig 20/12) ; il ne touche alors qu'aux
+  brouillons non signés (F5, F6 corrigées).
 
 ## Liste du scan Claude Security (36 failles confirmées)
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 5 nouvelles en fin de liste (N1 à N5). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : noms falsifiables
-F8 F9 F22 F23 F24, sauvegarde locale N2 N3, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone
+Ordre conseillé pour les « À FAIRE » : sauvegarde locale N2 N3, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone
 F15 F33, puis le reste.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
@@ -112,7 +121,7 @@ F15 F33, puis le reste.
 
 ### F5 · MEDIUM · Any technician can add himself to any work order, then rewrite or delete other technicians' signed attestations and quotes
 
-- **État :** DÉCISION DE LUDWIG : un technicien peut s'ajouter à tout bon (règle « les techniciens planifient »). Ne pas corriger sans son accord.
+- **État :** corrigée (choix de Ludwig 20/12) : le technicien peut toujours s'ajouter au bon et travailler sur un brouillon non signé ; document validé ou signé = auteur, intervenant ou bureau seulement (brouillonNonSigne)
 - **Où :** `firestore.rules:513`
 - **Impact :** Integrity of every attestation and quote attached to an active work order. A low-privilege technician can forge the content of tenant-signed attestations and quoted amounts, and have the changes pushed into the official server PDF and the Drive copy. He can also delete colleagues' documents, which the server does not record in Firestore version history.
 - **Scénario :** A technician signs in to the web app and opens the browser console with the public Firebase config. He runs updateDoc(workOrders/W, {assignedTo: arrayUnion(myUid)}). Next he runs updateDoc(reports/R, {travauxRealises: '...', lignes: [...]}) on a colleague's validated attestation, which still carries the tenant's signature. The server rebuilds the official PDF and replaces the Drive copy. He can also set status 'brouillon' and then deleteDoc(reports/R), and finally remove himself from assignedTo.
@@ -120,7 +129,7 @@ F15 F33, puis le reste.
 
 ### F6 · MEDIUM · ouvrierDuBon trusts assignedTo, which any technician can edit, so any technician can modify or delete colleagues' attestations and quotes
 
-- **État :** DÉCISION DE LUDWIG : même point que F5.
+- **État :** corrigée (choix de Ludwig 20/12) : le technicien peut toujours s'ajouter au bon et travailler sur un brouillon non signé ; document validé ou signé = auteur, intervenant ou bureau seulement (brouillonNonSigne)
 - **Où :** `firestore.rules:433`
 - **Impact :** Any authenticated technician can tamper with or delete the attestations and quotes of every other technician. These are business documents sent to landlords.
 - **Scénario :** Technician A adds himself to assignedTo on bon W, which belongs to B. He then updates reports/R, B's finalized attestation for W, changing its findings, its status or the intervenant. He skips the client-side version write. The PDF is regenerated from the altered data. He can also delete B's draft attestations and quotes on W. Afterwards he removes himself from assignedTo.
@@ -136,7 +145,7 @@ F15 F33, puis le reste.
 
 ### F8 · LOW · Drive 'Frais' accounting sheet and receipt file names use the expense's client-written authorName
 
-- **État :** À FAIRE
+- **État :** corrigée (noms) : Drive prend le nom de la fiche users/{authorId}
 - **Où :** `functions/src/drive/sync.ts:416`
 - **Impact :** Integrity of the company's expense ledger in Google Drive: an employee can attribute reimbursement claims to another person, and the record carries no authorId to reveal the real submitter.
 - **Scénario :** A technician submits an avance_ouvrier expense with authorName set to a colleague's name. The Cloud Function writes a 'Frais' row whose 'Ouvrier' column shows the colleague, and stores the receipt in Drive as '2026-12-01_Karim_Fournisseur_300,00€_A-REMBOURSER.jpg'. The accountant working from the Drive sheet attributes the claim, and any reimbursement, to the colleague.
@@ -144,7 +153,7 @@ F15 F33, puis le reste.
 
 ### F9 · LOW · Office reimbursement screens show the author name the client wrote, not the trusted name from users/{authorId}
 
-- **État :** À FAIRE
+- **État :** corrigée (noms) : règles, authorName = nom de la fiche à la création, figé ensuite (auteur et bureau)
 - **Où :** `app/src/app/facture/[id].tsx:216`
 - **Impact :** Integrity of the attribution of reimbursement claims: an employee can file or alter expense claims that the office sees as submitted by another employee (framing, repudiation, misdirected reimbursements). Confidentiality is not affected, and the true authorId is kept in Firestore.
 - **Scénario :** A technician creates an expense with authorId set to his own uid (as the rules require), paymentMethod 'avance_ouvrier', a fabricated receipt, and authorName 'Karim' (a colleague) or 'Le patron'. The office sees 'Nouvelle facture … Karim', a 'Karim · 300 €' entry under 'À rembourser aux ouvriers', and the button 'Marquer remboursé (300,00 € à Karim)'. The fraudulent claim is attributed to the colleague in every office view. The true authorId shows up only if someone inspects the raw Firestore document.
@@ -248,7 +257,7 @@ F15 F33, puis le reste.
 
 ### F22 · LOW · New-expense push to the office shows a sender name the client wrote, so a technician can make it look like a colleague's
 
-- **État :** À FAIRE
+- **État :** corrigée (noms) : notifierFacture lit le nom de la fiche ; règles comme F9
 - **Où :** `functions/src/notifications/messages.ts:314`
 - **Impact :** Integrity of who appears to have filed a reimbursement request: misattribution and social engineering against the office. No data is disclosed.
 - **Scénario :** A technician signed into the app creates expenses/{x} with authorId set to their own uid, as the rules require, and authorName set to a colleague's name, with an inflated amount. The office gets the push 'Nouvelle facture à traiter: <Colleague> · Fournisseur · 950,00 €', and the reimbursement screen shows the same false name.
@@ -256,7 +265,7 @@ F15 F33, puis le reste.
 
 ### F23 · LOW · Feedback push to the admin uses the auteurNom field the client wrote, so a technician can post a bug or change request to the admin under another colleague's name
 
-- **État :** À FAIRE
+- **État :** corrigée (noms) : notifierRetour lit le nom de la fiche
 - **Où :** `functions/src/notifications/messages.ts:982`
 - **Impact :** Impersonation of a colleague in messages to the company owner. This is an integrity and social-engineering risk only.
 - **Scénario :** A technician uses the Firestore client SDK to create retours/{x} with their own auteurUid and auteurNom set to another employee's name. The texte is offensive or misleading, for example a fake request to change the company RIB. The admin's phone shows 'Modification demandée — <Colleague> : …'.
@@ -264,7 +273,7 @@ F15 F33, puis le reste.
 
 ### F24 · LOW · Bug/feedback reports accept any author name, which the patron's push notification shows as the sender
 
-- **État :** À FAIRE
+- **État :** corrigée (noms) : règles, auteurNom = nom de la fiche à la création
 - **Où :** `firestore.rules:738`
 - **Impact :** Spoofed sender name in notifications to the patron. auteurUid is still correct in the stored document.
 - **Scénario :** A technician files a 'modification' retour with auteurNom set to a colleague's name and misleading text. The patron gets a push notification that appears to come from that colleague.

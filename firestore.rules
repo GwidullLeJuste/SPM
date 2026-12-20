@@ -30,6 +30,12 @@ service cloud.firestore {
     // Compte pas désactivé (users/{uid}.active != false) et rôle du jeton encore celui de la
     // fiche : désactivation ou rôle retiré coupent l'accès tout de suite, sans attendre la fin
     // du jeton (1 h). Une seule lecture de la fiche par requête (mise en cache).
+    // Nom de la personne connectée, tel que l'a posé l'administrateur (jamais celui choisi par le téléphone)
+    function monNom() {
+      let u = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(u) ? get(u).data.get('displayName', '') : '';
+    }
+
     function compteActif() {
       let u = /databases/$(database)/documents/users/$(request.auth.uid);
       return !exists(u)
@@ -553,16 +559,25 @@ service cloud.firestore {
                 && (!('texte' in a) || (a.texte is string && a.texte.size() <= 500)));
       }
 
+      function brouillonNonSigne(r) {
+        return r.status == 'brouillon' && r.get('signature', null) == null;
+      }
       allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data)
                     && photosOk(request.resource.data) && (
                        (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
                     || (isOuvrier()
                         && (resource.data.authorId == request.auth.uid || isIntervenant())
                         && doesNotChange(serverFields().concat(['authorId'])))
-                    || (ouvrierDuBon(resource.data)
-                        && doesNotChange(serverFields().concat(['authorId', 'workOrderId'])))
-                    // Fiche locataire corrigée dans l'annuaire : reportée sur les documents pas encore envoyés
-                    || (isOuvrier() && resource.data.status != 'envoye'
+                    // Technicien seulement prévu sur le bon : brouillon pas encore signé, jamais un document
+                    // validé ou signé (choix de Ludwig 20/12, F5/F6)
+                    || (ouvrierDuBon(resource.data) && brouillonNonSigne(resource.data)
+                        && doesNotChange(serverFields().concat(['authorId', 'workOrderId']))
+                        // Intervenant : pris seulement s'il n'y en a pas, ou s'il n'a pas encore signé
+                        && (doesNotChange(['intervenant'])
+                            || resource.data.get('intervenant', null) == null
+                            || resource.data.intervenant.get('image', null) == null))
+                    // Fiche locataire corrigée dans l'annuaire : reportée sur les brouillons pas encore signés
+                    || (isOuvrier() && brouillonNonSigne(resource.data)
                         && onlyChanges(['locataire', 'updatedAt', 'updatedBy'])
                         && request.resource.data.locataire is map
                         && isNonEmptyString(request.resource.data.locataire.nom)));
@@ -575,7 +590,7 @@ service cloud.firestore {
                     || (isOuvrier()
                         && resource.data.status == 'brouillon'
                         && (resource.data.authorId == request.auth.uid || isIntervenant()
-                            || ouvrierDuBon(resource.data)));
+                            || (ouvrierDuBon(resource.data) && resource.data.get('signature', null) == null)));
     }
 
     // Anciennes versions des attestations / devis : gardées à chaque modification,
@@ -592,7 +607,7 @@ service cloud.firestore {
         return isEditor()
             || (isOuvrier() && (r.authorId == request.auth.uid
                                 || r.get('intervenant', {}).get('uid', '') == request.auth.uid))
-            || ouvrierDuBon(r);
+            || (ouvrierDuBon(r) && r.status == 'brouillon' && r.get('signature', null) == null);
       }
       allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
                     && request.resource.data.get('motif', '') in ['avant_modification', 'validation', 'conflit']
@@ -752,14 +767,16 @@ service cloud.firestore {
         return d.keys().hasOnly(['authorId', 'authorName', 'total', 'nombre', 'demandeLe'])
             && d.authorId == uid && d.total is number && d.total >= 0
             && (!('nombre' in d) || (d.nombre is int && d.nombre >= 0 && d.nombre <= 10000))
-            && (!('authorName' in d) || (d.authorName is string && d.authorName.size() <= 100))
+            && (!('authorName' in d) || (d.authorName is string && d.authorName.size() <= 200))
             && d.demandeLe is number
             && d.demandeLe >= request.time.toMillis() - 1800000
             && d.demandeLe <= request.time.toMillis() + 600000;
       }
       allow read: if isEditor() || (hasRole() && request.auth.uid == uid);
       allow create: if hasRole() && request.auth.uid == uid
-                    && valide(request.resource.data);
+                    && valide(request.resource.data)
+                    // Nom de la fiche ; figé ensuite (onlyChanges), même si l'administrateur le renomme
+                    && (!('authorName' in request.resource.data) || request.resource.data.authorName == monNom());
       allow update: if hasRole() && request.auth.uid == uid
                     && valide(request.resource.data)
                     && onlyChanges(['total', 'nombre', 'demandeLe'])
@@ -784,7 +801,7 @@ service cloud.firestore {
                                  'statut', 'reponse', 'traiteLe', 'contexte'])
             && d.type in ['bug', 'modification']
             && isNonEmptyString(d.texte) && d.texte.size() <= 3000
-            && d.auteurUid is string && d.auteurNom is string && d.auteurNom.size() <= 100
+            && d.auteurUid is string && d.auteurNom is string && d.auteurNom.size() <= 200
             && d.createdAt is number
             && d.statut in ['nouveau', 'vu', 'fait', 'refuse']
             && (!('photo' in d) || d.photo == null
@@ -797,6 +814,7 @@ service cloud.firestore {
       allow create: if hasRole()
                     && request.resource.data.auteurUid == request.auth.uid
                     && request.resource.data.statut == 'nouveau'
+                    && request.resource.data.auteurNom == monNom()
                     && !('reponse' in request.resource.data)
                     && !('traiteLe' in request.resource.data)
                     && valide(request.resource.data);
@@ -863,7 +881,7 @@ service cloud.firestore {
 
       // Champs que l'auteur ne peut jamais modifier (statut, remboursement, Drive)
       function lockedForAuthor() {
-        return ['authorId', 'status', 'rembourseLe', 'rembourseParId',
+        return ['authorId', 'authorName', 'status', 'rembourseLe', 'rembourseParId',
                 'driveFileId', 'driveFileUrl', 'driveFileIds'];
       }
 
@@ -877,6 +895,7 @@ service cloud.firestore {
       function validNewExpense() {
         let d = request.resource.data;
         return d.authorId == request.auth.uid
+            && d.get('authorName', '') == monNom()
             && d.photoPaths is list && d.photoPaths.size() >= 1 && d.photoPaths.size() <= 20
             && d.status == 'a_traiter'
             && !d.keys().hasAny(['rembourseLe', 'rembourseParId', 'driveFileId', 'driveFileUrl', 'driveFileIds'])
@@ -913,8 +932,8 @@ service cloud.firestore {
                     && (!('photoPaths' in request.resource.data)
                         || (request.resource.data.photoPaths is list && request.resource.data.photoPaths.size() <= 20))
                     && (
-                       (isAdmin() && doesNotChange(serverFields()))
-                    || (isSecretaire() && doesNotChange(serverFields()))
+                       (isAdmin() && doesNotChange(serverFields().concat(['authorName'])))
+                    || (isSecretaire() && doesNotChange(serverFields().concat(['authorName'])))
                     || (isOuvrier() && isOwner()
                         && resource.data.status == 'a_traiter'
                         && doesNotChange(lockedForAuthor())

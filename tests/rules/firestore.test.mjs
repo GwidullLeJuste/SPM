@@ -13,12 +13,16 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'reports/r-inter'), { type: 'attestation', authorId: 'A', constat: '', intervenant: { uid: 'O2', nom: 'x' } });
   await setDoc(doc(f, 'reports/r-envoye'), { type: 'attestation', authorId: 'A', constat: '', status: 'envoye', locataire: { nom: 'X' } });
   await setDoc(doc(f, 'reports/r-fin'), { type: 'attestation', authorId: 'A', constat: '', status: 'finalise', locataire: { nom: 'X' } });
+  await setDoc(doc(f, 'reports/r-brou'), { type: 'attestation', authorId: 'A', constat: '', status: 'brouillon', locataire: { nom: 'X' } });
   await setDoc(doc(f, 'reports/r-old'), { type: 'attestation', authorId: 'A', constat: '' });
   await setDoc(doc(f, 'reports/r-brouillon'), { type: 'attestation', authorId: 'O', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'workOrders/w-duo'), { ...wo('A'), assignedTo: ['O', 'O2'] });
   await setDoc(doc(f, 'reports/r-duo'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/r-duo-fixe'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/r-duo-del'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon' });
+  await setDoc(doc(f, 'reports/r-duo-valide'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'finalise' });
+  await setDoc(doc(f, 'reports/r-duo-inter'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon', intervenant: { uid: 'O2', nom: 'T2', image: 'sig' } });
+  await setDoc(doc(f, 'reports/r-duo-signe'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-duo', constat: '', status: 'brouillon', signature: { nom: 'L', image: 'x' } });
   await setDoc(doc(f, 'reports/r-hors-bon'), { type: 'attestation', authorId: 'O2', workOrderId: 'w-ouv', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/r-brouillon-a'), { type: 'attestation', authorId: 'A', constat: '', status: 'brouillon' });
   await setDoc(doc(f, 'reports/d-brouillon'), { type: 'devis', authorId: 'O', constat: '', status: 'brouillon', numeroDevis: 'D90', numeroDevisN: 90 });
@@ -46,6 +50,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'commandes/k-eq'), cmd({ statut: 'commandee', demandePar: 'O2', equipe: ['O'] }));
   await setDoc(doc(f, 'commandes/k-tous'), cmd({ statut: 'commandee', demandePar: 'O2', equipe: ['tous'] }));
   await setDoc(doc(f, 'users/O2'), { displayName: 'Technicien 2', role: 'ouvrier', color: '#2F9E44' });
+  await setDoc(doc(f, 'users/O'), { displayName: 'Technicien', role: 'ouvrier' });
   // Compte désactivé (jeton encore valide) et ses absences
   await setDoc(doc(f, 'users/X'), { displayName: 'Parti', role: 'ouvrier', active: false });
   await setDoc(doc(f, 'absences/ax'), { uid: 'X', du: '2026-12-22', au: '2027-01-02', createdBy: 'X', createdAt: 1, updatedAt: 1 });
@@ -89,7 +94,8 @@ await t("ouvrier corrige l'endroit d'un autre bon", updateDoc(doc(ouv, 'workOrde
 await t("ouvrier ne change pas l'objet avec l'endroit", updateDoc(doc(ouv, 'workOrders/w-admin'), { endroit: 'Hall', objet: 'x' }), false);
 await t("ouvrier reporte le locataire sur un autre bon", updateDoc(doc(ouv, 'workOrders/w-admin'), { locataire: { nom: 'Mme Test', telephone: '0600000099' }, updatedAt: 3 }), true);
 await t("ouvrier ne vide pas le locataire d'un autre bon", updateDoc(doc(ouv, 'workOrders/w-admin'), { locataire: { nom: '' }, updatedAt: 3 }), false);
-await t("ouvrier reporte le locataire sur un document non envoyé", updateDoc(doc(ouv, 'reports/r-fin'), { locataire: { nom: 'Mme Test', telephone: '0600000099' }, updatedAt: 3 }), true);
+await t("ouvrier ne reporte pas le locataire sur un document validé d'un autre", updateDoc(doc(ouv, 'reports/r-fin'), { locataire: { nom: 'Mme Test', telephone: '0600000099' }, updatedAt: 3 }), false);
+await t("ouvrier reporte le locataire sur un brouillon d'un autre", updateDoc(doc(ouv, 'reports/r-brou'), { locataire: { nom: 'Mme Test', telephone: '0600000099' }, updatedAt: 3 }), true);
 await t("ouvrier ne touche pas un document envoyé", updateDoc(doc(ouv, 'reports/r-envoye'), { locataire: { nom: 'Mme Test' }, updatedAt: 3 }), false);
 await t("ouvrier ne change pas le constat d'un autre document", updateDoc(doc(ouv, 'reports/r-fin'), { constat: 'z', locataire: { nom: 'Mme Test' } }), false);
 await t('ouvrier NE met PAS « facturé »', updateDoc(doc(ouv, 'workOrders/w-admin'), { status: 'facture' }), false);
@@ -403,9 +409,30 @@ await t('patron rouvre la semaine', updateDoc(doc(admin, 'heures/O_2026-12-14'),
 await t('personne NE supprime une semaine', deleteDoc(doc(admin, 'heures/O_2026-12-14')), false);
 
 // Signalements (bug, modification)
-const retour = (p) => ({ type: 'bug', texte: 'Le PDF ne s’ouvre pas', photo: null, auteurUid: 'O', auteurNom: 'Tech', createdAt: 1, statut: 'nouveau', contexte: { plateforme: 'ios 18', appareil: 'iPhone', version: '1.0.0' }, ...p });
+const retour = (p) => ({ type: 'bug', texte: 'Le PDF ne s’ouvre pas', photo: null, auteurUid: 'O', auteurNom: 'Technicien', createdAt: 1, statut: 'nouveau', contexte: { plateforme: 'ios 18', appareil: 'iPhone', version: '1.0.0' }, ...p });
+// Noms : celui de la fiche users/{uid}, jamais un autre (F8 F9 F22 F23 F24)
+const fac = (p) => ({ authorId: 'O', authorName: 'Technicien', photoPaths: ['expenses/O/f1/1.jpg'], status: 'a_traiter', paymentMethod: 'avance_ouvrier', montantTTC: 10, ...p });
+await t('facture à son nom acceptée', setDoc(doc(ouv, 'expenses/f1'), fac()), true);
+await t('facture au nom d’un collègue refusée', setDoc(doc(ouv, 'expenses/f2'), fac({ authorName: 'Technicien 2' })), false);
+await t('nom de la facture changé ensuite refusé', updateDoc(doc(ouv, 'expenses/f1'), { authorName: 'Le patron' }), false);
+await t('signalement au nom d’un collègue refusé', setDoc(doc(ouv, 'retours/rt-nom'), retour({ auteurNom: 'Technicien 2' })), false);
+await t('demande de remboursement au nom d’un collègue refusée', setDoc(doc(ouv2, 'relancesRemboursement/O2'), rel({ authorId: 'O2', authorName: 'Technicien' })), false);
+await t('bureau ne change pas le nom d’une facture', updateDoc(doc(sec, 'expenses/f1'), { authorName: 'Autre' }), false);
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'relancesRemboursement/O2'), rel({ authorId: 'O2', authorName: 'Ancien nom', demandeLe: Date.now() - 2 * 3600 * 1000 }));
+});
+await t('relance après un changement de nom acceptée', setDoc(doc(ouv2, 'relancesRemboursement/O2'), { total: 12, nombre: 2, demandeLe: Date.now() }, { merge: true }), true);
+// Collègue seulement prévu sur le bon : jamais un document validé ou signé (F5/F6, choix de Ludwig 20/12)
+await t('collègue du bon ne modifie pas une attestation validée', updateDoc(doc(ouv, 'reports/r-duo-valide'), { constat: 'faux' }), false);
+await t('collègue du bon ne la repasse pas en brouillon', updateDoc(doc(ouv, 'reports/r-duo-valide'), { status: 'brouillon' }), false);
+await t('collègue du bon ne modifie pas un brouillon signé', updateDoc(doc(ouv, 'reports/r-duo-signe'), { constat: 'faux' }), false);
+await t('collègue du bon ne supprime pas un brouillon signé', deleteDoc(doc(ouv, 'reports/r-duo-signe')), false);
+await t('collègue du bon ne change pas le locataire d’une attestation validée', updateDoc(doc(ouv, 'reports/r-duo-valide'), { locataire: { nom: 'X' } }), false);
+await t('collègue du bon ne prend pas la place d’un intervenant qui a signé', updateDoc(doc(ouv, 'reports/r-duo-inter'), { intervenant: { uid: 'O', nom: 'T', image: null } }), false);
+await t('collègue du bon devient intervenant d’un brouillon sans intervenant', updateDoc(doc(ouv, 'reports/r-duo'), { intervenant: { uid: 'O', nom: 'T', image: null } }), true);
+await t('auteur modifie toujours son attestation validée', updateDoc(doc(ouv2, 'reports/r-duo-valide'), { constat: 'ok' }), true);
 await t('technicien envoie un signalement', setDoc(doc(ouv, 'retours/rt1'), retour()), true);
-await t('secrétaire envoie un signalement', setDoc(doc(sec, 'retours/rt2'), retour({ auteurUid: 'S', type: 'modification' })), true);
+await t('secrétaire envoie un signalement', setDoc(doc(sec, 'retours/rt2'), retour({ auteurUid: 'S', auteurNom: '', type: 'modification' })), true);
 await t('signalement au nom d’un autre refusé', setDoc(doc(ouv2, 'retours/rt3'), retour()), false);
 await t('signalement déjà « fait » refusé', setDoc(doc(ouv, 'retours/rt4'), retour({ statut: 'fait' })), false);
 await t('signalement avec réponse refusé', setDoc(doc(ouv, 'retours/rt5'), retour({ reponse: 'ok' })), false);
@@ -429,7 +456,7 @@ await t('patron supprime', deleteDoc(doc(admin, 'retours/rt1')), true);
 // Plantages (envoyés tout seuls par l'appli, lus par Ludwig seul : jeton voitPlantages)
 const ludwig = env.authenticatedContext('LW', { role: 'admin', voitPlantages: true }).firestore();
 const ludwigFaux = env.authenticatedContext('LW2', { role: 'admin', voitPlantages: 'oui' }).firestore();
-const plantage = (p, d) => ({ texte: 'TypeError: x is undefined', auteurUid: 'O', auteurNom: 'Tech', createdAt: 1, statut: 'nouveau', contexte: { plateforme: 'ios 18', appareil: 'iPhone', version: '1.0.0' }, plantage: { nom: 'TypeError', pile: 'at f (app.js:1:2)', ecran: '/bons/:id', empreinte: '0123456789abcdef', source: 'ecran', ...d }, ...p });
+const plantage = (p, d) => ({ texte: 'TypeError: x is undefined', auteurUid: 'O', auteurNom: 'Technicien', createdAt: 1, statut: 'nouveau', contexte: { plateforme: 'ios 18', appareil: 'iPhone', version: '1.0.0' }, plantage: { nom: 'TypeError', pile: 'at f (app.js:1:2)', ecran: '/bons/:id', empreinte: '0123456789abcdef', source: 'ecran', ...d }, ...p });
 await t('technicien envoie un plantage', setDoc(doc(ouv, 'plantages/pl1'), plantage()), true);
 await t('secrétaire envoie un plantage', setDoc(doc(sec, 'plantages/pl1b'), plantage({ auteurUid: 'S' })), true);
 await t('plantage au nom d’un autre refusé', setDoc(doc(ouv2, 'plantages/pl2'), plantage()), false);
