@@ -31,14 +31,19 @@ export function nouveauSel() {
   return randomBytes(16);
 }
 
-export function chiffrer(cle, donnees) {
+/**
+ * `contexte` (données associées GCM) : un fichier chiffré pour un usage ne se déchiffre pas pour un
+ * autre. Une copie de fichier posée à la place de l'index est ainsi refusée.
+ */
+export function chiffrer(cle, donnees, contexte = "") {
   const iv = randomBytes(IV);
   const c = createCipheriv("aes-256-gcm", cle, iv);
+  if (contexte) c.setAAD(Buffer.from(contexte));
   const corps = Buffer.concat([c.update(donnees), c.final()]);
   return Buffer.concat([ENTETE, iv, c.getAuthTag(), corps]);
 }
 
-export function dechiffrer(cle, paquet) {
+export function dechiffrer(cle, paquet, contexte = "") {
   if (paquet.length < ENTETE.length + IV + ETIQUETTE || !paquet.subarray(0, 4).equals(ENTETE)) {
     throw new FichierAbime();
   }
@@ -46,6 +51,7 @@ export function dechiffrer(cle, paquet) {
   const etiquette = paquet.subarray(4 + IV, 4 + IV + ETIQUETTE);
   const d = createDecipheriv("aes-256-gcm", cle, iv);
   d.setAuthTag(etiquette);
+  if (contexte) d.setAAD(Buffer.from(contexte));
   try {
     return Buffer.concat([d.update(paquet.subarray(4 + IV + ETIQUETTE)), d.final()]);
   } catch {

@@ -69,7 +69,7 @@ test("fichiers : copie chiffrée dans chaque disque, un seul téléchargement, r
     const v = d.index.fichiers["reports/r1/bon.pdf"][0];
     const brut = await readFile(cheminCopie(d, v.f));
     assert.ok(!brut.includes(Buffer.from("Dupont")));
-    assert.equal(dechiffrer(d.cle, brut).toString(), "PDF du bon Dupont");
+    assert.equal(dechiffrer(d.cle, brut, v.f).toString(), "PDF du bon Dupont");
   }
 });
 
@@ -90,7 +90,7 @@ test("fichiers : rien de nouveau = rien téléchargé ; modifié = nouvelle vers
   await copierFichiers(source, [d]);
   const versions = d.index.fichiers["reports/r1/bon.pdf"];
   assert.equal(versions.length, 2);
-  assert.equal(dechiffrer(d.cle, await readFile(cheminCopie(d, versions[0].f))).toString(), "v1");
+  assert.equal(dechiffrer(d.cle, await readFile(cheminCopie(d, versions[0].f)), versions[0].f).toString(), "v1");
   assert.deepEqual(await verifierDestination(d), []);
 });
 
@@ -159,5 +159,110 @@ test("comptes : seules les copies comptes/ du bucket de la base sont recopiées,
   const v = dest.index.fichiers["comptes/20261217T004500Z.json"][0];
   const brut = await readFile(cheminCopie(dest, v.f));
   assert.ok(!brut.toString("latin1").includes("users"));
-  assert.equal(dechiffrer(dest.cle, brut).toString(), '{"users":[]}');
+  assert.equal(dechiffrer(dest.cle, brut, v.f).toString(), '{"users":[]}');
+});
+
+// ---- Fichiers temporaires et volume (N2) ----
+test("fichiers : les envois temporaires uploads/ ne sont jamais recopiés", async () => {
+  const source = fausseSource({ "uploads/u1/gros.jpg": Buffer.from("x"), "reports/r1/a.jpg": Buffer.from("y") });
+  const d = await ouvrirDestination(await dossierVide(), MDP);
+  const bilan = await copierFichiers(source, [d]);
+  assert.equal(bilan.total, 1);
+  assert.deepEqual(source.telechargements, ["reports/r1/a.jpg"]);
+});
+
+test("fichiers : au-delà de N versions d'un même fichier, plus de copie et un avertissement", async () => {
+  const racine = await dossierVide();
+  const source = fausseSource({ "a.pdf": Buffer.from("v0") });
+  for (let i = 1; i <= 4; i++) {
+    source.contenus["a.pdf"] = Buffer.from(`v${i}`);
+    await copierFichiers(source, [await ouvrirDestination(racine, MDP)], new Date(), { maxVersions: 3 });
+  }
+  const d = await ouvrirDestination(racine, MDP);
+  const bilan = await copierFichiers(source, [d], new Date(), { maxVersions: 3 });
+  assert.equal(d.index.fichiers["a.pdf"].length, 3);
+  assert.equal(bilan.copies, 0);
+  assert.match(bilan.erreurs.join(), /versions/);
+});
+
+test("fichiers : volume de la nuit plafonné, la suite la nuit suivante", async () => {
+  const racine = await dossierVide();
+  const source = fausseSource({ "a.bin": Buffer.alloc(60), "b.bin": Buffer.alloc(60, 1), "c.bin": Buffer.alloc(60, 2) });
+  let bilan = await copierFichiers(source, [await ouvrirDestination(racine, MDP)], new Date(), { maxOctets: 100 });
+  assert.equal(bilan.copies, 1);
+  assert.match(bilan.erreurs.join(), /volume/);
+  bilan = await copierFichiers(source, [await ouvrirDestination(racine, MDP)], new Date(), { maxOctets: 1000 });
+  assert.equal(bilan.copies, 2);
+});
+
+test("fichiers : disque presque plein, on s'arrête avant d'écrire", async () => {
+  const source = fausseSource({ "a.bin": Buffer.alloc(10) });
+  const d = await ouvrirDestination(await dossierVide(), MDP);
+  const bilan = await copierFichiers(source, [d], new Date(), { espaceLibre: async () => 100, margeOctets: 1000 });
+  assert.equal(bilan.copies, 0);
+  assert.match(bilan.erreurs.join(), /place/);
+  assert.equal(d.index.fichiers["a.bin"], undefined);
+});
+
+// ---- Index piégé (N3) ----
+test("index : une copie de fichier chiffrée posée à la place de l'index est refusée", async () => {
+  const racine = await dossierVide();
+  const piege = Buffer.from(JSON.stringify({ version: 1, fichiers: {}, bases: [] }));
+  const d = await ouvrirDestination(racine, MDP);
+  await copierFichiers(fausseSource({ "uploads2/x.pdf": piege }), [d]);
+  const brut = await readFile(cheminCopie(d, d.index.fichiers["uploads2/x.pdf"][0].f));
+  await writeFile(d.cheminIndex, brut);
+  await assert.rejects(ouvrirDestination(racine, MDP));
+});
+
+test("base : un dossier d'export qui sort de la copie n'est jamais effacé", async () => {
+  const racine = await dossierVide();
+  const victime = join(racine, "victime");
+  await writeFile(join(racine, "temoin-victime"), "x");
+  const { mkdir } = await import("node:fs/promises");
+  await mkdir(victime);
+  await writeFile(join(victime, "garder.txt"), "x");
+  const d = await ouvrirDestination(racine, MDP);
+  d.index.bases = [{ id: "0", dossier: "../../victime", fichiers: {} }];
+  const id = "2026-12-05T01:00:00_5";
+  const src = fausseSource({ [`${id}/a/output-0`]: Buffer.from("d"), [`${id}/${id}.overall_export_metadata`]: Buffer.from("m") });
+  const bilan = await copierBase(src, [d], 1).catch((e) => ({ erreurs: [e.message] }));
+  assert.match(bilan.erreurs.join(), /refus/);
+  const contenusApres = await readdir(victime);
+  assert.deepEqual(contenusApres, ["garder.txt"]);
+});
+
+test("fichiers : deux copies échangées sur le disque sont repérées comme abîmées", async () => {
+  const d = await ouvrirDestination(await dossierVide(), MDP);
+  await copierFichiers(fausseSource({ "a.json": Buffer.from("récent"), "b.json": Buffer.from("ancien") }), [d]);
+  const ca = cheminCopie(d, d.index.fichiers["a.json"][0].f);
+  const cb = cheminCopie(d, d.index.fichiers["b.json"][0].f);
+  await writeFile(ca, await readFile(cb));
+  assert.deepEqual(await verifierDestination(d), ["a.json"]);
+});
+
+test("fichiers : nombre de fichiers de la nuit plafonné", async () => {
+  const d = await ouvrirDestination(await dossierVide(), MDP);
+  const bilan = await copierFichiers(
+    fausseSource({ "a": Buffer.from("1"), "b": Buffer.from("2"), "c": Buffer.from("3") }),
+    [d], new Date(), { maxCopies: 2 },
+  );
+  assert.equal(bilan.copies, 2);
+  assert.match(bilan.erreurs.join(), /nombre/);
+});
+
+test("fichiers : objet sans md5 modifié = nouvelle version", async () => {
+  const racine = await dossierVide();
+  let maj = "2026-12-01";
+  const source = {
+    async lister() { return [{ nom: "x.bin", md5: null, taille: 1, maj }]; },
+    async telecharger() { return Buffer.from(maj); },
+  };
+  await copierFichiers(source, [await ouvrirDestination(racine, MDP)]);
+  let d = await ouvrirDestination(racine, MDP);
+  assert.equal((await copierFichiers(source, [d])).copies, 0);
+  maj = "2026-12-02";
+  d = await ouvrirDestination(racine, MDP);
+  await copierFichiers(source, [d]);
+  assert.equal(d.index.fichiers["x.bin"].length, 2);
 });

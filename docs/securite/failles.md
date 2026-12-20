@@ -66,6 +66,11 @@ les corrections partent en ligne au premier déploiement.
 - Deuxième technicien seulement prévu sur le bon, quand l'intervenant choisi est quelqu'un d'autre : après la
   signature du locataire, le formulaire passe en lecture seule pour lui (il doit d'abord faire « C'est moi qui
   interviens »). Accepté.
+- Sauvegarde locale (relecture N2/N3, 20/12) : les fichiers sont copiés dans l'ordre alphabétique et la nuit
+  s'arrête à 20 Go / 20 000 fichiers ; un compte qui envoie plus de 20 Go par jour sous `annuaire/` retarde
+  `reports/` (signalé chaque nuit dans le compte rendu). Un fichier réécrit plus de 20 fois n'a plus de
+  nouvelle version copiée (l'original reste, signalé). Acceptés ; amélioration possible : copier d'abord les
+  fichiers nouveaux.
 - Noms (20/12) : facture créée hors ligne juste avant un changement de nom par l'administrateur → refusée
   (gardée dans « Changements pas enregistrés »), rare, accepté. `plantages.auteurNom` pas vérifié (lu par Ludwig seul).
 - Création d'un document : `suiteDevis` n'est pas contrôlé (valeur inconnue possible) ; ensuite toute
@@ -84,7 +89,7 @@ les corrections partent en ligne au premier déploiement.
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 5 nouvelles en fin de liste (N1 à N5). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : sauvegarde locale N2 N3, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone
+Ordre conseillé pour les « À FAIRE » : Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone
 F15 F33, puis le reste.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
@@ -390,7 +395,7 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 
 ### N2 · MEDIUM · Nightly backup keeps every version of every bucket object forever, including user-writable uploads/, so a low-privilege user can fill the office PC disks and stop backups
 
-- **État :** À FAIRE (je m'étais trompé le 20/12 : la copie de secours exclut uploads/, mais pas la sauvegarde locale)
+- **État :** corrigée (sauvegarde locale) : uploads/ exclu, 20 versions par fichier, 20 Go par nuit, arrêt sous 5 Go libres, erreur d'écriture par fichier
 - **Où :** `sauvegarde-locale/src/copie.mjs:101`
 - **Impact :** Availability: the company's offline backup stops, and the office PC disk is exhausted. The junk is also costly to remove, because the local copy is encrypted under opaque names and cannot be cleaned with the provided tooling.
 - **Scénario :** A technician scripts the Firebase Storage REST API with their ID token. Each day they upload a few thousand 25 MB image/jpeg objects to uploads/<uid>/, or rewrite the same objects with new bytes. Each night the office PC downloads them and stores them encrypted on C:\SPM\copies and the external disk. The data cannot be pruned with the provided tools, and the online lifecycle rule has already erased the originals. Within days the office PC's system disk and the external disk fill up. The nightly backup then fails, and other software on the office PC fails for lack of space.
@@ -398,7 +403,7 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 
 ### N3 · LOW · index.spm accepts any ciphertext under the backup key, so a planted index makes the nightly job run a recursive rm outside the backup folder
 
-- **État :** À FAIRE
+- **État :** corrigée (sauvegarde locale) : index et témoin chiffrés avec leur propre contexte (GCM) ; noms lus dans l'index = noms opaques seulement, avant tout effacement et à la restauration
 - **Où :** `sauvegarde-locale/src/copie.mjs:182`
 - **Impact :** Recursive deletion of arbitrary directories on the office computer with the privileges of the nightly backup task, such as user profiles, the other local backup copy, or C:\SPM\prive (the service key and password file).
 - **Scénario :** An employee uploads this JSON to uploads/<uid>/x.pdf with contentType application/pdf: {"version":1,"fichiers":{},"bases":[{"id":"!","dossier":"../../../../Users","fichiers":{}}, ...31 such entries]}. The next night it is encrypted into the copy folder. The attacker finds it by size, which is the upload size plus 32 bytes, and copies it over SPM-sauvegarde/index.spm. On the following run, ouvrirDestination accepts it and copierFichiers re-saves it with the real key. copierBase then deletes those directories recursively. The README's Windows task runs with /RL HIGHEST, so the deletion runs with admin rights.

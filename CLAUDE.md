@@ -76,7 +76,8 @@
   rétention 30 j ; exports de la base effacés après 30 j ; `-secours-fichiers` = copie des
   fichiers en service, jamais écrasée, **sans** règle d'effacement par âge ni versionnage,
   incompatible avec la rétention), copie chiffrée de nuit sur l'ordinateur du bureau + disque
-  externe (`sauvegarde-locale/`, recopie aussi `comptes/`). Comptes Firebase Auth : fonction
+  externe (`sauvegarde-locale/`, recopie aussi `comptes/` ; sans `uploads/`, 20 versions par fichier,
+  20 Go par nuit, 5 Go laissés libres, index chiffré avec son propre contexte). Comptes Firebase Auth : fonction
   `exportComptes` (chaque nuit 1 h 45) → `<projet>-secours-base/comptes/<date>.json` au format
   `firebase auth:import` (rôle `firebaseauth.viewer` + dépôt limité à `comptes/` pour le compte
   du serveur, posés par `scripts/sauvegardes.sh` étape 9) ; paramètres de hachage au coffre,

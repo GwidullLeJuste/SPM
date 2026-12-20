@@ -3,13 +3,15 @@
  * fois, puis les écrit chiffrées dans chaque destination (disque de l'ordinateur, disque externe).
  *
  * Rien n'est jamais effacé côté fichiers : un fichier supprimé ou remplacé en ligne reste dans
- * la copie locale (toutes ses versions). Pour la base, on garde les N derniers exports.
+ * la copie locale (ses versions, au plus MAX_VERSIONS). Pour la base, on garde les N derniers exports.
+ * Jamais recopiés : envois temporaires (uploads/, effacés en ligne après 7 jours) et comptes rendus.
+ * Volume d'une nuit plafonné et place libre vérifiée : un compte ne peut pas remplir les disques.
  *
  * Les sources sont injectées (voir gcs.mjs) : { lister(): [{nom, md5, taille, maj}], telecharger(nom) }.
  */
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 
 import {
@@ -24,12 +26,26 @@ import {
 export const DOSSIER = "SPM-sauvegarde";
 /** Dossier des comptes rendus et essais dans le bucket : jamais recopié. */
 export const PREFIXE_INTERNE = "sauvegardes/";
-const SAUVER_INDEX_TOUS_LES = 50;
+/** Jamais recopiés : comptes rendus, et envois temporaires que tout compte peut écrire. */
+export const PREFIXES_EXCLUS = [PREFIXE_INTERNE, "uploads/"];
+export const MAX_VERSIONS = 20;
+/** Volume téléchargé par nuit au plus ; la suite est copiée les nuits suivantes. */
+export const MAX_OCTETS_NUIT = 20 * 1024 ** 3;
+/** Place à laisser libre sur chaque disque. */
+export const MARGE_OCTETS = 5 * 1024 ** 3;
+/** Nombre de fichiers copiés par nuit au plus (des milliers de petits fichiers ne bloquent pas la nuit). */
+export const MAX_COPIES_NUIT = 20000;
+/** Index réenregistré au plus toutes les 2 minutes pendant la copie. */
+const SAUVER_INDEX_MS = 2 * 60 * 1000;
+/** Nom de dossier ou de fichier produit par nomOpaque : rien d'autre n'est accepté depuis l'index. */
+const OPAQUE = /^[0-9a-f]{64}$/;
 
 async function ecrireAtomique(chemin, donnees) {
   await mkdir(dirname(chemin), { recursive: true });
   const temp = `${chemin}.tmp-${process.pid}`;
-  await writeFile(temp, donnees);
+  await rm(temp, { force: true });
+  // « wx » : ne suit jamais un lien posé à l'avance sous ce nom
+  await writeFile(temp, donnees, { flag: "wx" });
   await rename(temp, chemin);
 }
 
@@ -37,6 +53,8 @@ async function ecrireAtomique(chemin, donnees) {
  * Ouvre (ou crée) la copie chiffrée dans une destination. Vérifie le mot de passe avec le
  * fichier témoin avant toute écriture : un mauvais mot de passe ne mélange jamais deux clés.
  */
+export { ecrireAtomique };
+
 export async function ouvrirDestination(racine, motDePasse) {
   const dossier = join(racine, DOSSIER);
   const cheminSel = join(dossier, "sel.bin");
@@ -46,23 +64,34 @@ export async function ouvrirDestination(racine, motDePasse) {
   if (existsSync(cheminSel)) {
     sel = await readFile(cheminSel);
     cle = cleDepuisMotDePasse(motDePasse, sel);
-    const temoin = dechiffrer(cle, await readFile(cheminTemoin)).toString("utf8");
+    const temoin = dechiffrer(cle, await readFile(cheminTemoin), "temoin").toString("utf8");
     if (temoin !== TEXTE_TEMOIN) throw new Error("Fichier témoin inattendu");
   } else {
     sel = nouveauSel();
     cle = cleDepuisMotDePasse(motDePasse, sel);
     await ecrireAtomique(cheminSel, sel);
-    await ecrireAtomique(cheminTemoin, chiffrer(cle, Buffer.from(TEXTE_TEMOIN)));
+    await ecrireAtomique(cheminTemoin, chiffrer(cle, Buffer.from(TEXTE_TEMOIN), "temoin"));
   }
   const cheminIndex = join(dossier, "index.spm");
   const index = existsSync(cheminIndex)
-    ? JSON.parse(dechiffrer(cle, await readFile(cheminIndex)).toString("utf8"))
+    ? JSON.parse(dechiffrer(cle, await readFile(cheminIndex), "index").toString("utf8"))
     : { version: 1, fichiers: {}, bases: [] };
   return { racine, dossier, cle, index, cheminIndex };
 }
 
+/** Index de chaque disque ; un disque en panne est signalé sans arrêter l'autre. */
+async function sauverIndexes(destinations, bilan) {
+  for (const d of destinations) {
+    try {
+      await sauverIndex(d);
+    } catch (err) {
+      bilan.erreurs.push(`index non enregistré (${d.racine}) : ${err.message}`);
+    }
+  }
+}
+
 export async function sauverIndex(dest) {
-  await ecrireAtomique(dest.cheminIndex, chiffrer(dest.cle, Buffer.from(JSON.stringify(dest.index))));
+  await ecrireAtomique(dest.cheminIndex, chiffrer(dest.cle, Buffer.from(JSON.stringify(dest.index)), "index"));
 }
 
 function md5Base64(donnees) {
@@ -70,22 +99,68 @@ function md5Base64(donnees) {
 }
 
 function cheminCopie(dest, nom) {
+  if (!OPAQUE.test(String(nom))) throw new Error(`Nom de copie refusé : ${nom}`);
   return join(dest.dossier, "fichiers", nom.slice(0, 2), `${nom}.spm`);
 }
 
-function aJour(dest, obj) {
-  const versions = dest.index.fichiers[obj.nom];
-  return Boolean(versions?.length && versions[versions.length - 1].md5 === obj.md5);
+/** Dossier d'un export de la base, toujours sous base/ de la copie. */
+export function dossierBase(dest, nom) {
+  if (!OPAQUE.test(String(nom))) throw new Error(`Dossier de base refusé : ${nom}`);
+  return join(dest.dossier, "base", nom);
 }
 
-/** Copie les fichiers nouveaux ou modifiés. Retourne { total, copies, erreurs: [message] }. */
-export async function copierFichiers(source, destinations, maintenant = new Date()) {
-  const objets = (await source.lister()).filter((o) => !o.nom.startsWith(PREFIXE_INTERNE));
+async function placeLibre(dossier) {
+  const s = await statfs(dossier);
+  return s.bavail * s.bsize;
+}
+
+function aJour(dest, obj) {
+  const v = dest.index.fichiers[obj.nom]?.at(-1);
+  if (!v) return false;
+  // Sans md5 (objet composé…) : la date de modification dit si l'objet a changé
+  return obj.md5 ? v.md5 === obj.md5 : v.md5 === null && v.maj === (obj.maj ?? null);
+}
+
+/**
+ * Copie les fichiers nouveaux ou modifiés. Retourne { total, copies, erreurs: [message] }.
+ * options : maxVersions, maxOctets (volume de la nuit), margeOctets, espaceLibre(dossier) → octets.
+ */
+export async function copierFichiers(source, destinations, maintenant = new Date(), options = {}) {
+  const maxVersions = options.maxVersions ?? MAX_VERSIONS;
+  const maxOctets = options.maxOctets ?? MAX_OCTETS_NUIT;
+  const marge = options.margeOctets ?? MARGE_OCTETS;
+  const espaceLibre = options.espaceLibre ?? placeLibre;
+  const maxCopies = options.maxCopies ?? MAX_COPIES_NUIT;
+  const objets = (await source.lister()).filter((o) => !PREFIXES_EXCLUS.some((p) => o.nom.startsWith(p)));
   const bilan = { total: objets.length, copies: 0, erreurs: [] };
-  let depuisSauvegarde = 0;
+  let derniereSauvegarde = Date.now();
+  let volume = 0;
+  let tropDeVersions = 0;
   for (const obj of objets) {
-    const manquantes = destinations.filter((d) => !aJour(d, obj));
+    const manquantes = destinations.filter(
+      (d) => !aJour(d, obj) && (d.index.fichiers[obj.nom]?.length ?? 0) < maxVersions,
+    );
+    if (manquantes.length < destinations.filter((d) => !aJour(d, obj)).length) tropDeVersions += 1;
     if (manquantes.length === 0) continue;
+    const taille = Number(obj.taille) || 0;
+    if (bilan.copies >= maxCopies) {
+      bilan.erreurs.push("nombre de fichiers de la nuit atteint : la suite sera copiée la nuit prochaine");
+      break;
+    }
+    if (volume + taille > maxOctets) {
+      bilan.erreurs.push("volume de la nuit atteint : la suite sera copiée la nuit prochaine");
+      break;
+    }
+    let place = Infinity;
+    let erreurPlace = "";
+    for (const d of manquantes)
+      place = Math.min(place, await espaceLibre(d.dossier).catch((e) => ((erreurPlace = e.message), 0)));
+    if (place < taille + marge) {
+      bilan.erreurs.push(
+        erreurPlace ? `place libre illisible (${erreurPlace}) : copie arrêtée` : "plus assez de place sur un disque : copie arrêtée",
+      );
+      break;
+    }
     let donnees;
     try {
       donnees = await source.telecharger(obj.nom);
@@ -96,9 +171,17 @@ export async function copierFichiers(source, destinations, maintenant = new Date
       bilan.erreurs.push(`fichier non copié : ${err.message}`);
       continue;
     }
+    volume += donnees.length;
+    let copie = false;
     for (const dest of manquantes) {
       const nom = nomOpaque(dest.cle, "fichier", obj.nom, obj.md5 ?? "");
-      await ecrireAtomique(cheminCopie(dest, nom), chiffrer(dest.cle, donnees));
+      try {
+        // Contexte = nom de la copie : deux copies échangées sur le disque ne se déchiffrent plus
+        await ecrireAtomique(cheminCopie(dest, nom), chiffrer(dest.cle, donnees, nom));
+      } catch (err) {
+        bilan.erreurs.push(`écriture impossible : ${err.message}`);
+        continue;
+      }
       (dest.index.fichiers[obj.nom] ??= []).push({
         f: nom,
         md5: obj.md5 ?? null,
@@ -106,15 +189,17 @@ export async function copierFichiers(source, destinations, maintenant = new Date
         maj: obj.maj ?? null,
         copie: maintenant.toISOString(),
       });
+      copie = true;
     }
-    bilan.copies += 1;
-    depuisSauvegarde += 1;
-    if (depuisSauvegarde >= SAUVER_INDEX_TOUS_LES) {
-      await Promise.all(destinations.map(sauverIndex));
-      depuisSauvegarde = 0;
+    if (copie) bilan.copies += 1;
+    if (Date.now() - derniereSauvegarde >= SAUVER_INDEX_MS) {
+      await sauverIndexes(destinations, bilan);
+      derniereSauvegarde = Date.now();
     }
   }
-  await Promise.all(destinations.map(sauverIndex));
+  if (tropDeVersions)
+    bilan.erreurs.push(`${tropDeVersions} fichier(s) changé(s) plus de ${maxVersions} fois : nouvelles versions plus copiées (à vérifier)`);
+  await sauverIndexes(destinations, bilan);
   return bilan;
 }
 
@@ -164,7 +249,7 @@ export async function copierBase(source, destinations, garder = 30) {
         for (const dest of manquantes) {
           const entree = entrees.get(dest);
           const nom = nomOpaque(dest.cle, "base", id, relatif);
-          await ecrireAtomique(join(dest.dossier, "base", entree.dossier, `${nom}.spm`), chiffrer(dest.cle, donnees));
+          await ecrireAtomique(join(dossierBase(dest, entree.dossier), `${nom}.spm`), chiffrer(dest.cle, donnees, nom));
           entree.fichiers[relatif] = nom;
         }
       }
@@ -179,7 +264,11 @@ export async function copierBase(source, destinations, garder = 30) {
     dest.index.bases.sort((a, b) => a.id.localeCompare(b.id));
     while (dest.index.bases.length > garder) {
       const ancienne = dest.index.bases.shift();
-      await rm(join(dest.dossier, "base", ancienne.dossier), { recursive: true, force: true });
+      try {
+        await rm(dossierBase(dest, ancienne.dossier), { recursive: true, force: true });
+      } catch (err) {
+        bilan.erreurs.push(`ancienne base non effacée : ${err.message}`);
+      }
     }
     await sauverIndex(dest);
   }
@@ -192,7 +281,7 @@ export async function verifierDestination(dest) {
   for (const [chemin, versions] of Object.entries(dest.index.fichiers)) {
     for (const v of versions) {
       try {
-        dechiffrer(dest.cle, await readFile(cheminCopie(dest, v.f)));
+        dechiffrer(dest.cle, await readFile(cheminCopie(dest, v.f)), v.f);
       } catch {
         abimes.push(chemin);
       }

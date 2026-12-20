@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 20 décembre 2026 (v27) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 20 décembre 2026 (v28) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -334,7 +334,7 @@ firebase deploy --only functions</div>
 <tr><td>Photos et PDF effacés ou remplacés</td><td>Google, Belgique (corbeille)</td><td>En continu</td><td>30 jours</td></tr>
 <tr><td><b>Secours</b> : base + photos + PDF + Excel des heures</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit</td><td>Base 30 jours, fichiers toujours. <b>Personne ne peut l'effacer pendant 30 jours</b>, même par erreur.</td></tr>
 <tr><td><b>Comptes de connexion</b> (e-mails, rôles, mots de passe chiffrés)</td><td>Google, <b>Pays-Bas</b></td><td>Chaque nuit, 1 h 45</td><td>30 jours, ineffaçables pendant 30 jours</td></tr>
-<tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers et comptes toujours (toutes les versions), base 30 nuits</td></tr>
+<tr><td><b>Copie chiffrée de tout</b></td><td><b>Ordinateur du bureau + disque externe</b></td><td>Chaque nuit, 2 h 30</td><td>Fichiers et comptes toujours (20 versions au plus, sans les envois temporaires), base 30 nuits</td></tr>
 </table>
 
 <h3>Et si ça bugge ?</h3>

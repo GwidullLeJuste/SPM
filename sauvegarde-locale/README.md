@@ -8,8 +8,10 @@ les données restent au bureau.
 
 - **Chiffré** (AES-256) : sans le mot de passe de sauvegarde, les fichiers sont illisibles,
   même les noms. Un disque externe perdu ou volé ne montre rien.
-- **Rien n'est jamais effacé** : un fichier supprimé ou modifié en ligne garde toutes ses
-  versions dans la copie. La base : les 30 derniers exports (un par nuit).
+- **Rien n'est jamais effacé** : un fichier supprimé ou modifié en ligne garde ses versions dans
+  la copie (20 au plus ; au-delà, le compte rendu le signale). La base : les 30 derniers exports.
+- **Disques protégés** : les envois temporaires (`uploads/`) ne sont pas copiés ; 20 Go au plus par
+  nuit (la suite la nuit d'après) ; la copie s'arrête s'il reste moins de 5 Go libres (signalé).
 - **Fichier abîmé repéré** : chaque fichier porte un sceau ; `--verifier` relit tout.
 - **Rien sur les téléphones.**
 - L'écran « Sauvegardes » de l'appli affiche le résultat de la dernière copie.

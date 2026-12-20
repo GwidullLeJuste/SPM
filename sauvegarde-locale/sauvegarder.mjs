@@ -4,11 +4,10 @@
  * Usage : node sauvegarder.mjs [chemin/config.json]   (voir README.md)
  */
 import { existsSync, readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { copierBase, copierFichiers, ouvrirDestination, sourceDossier } from "./src/copie.mjs";
+import { copierBase, copierFichiers, ecrireAtomique, ouvrirDestination, sourceDossier } from "./src/copie.mjs";
 import { etatGlobal, texteCompteRendu } from "./src/compte-rendu.mjs";
 import { deposerCompteRendu, sourceBucket, stockage } from "./src/gcs.mjs";
 
@@ -73,7 +72,7 @@ const compteRendu = {
 const texte = texteCompteRendu(compteRendu);
 process.stdout.write(texte);
 for (const dest of ouvertes) {
-  await writeFile(join(dest.dossier, "dernier-compte-rendu.txt"), texte);
+  await ecrireAtomique(join(dest.dossier, "dernier-compte-rendu.txt"), texte);
 }
 try {
   await deposerCompteRendu(storage, config.bucketFichiers, compteRendu);

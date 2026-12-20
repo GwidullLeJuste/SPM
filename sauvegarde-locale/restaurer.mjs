@@ -11,10 +11,16 @@
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+
+/** Nom d'un fichier de base lu dans l'index : seulement un nom opaque (jamais « ../… »). */
+const cheminCopieNom = (nom) => {
+  if (!/^[0-9a-f]{64}$/.test(String(nom))) throw new Error(`Nom refusé : ${nom}`);
+  return nom;
+};
 import { createInterface } from "node:readline/promises";
 
 import { dechiffrer } from "./src/chiffrement.mjs";
-import { cheminCopie, cheminRestaure, ouvrirDestination, verifierDestination } from "./src/copie.mjs";
+import { cheminCopie, cheminRestaure, dossierBase, ouvrirDestination, verifierDestination } from "./src/copie.mjs";
 
 const args = process.argv.slice(2);
 const [source, sortie] = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--date");
@@ -46,7 +52,7 @@ for (const [chemin, versions] of Object.entries(dest.index.fichiers)) {
   const version = versions.filter((v) => v.copie <= limite).at(-1);
   if (!version) continue;
   try {
-    const donnees = dechiffrer(dest.cle, await readFile(cheminCopie(dest, version.f)));
+    const donnees = dechiffrer(dest.cle, await readFile(cheminCopie(dest, version.f)), version.f);
     const fichier = cheminRestaure(sortie, "fichiers", chemin);
     await mkdir(dirname(fichier), { recursive: true });
     await writeFile(fichier, donnees);
@@ -60,7 +66,7 @@ for (const [chemin, versions] of Object.entries(dest.index.fichiers)) {
 const base = dest.index.bases.filter((b) => b.id <= limite).at(-1) ?? null;
 if (base) {
   for (const [relatif, nom] of Object.entries(base.fichiers)) {
-    const donnees = dechiffrer(dest.cle, await readFile(join(dest.dossier, "base", base.dossier, `${nom}.spm`)));
+    const donnees = dechiffrer(dest.cle, await readFile(join(dossierBase(dest, base.dossier), `${cheminCopieNom(nom)}.spm`)), nom);
     const fichier = cheminRestaure(sortie, "base", String(base.id), relatif);
     await mkdir(dirname(fichier), { recursive: true });
     await writeFile(fichier, donnees);
