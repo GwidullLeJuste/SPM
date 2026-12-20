@@ -88,8 +88,8 @@ les corrections partent en ligne au premier déploiement.
 ## Liste du scan Claude Security (36 failles confirmées)
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
-5 nouvelles en fin de liste (N1 à N5). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone
+6 nouvelles en fin de liste (N1 à N6). Lignes de code données au moment du scan : elles ont pu bouger.
+Ordre conseillé pour les « À FAIRE » : Drive F21 N6, connecteur F11 F16 F17 F27, verrou iPhone
 F15 F33, puis le reste.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
@@ -246,7 +246,7 @@ F15 F33, puis le reste.
 
 ### F20 · LOW · A technician can take over and move or rename another bon's Drive folder, or the shared expense month folder, by making their own bon resolve to the same folder name
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (20/12) : dossiers de bon marqués `appProperties.spmBon` (empreinte de l'id du bon) ; jamais adoptés par leur nom seul ni déplacés s'ils ne portent pas la marque du bon ; verrou `driveVerrous` par bon ; dossier rendu par le verrou remis à sa place. Tests F20 dans `functions/src/drive/sync.test.ts`.
 - **Où :** `functions/src/drive/sync.ts:109`
 - **Impact :** Unauthorised move and rename of other bons' folders and of the shared expense folders in the company Drive. Records drop out of the office's filing structure, and later uploads land in the wrong place.
 - **Scénario :** The technician reads a colleague's bon (bailleur 'Erilia', 2026, '00123 - Les Pins - Cannes'). They create a new work order with a random id and the same fields, and the server links it to the colleague's existing Drive folder. They then change their bon's bailleur to 'Zz'. The server moves and renames the colleague's folder, holding the landlord work order, attestations and photos, to 'Zz/2026/...'. The same steps aimed at 'Notes de frais/2026/03 - Mars' move every employee's March receipts, and future March receipts keep going there through the stale lock.
@@ -424,3 +424,11 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 - **Impact :** Availability of official PDF generation. The single PDF worker is held for up to an hour, other documents' PDF events can be dropped, and the daily slots are consumed. Each attempt also costs a 2 GiB instance.
 - **Scénario :** A technician uploads one 12 MB JPEG to reports/{hisId}/a.jpg. He sets photos to 100 entries that all point to that path and saves the report as finalise. The only PDF instance tries to load about 2.8 GB into a 2 GiB container, crashes, and is retried for an hour. Each retry takes another daily slot. Meanwhile the PDF events of other documents queue behind it and are dropped once they are older than an hour.
 - **Correction conseillée :** Cap the total number of image bytes per document and download the photos one after another, not with Promise.all. Deduplicate repeated paths. Write the marker, or release the slot, when an attempt fails so that retries do not count again. Consider rejecting duplicate photo paths in the rules.
+
+### N6 · LOW · A report can be attached to any bon, so its official PDF lands in a colleague's Drive folder
+
+- **État :** À FAIRE (trouvée en relecture de F20, 20/12)
+- **Où :** `firestore.rules` (création de `reports`, ~ligne 531) ; `functions/src/drive/sync.ts` (`syncReport`)
+- **Impact :** Un faux document (attestation ou devis) rangé dans le dossier Drive d'un bon dont la personne n'est pas chargée.
+- **Scénario :** Un technicien crée une attestation avec `workOrderId` = le bon d'un collègue (qu'il n'a pas dans `assignedTo`), puis la valide. Le PDF officiel est fait par le serveur et copié dans le dossier Drive de ce bon.
+- **Correction conseillée :** À la création (et si `workOrderId` change), exiger `workOrderId` vide, ou un bon existant dont la personne est dans `assignedTo`, ou patron / secrétaire (comme `ouvrierDuBon`). Vérifier d'abord que l'appli écrit l'ajout au bon (« C'est moi qui interviens ») avant le document, y compris hors ligne.

@@ -435,6 +435,39 @@ describe('syncWorkOrder', () => {
     expect(drive.calls.filter((c) => c.op === 'create').length).toBe(createsBefore + 1);
   });
 
+  it("un autre bon au même nom ne prend jamais le dossier d'un collègue (F20)", async () => {
+    const { deps, drive, workOrders } = makeDeps();
+    const sansBt = { ...baseWo, sourceFilePath: undefined };
+    await syncWorkOrder(deps, 'w1', null, sansBt);
+    const dossierW1 = workOrders.get('w1')!.driveFolderId!;
+    await syncWorkOrder(deps, 'w2', null, sansBt);
+    const w2 = { ...sansBt, ...workOrders.get('w2') };
+    expect(w2.driveFolderId).not.toBe(dossierW1);
+    await syncWorkOrder(deps, 'w2', w2, { ...w2, bailleur: 'Zz' });
+    expect(drive.files.get(dossierW1)!.parents).toEqual([drive.byPath('Erilia', '2026')!.id]);
+    expect(drive.files.get(dossierW1)!.name).toBe("123 - L'Oasis - Cannes");
+  });
+
+  it("un dossier qui n'est pas celui du bon n'est jamais déplacé (F20)", async () => {
+    const { deps, drive } = makeDeps();
+    const sansBt = { ...baseWo, sourceFilePath: undefined };
+    const mois = await (await import('./driveApi')).ensureFolderPath(deps.drive, {}, 'ROOT', ['Notes de frais', '2026', '03 - Mars']);
+    await syncWorkOrder(deps, 'w3', { ...sansBt, driveFolderId: mois }, { ...sansBt, driveFolderId: mois, bailleur: 'Zz' });
+    expect(drive.byPath('Notes de frais', '2026', '03 - Mars')?.id).toBe(mois);
+  });
+
+  it('dossier rendu par le verrou après un changement de bailleur : remis à sa place (F20)', async () => {
+    const { deps, drive, workOrders } = makeDeps();
+    deps.verrou = fauxVerrou();
+    const sansBt = { ...baseWo, sourceFilePath: undefined };
+    await syncWorkOrder(deps, 'w1', null, sansBt);
+    const dossier = workOrders.get('w1')!.driveFolderId!;
+    // driveFolderId pas enregistré (échec d'écriture), puis bailleur changé
+    await syncWorkOrder(deps, 'w1', sansBt, { ...sansBt, bailleur: 'Zz' });
+    expect(workOrders.get('w1')!.driveFolderId).toBe(dossier);
+    expect(drive.files.get(dossier)!.parents).toEqual([drive.byPath('Zz', '2026')!.id]);
+  });
+
   it('suppression : statut "Supprimé" dans le Suivi', async () => {
     const { deps, sheets } = makeDeps();
     await syncWorkOrder(deps, 'w1', null, { ...baseWo, sourceFilePath: undefined });
@@ -457,6 +490,15 @@ describe('syncReport', () => {
     status: 'finalise',
     updatedAt: 1,
   };
+
+  it("document d'un bon introuvable : jamais rangé dans le dossier d'un autre bon au même nom (F20)", async () => {
+    const storage = { 'reports/r9/report.pdf': { content: 'FAUX', md5: 'm9' } };
+    const { deps, drive, workOrders } = makeDeps({ storage });
+    await syncWorkOrder(deps, 'w1', null, { ...baseWo, sourceFilePath: undefined });
+    const dossierW1 = workOrders.get('w1')!.driveFolderId!;
+    await syncReport(deps, 'r9', null, { ...report, workOrderId: 'inconnu', photoPaths: [], pdfPath: 'reports/r9/report.pdf' });
+    expect(drive.children(dossierW1).map((f) => f.name)).toEqual(['Photos']);
+  });
 
   it('copie PDF + photos dans le dossier du bon, met à jour le Suivi, puis met à jour sans doublon', async () => {
     const storage = {

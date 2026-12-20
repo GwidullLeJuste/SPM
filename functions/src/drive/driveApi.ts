@@ -35,6 +35,9 @@ function cleDossier(parentId: string, name: string): string {
   return createHash('sha1').update(`${parentId}/${name}`).digest('hex');
 }
 
+/** Propriété privée du dossier d'un bon : seul ce bon le retrouve et le déplace (jamais adopté par nom). */
+const CLE_BON = 'spmBon';
+
 /** Propriété privée posée sur chaque fichier copié : retrouvé au lieu d'être recréé. */
 const CLE_FICHIER = 'spmCle';
 
@@ -78,7 +81,7 @@ async function findChild(
   scope: DriveScope,
   parentId: string,
   name: string,
-  opts: { folder?: boolean } = {},
+  opts: { folder?: boolean; bon?: string } = {},
 ): Promise<DriveFileRef | null> {
   const clauses = [
     `'${escapeDriveQuery(parentId)}' in parents`,
@@ -87,6 +90,8 @@ async function findChild(
   ];
   if (opts.folder === true) clauses.push(`mimeType = '${FOLDER_MIME}'`);
   if (opts.folder === false) clauses.push(`mimeType != '${FOLDER_MIME}'`);
+  if (opts.bon !== undefined)
+    clauses.push(`appProperties has { key='${CLE_BON}' and value='${escapeDriveQuery(cleFichier(opts.bon))}' }`);
   const res = await drive.files.list({
     ...listParams(scope),
     q: clauses.join(' and '),
@@ -115,9 +120,14 @@ export async function listChildNames(drive: Drive, scope: DriveScope, parentId: 
   return names;
 }
 
-async function creerDossier(drive: Drive, parentId: string, name: string): Promise<string> {
+async function creerDossier(drive: Drive, parentId: string, name: string, bon?: string): Promise<string> {
   const res = await drive.files.create({
-    requestBody: { name, mimeType: FOLDER_MIME, parents: [parentId] },
+    requestBody: {
+      name,
+      mimeType: FOLDER_MIME,
+      parents: [parentId],
+      ...(bon !== undefined ? { appProperties: { [CLE_BON]: cleFichier(bon) } } : {}),
+    },
     fields: 'id',
     supportsAllDrives: true,
   });
@@ -126,10 +136,10 @@ async function creerDossier(drive: Drive, parentId: string, name: string): Promi
   return id;
 }
 
-async function dossierActif(drive: Drive, id: string): Promise<boolean> {
+async function dossierActif(drive: Drive, id: string, bon?: string): Promise<boolean> {
   try {
-    const res = await drive.files.get({ fileId: id, fields: 'id,trashed', supportsAllDrives: true });
-    return !res.data.trashed;
+    const res = await drive.files.get({ fileId: id, fields: 'id,trashed,appProperties', supportsAllDrives: true });
+    return !res.data.trashed && (bon === undefined || res.data.appProperties?.[CLE_BON] === cleFichier(bon));
   } catch (err) {
     if (httpStatus(err) === 404) return false;
     throw err;
@@ -144,13 +154,20 @@ const ESSAIS_VERROU = 30;
  * réservée (un seul créateur) et le dossier créé est retenu : un déclenchement concurrent
  * ou relancé le retrouve même si la recherche Drive ne le voit pas encore.
  */
-export async function ensureFolder(drive: Drive, scope: DriveScope, parentId: string, rawName: string): Promise<string> {
+export async function ensureFolder(
+  drive: Drive,
+  scope: DriveScope,
+  parentId: string,
+  rawName: string,
+  /** Dossier d'un bon : seulement celui marqué pour ce bon, sinon un nouveau (même nom possible) */
+  bon?: string,
+): Promise<string> {
   const name = sanitizeName(rawName);
-  const existing = await findChild(drive, scope, parentId, name, { folder: true });
+  const existing = await findChild(drive, scope, parentId, name, { folder: true, bon });
   if (existing?.id) return existing.id;
   const verrou = scope.verrou;
-  if (!verrou) return creerDossier(drive, parentId, name);
-  const cle = cleDossier(parentId, name);
+  if (!verrou) return creerDossier(drive, parentId, name, bon);
+  const cle = bon !== undefined ? cleDossier(`bon:${bon}`, '') : cleDossier(parentId, name);
   for (let essai = 0; essai < ESSAIS_VERROU; essai++) {
     const r = await verrou.prendre(cle);
     if (r === 'occupe') {
@@ -158,14 +175,14 @@ export async function ensureFolder(drive: Drive, scope: DriveScope, parentId: st
       continue;
     }
     if (r !== 'pris') {
-      if (await dossierActif(drive, r.id)) return r.id;
+      if (await dossierActif(drive, r.id, bon)) return r.id;
       await verrou.oublier(cle); // supprimé du Drive entre-temps : on le recrée
       continue;
     }
     try {
       // Créé juste avant par un autre (la recherche Drive peut avoir un temps de retard)
-      const deja = await findChild(drive, scope, parentId, name, { folder: true });
-      const id = deja?.id ?? (await creerDossier(drive, parentId, name));
+      const deja = await findChild(drive, scope, parentId, name, { folder: true, bon });
+      const id = deja?.id ?? (await creerDossier(drive, parentId, name, bon));
       await verrou.poser(cle, id);
       return id;
     } catch (err) {
@@ -194,17 +211,29 @@ export async function ensureFolderPath(
  * (garde les fichiers déjà copiés quand le bailleur / n° / résidence change).
  * Renvoie false si le dossier n'existe plus (supprimé / à la corbeille).
  */
-export async function moveFolder(drive: Drive, folderId: string, parentId: string, rawName: string): Promise<boolean> {
+export async function moveFolder(
+  drive: Drive,
+  folderId: string,
+  parentId: string,
+  rawName: string,
+  /** Seulement le dossier marqué pour ce bon : jamais celui d'un autre bon ni un dossier commun */
+  bon?: string,
+): Promise<boolean> {
   const name = sanitizeName(rawName);
   let current: drive_v3.Schema$File;
   try {
-    const res = await drive.files.get({ fileId: folderId, fields: 'id,name,parents,trashed', supportsAllDrives: true });
+    const res = await drive.files.get({
+      fileId: folderId,
+      fields: 'id,name,parents,trashed,appProperties',
+      supportsAllDrives: true,
+    });
     current = res.data;
   } catch (err) {
     if (httpStatus(err) === 404) return false;
     throw err;
   }
   if (current.trashed) return false;
+  if (bon !== undefined && current.appProperties?.[CLE_BON] !== cleFichier(bon)) return false;
   const parents = current.parents ?? [];
   const needsMove = !parents.includes(parentId);
   if (!needsMove && current.name === name) return true;

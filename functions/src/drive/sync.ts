@@ -106,11 +106,15 @@ async function ensureWorkOrderFolder(
   const parentId = await ensureFolderPath(deps.drive, scope, deps.rootFolderId, path.slice(0, -1));
   const name = path[path.length - 1];
   let folderId: string | undefined;
-  if (existingFolderId && (await moveFolder(deps.drive, existingFolderId, parentId, name))) {
+  const bon = wo.id;
+  if (!bon) throw new Error('Bon sans id : dossier Drive non marqué refusé');
+  if (existingFolderId && (await moveFolder(deps.drive, existingFolderId, parentId, name, bon))) {
     folderId = existingFolderId;
   } else {
-    if (existingFolderId) deps.log.warn('Dossier Drive introuvable, recréation', { existingFolderId });
-    folderId = await ensureFolder(deps.drive, scope, parentId, name);
+    if (existingFolderId) deps.log.warn('Dossier Drive introuvable ou pas celui du bon, recréation', { existingFolderId });
+    folderId = await ensureFolder(deps.drive, scope, parentId, name, bon);
+    // le verrou peut rendre un dossier créé avant un changement de bailleur ou d'année : le remettre en place
+    await moveFolder(deps.drive, folderId, parentId, name, bon);
   }
   await ensureFolder(deps.drive, scope, folderId, DRIVE_LAYOUT.photosFolder);
   return folderId;
@@ -278,7 +282,7 @@ export async function syncReport(
     if (wo?.driveFolderId) {
       folderId = wo.driveFolderId;
     } else if (wo) {
-      folderId = await ensureWorkOrderFolder(deps, scope, wo, undefined);
+      folderId = await ensureWorkOrderFolder(deps, scope, { ...wo, id: after.workOrderId as string }, undefined);
       await deps.updateWorkOrder(after.workOrderId as string, {
         driveFolderId: folderId,
         driveFolderUrl: driveFolderUrl(folderId),
@@ -289,6 +293,8 @@ export async function syncReport(
         deps,
         scope,
         {
+          // Dossier marqué pour ce n° de bon (id) : jamais celui d'un autre bon au même nom
+          id: after.workOrderId as string,
           bailleur: after.bailleur,
           numeroBon: after.numeroBon,
           residence: after.residence,

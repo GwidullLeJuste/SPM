@@ -128,7 +128,8 @@
   arrivé après le document → copié à son arrivée ; le PDF est écrit par l'appli téléphone à
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`
   (collection fermée, transaction) ; fichiers copiés marqués `appProperties.spmCle` (pas de
-  doublon après une relance). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
+  doublon après une relance). Dossier d'un bon marqué `appProperties.spmBon` (20/12) : jamais repris par
+  son nom seul (aucun réglage). Photos nommées `<Type>_<date>_<id doc>_<empreinte du chemin>.jpg`.
 - PDF officiels (17/12) : fonction `genererPdfDocument` (déclencheur `reports/{id}`, 2 Go,
   1 instance, puppeteer-core + @sparticuz/chromium, réseau bloqué sauf data:, JS coupé) : PDF
   des attestations et devis `finalise`/`envoye` refait avec `attestationHtml`/`devisHtml`
