@@ -76,10 +76,11 @@ les corrections partent en ligne au premier déploiement.
 
 ## Liste du scan Claude Security (36 failles confirmées)
 
-Scan du 19-20/12 sur le commit dd0847c ; pistes C75 à C80 et synthèse finale encore en cours
-(résultat à ajouter ici). Lignes de code données au moment du scan : elles ont pu bouger.
+Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
+5 nouvelles en fin de liste (N1 à N5). Lignes de code données au moment du scan : elles ont pu bouger.
 Ordre conseillé pour les « À FAIRE » : agenda (.ics) F12 F13 F19 F28 F29, noms falsifiables
-F8 F9 F22 F23 F24, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone F15 F33, puis le reste.
+F8 F9 F22 F23 F24, sauvegarde locale N2 N3, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone
+F15 F33, puis le reste.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
 
@@ -368,3 +369,48 @@ F8 F9 F22 F23 F24, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone F15 
 - **Impact :** A technician who is not allowed to edit another person's attestation or quote can insert their own image or PDF in place of a pending photo or source file. The fake then appears in the server-made PDF and the Drive copy. The real upload is refused and the real file is lost.
 - **Scénario :** A technician watches reports with a Firestore listener. When a colleague's report adds a photoPaths entry whose object does not exist yet (getMetadata returns not-found), they upload a forged JPEG to that exact path with uploadedBy set to their own uid. The colleague's queued upload then gets storage/unauthorized, and Drive and the PDF use the forged photo.
 - **Correction conseillée :** Tie creation to the owning document. For reports/{reportId}/..., allow create only to users who may edit reports/{reportId} in Firestore (author, intervenant, assigned technician or editor) via firestore.get. Apply the same to sources/{workOrderId}. Alternatively, have the server check that a file's uploadedBy matches the document's author or intervenant before it embeds or copies the file.
+
+## Ajoutées à la fin du scan (20/12)
+
+Doublons d'entrées déjà listées : « couleur users » = corrigée (8fd6980) ; « notification de frais,
+authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de signature » = F30.
+
+### N1 · MEDIUM · montreJeton turns an ID token whose session was revoked into a new, long-lived session (survives revokeRefreshTokens)
+
+- **État :** À VÉRIFIER : f0f00d1 (sessionCoupee dans appelant, couvre montreJeton) devrait déjà la fermer ; ajouter un test montreJeton avec session coupée
+- **Où :** `functions/src/montre/index.ts:79`
+- **Impact :** Persistent access as a compromised user after the admin's session cut-off (password reset or role change), with everything that user's role can read and write.
+- **Scénario :** An attacker has phished a technician's password, or holds their session from a lost phone. The patron notices and uses 'mot de passe temporaire', which changes the password and revokes all refresh tokens. The attacker's client has been refreshing its ID token every few minutes. When refresh fails, it still holds an ID token valid for up to an hour. It calls montreJeton, signs in with the returned custom token, and gets a new refresh token issued after the revocation. It keeps reading work orders, tenant contacts, access codes and the team calendar as that user, and keeps writing as them, until the account is fully deactivated.
+- **Correction conseillée :** In appelant(), at least for montreJeton, call getAuth().verifyIdToken(rawToken, true), or compare `req.auth.token.auth_time*1000` with `Date.parse(user.tokensValidAfterTime)` from getAuth().getUser(uid), and refuse older tokens. Also refuse when the Auth user is disabled. Also CWE-288: Require proof of recent authentication before minting: reject when `req.auth.token.auth_time` is older than a few minutes, and verify the token with checkRevoked. Better still, have the watch sign in with its own reduced claim, and add `request.auth.token.firebase.sign_in_provider != 'custom'` (or `!request.auth.token.get('montre', false)`) to authRecente() and the storage cachet rule so that watch sessions can never pass the step-up check.
+
+### N2 · MEDIUM · Nightly backup keeps every version of every bucket object forever, including user-writable uploads/, so a low-privilege user can fill the office PC disks and stop backups
+
+- **État :** À FAIRE (je m'étais trompé le 20/12 : la copie de secours exclut uploads/, mais pas la sauvegarde locale)
+- **Où :** `sauvegarde-locale/src/copie.mjs:101`
+- **Impact :** Availability: the company's offline backup stops, and the office PC disk is exhausted. The junk is also costly to remove, because the local copy is encrypted under opaque names and cannot be cleaned with the provided tooling.
+- **Scénario :** A technician scripts the Firebase Storage REST API with their ID token. Each day they upload a few thousand 25 MB image/jpeg objects to uploads/<uid>/, or rewrite the same objects with new bytes. Each night the office PC downloads them and stores them encrypted on C:\SPM\copies and the external disk. The data cannot be pruned with the provided tools, and the online lifecycle rule has already erased the originals. Within days the office PC's system disk and the external disk fill up. The nightly backup then fails, and other software on the office PC fails for lack of space.
+- **Correction conseillée :** Exclude temporary prefixes such as uploads/ from the local copy, as the cloud transfer job does. Cap per-night download volume and per-object version count, and alert when the caps are hit. Check free disk space before writing, and catch write errors per file so one failure does not abort the run. Consider per-user quotas in storage rules or a cleanup function.
+
+### N3 · LOW · index.spm accepts any ciphertext under the backup key, so a planted index makes the nightly job run a recursive rm outside the backup folder
+
+- **État :** À FAIRE
+- **Où :** `sauvegarde-locale/src/copie.mjs:182`
+- **Impact :** Recursive deletion of arbitrary directories on the office computer with the privileges of the nightly backup task, such as user profiles, the other local backup copy, or C:\SPM\prive (the service key and password file).
+- **Scénario :** An employee uploads this JSON to uploads/<uid>/x.pdf with contentType application/pdf: {"version":1,"fichiers":{},"bases":[{"id":"!","dossier":"../../../../Users","fichiers":{}}, ...31 such entries]}. The next night it is encrypted into the copy folder. The attacker finds it by size, which is the upload size plus 32 bytes, and copies it over SPM-sauvegarde/index.spm. On the following run, ouvrirDestination accepts it and copierFichiers re-saves it with the real key. copierBase then deletes those directories recursively. The README's Windows task runs with /RL HIGHEST, so the deletion runs with admin rights.
+- **Correction conseillée :** Encrypt and decrypt the index with a dedicated AAD ('index'), and every other object with its own context, so that no file copy can stand in for the index. Before calling rm, check that ancienne.dossier matches /^[0-9a-f]{64}$/, which is the nomOpaque output, and that the resolved path stays under join(dest.dossier, 'base'). Apply the same validation to version.f and base.dossier in restaurer.mjs.
+
+### N4 · LOW · An admin can set a temporary password on the voitPlantages account, log in as that account and read crash reports that admins must not see
+
+- **État :** À FAIRE
+- **Où :** `functions/src/users/index.ts:228`
+- **Impact :** An admin can read, change the status of and delete crash reports (error text, stack traces, device details, author names) that the rules reserve for one account, and can take over that account's session.
+- **Scénario :** An admin finds the crash reader's uid in the team list and calls motDePasseTemporaire({ uid }), which returns the temporary password. The admin signs in with that account's email and the temporary password through the Firebase Auth REST API, or in the app by choosing a new password on the forced screen. The resulting ID token carries voitPlantages: true, so the admin can list, mark as done and delete every document in plantages/, which the rules say must stay closed to admins.
+- **Correction conseillée :** In motDePasseTemporaire, refuse a target whose customClaims has voitPlantages === true, or drop that claim when the temporary password is set (the owner can get it back with the script). Better still, enforce mdpTemporaire on the server: for example, have voitPlantages() in firestore.rules require token.get('mdpTemporaire', false) == false.
+
+### N5 · LOW · No total-size limit on photos read into one server PDF, and each retry of a failing render counts again against the daily PDF limit
+
+- **État :** À FAIRE
+- **Où :** `functions/src/pdf/contenu.ts:39`
+- **Impact :** Availability of official PDF generation. The single PDF worker is held for up to an hour, other documents' PDF events can be dropped, and the daily slots are consumed. Each attempt also costs a 2 GiB instance.
+- **Scénario :** A technician uploads one 12 MB JPEG to reports/{hisId}/a.jpg. He sets photos to 100 entries that all point to that path and saves the report as finalise. The only PDF instance tries to load about 2.8 GB into a 2 GiB container, crashes, and is retried for an hour. Each retry takes another daily slot. Meanwhile the PDF events of other documents queue behind it and are dropped once they are older than an hour.
+- **Correction conseillée :** Cap the total number of image bytes per document and download the photos one after another, not with Promise.all. Deduplicate repeated paths. Write the marker, or release the slot, when an attempt fails so that retries do not count again. Consider rejecting duplicate photo paths in the rules.
