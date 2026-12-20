@@ -15,7 +15,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { BandeauHorsLigne } from "@/components/bandeau-hors-ligne";
 import { FileViewerHost } from "@/components/file-viewer";
-import { Verrou } from "@/components/verrou";
+import { useVerrouille, Verrou } from "@/components/verrou";
 import { ChoiceHost } from "@/components/choice-sheet";
 import { CocheHost } from "@/components/coche";
 import { ToastHost } from "@/components/toast";
@@ -118,6 +118,7 @@ function StackHeader({
 function RootNavigator() {
   const { user, loading } = useAuth();
   const reduceMotion = useReduceMotion();
+  const verrouille = useVerrouille();
   const uid = user?.uid;
 
   // Notifications : ce téléphone est enregistré à la connexion ; toucher une
@@ -163,12 +164,20 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="bon/nouveau"
-            options={{ title: "Saisir un bon", presentation: "modal" }}
+            options={{
+              title: "Saisir un bon",
+              presentation: "modal",
+              headerShown: !verrouille,
+            }}
           />
           <Stack.Screen name="bon/[id]" options={{ title: "Bon de travaux" }} />
           <Stack.Screen
             name="document/nouveau"
-            options={{ title: "Nouveau document", presentation: "modal" }}
+            options={{
+              title: "Nouveau document",
+              presentation: "modal",
+              headerShown: !verrouille,
+            }}
           />
           <Stack.Screen name="document/[id]" options={{ title: "Document" }} />
           <Stack.Screen name="contact/[id]" options={{ title: "Fiche" }} />

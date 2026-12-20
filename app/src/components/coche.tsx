@@ -3,6 +3,7 @@
  * puis le message ; le tout s'efface après 1,1 s. Rien ne bloque l'écran (pas de toucher).
  * « Réduire les animations » : affichée sans mouvement.
  */
+import { useVerrouille } from "@/components/verrou";
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet } from "react-native";
 import Animated, {
@@ -25,6 +26,7 @@ const ease = Easing.bezier(...Motion.bezier);
 const TENUE = 1100;
 
 export function CocheHost() {
+  const verrouille = useVerrouille();
   const [coche, setCoche] = useState<{
     message: string;
     n: number;
@@ -56,7 +58,8 @@ export function CocheHost() {
     const t = setTimeout(() => setCoche(null), TENUE + 400);
     return () => clearTimeout(t);
   }, [coche]);
-  if (!coche) return null;
+  // Verrouillé : rien par-dessus le verrou (fenêtre au-dessus de tout sur iPhone)
+  if (!coche || verrouille) return null;
   return (
     <Portail layer={coche.layer}>
       <Coche key={coche.n} message={coche.message} />

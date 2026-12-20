@@ -6,6 +6,8 @@
  * Pré-rempli : bâtiment et logement ; attestation d'un retour (?date=) : constat = ce qu'il restait
  * à faire ; devis accepté ou validé sur le bon : ses lignes (les prix restent cachés à l'ouvrier).
  */
+import { ErreurEcran } from "@/components/erreur-ecran";
+import { avecVerrou } from "@/components/verrou";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -189,7 +191,7 @@ function useCreate(
   );
 }
 
-export default function NouveauDocument() {
+function NouveauDocument() {
   const params = useLocalSearchParams<{
     wo?: string;
     contact?: string;
@@ -434,4 +436,7 @@ const styles = StyleSheet.create({
   group: { gap: Spacing.two },
 });
 
-export { ErreurEcran as ErrorBoundary } from "@/components/erreur-ecran";
+export const ErrorBoundary = avecVerrou(ErreurEcran);
+
+// Couverture du verrou dans cette page modale (au-dessus du verrou de l'appli sur iPhone, F15)
+export default avecVerrou(NouveauDocument);
