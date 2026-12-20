@@ -69,7 +69,9 @@ service firebase.storage {
     // photo, bon d'origine) n'est remplacé que par celui qui l'a envoyé ou par le bureau
     function peutEcrire() {
       return hasRole() && isValidFile() && signe()
-          && (resource == null || isEditor()
+          && (resource == null
+              // Fichier écrit par le serveur (PDF officiel, sans signature) : jamais remplacé depuis l'appli
+              || (isEditor() && resource.metadata != null && resource.metadata.get('uploadedBy', '') != '')
               || (resource.metadata != null && resource.metadata.get('uploadedBy', '') == request.auth.uid));
     }
 

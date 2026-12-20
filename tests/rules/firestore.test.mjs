@@ -54,6 +54,12 @@ await t('secrétaire crée un bon', setDoc(doc(sec, 'workOrders/n1'), wo('S')), 
 await t('secrétaire modifie l\'objet d\'un bon', updateDoc(doc(sec, 'workOrders/w-admin'), { objet: 'y' }), true);
 await t('ouvrier modifie l\'objet de son bon', updateDoc(doc(ouv, 'workOrders/w-ouv'), { objet: 'y' }), true);
 await t('ouvrier NE modifie PAS l\'objet d\'un autre bon', updateDoc(doc(ouv, 'workOrders/w-admin'), { objet: 'z' }), false);
+// Textes du bon vérifiés aussi à la modification (un mauvais type ferait planter les écrans)
+await t('ouvrier corrige l\'endroit', updateDoc(doc(ouv, 'workOrders/w-admin'), { endroit: 'Hall B' }), true);
+await t('endroit non texte refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { endroit: { x: 1 } }), false);
+await t('objet non texte refusé (son bon)', updateDoc(doc(ouv, 'workOrders/w-ouv'), { objet: 42 }), false);
+await t('notes trop longues refusées (secrétaire)', updateDoc(doc(sec, 'workOrders/w-admin'), { notes: 'x'.repeat(5001) }), false);
+await t('adresse retirée refusée (patron)', updateDoc(doc(admin, 'workOrders/w-admin'), { adresse: 'rue' }), false);
 await t('ouvrier planifie un autre bon', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 1, end: 2 }, assignedTo: ['O'], contactSurPlace: { nom: 'G', role: 'Gestionnaire' }, status: 'planifie', updatedAt: 1 }), true);
 await t('ouvrier retire le rendez-vous', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: null, status: 'a_planifier', updatedAt: 2 }), true);
 await t("ouvrier corrige l'endroit d'un autre bon", updateDoc(doc(ouv, 'workOrders/w-admin'), { endroit: 'Hall bât A', updatedAt: 4 }), true);
@@ -81,6 +87,10 @@ await t('secrétaire supprime un bon', deleteDoc(doc(sec, 'workOrders/n1')), tru
 // Attestations
 await t('secrétaire modifie une attestation', updateDoc(doc(sec, 'reports/r-old'), { constat: 'a' }), true);
 await t('ouvrier modifie son attestation', updateDoc(doc(ouv, 'reports/r-ouv'), { constat: 'a' }), true);
+// Chemin du PDF officiel : posé par le serveur seul (sinon un autre PDF partirait dans Drive)
+await t('ouvrier NE change PAS pdfPath', updateDoc(doc(ouv, 'reports/r-ouv'), { pdfPath: 'reports/r-ouv/faux.pdf' }), false);
+await t('patron NE change PAS pdfPath', updateDoc(doc(admin, 'reports/r-ouv'), { pdfPath: 'reports/r-ouv/faux.pdf' }), false);
+await t('ouvrier NE crée PAS avec pdfPath', setDoc(doc(ouv, 'reports/r-pdf'), { type: 'attestation', authorId: 'O', constat: '', pdfPath: 'reports/r-pdf/faux.pdf' }), false);
 await t('avis du locataire 4/5', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 4, texte: 'Très bien' } }), true);
 await t('avis : note 7 refusée', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 7 } }), false);
 await t('avis : texte trop long refusé', updateDoc(doc(ouv, 'reports/r-ouv'), { avisLocataire: { note: 3, texte: 'x'.repeat(501) } }), false);

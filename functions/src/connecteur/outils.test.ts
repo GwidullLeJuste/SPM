@@ -132,6 +132,12 @@ describe("urgence", () => {
       o.creer_urgence({ bailleur: "Erilia", rue: "x", ville: "Nice", lieu: "logement_occupe", objet: "y" }),
     ).rejects.toThrow(/locataire/);
   });
+  it("refuse un texte trop long (même limite que les règles)", async () => {
+    const { o } = monter();
+    await expect(
+      o.creer_urgence({ bailleur: "Erilia", rue: "x", ville: "Nice", lieu: "parties_communes", objet: "y".repeat(5001) }),
+    ).rejects.toThrow(/trop long/);
+  });
 });
 
 describe("attestation", () => {

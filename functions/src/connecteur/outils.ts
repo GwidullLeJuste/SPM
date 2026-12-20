@@ -479,6 +479,11 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       const t = maintenant();
       if (!a.ville.trim() || !a.rue.trim() || !a.objet.trim()) throw new Refus("Il faut l'adresse (rue, ville) et l'objet.");
       if (a.lieu === "logement_occupe" && !a.locataire_nom?.trim()) throw new Refus("Logement occupé : quel est le nom du locataire ?");
+      // Mêmes limites que textesOk des règles : sinon le bon ne pourrait plus être modifié dans l'appli
+      const limites: [string | undefined, number][] = [
+        [a.bailleur, 200], [a.residence, 200], [a.rue, 300], [a.ville, 200], [a.endroit, 200], [a.objet, 5000],
+      ];
+      if (limites.some(([v, max]) => (v ?? "").trim().length > max)) throw new Refus("Un texte est trop long.");
       let rdv: { start: number; end: number } | null = null;
       let uids: string[] = [];
       let avert: string[] = [];

@@ -50,6 +50,7 @@ export type ReportPatch = Partial<
     | "authorId"
     | "driveFileId"
     | "driveFileUrl"
+    | "pdfPath"
   >
 >;
 

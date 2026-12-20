@@ -94,7 +94,11 @@
   notes ; données déjà en base à migrer si l'appli tournait). Arrêt de travail effacé de
   Storage par la fonction `onAbsencePriveEcrite` (absence supprimée, arrêt retiré ou
   remplacé) ; changer la personne d'une absence avec arrêt est bloqué dans l'appli. Chemins Storage suivis par le
-  serveur (connecteur, Drive) filtrés par `functions/src/shared/chemins.ts`. Bucket : règle de
+  serveur (connecteur, Drive) filtrés par `functions/src/shared/chemins.ts`. `pdfPath` des documents
+  posé par le serveur seul (`serverFields()` des règles, 20/12) ; textes d'un bon (`textesOk`) vérifiés à la
+  création et à chaque modification (même limite dans `creer_urgence` du connecteur). Fichier Storage
+  sans `uploadedBy` (écrit par le serveur, ex. PDF officiel) : jamais remplacé depuis l'appli ; scripts
+  d'import : mettre `uploadedBy: 'import'` sur les BT de `sources/` (remplaçables), rien sur l'archive Kizeo. Bucket : règle de
   cycle de vie `uploads/` effacé après 7 j (posée par `scripts/sauvegardes.sh`).
   Données gardées sur le téléphone (17/12) : rangées par compte (`compte-<uid>|…`,
   `app/src/lib/hors-ligne/compte.ts`) ; à la connexion d'un compte, celles des autres comptes

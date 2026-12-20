@@ -364,15 +364,20 @@ service cloud.firestore {
       }
 
       // Validation minimale du bon à la création
-      function validNewWorkOrder() {
-        let d = request.resource.data;
-        return isNonEmptyString(d.numeroBon) && d.numeroBon.size() <= 100
-            && d.adresse is map
-            && isNonEmptyString(d.adresse.ville) && d.adresse.ville.size() <= 200
+      // Textes du bon : création et chaque modification (un mauvais type ferait planter les écrans)
+      function textesOk(d) {
+        return texteBorne(d, 'numeroBon', 100)
+            && d.adresse is map && texteBorne(d.adresse, 'ville', 200)
             && texteBorne(d.adresse, 'rue', 300)
             && texteBorne(d, 'bailleur', 200) && texteBorne(d, 'residence', 200)
             && texteBorne(d, 'endroit', 200) && texteBorne(d, 'objet', 5000)
-            && texteBorne(d, 'notes', 5000) && listeBornee(d, 'assignedTo', 20)
+            && texteBorne(d, 'notes', 5000) && listeBornee(d, 'assignedTo', 20);
+      }
+
+      function validNewWorkOrder() {
+        let d = request.resource.data;
+        return isNonEmptyString(d.numeroBon) && isNonEmptyString(d.adresse.ville)
+            && textesOk(d)
             && d.lieuType in ['logement_occupe', 'logement_vide', 'parties_communes']
             && d.createdBy == request.auth.uid
             && (!('updatedBy' in d) || d.updatedBy == request.auth.uid);
@@ -406,7 +411,7 @@ service cloud.firestore {
                         && !(request.resource.data.status in reserves))));
       }
 
-      allow update: if acteurOk() && suiteBonOk() && (isAdmin()
+      allow update: if acteurOk() && suiteBonOk() && textesOk(request.resource.data) && (isAdmin()
                     || (isSecretaire() && doesNotChange(serverFields().concat(['createdBy'])))
                     || (isOuvrier() && resource.data.createdBy == request.auth.uid
                         && doesNotChange(serverFields().concat(['createdBy'])))
@@ -434,9 +439,9 @@ service cloud.firestore {
     }
 
     match /reports/{reportId} {
-      // Champs Drive : écrits uniquement par les Cloud Functions
+      // Champs Drive et chemin du PDF officiel : écrits uniquement par les Cloud Functions
       function serverFields() {
-        return ['driveFileId', 'driveFileUrl', 'drivePdfMd5'];
+        return ['driveFileId', 'driveFileUrl', 'drivePdfMd5', 'pdfPath'];
       }
 
       allow read: if hasRole();

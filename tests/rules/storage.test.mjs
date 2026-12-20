@@ -14,6 +14,8 @@ const data = new Uint8Array([1, 2, 3]);
 const up = (s, path, ct, by) => uploadBytes(ref(s, path), data, { contentType: ct, ...(by ? { customMetadata: { uploadedBy: by } } : {}) });
 await env.withSecurityRulesDisabled(async (c) => {
   await uploadBytes(ref(c.storage(), 'reports/r1/attestation.pdf'), data, { contentType: 'application/pdf', customMetadata: { uploadedBy: 'O' } });
+  // PDF officiel écrit par le serveur : pas de signature
+  await uploadBytes(ref(c.storage(), 'reports/r1/officiel.pdf'), data, { contentType: 'application/pdf' });
   await uploadBytes(ref(c.storage(), 'expenses/O/e-ok/1.jpg'), data, { contentType: 'image/jpeg' });
   await uploadBytes(ref(c.storage(), 'heures/O/decompte-2026-2027.xlsx'), data, { contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   await uploadBytes(ref(c.storage(), 'expenses/O/e-new/1.jpg'), data, { contentType: 'image/jpeg' });
@@ -38,6 +40,8 @@ await t('HTML refusé', up(ouv, 'reports/r2/x.html', 'text/html', 'O'), false);
 await t('auteur remplace son PDF', up(ouv, 'reports/r1/attestation.pdf', 'application/pdf', 'O'), true);
 await t('autre ouvrier NE remplace PAS le PDF', up(ouv2, 'reports/r1/attestation.pdf', 'application/pdf', 'O2'), false);
 await t('secrétaire remplace le PDF', up(sec, 'reports/r1/attestation.pdf', 'application/pdf', 'S'), true);
+await t('secrétaire NE remplace PAS le PDF du serveur', up(sec, 'reports/r1/officiel.pdf', 'application/pdf', 'S'), false);
+await t('patron NE remplace PAS le PDF du serveur', up(adminFrais, 'reports/r1/officiel.pdf', 'application/pdf', 'A'), false);
 await t('ouvrier NE supprime PAS un PDF', deleteObject(ref(ouv, 'reports/r1/attestation.pdf')), false);
 await t('technicien joint son arrêt de travail', up(ouv, 'absences/O/a1/arret.pdf', 'application/pdf', 'O'), true);
 await t('technicien relit son arrêt', getBytes(ref(ouv, 'absences/O/a1/arret.pdf')), true);
