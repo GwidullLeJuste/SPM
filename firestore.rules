@@ -207,11 +207,12 @@ service cloud.firestore {
                     && request.resource.data.createdBy == request.auth.uid
                     && (isEditor() || request.resource.data.uid == request.auth.uid)
                     && valide(request.resource.data);
-      allow update: if (isEditor() || resource.data.uid == request.auth.uid)
+      // Compte actif seulement (hasRole) : un compte désactivé ne touche plus à rien
+      allow update: if (isEditor() || (hasRole() && resource.data.uid == request.auth.uid))
                     && (isEditor() || request.resource.data.uid == request.auth.uid)
                     && doesNotChange(['createdBy', 'createdAt'])
                     && valide(request.resource.data);
-      allow delete: if isEditor() || resource.data.uid == request.auth.uid;
+      allow delete: if isEditor() || (hasRole() && resource.data.uid == request.auth.uid);
     }
 
     // Motif, notes et arrêt de travail d'une absence (même id que absences/{id}).
@@ -236,7 +237,7 @@ service cloud.firestore {
       allow create: if (isStaff() || isSecretaire())
                     && (isEditor() || request.resource.data.uid == request.auth.uid)
                     && valide(request.resource.data);
-      allow update: if (isEditor() || resource.data.uid == request.auth.uid)
+      allow update: if (isEditor() || (hasRole() && resource.data.uid == request.auth.uid))
                     && (isEditor() || request.resource.data.uid == request.auth.uid)
                     && valide(request.resource.data);
       allow delete: if isEditor() || (hasRole() && resource.data.uid == request.auth.uid);
@@ -402,7 +403,10 @@ service cloud.firestore {
       // Création : tout le monde ; seul le patron pré-remplit les champs Drive
       allow create: if hasRole()
                     && validNewWorkOrder()
-                    && (isAdmin() || !request.resource.data.keys().hasAny(serverFields()));
+                    && (isAdmin() || !request.resource.data.keys().hasAny(serverFields()))
+                    // Suite administrative (régularisé, facturé, payé) : bureau seulement, comme en modification
+                    && (isEditor() || (!('regularisation' in request.resource.data)
+                        && !(request.resource.data.get('status', '') in ['a_regulariser', 'facture', 'paye'])));
 
       // Mise à jour :
       //  - patron / secrétaire : tout sauf champs Drive (patron : tout)
@@ -494,6 +498,7 @@ service cloud.firestore {
                     && request.resource.data.type in ['attestation', 'devis']
                     && avisOk(request.resource.data)
                     && !request.resource.data.keys().hasAny(serverFields())
+                    && (isEditor() || !(request.resource.data.get('suiteDevis', null) in ['facture', 'paye']))
                     && request.resource.data.get('numeroDevis', '') == ''
                     && !('numeroDevisN' in request.resource.data);
 

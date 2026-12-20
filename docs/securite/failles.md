@@ -47,6 +47,15 @@ les corrections partent en ligne au premier déploiement.
 - `motDePasseTemporaire` peut créer une fiche vide (administrateurs seulement).
 - Admin : peut écrire un `displayName` d'un autre type dans `users/{uid}` (faible, admin de confiance).
 - Connecteur `creer_urgence` : message « Un texte est trop long. » sans dire lequel.
+- Création d'un document : `suiteDevis` n'est pas contrôlé (valeur inconnue possible) ; ensuite toute
+  modification échoue sur `suiteDevisOk`. Correction : à la création, `suiteDevis` null ou dans
+  ['accepte','refuse','travaux_faits'], ou ['facture','paye'] pour le bureau.
+- Création d'un bon : statut quelconque accepté hors bureau (`annule`, valeur inconnue) ; limiter à
+  ['a_planifier','planifie','en_cours','termine'] comme en modification.
+- Agenda (.ics, `functions/src/calendar/ics.ts` `escapeText`) : `"\;"` en JavaScript vaut `";"`, donc les
+  points-virgules ne sont pas échappés (RFC 5545) ; un `\r` seul n'est pas remplacé non plus. Corriger
+  avec F12/F13/F19/F28/F29 (test commencé : ignorer une date mal formée, échapper l'id dans UID,
+  `"\\;"`, `/\r\n|\r|\n/g`).
 
 ## Limites connues (choix, ne pas corriger sans Ludwig)
 
@@ -134,7 +143,7 @@ F8 F9 F22 F23 F24, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone F15 
 
 ### F10 · LOW · Disabled accounts keep write and delete access to their own absences and medical absence records
 
-- **État :** corrigée localement, à pousser : hasRole() sur update/delete de absences et update de absencesPrive (tests ajoutés)
+- **État :** corrigée (commit « Comptes désactivés et facturation ») : hasRole() sur update/delete de absences et update de absencesPrive (tests ajoutés)
 - **Où :** `firestore.rules:201`
 - **Impact :** Integrity of HR and payroll records (absence dates, leave versus sick-leave motif) after deactivation, limited to the person's own records and to the remaining token lifetime (at most about 1 hour).
 - **Scénario :** An employee is dismissed and the boss deactivates the account. Within the next hour, from a session that is still open, he deletes or shortens his recorded absences, or changes an unjustified absence from conges to maladie. The server then regenerates his decompte d'heures from the altered records.
@@ -254,7 +263,7 @@ F8 F9 F22 F23 F24, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone F15 
 
 ### F25 · LOW · Technician can create a work order already marked 'facture'/'paye'/'a_regularisation', skipping the editor-only billing status rule
 
-- **État :** corrigée localement, à pousser : statut réservé et regularisation refusés à la création hors bureau
+- **État :** corrigée (commit « Comptes désactivés et facturation ») : statut réservé et regularisation refusés à la création hors bureau
 - **Où :** `firestore.rules:389`
 - **Impact :** Integrity of the billing status of new work orders. The impact is bounded to records the technician creates himself.
 - **Scénario :** A technician creates a work order with status 'paye'. It goes straight into the closed set: connecteur/depot-firestore.ts:22 and calendar/ics.ts:149 filter it out of open work. The office never sees it as work to invoice or check.
@@ -262,7 +271,7 @@ F8 F9 F22 F23 F24, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone F15 
 
 ### F26 · LOW · Technician can create a devis already marked 'facture' or 'paye', bypassing suiteDevisOk
 
-- **État :** corrigée localement, à pousser : suiteDevis facture/paye refusé à la création hors bureau
+- **État :** corrigée (commit « Comptes désactivés et facturation ») : suiteDevis facture/paye refusé à la création hors bureau
 - **Où :** `firestore.rules:477`
 - **Impact :** Integrity of the quote billing follow-up for documents the technician creates.
 - **Scénario :** A technician creates a devis with suiteDevis 'paye', so the office's follow-up shows it as already paid.

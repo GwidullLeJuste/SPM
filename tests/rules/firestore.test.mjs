@@ -46,7 +46,12 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(f, 'commandes/k-eq'), cmd({ statut: 'commandee', demandePar: 'O2', equipe: ['O'] }));
   await setDoc(doc(f, 'commandes/k-tous'), cmd({ statut: 'commandee', demandePar: 'O2', equipe: ['tous'] }));
   await setDoc(doc(f, 'users/O2'), { displayName: 'Technicien 2', role: 'ouvrier', color: '#2F9E44' });
+  // Compte désactivé (jeton encore valide) et ses absences
+  await setDoc(doc(f, 'users/X'), { displayName: 'Parti', role: 'ouvrier', active: false });
+  await setDoc(doc(f, 'absences/ax'), { uid: 'X', du: '2026-12-22', au: '2027-01-02', createdBy: 'X', createdAt: 1, updatedAt: 1 });
+  await setDoc(doc(f, 'absencesPrive/ax'), { uid: 'X', au: '2027-01-02', motif: 'maladie' });
 });
+const parti = db('X', 'ouvrier');
 const r = [];
 const t = async (name, p, ok) => { try { await (ok ? assertSucceeds(p) : assertFails(p)); r.push(['OK', name]); } catch (e) { r.push(['ÉCHEC', name, e.message.slice(0, 100)]); } };
 // Bons
@@ -197,6 +202,14 @@ await t("remplacé par soi-même refusé", setDoc(doc(ouv, 'absences/a6'), abs('
 await t("absence sans remplaçant acceptée", setDoc(doc(ouv, 'absences/a7'), abs('O', 'O', { remplacant: null })), true);
 // Partie privée (motif, notes, arrêt) : le bureau et la personne seulement
 await t("technicien écrit le motif de ses congés", setDoc(doc(ouv, 'absencesPrive/a1'), prive('O')), true);
+await t("compte désactivé NE modifie PAS son absence", updateDoc(doc(parti, 'absences/ax'), { au: '2027-02-01' }), false);
+await t("compte désactivé N'efface PAS son absence", deleteDoc(doc(parti, 'absences/ax')), false);
+await t("compte désactivé NE modifie PAS son arrêt", updateDoc(doc(parti, 'absencesPrive/ax'), { motif: 'conges' }), false);
+await t("technicien NE crée PAS un bon déjà facturé", setDoc(doc(ouv, 'workOrders/w-fact'), { ...wo('O'), status: 'facture' }), false);
+await t("technicien NE crée PAS un bon déjà régularisé", setDoc(doc(ouv, 'workOrders/w-reg'), { ...wo('O'), regularisation: { recuLe: 1 } }), false);
+await t("secrétaire crée un bon payé (reprise)", setDoc(doc(sec, 'workOrders/w-paye'), { ...wo('S'), status: 'paye' }), true);
+await t("technicien NE crée PAS un devis déjà payé", setDoc(doc(ouv, 'reports/d-paye'), { type: 'devis', authorId: 'O', constat: '', suiteDevis: 'paye' }), false);
+await t("technicien crée un devis accepté", setDoc(doc(ouv, 'reports/d-acc'), { type: 'devis', authorId: 'O', constat: '', suiteDevis: 'accepte' }), true);
 await t("secrétaire écrit le motif d'un arrêt maladie", setDoc(doc(sec, 'absencesPrive/a3'), prive('O2', { motif: 'maladie', notes: 'retour lundi' })), true);
 await t("technicien n'écrit pas le motif d'un autre", setDoc(doc(ouv, 'absencesPrive/a3'), prive('O2', { motif: 'conges' })), false);
 await t("motif d'une autre personne que l'absence refusé", setDoc(doc(sec, 'absencesPrive/a7'), prive('O2')), false);
