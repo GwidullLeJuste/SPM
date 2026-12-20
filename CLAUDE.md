@@ -104,7 +104,9 @@
   toute nouvelle écriture doit vérifier les droits dans `functions/src/connecteur/outils.ts`
   comme `firestore.rules`. TTL `supprimeLe` aussi sur `connecteurClients` (client inutilisé
   30 j, repoussé à chaque jeton) ; `/oauth/register` limité (10/h par IP, 100/h en tout) ;
-  mot de passe : 5 essais / 15 min par e-mail + IP, 30 par e-mail (`oauth.ts`).
+  mot de passe : 5 essais / 15 min par e-mail + IP, 30 par e-mail sauf appareil déjà connecté (`oauth.ts`, 20/12).
+  Famille de jetons coupée : marque `coupee-<famille>` dans `connecteurJetons` (TTL déjà posée). À la mise en
+  service : régler l'adresse IP fiable dans `ipDe` (`http.ts`, F16 de `docs/securite/failles.md`).
 - Sécurité (16/12) : `hasRole()`/`isAdmin()`/… des règles Firestore relisent `users/{uid}`
   (`active` != false, `role` et `droitsSecretaire` = ceux du jeton) ; `updateUser` révoque les
   sessions sur désactivation ou changement de rôle/droits. Fonctions réservées aux administrateurs (« Équipe »,

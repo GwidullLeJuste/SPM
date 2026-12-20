@@ -25,6 +25,8 @@ const DUREE_RAFRAICHISSEMENT = 30 * 86_400_000;
 const ESSAIS_MAX = 5;
 const ESSAIS_MAX_EMAIL = 30;
 const FENETRE_ESSAIS = 15 * 60_000;
+/** Appareil (e-mail + adresse) déjà connecté : reconnu 90 jours */
+const DUREE_CONNU = 90 * 86_400_000;
 const INSCRIPTIONS_MAX_IP = 10;
 const INSCRIPTIONS_MAX = 100;
 const FENETRE_INSCRIPTIONS = 60 * 60_000;
@@ -41,6 +43,8 @@ export type Code = {
   redirectUri: string;
   defi: string;
   expire: number;
+  /** Heure de la connexion (mot de passe vérifié) : un changement de mot de passe d'après l'annule (F11) */
+  creeLe: number;
 };
 export type Jeton = {
   uid: string;
@@ -68,8 +72,11 @@ export interface StockOAuth {
   /** Marque utilisé et renvoie l'état d'avant (null si inconnu) */
   utiliserRafraichissement(hash: string): Promise<Jeton | null>;
   couperFamille(famille: string): Promise<void>;
+  /** Famille coupée (marque gardée tant qu'un jeton de la famille pourrait servir, F27) */
+  familleCoupee(famille: string): Promise<boolean>;
   /** Compte un essai ; renvoie le nombre d'essais de la fenêtre */
-  compterEssai(cle: string, fenetre: number, now: number): Promise<number>;
+  /** Ajoute un essai (sauf `ajouter: false`) et renvoie le nombre d'essais dans la fenêtre */
+  compterEssai(cle: string, fenetre: number, now: number, ajouter?: boolean): Promise<number>;
   effacerEssais(cle: string): Promise<void>;
 }
 
@@ -226,22 +233,29 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
       // Par e-mail et IP (un collègue ne bloque pas le compte d'un autre), et par e-mail en tout
       const cle = hacher(`${email}|${ip}`);
       const cleEmail = hacher(email);
-      const essais = await stock.compterEssai(cle, FENETRE_ESSAIS, maintenant());
-      const essaisEmail = await stock.compterEssai(cleEmail, FENETRE_ESSAIS, maintenant());
-      if (essais > ESSAIS_MAX || essaisEmail > ESSAIS_MAX_EMAIL)
-        return page("Trop d'essais. Réessayez dans un quart d'heure.");
+      const cleConnu = hacher(`connu|${email}|${ip}`);
+      const tropEssais = page("Trop d'essais. Réessayez dans un quart d'heure.");
+      // Essai refusé par la limite de l'adresse : il ne compte pas pour le compte (F17)
+      if ((await stock.compterEssai(cle, FENETRE_ESSAIS, maintenant())) > ESSAIS_MAX) return tropEssais;
+      // Appareil où ce compte s'est déjà connecté : pas bloqué par les essais faits ailleurs (F17)
+      const connu = (await stock.compterEssai(cleConnu, DUREE_CONNU, maintenant(), false)) > 0;
+      if (!connu && (await stock.compterEssai(cleEmail, FENETRE_ESSAIS, maintenant())) > ESSAIS_MAX_EMAIL)
+        return tropEssais;
       const v = await comptes.verifier(email, mdp);
       if ("erreur" in v) return page(v.erreur);
       const p = await comptes.profil(v.uid);
       if (!profilValide(p)) return page("Ce compte n'a pas accès à SPM Bons, ou il est désactivé.");
       await stock.effacerEssais(cle);
       await stock.effacerEssais(cleEmail);
+      await stock.effacerEssais(cleConnu);
+      await stock.compterEssai(cleConnu, DUREE_CONNU, maintenant());
       const code = aleatoire();
       await stock.ajouterCode(hacher(code), {
         uid: v.uid,
         clientId: d.client_id,
         redirectUri: d.redirect_uri,
         defi: d.code_challenge,
+        creeLe: maintenant(),
         expire: maintenant() + DUREE_CODE,
       });
       const u = new URL(d.redirect_uri);
@@ -288,8 +302,12 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
         const verif = s("code_verifier");
         if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verif) || createHash("sha256").update(verif).digest("base64url") !== code.defi)
           return erreur(400, "invalid_grant", "PKCE invalide");
-        if (!profilValide(await comptes.profil(code.uid))) return erreur(400, "invalid_grant", "compte désactivé");
-        return emettre(code.uid, code.clientId, aleatoire(), now);
+        const p = await comptes.profil(code.uid);
+        if (!profilValide(p)) return erreur(400, "invalid_grant", "compte désactivé");
+        // Session datée de la connexion, pas de l'échange : un mot de passe changé entre les deux l'annule
+        const connecteLe = typeof code.creeLe === "number" ? code.creeLe : 0;
+        if (p.revoqueApres > connecteLe) return erreur(400, "invalid_grant", "reconnexion nécessaire");
+        return emettre(code.uid, code.clientId, aleatoire(), connecteLe);
       }
 
       if (s("grant_type") === "refresh_token") {
@@ -307,6 +325,8 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
           await stock.couperFamille(j.famille);
           return erreur(400, "invalid_grant", "reconnexion nécessaire");
         }
+        // Coupée entre-temps (jeton réemployé ailleurs) : rien de nouveau (F27)
+        if (await stock.familleCoupee(j.famille)) return erreur(400, "invalid_grant", "jeton déjà utilisé");
         return emettre(j.uid, j.clientId, j.famille, j.connecteLe);
       }
       return erreur(400, "unsupported_grant_type");
@@ -320,6 +340,8 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
       if (!j || j.type !== "acces" || j.expire < maintenant()) return null;
       const p = await comptes.profil(j.uid);
       if (!profilValide(p) || p.revoqueApres > j.connecteLe) return null;
+      // Jeton donné pendant qu'on coupait sa famille : jamais accepté (F27)
+      if (await stock.familleCoupee(j.famille)) return null;
       return { uid: j.uid, role: p.role as string };
     },
   };
@@ -333,6 +355,7 @@ export function stockMemoire(): StockOAuth {
   const codes = new Map<string, Code>();
   const jetons = new Map<string, Jeton>();
   const essais = new Map<string, number[]>();
+  const coupees = new Set<string>();
   return {
     async client(id) {
       return clients.get(id) ?? null;
@@ -365,9 +388,14 @@ export function stockMemoire(): StockOAuth {
     },
     async couperFamille(f) {
       for (const [h, j] of jetons) if (j.famille === f) jetons.delete(h);
+      coupees.add(f);
     },
-    async compterEssai(cle, fenetre, now) {
+    async familleCoupee(f) {
+      return coupees.has(f);
+    },
+    async compterEssai(cle, fenetre, now, ajouter = true) {
       const l = (essais.get(cle) ?? []).filter((t) => t > now - fenetre);
+      if (!ajouter) return l.length;
       l.push(now);
       essais.set(cle, l);
       return l.length;

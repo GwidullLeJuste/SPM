@@ -1,6 +1,6 @@
 /** Branchement du connecteur sur Firebase : comptes (Auth), stockage OAuth (Firestore). */
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, type Firestore, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 
 import { roleEffectif } from "../montre/regles";
 import type { Client, Code, Comptes, Jeton, Profil, StockOAuth } from "./oauth";
@@ -12,6 +12,12 @@ export const COLLECTIONS = {
   jetons: "connecteurJetons",
   essais: "connecteurEssais",
 } as const;
+
+/** Id de la marque d'une famille coupée (jamais un hachage de jeton : « coupee- » n'est pas hexadécimal) */
+const marqueCoupee = (famille: string) => `coupee-${famille}`;
+/** Plus long que la vie d'un jeton de rafraîchissement (30 j) */
+const DUREE_MARQUE = 32 * 86_400_000;
+const marque = () => ({ coupe: true, supprimeLe: new Date(Date.now() + DUREE_MARQUE) });
 
 export function stockFirestore(): StockOAuth {
   const db = getFirestore();
@@ -62,13 +68,20 @@ export function stockFirestore(): StockOAuth {
       });
     },
     async couperFamille(f) {
-      const s = await c("jetons").where("famille", "==", f).get();
-      const b = db.batch();
-      s.docs.forEach((d) => b.delete(d.ref));
-      await b.commit();
+      // Marque d'abord (même collection, effacée par la règle TTL) : un jeton donné pendant la
+      // coupure est refusé quand même (F27). Sans champ « famille » : jamais effacée ci-dessous.
+      await c("jetons").doc(marqueCoupee(f)).set(marque());
+      await effacer(db, (await c("jetons").where("famille", "==", f).get()).docs);
     },
-    async compterEssai(cle, fenetre, now) {
+    async familleCoupee(f) {
+      return (await c("jetons").doc(marqueCoupee(f)).get()).exists;
+    },
+    async compterEssai(cle, fenetre, now, ajouter = true) {
       const ref = c("essais").doc(cle);
+      if (!ajouter) {
+        const s = await ref.get();
+        return ((s.get("t") as number[] | undefined) ?? []).filter((x) => x > now - fenetre).length;
+      }
       return db.runTransaction(async (t) => {
         const s = await t.get(ref);
         // 1000 dates au plus : le document reste petit même sous une rafale (le compte dépasse les limites)
@@ -135,11 +148,22 @@ export function comptesFirebase(cleWeb: string): Comptes {
 /** Coupe toutes les connexions Claude d'un compte (jetons effacés). */
 export async function couperClaude(uid: string): Promise<number> {
   const db = getFirestore();
-  const s = await db.collection(COLLECTIONS.jetons).where("uid", "==", uid).get();
-  const b = db.batch();
-  s.docs.forEach((d) => b.delete(d.ref));
-  await b.commit();
+  const jetons = db.collection(COLLECTIONS.jetons);
+  const s = await jetons.where("uid", "==", uid).get();
+  // Familles marquées coupées d'abord : un jeton donné pendant la coupure est refusé aussi (F27)
+  const familles = new Set(s.docs.map((d) => d.get("famille")).filter((f): f is string => typeof f === "string"));
+  for (const f of familles) await jetons.doc(marqueCoupee(f)).set(marque());
+  await effacer(db, s.docs);
   return s.size;
+}
+
+/** Efface par lots de 400 (une écriture groupée Firestore : 500 au plus) */
+async function effacer(db: Firestore, docs: QueryDocumentSnapshot[]): Promise<void> {
+  for (let i = 0; i < docs.length; i += 400) {
+    const b = db.batch();
+    docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+    await b.commit();
+  }
 }
 
 

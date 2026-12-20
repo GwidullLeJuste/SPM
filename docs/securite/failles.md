@@ -89,8 +89,8 @@ les corrections partent en ligne au premier déploiement.
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 6 nouvelles en fin de liste (N1 à N6). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : connecteur F11 F16 F17 F27, verrou iPhone
-F15 F33, puis le reste.
+Ordre conseillé pour les « À FAIRE » : verrou iPhone
+F15 F33, puis le reste ; F16 à la mise en service du connecteur.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
 
@@ -174,7 +174,7 @@ F15 F33, puis le reste.
 
 ### F11 · LOW · Code exchange ignores password-change/session revocation (revoqueApres) and restarts connecteLe at exchange time
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (20/12) : le code retient l'heure de la connexion (`creeLe`) ; refusé à l'échange si le mot de passe a changé depuis, et la session est datée de la connexion. Tests `functions/src/connecteur/oauth.test.ts`.
 - **Où :** `functions/src/connecteur/oauth.ts:292`
 - **Impact :** A password change or admin revocation does not cut an attacker's connector access as documented. The attacker gets a renewable session with the victim's role and access to that user's SPM data through the MCP tools.
 - **Scénario :** An attacker using a stolen password keeps a fresh authorization code in reserve. The victim, or an admin issuing a temporary password, changes the password, which sets tokensValidAfterTime. The attacker's existing refresh family is cut at the next refresh. The attacker then exchanges the reserved code, which was issued under the old password: profilValide passes, and connecteLe is set to now, after revoqueApres. The attacker gets a new 30-day rotating connector session that outlives the password change.
@@ -214,7 +214,7 @@ F15 F33, puis le reste.
 
 ### F16 · LOW · Per-IP rate limits key on the client-supplied first X-Forwarded-For value, so any anonymous caller can bypass them
 
-- **État :** À FAIRE
+- **État :** À FAIRE À LA MISE EN SERVICE (20/12) : la documentation Google ne dit pas quelle adresse est fiable derrière Firebase Hosting (`X-Forwarded-For`, `fastly-client-ip`, `x-fah-client-ip` selon les sources). Méthode : une fois le connecteur en ligne, journaliser une fois les en-têtes d'adresse d'une requête venue par Hosting et d'une requête envoyée directement à l'adresse `run.app` avec un faux `X-Forwarded-For` ; garder l'entrée ajoutée par Google qui ne peut pas être inventée (et qui n'est pas celle du CDN, partagée) dans `ipDe` (`http.ts`). Termine aussi F17.
 - **Où :** `functions/src/connecteur/http.ts:56`
 - **Impact :** Anyone can block all new connector registrations for as long as they keep sending requests. The intended 5-per-IP password-guessing limit can also be bypassed, up to the per-email cap.
 - **Scénario :** An anonymous attacker sends about 2 POST /oauth/register requests per minute, each with a random X-Forwarded-For value. The global counter stays above 100 per hour. Every Claude user who tries to add the SPM connector gets 429 at dynamic client registration, so no new connection can be set up while the attacker keeps going. The same header rotation lifts the 5-tries-per-IP password limit. A single host then gets the full 30 guesses per 15 minutes per account that the per-email cap allows.
@@ -222,7 +222,7 @@ F15 F33, puis le reste.
 
 ### F17 · LOW · Anonymous callers can lock any staff member out of connecting Claude by filling the per-email try counter
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE en partie (20/12) : un essai refusé par la limite de l'adresse ne compte plus pour le compte ; un appareil (e-mail + adresse) où la personne s'est déjà connectée n'est pas bloqué par les essais faits ailleurs (90 j). Reste lié à F16 : quelqu'un qui connaît l'adresse de la personne peut encore la bloquer 15 min tant que l'adresse peut être inventée. Tests `oauth.test.ts`.
 - **Où :** `functions/src/connecteur/oauth.ts:230`
 - **Impact :** Denial of the Claude connector login for chosen staff accounts. The main app and existing connector sessions are not affected.
 - **Scénario :** An attacker registers a client once with the Claude callback, then sends about 2 POSTs per minute to /oauth/authorize with email=patron@… and any password. The victim opens the connector page from Claude, enters the correct password, and keeps getting "Trop d'essais". They cannot connect Claude for as long as the attack lasts.
@@ -302,7 +302,7 @@ F15 F33, puis le reste.
 
 ### F27 · LOW · Refresh-token reuse detection can miss tokens minted by a concurrent refresh, leaving a stolen-token branch alive
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (20/12) : une famille coupée garde une marque `coupee-<famille>` dans `connecteurJetons` (effacée par la règle TTL après 32 j) ; rafraîchissement et appels MCP la vérifient : un jeton donné pendant la coupure est refusé. `couperClaude` marque aussi les familles ; effacements par lots de 400. Tests `oauth.test.ts`.
 - **Où :** `functions/src/connecteur/firebase.ts:65`
 - **Impact :** Defeats the code's protection against stolen refresh tokens: the attacker keeps API access as the victim (their role's read and write tools on /mcp) after reuse was detected, until a password change, account disable or couperClaude.
 - **Scénario :** An attacker gets a user's refresh token R1 (for example from a compromised machine running Claude Code) and redeems it at /oauth/token just as the user's Claude client also refreshes with R1. The attacker's request marks R1 used and is waiting on the profile lookup when the victim's replay arrives. The replay deletes the family as it stands, and the attacker's request then writes fresh access and refresh tokens that are not deleted. The attacker keeps rotating refresh tokens and acting as the victim on /mcp until the victim changes their password or an admin cuts the account.
