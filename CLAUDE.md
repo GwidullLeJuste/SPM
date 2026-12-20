@@ -31,6 +31,7 @@
 - Dire à Ludwig chaque faille trouvée, en mots simples.
 - Skills de méthode copiés dans `.claude/skills/` (superpowers, MIT, 20/12) : `systematic-debugging`,
   `test-driven-development`, `verification-before-completion` — pour les sessions sans le plugin.
+  Aussi `find-skills` (chercher un skill ; jamais installer sans l'accord de Ludwig).
 
 ## Guides de mise en place — règle de Ludwig
 
