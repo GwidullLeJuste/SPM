@@ -32,6 +32,13 @@
 - Skills de méthode copiés dans `.claude/skills/` (superpowers, MIT, 20/12) : `systematic-debugging`,
   `test-driven-development`, `verification-before-completion` — pour les sessions sans le plugin.
   Aussi `find-skills` (chercher un skill ; jamais installer sans l'accord de Ludwig).
+- Skills UI / UX / design dans `.claude/skills/` (20/12, vérifiés avant copie) : design-skills (MIT :
+  accessibility-audit, design-critique, design-systems, interaction-design, journey-mapping, ux-research,
+  ux-strategy, ux-writing, design-ops), frontend-design (Apache 2.0), plugin design d'Anthropic
+  (accessibility-review, design-handoff, design-system, research-synthesis, user-research, ux-copy ;
+  `.claude/CONNECTORS.md`), impeccable. Laissés de côté : `design-elevation` (se déclenche sur tout et impose
+  Tailwind), guide Figma de ux-writing, doublon `design-critique`. Les règles visuelles de ce fichier
+  (variantes avec captures, choix recommandé appliqué) passent avant ces skills.
 - Avant une tâche : utiliser le skill qui convient parmi ceux disponibles. Si aucun ne convient et qu'un
   skill aiderait vraiment, chercher avec `find-skills` et **proposer** à Ludwig (jamais installer sans son accord).
 
