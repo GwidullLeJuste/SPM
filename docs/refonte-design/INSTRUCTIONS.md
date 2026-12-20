@@ -185,6 +185,50 @@ le rouge. Pas de nouvelle mise en page sans montrer de variantes.
 
 ---
 
+## 3 bis. Widgets, écran verrouillé, Apple Watch (maquettes 16 à 19)
+
+Ce qui existe déjà et qui change seulement d'aspect : même contenu, mêmes liens, mêmes données.
+
+**Widgets de l'iPhone et d'Android** (`app/src/widgets/index.ios.tsx`, `index.android.tsx`, réglés
+dans `app.json` → `expo-widgets`) : Prochaine intervention, Ma journée, Matériel à récupérer, À faire.
+- Mêmes règles que l'appli :
+  - noir et blanc, logos des bailleurs, rouge seulement pour « en retard » ;
+  - heure en très grand ;
+  - fait = barré et pâli.
+- Fond du widget : celui du système. iOS gère lui-même les modes clair, sombre, teinté et
+  transparent : ne pas forcer de fond de couleur, et vérifier le rendu dans chacun de ces modes.
+- Sur Android, fond blanc ou noir légèrement transparent, selon le mode du téléphone.
+- Écran verrouillé (`accessory…`) : texte blanc seul, comme le veut iOS.
+- **Activité en direct** (`EnCours`, `createLiveActivity`) : fond sombre translucide, logo du
+  bailleur, locataire, objet, adresse, minutes restantes, et barre de temps blanche.
+
+**Apple Watch** (`app/targets/montre/*.swift`) et widgets du cadran (`app/targets/montre-cadran/`) :
+- **Fond des écrans de l'appli** : dégradé « coucher de soleil » plein écran, de haut en bas
+  `#C77F68 → #7D5A73 → #2B3F5C → #121B2A` (SwiftUI `.containerBackground` ou `LinearGradient`).
+- **Cartes** en verre clair : `.background(.ultraThinMaterial)` ou blanc à 14 %. Texte blanc.
+- **Bouton principal** blanc avec du texte noir.
+- **Lignes de la tournée** : heure, logo du bailleur, nom, ville. Une seule ligne de texte par
+  champ, coupée si trop longue.
+- **Le vert de « En cours » est retiré** (`Vues.swift`) : on affiche le texte « En cours » en blanc,
+  avec la barre de temps.
+- **Fiche** : on ajoute **Appeler** et **SMS** à côté de « Y aller ». Aujourd'hui le bouton
+  s'appelle « Itinéraire » : le renommer en « Y aller ».
+  - Liens `tel:` et `sms:`, avec `WKExtension.shared().openSystemURL` ou `openURL`. Vérifier
+    sur une vraie montre que ça ouvre bien Téléphone et Messages.
+  - Le numéro est celui du bon. S'il manque, il faut l'ajouter aux données envoyées à la montre
+    (`Modeles.swift`, `Liaison.swift`, et le côté iPhone `modules/spm-montre`), sans rien envoyer
+    de plus que ce numéro.
+  - Pas de numéro : boutons masqués.
+- **Accès et matériel** : cartes en verre. « Je commence » et « Terminé » restent tels quels.
+- **Widgets du cadran** : ne pas mettre de fond. Le cadran impose le noir et sa propre teinte :
+  on garde le texte blanc et la barre de temps.
+- La variante sur fond noir (maquette 19) n'a pas été retenue.
+
+**CarPlay** (`plugins/with-carplay.js`) : les écrans CarPlay sont dessinés par le système. Rien à
+changer.
+
+---
+
 ## 4. Règles du dépôt à respecter (rappel)
 
 - **Couleurs** : uniquement par les jetons (`useDesign()` / `useTheme()`), jamais en dur dans
@@ -234,6 +278,7 @@ le rouge. Pas de nouvelle mise en page sans montrer de variantes.
 5. Bons, puis Documents.
 6. Agenda : téléphone, bureau, ordinateur.
 7. Fiche d'un bon, Suivi, puis le reste des écrans.
+7 bis. Widgets (iPhone, Android, activité en direct), puis Apple Watch et widgets du cadran.
 8. Documentation et guides.
 
 Après chaque étape : vérifications, revue de sécurité, captures en clair et en sombre, commit.
