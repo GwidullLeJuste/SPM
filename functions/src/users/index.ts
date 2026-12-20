@@ -219,7 +219,7 @@ export const motDePasseTemporaire = onCall(async (request): Promise<{ motDePasse
   const adminUid = await exigerAdminActif(request);
   const { uid } = unwrap(parseResend(request.data));
   const user = await getAuthUserOrThrow(uid);
-  const refus = refusMotDePasseTemporaire(adminUid, uid, user.disabled);
+  const refus = refusMotDePasseTemporaire(adminUid, uid, user.disabled, user.customClaims ?? {});
   if (refus) throw new HttpsError('failed-precondition', refus);
 
   const motDePasse = tirerMotDePasse();

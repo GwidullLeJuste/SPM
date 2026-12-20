@@ -21,6 +21,9 @@ describe('refusMotDePasseTemporaire', () => {
   it('refuse un compte désactivé', () => {
     expect(refusMotDePasseTemporaire('a', 'b', true)).toMatch(/désactivé/);
   });
+  it('refuse le compte qui lit les plantages (N4)', () => {
+    expect(refusMotDePasseTemporaire('a', 'b', false, { voitPlantages: true })).toMatch(/plantages/);
+  });
   it('accepte un autre compte actif', () => {
     expect(refusMotDePasseTemporaire('a', 'b', false)).toBeNull();
   });

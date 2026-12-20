@@ -182,7 +182,10 @@ service firebase.storage {
                             && fileName == 'cachet.jpg'
                             && request.resource.size <= 2 * 1024 * 1024
                             && request.resource.contentType.matches('image/(jpeg|png)')
-                            && request.auth.token.auth_time > request.time.toMillis() / 1000 - 300;
+                            && request.auth.token.auth_time > request.time.toMillis() / 1000 - 300
+                            // jamais depuis une session ouverte par la montre (N1)
+                            && !request.auth.token.get('montre', false)
+                            && request.auth.token.firebase.sign_in_provider != 'custom';
       allow delete: if false;
     }
 

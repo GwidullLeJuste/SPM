@@ -305,7 +305,7 @@ await t("ancien patron (rôle retiré) ne supprime plus un bon", deleteDoc(doc(d
 await t("ancien patron garde l'accès de son nouveau rôle", getDoc(doc(db('X2', 'ouvrier'), 'workOrders/w-admin')), true);
 // Paramètres de l'entreprise
 const now = Math.floor(Date.now() / 1000);
-const adminFrais = env.authenticatedContext('A', { role: 'admin', auth_time: now }).firestore();
+const adminFrais = env.authenticatedContext('A', { role: 'admin', auth_time: now, firebase: { sign_in_provider: 'password' } }).firestore();
 const adminVieux = env.authenticatedContext('A', { role: 'admin', auth_time: now - 3600 }).firestore();
 const ent = (p) => ({ sigle: 'S', nom: 'N', updatedBy: 'A', updatedAt: 1, ...p });
 await t('tout le monde lit les paramètres', getDoc(doc(ouv, 'parametres/entreprise')), true);
@@ -314,6 +314,9 @@ await t("secrétaire n'écrit pas les paramètres", setDoc(doc(sec, 'parametres/
 await t('patron enregistre sans RIB (connexion ancienne)', setDoc(doc(adminVieux, 'parametres/entreprise'), ent({ adresse: '1 rue' })), true);
 await t('patron NE change PAS le RIB sans retaper le mot de passe', setDoc(doc(adminVieux, 'parametres/entreprise'), ent({ rib: 'IBAN FR00' })), false);
 await t('patron change le RIB après mot de passe', setDoc(doc(adminFrais, 'parametres/entreprise'), ent({ rib: 'IBAN FR00' })), true);
+// N1 : une session ouverte par la montre (jeton fait par le serveur) n'est jamais une connexion récente
+const adminMontre = env.authenticatedContext('A', { role: 'admin', auth_time: now, montre: true, firebase: { sign_in_provider: 'custom' } }).firestore();
+await t('N1 : session de la montre NE change PAS le RIB', setDoc(doc(adminMontre, 'parametres/entreprise'), ent({ rib: 'IBAN FR11' })), false);
 await t('patron modifie l’adresse sans toucher au RIB (connexion ancienne)', setDoc(doc(adminVieux, 'parametres/entreprise'), ent({ rib: 'IBAN FR00', adresse: '2 rue' })), true);
 await t('champ inconnu refusé', setDoc(doc(adminFrais, 'parametres/entreprise'), ent({ rib: 'IBAN FR00', pirate: 'x' })), false);
 await t('texte trop long refusé', setDoc(doc(adminFrais, 'parametres/entreprise'), ent({ rib: 'IBAN FR00', mentions: 'x'.repeat(601) })), false);
@@ -485,6 +488,9 @@ await t('plantage : date d’effacement posée par l’appli refusée', setDoc(d
 await t('non connecté N’envoie PAS de plantage', setDoc(doc(env.unauthenticatedContext().firestore(), 'plantages/pl11'), plantage({ auteurUid: 'X' })), false);
 await t('auteur NE relit PAS son plantage', getDoc(doc(ouv, 'plantages/pl1')), false);
 await t('patron NE lit PAS les plantages', getDoc(doc(admin, 'plantages/pl1')), false);
+// N4 : avec un mot de passe temporaire donné par un administrateur, le compte ne lit plus les plantages
+const ludwigTemporaire = env.authenticatedContext('LW', { role: 'admin', voitPlantages: true, mdpTemporaire: true }).firestore();
+await t('N4 : mot de passe temporaire NE lit PAS les plantages', getDoc(doc(ludwigTemporaire, 'plantages/pl1')), false);
 await t('patron NE liste PAS les plantages', getDocs(collection(admin, 'plantages')), false);
 await t('secrétaire NE lit PAS les plantages', getDocs(collection(sec, 'plantages')), false);
 await t('technicien avec droits secrétaire NE lit PAS les plantages', getDocs(collection(techBureau, 'plantages')), false);

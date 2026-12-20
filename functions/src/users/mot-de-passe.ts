@@ -20,8 +20,16 @@ export function motDePasseTemporaire(tirage: (max: number) => number = randomInt
  * Qui peut donner un mot de passe temporaire : un patron, à un autre compte que le sien
  * (pour le sien, il le change dans « Mon compte »). Renvoie le refus, ou null si permis.
  */
-export function refusMotDePasseTemporaire(appelant: string, cible: string, cibleDesactivee: boolean): string | null {
+export function refusMotDePasseTemporaire(
+  appelant: string,
+  cible: string,
+  cibleDesactivee: boolean,
+  claimsCible: Record<string, unknown> = {},
+): string | null {
   if (appelant === cible) return 'Pour votre propre compte, changez votre mot de passe dans « Mon compte ».';
   if (cibleDesactivee) return 'Ce compte est désactivé. Réactivez-le d’abord.';
+  // Compte qui lit les plantages : personne d'autre ne doit pouvoir s'y connecter (N4)
+  if (claimsCible.voitPlantages === true)
+    return 'Ce compte lit les plantages : son mot de passe se change seulement par la personne elle-même.';
   return null;
 }

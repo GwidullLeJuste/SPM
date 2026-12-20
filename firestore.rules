@@ -50,8 +50,12 @@ service cloud.firestore {
     }
 
     // Mot de passe retapé il y a moins de 5 minutes (opérations sensibles : RIB, cachet)
+    // Mot de passe retapé il y a moins de 5 minutes ; jamais une session ouverte par la montre
+    // (jeton fait par le serveur, N1)
     function authRecente() {
-      return request.auth.token.auth_time > request.time.toMillis() / 1000 - 300;
+      return request.auth.token.auth_time > request.time.toMillis() / 1000 - 300
+          && !request.auth.token.get('montre', false)
+          && request.auth.token.firebase.sign_in_provider != 'custom';
     }
 
     function isAdmin() {
@@ -843,6 +847,8 @@ service cloud.firestore {
     // supprimeLe (effacement automatique à 90 j, règle TTL) : posé par le serveur.
     function voitPlantages() {
       return isSignedIn() && request.auth.token.get('voitPlantages', false) == true
+          // jamais avec un mot de passe temporaire donné par un administrateur (N4)
+          && request.auth.token.get('mdpTemporaire', false) != true
           && compteActif();
     }
     match /plantages/{plantageId} {

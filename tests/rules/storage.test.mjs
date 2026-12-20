@@ -8,7 +8,7 @@ const env = await initializeTestEnvironment({ projectId: 'demo-spm',
 const now = Math.floor(Date.now() / 1000);
 const st = (uid, claims) => env.authenticatedContext(uid, claims).storage();
 const ouv = st('O', { role: 'ouvrier' }), ouv2 = st('O2', { role: 'ouvrier' }), sec = st('S', { role: 'secretaire' });
-const adminFrais = st('A', { role: 'admin', auth_time: now }), adminVieux = st('A', { role: 'admin', auth_time: now - 3600 });
+const adminFrais = st('A', { role: 'admin', auth_time: now, firebase: { sign_in_provider: 'password' } }), adminVieux = st('A', { role: 'admin', auth_time: now - 3600 });
 const anon = env.unauthenticatedContext().storage();
 const data = new Uint8Array([1, 2, 3]);
 const up = (s, path, ct, by) => uploadBytes(ref(s, path), data, { contentType: ct, ...(by ? { customMetadata: { uploadedBy: by } } : {}) });
@@ -57,6 +57,7 @@ await t('cachet : patron après mot de passe', up(adminFrais, 'parametres/cachet
 await t('cachet : patron connexion ancienne refusé', up(adminVieux, 'parametres/cachet.jpg', 'image/jpeg'), false);
 await t('cachet : ouvrier refusé', up(st('O', { role: 'ouvrier', auth_time: now }), 'parametres/cachet.jpg', 'image/jpeg'), false);
 await t('cachet : PDF refusé', up(adminFrais, 'parametres/cachet.jpg', 'application/pdf'), false);
+await t('N1 : cachet refusé depuis une session de la montre', up(st('A', { role: 'admin', auth_time: now, montre: true, firebase: { sign_in_provider: 'custom' } }), 'parametres/cachet.jpg', 'image/jpeg'), false);
 await t('cachet : jamais supprimé', deleteObject(ref(adminFrais, 'parametres/cachet.jpg')), false);
 await t('photo d’événement signée', up(ouv, 'evenements/ev1/photos/1.jpg', 'image/jpeg', 'O'), true);
 await t('PDF refusé dans les photos d’événement', up(ouv, 'evenements/ev1/photos/2.pdf', 'application/pdf', 'O'), false);
