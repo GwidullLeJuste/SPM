@@ -489,6 +489,7 @@ export function EvenementSheet({
                 value={titre}
                 onChangeText={setTitre}
                 placeholder="Ex. Réunion d'équipe"
+                maxLength={200}
                 required
                 error={
                   essai && !titre.trim()
@@ -502,6 +503,7 @@ export function EvenementSheet({
                 value={lieu}
                 onChangeText={setLieu}
                 placeholder="Adresse ou nom du lieu"
+                maxLength={300}
                 testID="evenement-lieu"
               />
               <RdvPicker
@@ -521,6 +523,7 @@ export function EvenementSheet({
                 value={notes}
                 onChangeText={setNotes}
                 multiline
+                maxLength={5000}
                 testID="evenement-notes"
               />
               <View style={styles.codeBloc} testID="evenement-code">
@@ -654,6 +657,7 @@ export function EvenementSheet({
                     value={codeLabel}
                     onChangeText={setCodeLabel}
                     placeholder="Portail, Bât A…"
+                    maxLength={200}
                     containerStyle={styles.codeChamp}
                     testID="evenement-code-libelle"
                   />
@@ -662,6 +666,7 @@ export function EvenementSheet({
                     value={code}
                     onChangeText={setCode}
                     placeholder="1234A"
+                    maxLength={200}
                     autoCapitalize="characters"
                     containerStyle={styles.codeChamp}
                     error={

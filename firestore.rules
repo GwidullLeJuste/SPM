@@ -102,6 +102,19 @@ service cloud.firestore {
       return !(k in d) || d[k] == null || (d[k] is list && d[k].size() <= max);
     }
 
+    // Rendez-vous lisible : dates (ms) entre 1970 et 2100, fin après le début, 31 jours au plus.
+    // Une date absurde casserait l'agenda (.ics) de toute l'équipe.
+    function creneauOk(r) {
+      return r is map && r.start is number && r.end is number
+          && r.start >= 0 && r.end <= 4102444800000
+          && r.end >= r.start && r.end - r.start <= 2678400000;
+    }
+
+    // Date de modification : un nombre (ms), si elle est donnée
+    function dateOk(d, k) {
+      return !(k in d) || d[k] is number;
+    }
+
     // ---------- Utilisateurs ----------
     match /users/{uid} {
       // Chacun lit sa fiche ; toute l'équipe lit les fiches de l'équipe
@@ -161,9 +174,18 @@ service cloud.firestore {
     // ---------- Événements de l'agenda sans bon ----------
     match /evenements/{evenementId} {
       function valide(d) {
-        return isNonEmptyString(d.titre) && d.titre.size() <= 200
-            && d.rdv is map && d.rdv.start is number && d.rdv.end is number && d.rdv.end >= d.rdv.start
-            && d.assignedTo is list
+        return d.keys().hasOnly(['titre', 'lieu', 'notes', 'photos', 'rdv', 'commandeId', 'workOrderId',
+                                 'sav', 'codeAcces', 'assignedTo', 'createdBy', 'updatedBy',
+                                 'createdAt', 'updatedAt'])
+            && isNonEmptyString(d.titre) && d.titre.size() <= 200
+            && creneauOk(d.rdv)
+            && d.assignedTo is list && d.assignedTo.size() <= 20
+            && texteBorne(d, 'lieu', 300) && texteBorne(d, 'notes', 5000)
+            && texteBorne(d, 'commandeId', 100) && texteBorne(d, 'workOrderId', 200)
+            && (!('codeAcces' in d) || d.codeAcces == null
+                || (d.codeAcces is map && texteBorne(d.codeAcces, 'contactId', 100)
+                    && texteBorne(d.codeAcces, 'label', 200) && texteBorne(d.codeAcces, 'code', 200)))
+            && dateOk(d, 'createdAt') && dateOk(d, 'updatedAt')
             && (!('photos' in d) || (d.photos is list && d.photos.size() <= 30));
       }
       // Dernier auteur : soi-même s'il est renseigné (pour ne pas le prévenir de sa propre modification)
@@ -381,7 +403,15 @@ service cloud.firestore {
             && texteBorne(d.adresse, 'rue', 300)
             && texteBorne(d, 'bailleur', 200) && texteBorne(d, 'residence', 200)
             && texteBorne(d, 'endroit', 200) && texteBorne(d, 'objet', 5000)
-            && texteBorne(d, 'notes', 5000) && listeBornee(d, 'assignedTo', 20);
+            && texteBorne(d, 'notes', 5000) && listeBornee(d, 'assignedTo', 20)
+            && (!('rdv' in d) || d.rdv == null || creneauOk(d.rdv))
+            && dateOk(d, 'updatedAt')
+            && (!('contactSurPlace' in d) || d.contactSurPlace == null
+                || (d.contactSurPlace is map && texteBorne(d.contactSurPlace, 'nom', 200)
+                    && texteBorne(d.contactSurPlace, 'role', 50)
+                    && texteBorne(d.contactSurPlace, 'telephone', 100)
+                    && texteBorne(d.contactSurPlace, 'mail', 200)
+                    && texteBorne(d.contactSurPlace, 'residence', 200)));
       }
 
       function validNewWorkOrder() {

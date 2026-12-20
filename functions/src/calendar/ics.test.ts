@@ -16,7 +16,9 @@ const base = {
 
 describe('ics', () => {
   it('échappe et formate', () => {
-    expect(escapeText('a,b;c\nd')).toBe('a\\,b\;c\\nd');
+    expect(escapeText('a,b;c\nd')).toBe('a\\,b\\;c\\nd');
+    expect(escapeText('a\rb')).not.toContain('\r');
+    expect(escapeText('a\u2028b\x0bc')).toBe('a b c');
     expect(icsDate(Date.UTC(2026, 11, 14, 8, 30))).toBe('20261214T083000Z');
     const long = 'X'.repeat(200);
     expect(foldLine(long).split('\r\n ').every((l) => Buffer.byteLength(l) <= 75)).toBe(true);
@@ -64,5 +66,28 @@ describe('événements sans bon', () => {
     ]);
     expect(ics).toContain("DESCRIPTION:Quai B\\n2 photos dans l'application SPM");
     expect(ics).not.toContain('evenements/e2/photos');
+  });
+
+  it('une donnée piégée ou mal formée ne casse ni le flux ni ses lignes', () => {
+    const ev = { id: 'e1', titre: 'Réunion', updatedAt: 0, rdv: { start: Date.UTC(2026, 11, 15, 8), end: Date.UTC(2026, 11, 15, 9) } };
+    const ics = buildIcs(
+      [
+        { ...base, id: 'x\r\nATTENDEE:mailto:pirate@example.com' },
+        { ...base, id: 'w-nan', rdv: { start: NaN, end: NaN } },
+        { ...base, id: 'w-type', notes: 42 as unknown as string, objet: { a: 1 } as unknown as string },
+      ],
+      { calendarName: 'SPM', now: Date.UTC(2026, 11, 1) },
+      [
+        ev,
+        { ...ev, id: 'e-texte', rdv: { start: 'demain', end: 'après' } as unknown as typeof ev.rdv },
+        { ...ev, id: 'e-lieu', lieu: { x: 1 } as unknown as string, notes: 7 as unknown as string },
+      ],
+    );
+    expect(ics).not.toMatch(/\r\nATTENDEE/);
+    expect(ics).toContain('UID:ev-e1@');
+    expect(ics).toContain('UID:ev-e-lieu@');
+    expect(ics).not.toContain('w-nan');
+    expect(ics).not.toContain('e-texte');
+    expect(ics.match(/BEGIN:VEVENT/g)?.length).toBe(4);
   });
 });

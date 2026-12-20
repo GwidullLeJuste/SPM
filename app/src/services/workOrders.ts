@@ -152,6 +152,18 @@ export function subscribeAllWorkOrders(
 }
 
 /** Bons de plus de 12 mois (archives), lus une fois à la demande, les plus récents d'abord. */
+/** Contact copié de l'annuaire : textes coupés aux limites des règles (sinon le bon ne s'enregistre plus). */
+function contactBorne(c: ContactSurPlace): ContactSurPlace {
+  const cut = (x: string | undefined, n: number) => (typeof x === "string" ? x.slice(0, n) : x);
+  return {
+    ...c,
+    nom: cut(c.nom, 200) ?? "",
+    telephone: cut(c.telephone, 100),
+    mail: cut(c.mail, 200),
+    residence: cut(c.residence, 200),
+  };
+}
+
 export async function getArchivesWorkOrders(): Promise<WorkOrder[]> {
   const snap = await getDocs(
     query(
@@ -342,7 +354,7 @@ export async function setRdv(
       ...(contactSurPlace !== undefined
         ? {
             contactSurPlace: contactSurPlace
-              ? stripUndefined(contactSurPlace)
+              ? stripUndefined(contactBorne(contactSurPlace))
               : null,
           }
         : {}),

@@ -18,6 +18,9 @@ import { buildIcs } from './ics';
 const FEEDS = 'calendarFeeds';
 const REGION = 'europe-west1';
 const PAST_DAYS = 60;
+/** Fenêtre et plafond du flux : jamais toute la base à chaque passage de l'agenda. */
+const FUTURE_DAYS = 400;
+const MAX_PAR_REQUETE = 500;
 
 function feedUrl(token: string): string {
   const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? '';
@@ -78,26 +81,39 @@ export const calendarFeed = onRequest({ cors: false }, async (req, res) => {
     return;
   }
   const since = Date.now() - PAST_DAYS * 86_400_000;
+  const jusqua = Date.now() + FUTURE_DAYS * 86_400_000;
   // Seulement les rendez-vous récents (index assignedTo + rdv.start) : jamais tout l'historique
   // à chaque passage de l'agenda du téléphone. Marge d'un jour pour un RDV commencé avant `since`.
   const snap = await db
     .collection('workOrders')
     .where('assignedTo', 'array-contains', uid)
     .where('rdv.start', '>=', since - 86_400_000)
+    .where('rdv.start', '<', jusqua)
+    .orderBy('rdv.start', 'desc') // au-delà du plafond, ce sont les plus anciens qui sautent
+    .limit(MAX_PAR_REQUETE)
     .get();
   const bons = snap.docs
     .map((d) => ({ ...(d.data() as Omit<WorkOrder, 'id'>), id: d.id }))
-    .filter((w) => w.rdv && w.rdv.end >= since);
+    .filter((w) => typeof w.rdv?.end === 'number' && w.rdv.end >= since);
   // Événements sans bon : ceux où la personne est nommée, et ceux pour toute l'équipe (liste vide)
   const [miens, equipe] = await Promise.all([
-    db.collection('evenements').where('assignedTo', 'array-contains', uid).get(),
-    db.collection('evenements').where('assignedTo', '==', []).get(),
+    ...[
+      db.collection('evenements').where('assignedTo', 'array-contains', uid),
+      db.collection('evenements').where('assignedTo', '==', []),
+    ].map((q) =>
+      q
+        .where('rdv.start', '>=', since - 86_400_000)
+        .where('rdv.start', '<', jusqua)
+        .orderBy('rdv.start', 'desc')
+        .limit(MAX_PAR_REQUETE)
+        .get(),
+    ),
   ]);
   const vus = new Set<string>();
   const evenements = [...miens.docs, ...equipe.docs]
     .filter((d) => (vus.has(d.id) ? false : (vus.add(d.id), true)))
     .map((d) => ({ ...(d.data() as Omit<Evenement, 'id'>), id: d.id }))
-    .filter((e) => e.rdv && e.rdv.end >= since);
+    .filter((e) => typeof e.rdv?.end === 'number' && e.rdv.end >= since);
   const first = user.displayName?.split(' ')[0] ?? '';
   const ics = buildIcs(bons, { calendarName: first ? `SPM – ${first}` : 'SPM – Mon planning' }, evenements);
   logger.info('calendarFeed', { uid, bons: bons.length, evenements: evenements.length });

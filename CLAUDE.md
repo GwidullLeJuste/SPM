@@ -136,6 +136,9 @@
   était déjà en ligne avant le 20/12 (déclencheur changé) et que le déploiement refuse : la supprimer puis redéployer, collections
   fermées. Le téléphone ne téléverse plus son PDF (partage seul). Alerte budget 5 €/mois
   conseillée (guide Ludwig partie B).
+- Agenda (.ics, 20/12) : flux `calendarFeed` limité (60 j avant, 400 j après, 500 par requête, index
+  `assignedTo` + `rdv.start` desc) ; règles : rendez-vous 1970-2100 de 31 j au plus, textes bornés, champs
+  d'un événement listés (`hasOnly`) : tout nouveau champ d'événement doit y être ajouté. Aucun réglage.
 - Index (17/12) : `expenses` (authorId, createdAt desc) ; `reports` (authorId, status,
   createdAt) pour `rappelDuSoir`, qui ne compte que les brouillons des 12 derniers mois.
 - Modifications en même temps (`app/src/lib/conflits.ts`) : seuls les champs changés partent,

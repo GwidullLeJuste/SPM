@@ -64,10 +64,6 @@ les corrections partent en ligne au premier déploiement.
   ['accepte','refuse','travaux_faits'], ou ['facture','paye'] pour le bureau.
 - Création d'un bon : statut quelconque accepté hors bureau (`annule`, valeur inconnue) ; limiter à
   ['a_planifier','planifie','en_cours','termine'] comme en modification.
-- Agenda (.ics, `functions/src/calendar/ics.ts` `escapeText`) : `"\;"` en JavaScript vaut `";"`, donc les
-  points-virgules ne sont pas échappés (RFC 5545) ; un `\r` seul n'est pas remplacé non plus. Corriger
-  avec F12/F13/F19/F28/F29 (test commencé : ignorer une date mal formée, échapper l'id dans UID,
-  `"\\;"`, `/\r\n|\r|\n/g`).
 
 ## Limites connues (choix, ne pas corriger sans Ludwig)
 
@@ -78,7 +74,7 @@ les corrections partent en ligne au premier déploiement.
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 5 nouvelles en fin de liste (N1 à N5). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : agenda (.ics) F12 F13 F19 F28 F29, noms falsifiables
+Ordre conseillé pour les « À FAIRE » : noms falsifiables
 F8 F9 F22 F23 F24, sauvegarde locale N2 N3, Drive F20 F21, connecteur F11 F16 F17 F27, verrou iPhone
 F15 F33, puis le reste.
 
@@ -172,7 +168,7 @@ F15 F33, puis le reste.
 
 ### F12 · LOW · Calendar-event validation has no type check on lieu/notes/updatedAt and no range on rdv, so one technician event breaks the whole team's .ics feed, watch tournée and Claude connector agenda
 
-- **État :** À FAIRE
+- **État :** corrigée (agenda) : règles evenements (champs permis, types, tailles, créneau 1970-2100 de 31 j au plus) ; .ics saute un rendez-vous illisible
 - **Où :** `firestore.rules:156`
 - **Impact :** Calendar sync, the watch app and the Claude connector agenda stop working for the whole team until the event is deleted. Only availability is affected.
 - **Scénario :** A technician calls addDoc(evenements, {titre:'x', createdBy: uid, assignedTo: [], rdv:{start: Date.now()+3600e3, end: 1e300}, lieu: 1}). Every employee's subscribed phone calendar now gets HTTP 500 on refresh, so new or moved appointments stop arriving. Every Apple Watch tournée call fails. The patron's Claude connector 'agenda' tool fails for that day. In the app the event looks normal, so the cause is hard to find.
@@ -180,7 +176,7 @@ F15 F33, puis le reste.
 
 ### F13 · LOW · Technician can write any rdv, notes or updatedAt value on any work order, breaking the .ics calendar feed of everyone assigned to it
 
-- **État :** À FAIRE
+- **État :** corrigée (agenda) : textesOk des bons vérifie rdv, updatedAt et contactSurPlace à chaque écriture
 - **Où :** `firestore.rules:413`
 - **Impact :** The subscribed phone calendars of the targeted users, up to the whole team, stop updating. Only availability is affected.
 - **Scénario :** A technician sends updateDoc(workOrders/X, {rdv:{start: Date.now(), end: 1e300}, assignedTo:[all uids], notes: 0, updatedAt: Date.now(), updatedBy: uid}) on any work order. From then on every assignee's phone calendar subscription fails until an editor fixes the record.
@@ -228,7 +224,7 @@ F15 F33, puis le reste.
 
 ### F19 · LOW · One malformed team-wide event or work order makes calendarFeed return 500 for every subscribed colleague
 
-- **État :** À FAIRE
+- **État :** corrigée (agenda) : buildIcs ne lit que des textes et des dates valides, saute le reste
 - **Où :** `functions/src/calendar/ics.ts:160`
 - **Impact :** Availability: the ICS planning feed of every colleague (or of everyone assigned to a chosen work order) stops working until the poisoned document is found and fixed. No confidentiality or integrity impact.
 - **Scénario :** A technician uses the Firestore client SDK with their own ID token to create evenements/{x} with {titre:'Réunion', rdv:{start: now, end: 1e300}, assignedTo: [], createdBy: <own uid>}, or with lieu: 5. The next time any colleague's phone or Google calendar polls /calendarFeed/<token>.ics, buildIcs throws and the response is HTTP 500. Every colleague's subscribed planning stops updating and keeps showing stale appointments, and nothing on the app's planning page reveals why.
@@ -300,7 +296,7 @@ F15 F33, puis le reste.
 
 ### F28 · LOW · Firestore document IDs go into ICS UID lines unescaped, so a staff-chosen ID containing CRLF injects iCalendar properties or events
 
-- **État :** À FAIRE
+- **État :** corrigée (agenda) : id nettoyé dans UID ; caractères de contrôle retirés des textes
 - **Où :** `functions/src/calendar/ics.ts:156`
 - **Impact :** Integrity and availability of other users' subscribed calendars, which the attacker can target per user. The attacker can already change the planning in the app, so the gain is mostly stealth tampering. No data is disclosed.
 - **Scénario :** A technician uses the Firestore SDK to create evenements/'x\r\nDTSTART:...\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:<real bon id>@spm-bons\r\nSEQUENCE:99\r\nDTSTART:<wrong time>\r\nSUMMARY:...' with assignedTo [victimUid] and a valid titre and rdv. The victim's iPhone or Google calendar parses the injected VEVENT, which reuses the work order's UID with a different time, so the colleague misses the appointment while the work order in the app is unchanged.
@@ -308,7 +304,7 @@ F15 F33, puis le reste.
 
 ### F29 · LOW · Calendar feed loads every evenements document ever created, with no date window or limit, and rules let a technician create unlimited ~1 MiB events
 
-- **État :** À FAIRE
+- **État :** corrigée (agenda) : flux limité à 60 j avant / 400 j après, 500 au plus par requête (les plus anciens sautent) ; événements bornés par les règles
 - **Où :** `functions/src/calendar/index.ts:94`
 - **Impact :** Denial of service of the calendar subscription feed for the whole team, and Firestore read and compute costs that grow with every request. No data is exposed.
 - **Scénario :** A technician with an ordinary account writes a short script with the Firebase client SDK and their own ID token. It creates 400 evenements documents with assignedTo: [], rdv dated in 2001, a 200-character titre, and notes of about 1,000,000 characters each. The app's planning views only query date ranges, so these events never appear there. Every calendarFeed request from every employee's phone now loads about 400 MB into a 256MiB function. The function crashes or times out, and everyone's subscribed calendar stops updating until an admin finds and deletes the documents by hand in the console.

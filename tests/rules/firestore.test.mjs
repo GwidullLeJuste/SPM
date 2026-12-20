@@ -61,6 +61,24 @@ await t('ouvrier modifie l\'objet de son bon', updateDoc(doc(ouv, 'workOrders/w-
 await t('ouvrier NE modifie PAS l\'objet d\'un autre bon', updateDoc(doc(ouv, 'workOrders/w-admin'), { objet: 'z' }), false);
 // Textes du bon vérifiés aussi à la modification (un mauvais type ferait planter les écrans)
 await t('ouvrier corrige l\'endroit', updateDoc(doc(ouv, 'workOrders/w-admin'), { endroit: 'Hall B' }), true);
+// Agenda (.ics) : une date absurde ou un mauvais type ne passe pas (F12, F13)
+const H = 3600000;
+await t('rdv valide sur un bon accepté', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 1e12, end: 1e12 + H } }), true);
+await t('rdv du bon avec fin géante refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 1e12, end: 1e300 } }), false);
+await t('rdv du bon en texte refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 'x', end: 'y' } }), false);
+await t('updatedAt du bon en texte refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { notes: 'a', updatedAt: 'x' }), false);
+await t('contact sur place non texte refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { contactSurPlace: { nom: 1, role: 'Gestionnaire' } }), false);
+await t('contact avec deux numéros accepté', updateDoc(doc(ouv, 'workOrders/w-admin'), { contactSurPlace: { nom: 'M. B', role: 'Gestionnaire', telephone: '04 93 12 34 56 / 06 12 34 56 78' } }), true);
+await t('contact sur place valide accepté', updateDoc(doc(ouv, 'workOrders/w-admin'), { contactSurPlace: { nom: 'M. B', role: 'Gestionnaire', telephone: '0600000000' } }), true);
+const evOk = { titre: 'Garage', rdv: { start: 1e12, end: 1e12 + H }, assignedTo: [], createdBy: 'O', createdAt: 1, updatedAt: 1 };
+await t('événement avec lieu, notes, code accepté', setDoc(doc(ouv, 'evenements/a1'), { ...evOk, lieu: 'Dépôt', notes: 'x', codeAcces: { contactId: 'c', label: 'Porte', code: '1234' } }), true);
+await t('événement avec fin géante refusé', setDoc(doc(ouv, 'evenements/a2'), { ...evOk, rdv: { start: 1e12, end: 1e300 } }), false);
+await t('événement de plus de 31 jours refusé', setDoc(doc(ouv, 'evenements/a3'), { ...evOk, rdv: { start: 1e12, end: 1e12 + 40 * 24 * H } }), false);
+await t('événement avec lieu non texte refusé', setDoc(doc(ouv, 'evenements/a4'), { ...evOk, lieu: 1 }), false);
+await t('événement avec notes trop longues refusé', setDoc(doc(ouv, 'evenements/a5'), { ...evOk, notes: 'x'.repeat(5001) }), false);
+await t('événement avec champ inconnu refusé', setDoc(doc(ouv, 'evenements/a6'), { ...evOk, gros: 'x' }), false);
+await t('événement pour plus de 20 personnes refusé', setDoc(doc(ouv, 'evenements/a7'), { ...evOk, assignedTo: Array.from({ length: 21 }, (_, i) => 'u' + i) }), false);
+await t('événement avec updatedAt en texte refusé', setDoc(doc(ouv, 'evenements/a8'), { ...evOk, updatedAt: 'x' }), false);
 await t('endroit non texte refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { endroit: { x: 1 } }), false);
 await t('objet non texte refusé (son bon)', updateDoc(doc(ouv, 'workOrders/w-ouv'), { objet: 42 }), false);
 await t('notes trop longues refusées (secrétaire)', updateDoc(doc(sec, 'workOrders/w-admin'), { notes: 'x'.repeat(5001) }), false);
