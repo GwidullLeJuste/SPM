@@ -1,5 +1,11 @@
 # Consignes pour Claude (projet SPM)
 
+## EN PREMIER : failles de sécurité (règle de Ludwig, 21/12)
+
+- Au début de chaque session, **avant toute autre tâche** : lire `docs/securite/CLAUDE.md` et corriger
+  les failles qui y restent, une à la fois, dans l'ordre (skill `failles-en-premier`). Ce fichier est tenu
+  à jour à chaque correction et recopié dans les fichiers du projet (`/mnt/project-files/securite/`).
+
 ## Toujours proposer et demander avant de trancher
 
 - Pour tout changement visuel (mise en page, taille des lignes, couleurs, icônes…) :
