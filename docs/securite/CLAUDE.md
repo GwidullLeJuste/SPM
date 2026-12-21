@@ -19,6 +19,8 @@ recopier après chaque changement quand ce dossier existe.
 4. `verification-before-completion` : lancer les tests avant de dire « fini ».
 5. Relecture de sécurité : skill `security-review` s'il existe ; sinon `/claude-security` → « Scan
    changes » ; sinon un sous-agent indépendant (qui n'a pas écrit le code).
+6. `find-skills` : si aucun de ces skills ne convient et qu'un autre aiderait vraiment, le chercher et le
+   **proposer** à Ludwig (jamais l'installer sans son accord ; lire tout son SKILL.md avant).
 
 Méthode complète (tests des règles, des fonctions, de l'appli, commit, envoi sur `main`) :
 « Comment travailler » dans `failles.md`.
