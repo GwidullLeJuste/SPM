@@ -41,6 +41,9 @@
 - Skills de méthode copiés dans `.claude/skills/` (superpowers, MIT, 20/12) : `systematic-debugging`,
   `test-driven-development`, `verification-before-completion` — pour les sessions sans le plugin.
   Aussi `find-skills` (chercher un skill ; jamais installer sans l'accord de Ludwig).
+  Aussi (21/12, skills utilisés dans les sessions de correction) : `ponytail` (MIT, la plus petite
+  modification complète), `ponytail-audit`, `failles-en-premier`. `claude-security` (Anthropic, tous droits
+  réservés, lié à ses agents) ne peut pas être copié : l'utiliser par le plugin quand il est installé.
 - Skills UI / UX / design dans `.claude/skills/` (20/12, vérifiés avant copie) : design-skills (MIT :
   accessibility-audit, design-critique, design-systems, interaction-design, journey-mapping, ux-research,
   ux-strategy, ux-writing, design-ops), frontend-design (Apache 2.0), plugin design d'Anthropic
