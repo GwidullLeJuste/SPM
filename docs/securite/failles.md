@@ -2,6 +2,8 @@
 
 Fichier de reprise : un autre Claude (autre compte, autre session) doit pouvoir continuer seul
 à partir d'ici. Lire d'abord `CLAUDE.md` (consignes du projet), puis ce fichier.
+Liste courte de ce qui reste, à faire **en premier** dans chaque session : `docs/securite/CLAUDE.md`
+(la tenir à jour dans le même commit que chaque correction).
 
 ## Mise en place de la session (autre compte)
 
