@@ -1,6 +1,6 @@
 # Refonte du 22/12 : ce qui est fait, ce qui reste
 
-Pour l'agent qui reprend. Demandes de Ludwig et consignes : `INSTRUCTIONS.md`, `DESIGN.md`, `CLAUDE.md`.
+Pour l’agent qui reprend. **À mettre à jour à chaque changement** (demande de Ludwig, 22/12). Demandes de Ludwig et consignes : `INSTRUCTIONS.md`, `DESIGN.md`, `CLAUDE.md`.
 Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout pousser sur `main` une fois fini
 (relecture de sécurité avant chaque envoi ; `main` publie la démo et Firebase).
 

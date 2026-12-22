@@ -59,6 +59,9 @@
   tout nouveau champ affiché doit passer par `sansPrive`. Partie N du guide Ludwig.
 - Écrans larges (≥ 600 px) : barre latérale, liste des bons et fiche côte à côte (`components/bon-choisi.ts`).
 
+- **22/12, demande de Ludwig :** tenir `docs/refonte-design/SUITE.md` à jour en permanence (ce qui est fait, ce
+  qui reste, ce qui n'a pas été vérifié), dans le même commit que le travail, pour qu'un autre agent puisse reprendre.
+
 ## Failles de sécurité — suivi
 
 - Toutes les failles (trouvées, corrigées, à faire) sont dans `docs/securite/failles.md`, avec la
