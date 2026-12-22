@@ -42,9 +42,9 @@ const Prochaine = createWidget<PropsRdv>(
   (p: PropsRdv, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const fond = sombre ? "#1B2436D9" : "#FFFFFFD9";
     const texte = sombre ? "#FFFFFF" : "#000000";
-    const gris = sombre ? "#9CA3AF" : "#6B7280";
+    const gris = sombre ? "#C9CDD8" : "#4B5563";
     const bleu = sombre ? "#FFFFFF" : "#000000";
     const t = env.date && env.date.getTime ? env.date.getTime() : Date.now();
     const deux = (n: number) => (n < 10 ? "0" : "") + n;
@@ -71,7 +71,7 @@ const Prochaine = createWidget<PropsRdv>(
     const cadre = [
       fillMaxSize(),
       background(fond),
-      cornerRadius(20),
+      cornerRadius(32),
       paddingAll(14),
     ];
     if (!p.pour || !r)
@@ -129,8 +129,8 @@ const Prochaine = createWidget<PropsRdv>(
               style={{ fontSize: 13, fontWeight: "bold" }}
               modifiers={[
                 background(texte),
-                cornerRadius(14),
-                padding(14, 6, 14, 6),
+                cornerRadius(24),
+                padding(20, 9, 20, 9),
                 openURL("geo:0,0?q=" + encodeURIComponent(r.adresse)),
               ]}
             >
@@ -148,9 +148,9 @@ const Journee = createWidget<PropsRdv>(
   (p: PropsRdv, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const fond = sombre ? "#1B2436D9" : "#FFFFFFD9";
     const texte = sombre ? "#FFFFFF" : "#000000";
-    const gris = sombre ? "#9CA3AF" : "#6B7280";
+    const gris = sombre ? "#C9CDD8" : "#4B5563";
     const bleu = sombre ? "#FFFFFF" : "#000000";
     const t = env.date && env.date.getTime ? env.date.getTime() : Date.now();
     const finJour = new Date(t);
@@ -166,7 +166,7 @@ const Journee = createWidget<PropsRdv>(
         modifiers={[
           fillMaxSize(),
           background(fond),
-          cornerRadius(20),
+          cornerRadius(32),
           paddingAll(14),
           openURL("spmbons:///calendrier"),
         ]}
@@ -189,30 +189,39 @@ const Journee = createWidget<PropsRdv>(
             key={r.lien + r.debut}
             modifiers={[fillMaxWidth(), padding(0, 6, 0, 0), openURL(r.lien)]}
           >
-            <Text
-              color={texte}
-              style={{ fontSize: 14, fontWeight: "bold" }}
-              modifiers={[width(50)]}
+            <Row
+              modifiers={[
+                fillMaxWidth(),
+                background(sombre ? "#FFFFFF24" : "#0000000F"),
+                cornerRadius(22),
+                padding(12, 7, 12, 7),
+              ]}
             >
-              {r.heure}
-            </Text>
-            <Column>
-              <Text color={texte} maxLines={1} style={{ fontSize: 14 }}>
-                {(r.qui || r.titre) + (r.techs ? " · " + r.techs : "")}
+              <Text
+                color={texte}
+                style={{ fontSize: 14, fontWeight: "bold" }}
+                modifiers={[width(50)]}
+              >
+                {r.heure}
               </Text>
-              <Text color={gris} maxLines={1} style={{ fontSize: 12 }}>
-                {r.lieu}
-              </Text>
-              {r.materiel ? (
-                <Text
-                  color={couleur(r.ton)}
-                  maxLines={1}
-                  style={{ fontSize: 11, fontWeight: "bold" }}
-                >
-                  {r.materiel}
+              <Column>
+                <Text color={texte} maxLines={1} style={{ fontSize: 14 }}>
+                  {(r.qui || r.titre) + (r.techs ? " · " + r.techs : "")}
                 </Text>
-              ) : null}
-            </Column>
+                <Text color={gris} maxLines={1} style={{ fontSize: 12 }}>
+                  {r.lieu}
+                </Text>
+                {r.materiel ? (
+                  <Text
+                    color={couleur(r.ton)}
+                    maxLines={1}
+                    style={{ fontSize: 11, fontWeight: "bold" }}
+                  >
+                    {r.materiel}
+                  </Text>
+                ) : null}
+              </Column>
+            </Row>
           </Row>
         ))}
       </Column>
@@ -225,9 +234,9 @@ const Materiel = createWidget<PropsMateriel>(
   (p: PropsMateriel, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const fond = sombre ? "#1B2436D9" : "#FFFFFFD9";
     const texte = sombre ? "#FFFFFF" : "#000000";
-    const gris = sombre ? "#9CA3AF" : "#6B7280";
+    const gris = sombre ? "#C9CDD8" : "#4B5563";
     const l = (p.materiel || []).slice(0, 4);
     const reste = (p.materiel || []).length - l.length;
     return (
@@ -235,7 +244,7 @@ const Materiel = createWidget<PropsMateriel>(
         modifiers={[
           fillMaxSize(),
           background(fond),
-          cornerRadius(20),
+          cornerRadius(32),
           paddingAll(14),
           openURL("spmbons:///commandes"),
         ]}
@@ -287,7 +296,7 @@ const Compteurs = createWidget<PropsCompteurs>(
   (p: PropsCompteurs, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const fond = sombre ? "#1B2436D9" : "#FFFFFFD9";
     const texte = sombre ? "#FFFFFF" : "#000000";
     const bleu = sombre ? "#FFFFFF" : "#000000";
     const c = p.compteurs;
@@ -302,7 +311,7 @@ const Compteurs = createWidget<PropsCompteurs>(
         modifiers={[
           fillMaxSize(),
           background(fond),
-          cornerRadius(20),
+          cornerRadius(32),
           paddingAll(14),
           openURL("spmbons:///"),
         ]}
@@ -340,7 +349,7 @@ const EnCours = createCustomNotification<PropsEnCours>(
     const e = p.e;
     const sombre = env.colorScheme === "dark";
     const texte = sombre ? "#FFFFFF" : "#000000";
-    const gris = sombre ? "#9CA3AF" : "#6B7280";
+    const gris = sombre ? "#C9CDD8" : "#4B5563";
     const bleu = sombre ? "#FFFFFF" : "#000000";
     const couleur =
       e.ton === "danger" ? "#DC2626" : sombre ? "#FFFFFF" : "#000000";

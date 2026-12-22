@@ -1,0 +1,22 @@
+# Projet Xcode de l'Apple TV, fabriqué par XcodeGen (`xcodegen generate` dans ce dossier).
+# SPM_PROJET = identifiant du projet Firebase (le même que EXPO_PUBLIC_FIREBASE_PROJECT_ID).
+name: SPMTele
+options:
+  bundleIdPrefix: fr.spm
+  deploymentTarget:
+    tvOS: "17.0"
+targets:
+  SPMTele:
+    type: application
+    platform: tvOS
+    sources: [SPMTele.swift]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: SPM
+        SPMProjet: ${SPM_PROJET}
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.spm.bons.tele
+        GENERATE_INFOPLIST_FILE: NO

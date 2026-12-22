@@ -1,0 +1,19 @@
+name: Apple TV (compilation)
+# À la main seulement : les minutes macOS coûtent dix fois plus cher que les autres
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compiler:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: brew install xcodegen
+      - working-directory: app/appletv
+        env:
+          SPM_PROJET: essai
+        run: |
+          xcodegen generate
+          xcodebuild -project SPMTele.xcodeproj -scheme SPMTele -sdk appletvsimulator \
+            -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO build
