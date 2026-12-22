@@ -1,17 +1,13 @@
 /**
- * Pastille ronde aux couleurs du technicien assigné (3 lettres du prénom), à gauche d'une ligne de bon.
- * 3 premières lettres du prénom. Plusieurs techniciens : le premier, contour à la couleur du 2e. Personne : pastille grise claire ;
- * collègue non lisible (technicien connecté) : pastille grise foncée.
- * Avec une photo de profil : la photo remplace les lettres, dans un cercle à la couleur de la
- * personne (ou du 2e technicien).
+ * Pastille ronde du technicien assigné (3 premières lettres du prénom, ou sa photo), en noir et
+ * blanc. Personne : pastille grise claire ; collègue non lisible : pastille grise foncée.
  */
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Icon, Icons } from "@/components/ui/icon";
-import { Pastille } from "@/components/ui/pastille";
 import { useDesign } from "@/hooks/use-design";
-import { techsDuBon, texteSur, troisLettres } from "@/lib/technicien";
+import { techsDuBon, troisLettres } from "@/lib/technicien";
 import type { AppUser } from "@/types/models";
 
 type Personne = Pick<AppUser, "uid" | "displayName" | "color" | "photo">;
@@ -35,7 +31,6 @@ export function AvatarTech({
   const petit = size < 30;
   const rond = { width: size, height: size, borderRadius: size / 2 };
   const icone = Math.round(size / 2);
-  const texteTaille = 11;
   const techs = techsDuBon(assignedTo, users);
   if (!techs.length && assignedTo.length) {
     // Technicien connecté : les collègues ne sont pas lisibles, on indique seulement que le bon est pris
@@ -64,61 +59,45 @@ export function AvatarTech({
       </View>
     );
   }
-  // 3 lettres du prénom du premier technicien ; un 2e technicien colore le contour
+  // 3 lettres du prénom du premier technicien, en noir et blanc (pas de couleur par personne)
   const texte = troisLettres(techs[0].displayName);
-  const couleur = techs.find((t) => t.color)?.color ?? colors.primary;
-  const second = techs.length > 1 ? techs[1].color : undefined;
   const label = `${prefixe} ${techs.map((t) => t.displayName).join(", ")}`;
   if (techs[0].photo) {
     return (
       <PhotoRonde
         uri={techs[0].photo}
-        // Petite (posée sur une bulle de couleur) : contour blanc pour ressortir
-        contour={
-          petit ? "#FFFFFF" : (second ?? techs[0].color ?? colors.primary)
-        }
-        epais={petit ? 1.5 : second ? 3 : 2}
+        contour={colors.surFond === colors.text ? colors.separator : "#FFFFFF"}
+        epais={petit ? 1.5 : 2}
         size={size}
         testID={testID}
         accessibilityLabel={label}
       />
     );
   }
-  if (petit) {
-    // Petite pastille (à côté du logo du bailleur) : initiale sur fond plein, contour blanc
-    // pour ressortir sur une bulle de la même couleur
-    return (
-      <View
-        style={[styles.rond, rond, styles.petit, { backgroundColor: couleur }]}
-        testID={testID}
-        accessible
-        accessibilityLabel={label}
-      >
-        <Text
-          style={[
-            styles.texte,
-            { color: texteSur(couleur), fontSize: Math.round(size * 0.55) },
-          ]}
-        >
-          {texte.slice(0, 1)}
-        </Text>
-      </View>
-    );
-  }
   return (
-    <Pastille
-      couleur={couleur}
-      size={size}
-      style={second ? { borderWidth: 3, borderColor: second } : null}
+    <View
+      style={[
+        styles.rond,
+        rond,
+        { backgroundColor: colors.primary },
+        petit && { borderWidth: 1.5, borderColor: colors.onPrimary },
+      ]}
       testID={testID}
+      accessible
       accessibilityLabel={label}
     >
-      {(fg) => (
-        <Text style={[styles.texte, { color: fg, fontSize: texteTaille }]}>
-          {texte}
-        </Text>
-      )}
-    </Pastille>
+      <Text
+        style={[
+          styles.texte,
+          {
+            color: colors.onPrimary,
+            fontSize: petit ? Math.round(size * 0.55) : 11,
+          },
+        ]}
+      >
+        {petit ? texte.slice(0, 1) : texte}
+      </Text>
+    </View>
   );
 }
 
@@ -172,6 +151,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  texte: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
-  petit: { borderWidth: 1.5, borderColor: "#FFFFFF" },
+  texte: { fontWeight: "800" },
 });

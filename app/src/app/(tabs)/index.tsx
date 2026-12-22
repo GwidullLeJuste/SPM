@@ -1030,6 +1030,33 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
           reports={reports ?? []}
           contacts={contacts ?? []}
           now={now}
+          tuiles={[
+            ...(nAtt
+              ? [
+                  {
+                    id: "attestations",
+                    icone: Icons.documents,
+                    valeur: String(nAtt),
+                    libelle:
+                      nAtt > 1
+                        ? "attestations à finir"
+                        : "attestation à finir",
+                    onPress: () => ouvrirListe("attTech"),
+                  },
+                ]
+              : []),
+            ...(heuresARemplir.length
+              ? [
+                  {
+                    id: "heures-jour",
+                    icone: Icons.enCours,
+                    valeur: `${heuresARemplir.length} j`,
+                    libelle: "d'heures à remplir",
+                    onPress: () => router.push("/heures"),
+                  },
+                ]
+              : []),
+          ]}
         />
 
         {blocRemboursements}
@@ -1037,34 +1064,11 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         <AFinir
           choses={[
             {
-              id: "attestations",
-              titre: nAtt > 1 ? "Attestations à finir" : "Attestation à finir",
-              detail: sansAttestation.length
-                ? `dont ${sansAttestation.length} pas commencée${sansAttestation.length > 1 ? "s" : ""}`
-                : undefined,
-              nombre: nAtt,
-              action: "Faire",
-              onPress: () => ouvrirListe("attTech"),
-            },
-            {
               id: "devis",
               titre: "Devis à finir",
               nombre: brouillonsDevis.length,
               action: "Finir",
               onPress: () => ouvrirListe("devisTech"),
-            },
-            {
-              id: "heures-jour",
-              titre: "Heures à remplir",
-              detail: heuresARemplir
-                .map((iso) =>
-                  iso === aujourdhuiIso(new Date(now)) ? "aujourd'hui" : "hier",
-                )
-                .join(" et ")
-                .replace(/^./, (c) => c.toUpperCase()),
-              nombre: heuresARemplir.length,
-              action: "Remplir",
-              onPress: () => router.push("/heures"),
             },
             {
               id: "heures",

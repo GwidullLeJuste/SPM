@@ -27,6 +27,9 @@
   finie et captures validées ; widgets, montre et iPhone Duo sont testés par Ludwig sur ses appareils
   (noter ce qui n'a pas été vérifié) ; ensuite, la mise en service réelle passe avant toute nouvelle fonction.
 
+- **22/12, pour la refonte en cours :** Ludwig demande de tout faire en automatique, sans demander
+  son avis, et de tout pousser à la fin (branche puis `main`, relecture de sécurité avant).
+
 ## Projet
 
 - Application Expo dans `app/` (voir `app/AGENTS.md`).

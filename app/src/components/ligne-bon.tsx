@@ -1,6 +1,6 @@
 /**
- * Ligne d'un bon de travaux, lisible sans l'ouvrir : n° de bon, locataire (ou endroit des
- * parties communes), résidence et ville, objet ; les infos (bailleur, date…) suivent le n°.
+ * Ligne d'un bon de travaux, lisible sans l'ouvrir : locataire (ou endroit des parties
+ * communes) et état, puis « n° · objet, ville ».
  */
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -47,8 +47,9 @@ export function LigneBon({ wo, left, testID, ...props }: Props) {
       numero={bonRef(wo)}
       urgent={!!wo.urgence}
       qui={quiOuOu(wo)}
-      ou={[wo.residence, wo.adresse?.ville].filter(Boolean).join(" · ")}
-      objet={objetCourt(wo.objet, 90)}
+      objet={[objetCourt(wo.objet, 60), wo.adresse?.ville]
+        .filter(Boolean)
+        .join(", ")}
       testID={testID}
       left={
         left ? (
@@ -70,8 +71,8 @@ export function LigneBon({ wo, left, testID, ...props }: Props) {
 }
 
 /**
- * Mise en page commune des lignes de Documents (bons, attestations, devis) : n° en couleur
- * et infos grises, puis qui (gras), où, objet (gris). `left` : pastilles déjà composées.
+ * Mise en page commune des lignes de Documents (bons, attestations, devis) : qui (gras) et
+ * état, puis en gris « n° · objet · infos » (n° en rouge pour une urgence). `left` : pastilles déjà composées.
  */
 export function LigneCarte({
   numero,
@@ -127,31 +128,12 @@ export function LigneCarte({
     >
       {left}
       <View style={styles.texts}>
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.numero,
-            { color: urgent ? colors.danger : colors.primary },
-          ]}
-        >
-          {avant ? <Text style={{ color: colors.text }}>{avant}</Text> : null}
-          {numero}
-          {marque ? (
-            <Text
-              style={{ color: colors[marque.tone] }}
-            >{`  ${marque.label}`}</Text>
-          ) : null}
-          {infos ? (
-            <Text style={[styles.infos, { color: colors.textSecondary }]}>
-              {`  ·  ${infos}`}
-            </Text>
-          ) : null}
-        </Text>
         <View style={styles.ligneQui}>
           <Text
             style={[styles.qui, styles.flex, { color: colors.text }]}
             numberOfLines={1}
           >
+            {avant}
             {qui}
           </Text>
           {statut ? (
@@ -166,14 +148,21 @@ export function LigneCarte({
             {ou}
           </Text>
         ) : null}
-        {objet ? (
-          <Text
-            style={[styles.objet, { color: colors.textSecondary }]}
-            numberOfLines={1}
-          >
-            {objet}
-          </Text>
-        ) : null}
+        <Text
+          style={[styles.objet, { color: colors.textSecondary }]}
+          numberOfLines={2}
+        >
+          {marque ? (
+            <Text
+              style={[
+                styles.marque,
+                marque.tone === "danger" && { color: colors.danger },
+              ]}
+            >{`${marque.label} · `}</Text>
+          ) : null}
+          <Text style={urgent && { color: colors.danger }}>{numero}</Text>
+          {[objet, infos].filter(Boolean).map((t) => ` · ${t}`)}
+        </Text>
       </View>
       {chevron && !right ? (
         <Icon
@@ -217,17 +206,11 @@ const styles = StyleSheet.create({
   ligneActions: { flexDirection: "row", alignItems: "center" },
   sansDroite: { flex: 1, paddingRight: 4 },
   actions: { paddingRight: Spacing.three - 4 },
-  numero: {
-    fontSize: Type.caption,
-    lineHeight: 18,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-  },
+  marque: { fontWeight: "700" },
   // Locataire en texte courant ; lieu et objet en 15 (jamais sous 15 pour une info utile)
   qui: { fontSize: Type.body, lineHeight: 22, fontWeight: "700" },
   ligneQui: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   flex: { flex: 1 },
   ou: { fontSize: Type.small, lineHeight: 20, fontWeight: "600" },
   objet: { fontSize: Type.small, lineHeight: 20 },
-  infos: { fontSize: Type.caption, fontWeight: "400" },
 });

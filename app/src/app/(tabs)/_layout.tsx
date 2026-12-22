@@ -237,8 +237,8 @@ export default function TabsLayout() {
                 role === "admin" && !user?.afficheSecretaire ? undefined : null,
             }}
           />
-          <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
           <Tabs.Screen name="bons" options={{ title: "Bons" }} />
+          <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
           <Tabs.Screen
             name="documents"
             options={{

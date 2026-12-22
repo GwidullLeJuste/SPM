@@ -408,7 +408,9 @@ export function DocumentsEcran({
                         key={r.id}
                         // « Modifié · v2 » : pour le bureau seulement (le technicien
                         // revoit son attestation telle qu'il l'a validée)
-                        report={role === "ouvrier" ? { ...r, revision: null } : r}
+                        report={
+                          role === "ouvrier" ? { ...r, revision: null } : r
+                        }
                         equipe={equipe}
                         voirPrix={canSeePrices(role)}
                         colonnes={colonnes}
@@ -793,6 +795,16 @@ function MenuPeriode<T>({
 /** Nombre de lignes affichées avant « Afficher plus » */
 const PAGE_LIGNES = 50;
 
+type VueBons = "ouverts" | "planifier" | "faits";
+
+/** Faits : travaux terminés, facturés, payés ou annulés ; ouverts : tout le reste */
+const FAITS: readonly string[] = ["termine", "facture", "paye", "annule"];
+
+function dansLaVue(statut: string, vue: VueBons): boolean {
+  if (vue === "planifier") return statut === "a_planifier";
+  return FAITS.includes(statut) === (vue === "faits");
+}
+
 /** Tous les bons de travaux, du plus récent au plus ancien, avec recherche. */
 function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const { colors } = useDesign();
@@ -824,6 +836,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
   const [periode, setPeriode] = useState(TOUTES);
   const [limite, setLimite] = useState(PAGE_LIGNES);
   const [etat, setEtat] = useState<string>(TOUTES);
+  const [vue, setVue] = useState<VueBons>("ouverts");
   const duMois = useMemo(
     () =>
       periode === TOUTES
@@ -841,19 +854,19 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
       count: n.get(e) ?? 0,
     }));
   }, [duMois, etat]);
+  // Une recherche ou un état précis montre tout, sans la bascule Ouverts / Faits
   const visibles = useMemo(
-    () => (etat === TOUTES ? duMois : duMois.filter((w) => w.status === etat)),
-    [duMois, etat],
+    () =>
+      etat !== TOUTES
+        ? duMois.filter((w) => w.status === etat)
+        : q.trim()
+          ? duMois
+          : duMois.filter((w) => dansLaVue(w.status, vue)),
+    [duMois, etat, vue, q],
   );
 
   return (
     <>
-      <Button
-        title="Ajouter un bon"
-        icon={Icons.add}
-        onPress={() => router.push("/bon/nouveau")}
-        testID="ajouter-bon"
-      />
       <SearchField
         value={q}
         onChangeText={setQ}
@@ -861,6 +874,21 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
         onClear={() => setQ("")}
       />
       {!bons ? <ActivityIndicator color={colors.primary} /> : null}
+      {etat === TOUTES && !q.trim() ? (
+        <SegmentedControl
+          options={[
+            { value: "ouverts", label: "Ouverts" },
+            { value: "planifier", label: "À planifier" },
+            { value: "faits", label: "Faits" },
+          ]}
+          value={vue}
+          onChange={(v) => {
+            setVue(v);
+            setLimite(PAGE_LIGNES);
+          }}
+          testID="vue-bons"
+        />
+      ) : null}
       {bons ? (
         <Text
           style={{ color: colors.textSecondary, fontSize: Type.small }}
@@ -871,14 +899,14 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
             : `${bons.length} bon${bons.length > 1 ? "s" : ""} de travaux`}
         </Text>
       ) : null}
-      {bons && !list.length ? (
+      {bons && !visibles.length ? (
         <EmptyState
           icon={Icons.documents}
           title="Aucun bon"
           message={
             q
               ? "Aucun résultat pour cette recherche."
-              : "Les bons ajoutés apparaîtront ici."
+              : "Rien dans cette liste pour le moment."
           }
         />
       ) : null}

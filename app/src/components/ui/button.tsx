@@ -63,7 +63,7 @@ type ButtonProps = {
 /**
  * Bouton en pilule (style iOS, avec ou sans verre).
  * primary = plein accent, secondary = surface (verre / doux) texte accent, danger = plein rouge,
- * ghost = texte seul. En style verre, primary et danger passent en teinte douce.
+ * ghost = texte seul.
  * Sur une carte couleur d'accent : `variant="inverse"` (blanc, texte accent) et
  * `variant="inverseOutline"` (contour clair) ; `size="xl"` pour le gros bouton de l'écran.
  */
@@ -102,29 +102,6 @@ export function couleursDe<
   };
 }
 
-/** Style verre : teinte forte des boutons de couleur, comme les rendez-vous de l'agenda */
-const ALPHA = 0.8;
-
-/**
- * Style verre : bouton de couleur teinté, comme les rendez-vous de l'agenda ; le texte
- * est blanc ou noir selon la teinte vue.
- */
-function teinteBouton(
-  couleur: string,
-  fond: string,
-  presse: boolean,
-): { style: ViewStyle; texte: string } {
-  const a = Math.min(1, ALPHA + (presse ? 0.1 : 0));
-  return {
-    style: {
-      backgroundColor: avecAlpha(couleur, a),
-      borderWidth: 1,
-      borderColor: avecAlpha(couleur, 0.8),
-    },
-    texte: texteSur(couleurVue(couleur, fond, a)),
-  };
-}
-
 export function Button({
   title,
   onPress,
@@ -144,12 +121,6 @@ export function Button({
   const inactive = disabled || loading;
   const radius = Radius.pill;
   const xl = size === "xl";
-  const teinte =
-    variant === "primary"
-      ? colors.primary
-      : variant === "danger"
-        ? colors.danger
-        : undefined;
   const glassControl = useSurface({ variant: "control", radius });
 
   const palette = {
@@ -207,15 +178,9 @@ export function Button({
       border: avecAlpha(colors.onPrimary, 0.5),
     },
   }[variant];
-  const surAccent = variant === "inverse" || variant === "inverseOutline";
-  // Style verre : boutons de couleur en teinte douce (fond léger, contour et texte de la couleur),
-  // sauf le gros bouton d'action principale (xl) qui reste plein pour se voir du premier coup d'œil
-  const douce = isGlass && teinte && !xl ? teinte : undefined;
-  const useGlass = isGlass && variant !== "ghost" && !surAccent && !douce;
-  const teinteForte = douce
-    ? teinteBouton(douce, colors.background, false)
-    : null;
-  const fg = teinteForte?.texte ?? douce ?? palette.fg;
+  // Bouton principal et danger pleins (vus du premier coup d'œil), secondaire en verre
+  const useGlass = isGlass && variant === "secondary";
+  const fg = palette.fg;
 
   return (
     <PressableScale
@@ -240,18 +205,16 @@ export function Button({
             borderWidth: 1.5,
             borderColor: palette.border,
           },
-          douce
-            ? teinteBouton(douce, colors.background, pressed).style
-            : pressed
-              ? { backgroundColor: palette.pressed }
-              : palette.bg
-                ? { backgroundColor: palette.bg }
-                : null,
+          pressed
+            ? { backgroundColor: palette.pressed }
+            : palette.bg
+              ? { backgroundColor: palette.bg }
+              : null,
           {
             opacity:
               inactive && !loading
                 ? 0.5
-                : pressed && variant === "danger" && !douce
+                : pressed && variant === "danger"
                   ? 0.85
                   : 1,
           },

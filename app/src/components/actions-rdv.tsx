@@ -114,7 +114,7 @@ export function ActionsRdv({
 type NumeroRdv = { qui: string; numero: string };
 
 /** Numéros à appeler pour le rendez-vous : locataire, puis gestionnaire (ou gardien) */
-function numerosRdv(
+export function numerosRdv(
   wo: Pick<WorkOrder, "locataire" | "contactSurPlace">,
 ): NumeroRdv[] {
   const l: NumeroRdv[] = [];
@@ -141,7 +141,7 @@ function composerNumero(numero: string): void {
 }
 
 /** « Appeler » : un seul numéro, il est composé ; sinon, on choisit qui appeler */
-function appelerRdv(aAppeler: readonly NumeroRdv[]): void {
+export function appelerRdv(aAppeler: readonly NumeroRdv[]): void {
   if (!aAppeler.length) return;
   if (aAppeler.length === 1) return composerNumero(aAppeler[0].numero);
   askChoice({

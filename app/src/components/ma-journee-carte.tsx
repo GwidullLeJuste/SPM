@@ -1,30 +1,23 @@
 /**
- * Carte « maintenant » de Ma journée : l'intervention en cours ou la suivante, en pleine
- * couleur de la personne (celle choisie dans son compte, sinon l'accent de l'appli), avec UN gros bouton qui change selon l'étape (J'y vais, Je commence,
- * Faire l'attestation, Terminé) et la rangée de l'agenda : Y aller, Appeler, Prévenir.
- * La résidence est dans une bulle, juste au-dessus des codes d'accès.
+ * Carte « Prochaine intervention » de Ma journée, en verre : l'heure en grand, le temps qui reste,
+ * le locataire, puis « Y aller », « Appeler » et « SMS ». Dessous : ce qu'il y a à faire, les codes
+ * d'accès et le bouton de l'étape (Je commence, Faire l'attestation, Terminé).
  */
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { ActionsRdv } from "@/components/actions-rdv";
+import { appelerRdv, numerosRdv } from "@/components/actions-rdv";
+import { SmsSheet } from "@/components/sms-sheet";
 import { BulleBailleur } from "@/components/bulle-bailleur";
 import { Button } from "@/components/ui/button";
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import {
-  avecAlpha,
-  Radius,
-  Spacing,
-  teinteDouce,
-  Type,
-} from "@/constants/theme";
-import { useAuth } from "@/hooks/use-auth";
+import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { accesDuBon } from "@/lib/acces";
-import { quiOuOu } from "@/lib/bonLabels";
+import { objetCourt, quiOuOu } from "@/lib/bonLabels";
 import {
   consignes,
   decouperAdresse,
@@ -32,13 +25,13 @@ import {
 } from "@/lib/carte-intervention";
 import { openItinerary } from "@/lib/contact-actions";
 import { formatTime } from "@/lib/format";
+import { destinataireMessage } from "@/lib/message-locataire";
 import {
   changerStatutIntervention,
   heureDebut,
   prochaineEtape,
   type Etape,
 } from "@/lib/statut-intervention";
-import { texteSur } from "@/lib/technicien";
 import { showToast } from "@/lib/toast";
 import type { Contact, Report, WorkOrder } from "@/types/models";
 
@@ -60,7 +53,7 @@ const BOUTON: Record<
   Exclude<Etape, "fait">,
   { titre: string; icon: IconName }
 > = {
-  y_aller: { titre: "J'y vais", icon: Icons.navigate },
+  y_aller: { titre: "Je commence", icon: Icons.enCours },
   commencer: { titre: "Je commence", icon: Icons.enCours },
   attestation: { titre: "Faire l'attestation", icon: Icons.rediger },
   finir_attestation: { titre: "Finir l'attestation", icon: Icons.rediger },
@@ -86,18 +79,11 @@ export function CarteMaintenant({
   debuts,
   onCommence,
 }: Props) {
-  const { colors, isGlass, scheme } = useDesign();
-  // Couleur choisie par la personne (Romain : violet…), sinon l'accent de l'appli
-  const { user } = useAuth();
-  const base = user?.color || colors.primary;
-  // Style verre : carte vitrée teintée de cette couleur ; sinon carte pleine de cette couleur
-  const surface = useSurface({ variant: "card", radius: Radius.large });
+  const { colors } = useDesign();
+  const surface = useSurface({ variant: "card", radius: Radius.card });
   const [occupe, setOccupe] = useState(false);
+  const [sms, setSms] = useState(false);
   const { etape, attestationId } = prochaineEtape(wo, reports, { now, parti });
-  const fg = isGlass ? colors.text : texteSur(base);
-  const doux = isGlass
-    ? { color: colors.textSecondary }
-    : { color: fg, opacity: 0.82 };
 
   // Heure notée sur cet appareil, sinon repli sur `updatedAt` (voir heureDebut)
   const debut = heureDebut(wo, debuts);
@@ -107,8 +93,9 @@ export function CarteMaintenant({
       : wo.rdv && now >= wo.rdv.start
         ? `À commencer, prévue à ${formatTime(wo.rdv.start)}`
         : "Prochaine intervention";
+  const attente = wo.rdv && wo.status !== "en_cours" ? wo.rdv.start - now : 0;
 
-  // Rue et ville (sans code postal) ; résidence, bâtiment, appartement… en bulles
+  // Rue et ville (sans code postal) ; résidence, bâtiment, appartement… en étiquettes
   const { voie, precisions } = decouperAdresse(wo.adresse?.rue);
   const lieu = [voie, wo.adresse?.ville?.trim()].filter(Boolean).join(", ");
   const residence = wo.residence?.trim() || "";
@@ -116,8 +103,9 @@ export function CarteMaintenant({
   const aFaire = texteAFaire(wo.objet);
   const { codes, notes } = accesDuBon(wo, [...contacts]);
   const aRetenir = consignes(wo.notes, notes);
-  const etiquette = avecAlpha(isGlass ? base : fg, 0.14);
-  const accent = isGlass ? base : fg;
+  const etiquette = colors.primarySoft;
+  const numeros = numerosRdv(wo);
+  const dest = destinataireMessage(wo);
 
   const changer = async (action: "commencer" | "terminer") => {
     setOccupe(true);
@@ -140,12 +128,14 @@ export function CarteMaintenant({
     }
   };
 
+  const yAller = () => {
+    if (etape === "y_aller") onParti();
+    void openItinerary(wo.adresse);
+  };
+
   const action = () => {
     switch (etape) {
       case "y_aller":
-        onParti();
-        void openItinerary(wo.adresse);
-        return;
       case "commencer":
         return void changer("commencer");
       case "terminer":
@@ -163,72 +153,120 @@ export function CarteMaintenant({
   const bouton = etape === "fait" ? null : BOUTON[etape];
 
   return (
-    <View
-      style={[
-        styles.carte,
-        isGlass
-          ? [
-              surface.style,
-              teinteDouce(base, scheme),
-              { borderWidth: 1.5 },
-            ]
-          : { backgroundColor: base },
-      ]}
-      testID={`maintenant-${wo.id}`}
-    >
-      {isGlass ? surface.layers : null}
+    <View style={[surface.style, styles.carte]} testID={`maintenant-${wo.id}`}>
+      {surface.layers}
       <PressableScale
         onPress={() =>
           router.push({ pathname: "/bon/[id]", params: { id: wo.id } })
         }
         accessibilityRole="button"
-        accessibilityLabel={`${etat}. ${quiOuOu(wo)}. Ouvrir le bon`}
+        accessibilityLabel={`${etat}. ${wo.rdv ? `${formatTime(wo.rdv.start)}, ` : ""}${quiOuOu(wo)}. Ouvrir le bon`}
         style={styles.infos}
         pressedScale={0.99}
         testID={`maintenant-ouvrir-${wo.id}`}
       >
         <View style={styles.ligneEtat}>
-          <Text style={[styles.etat, styles.flex, doux]}>{etat}</Text>
+          <Text
+            style={[styles.etat, styles.flex, { color: colors.textSecondary }]}
+          >
+            {etat}
+          </Text>
           {wo.bailleur?.trim() ? (
-            <BulleBailleur bailleur={wo.bailleur} size={32} />
+            <BulleBailleur bailleur={wo.bailleur} size={40} />
           ) : null}
         </View>
-        <Text style={[styles.qui, { color: fg }]}>{quiOuOu(wo)}</Text>
-        {lieu ? <Text style={[styles.texte, doux]}>{lieu}</Text> : null}
+        {wo.rdv ? (
+          <View style={styles.ligneHeure}>
+            <Text style={[styles.heure, { color: colors.text }]}>
+              {formatTime(wo.rdv.start)}
+            </Text>
+            {attente > 0 && attente < 12 * 3_600_000 ? (
+              <Text style={[styles.dans, { color: colors.textSecondary }]}>
+                {dansCombien(attente)}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        <Text style={[styles.qui, { color: colors.text }]}>{quiOuOu(wo)}</Text>
+        <Text style={[styles.texte, { color: colors.textSecondary }]}>
+          {[lieu, objetCourt(wo.objet, 60)].filter(Boolean).join(" · ")}
+        </Text>
+        {attente > 0 && attente < FENETRE ? (
+          <View
+            style={[styles.jauge, { backgroundColor: colors.primarySoft }]}
+            accessibilityElementsHidden
+          >
+            <View
+              style={[
+                styles.jaugeFaite,
+                {
+                  backgroundColor: colors.primary,
+                  width: `${Math.round((1 - attente / FENETRE) * 100)}%`,
+                },
+              ]}
+            />
+          </View>
+        ) : null}
       </PressableScale>
+
+      <View style={styles.trois}>
+        <Button
+          title="Y aller"
+          icon={Icons.navigate}
+          variant="primary"
+          size="medium"
+          onPress={yAller}
+          disabled={!lieu}
+          accessibilityHint={lieu ? undefined : "Aucune adresse sur ce bon"}
+          style={styles.tiers}
+          testID={etape === "y_aller" ? "etape-y_aller" : `y-aller-${wo.id}`}
+        />
+        <Button
+          title="Appeler"
+          icon={Icons.phone}
+          variant="secondary"
+          size="medium"
+          onPress={() => appelerRdv(numeros)}
+          disabled={!numeros.length}
+          accessibilityHint={
+            numeros.length ? undefined : "Aucun numéro sur ce bon"
+          }
+          style={styles.tiers}
+          testID={`appeler-${wo.id}`}
+        />
+        <Button
+          title="SMS"
+          icon={Icons.message}
+          variant="secondary"
+          size="medium"
+          onPress={() => setSms(true)}
+          disabled={!dest}
+          accessibilityHint={dest ? undefined : "Aucun numéro sur ce bon"}
+          style={styles.tiers}
+          testID={`sms-${wo.id}`}
+        />
+      </View>
 
       {aFaire || aRetenir.length ? (
         <View
-          style={[
-            styles.encadre,
-            {
-              backgroundColor: avecAlpha(
-                isGlass ? colors.text : "#000000",
-                0.12,
-              ),
-            },
-          ]}
+          style={[styles.encadre, { backgroundColor: etiquette }]}
           testID={`maintenant-a-faire-${wo.id}`}
         >
-          <Text style={[styles.titreEncadre, { color: accent }]}>À faire</Text>
+          <Text style={[styles.titreEncadre, { color: colors.text }]}>
+            À faire
+          </Text>
           {aFaire ? (
-            <Text style={[styles.texte, { color: fg }]} numberOfLines={8}>
+            <Text
+              style={[styles.texte, { color: colors.text }]}
+              numberOfLines={8}
+            >
               {aFaire}
             </Text>
           ) : null}
           {aRetenir.map((n) => (
             <View key={n} style={styles.consigne}>
-              <Icon
-                name={Icons.warning}
-                size={16}
-                color={isGlass ? colors.warning : fg}
-              />
-              <Text
-                style={[
-                  styles.texteConsigne,
-                  isGlass ? { color: colors.warning } : { color: fg },
-                ]}
-              >
+              <Icon name={Icons.warning} size={16} color={colors.text} />
+              <Text style={[styles.texteConsigne, { color: colors.text }]}>
                 {n}
               </Text>
             </View>
@@ -246,8 +284,10 @@ export function CarteMaintenant({
             accessible
             accessibilityLabel={`Résidence ${residence}`}
           >
-            <Icon name={Icons.residence} size={15} color={accent} />
-            <Text style={[styles.residence, { color: fg }]}>{residence}</Text>
+            <Icon name={Icons.residence} size={15} color={colors.text} />
+            <Text style={[styles.residence, { color: colors.text }]}>
+              {residence}
+            </Text>
           </View>
         </View>
       ) : null}
@@ -261,17 +301,24 @@ export function CarteMaintenant({
               accessible
               accessibilityLabel={`${k.label} ${k.code.split("").join(" ")}`}
             >
-              <Icon name={Icons.key} size={15} color={accent} />
-              <Text style={[styles.etiquetteTexte, doux]}>{k.label}</Text>
-              <Text style={[styles.code, { color: fg }]} selectable>
+              <Icon name={Icons.key} size={15} color={colors.text} />
+              <Text
+                style={[
+                  styles.etiquetteTexte,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                {k.label}
+              </Text>
+              <Text style={[styles.code, { color: colors.text }]} selectable>
                 {k.code}
               </Text>
             </View>
           ))}
           {precisions ? (
             <View style={[styles.etiquette, { backgroundColor: etiquette }]}>
-              <Icon name={Icons.location} size={15} color={accent} />
-              <Text style={[styles.etiquetteTexte, { color: fg }]}>
+              <Icon name={Icons.location} size={15} color={colors.text} />
+              <Text style={[styles.etiquetteTexte, { color: colors.text }]}>
                 {precisions}
               </Text>
             </View>
@@ -284,96 +331,68 @@ export function CarteMaintenant({
           title={bouton.titre}
           icon={bouton.icon}
           onPress={action}
-          // Pendant « J'y vais », c'est le bouton secondaire « Je commence » qui tourne
-          loading={occupe && etape !== "y_aller"}
+          loading={occupe}
           disabled={occupe}
-          variant={isGlass ? "primary" : "inverse"}
-          couleur={base}
-          size="xl"
+          // « Y aller » est le bouton principal tant qu'on n'est pas sur place
+          variant={etape === "y_aller" ? "secondary" : "primary"}
           fullWidth
-          testID={`etape-${etape}`}
+          testID={
+            etape === "y_aller" ? `commencer-${wo.id}` : `etape-${etape}`
+          }
         />
       ) : null}
 
-      <ActionsRdv
-        wo={wo}
-        yAllerSecondaire
-        surAccent={!isGlass}
-        compact
-        couleur={base}
-      />
-
-      {etape === "y_aller" ? (
-        <View style={styles.secondaires}>
-          <Secondaire
-            titre="Je commence"
-            icon={Icons.enCours}
-            run={() => void changer("commencer")}
-            couleur={base}
-            loading={occupe}
-            testID={`commencer-${wo.id}`}
-          />
-        </View>
-      ) : null}
+      {sms ? <SmsSheet wo={wo} onClose={() => setSms(false)} /> : null}
     </View>
   );
 }
 
-/** Bouton secondaire sur la carte d'accent (contour clair ; en verre, bouton vitré), serré pour tenir à deux par ligne */
-function Secondaire({
-  titre,
-  icon,
-  run,
-  couleur,
-  loading,
-  testID,
-}: {
-  titre: string;
-  icon: IconName;
-  run: () => void;
-  couleur: string;
-  loading?: boolean;
-  testID?: string;
-}) {
-  const { isGlass } = useDesign();
-  return (
-    <Button
-      title={titre}
-      icon={icon}
-      onPress={run}
-      loading={loading}
-      variant={isGlass ? "secondary" : "inverseOutline"}
-      couleur={couleur}
-      size="medium"
-      style={styles.secondaire}
-      testID={testID}
-    />
-  );
+/** Fenêtre de la jauge : elle se remplit pendant les deux heures avant le rendez-vous */
+const FENETRE = 2 * 3_600_000;
+
+/** « dans 25 min », « dans 2 h 05 » */
+function dansCombien(ms: number): string {
+  const m = Math.max(1, Math.round(ms / 60_000));
+  return m < 60
+    ? `dans ${m} min`
+    : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
 }
 
 const styles = StyleSheet.create({
-  carte: {
-    borderRadius: Radius.large,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
+  carte: { padding: Spacing.three, gap: Spacing.three },
   infos: { gap: Spacing.one },
   etat: { fontSize: Type.small, fontWeight: "700" },
   ligneEtat: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   flex: { flex: 1 },
+  ligneHeure: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: Spacing.two,
+  },
+  heure: {
+    fontSize: 52,
+    fontWeight: "800",
+    letterSpacing: -1,
+    fontVariant: ["tabular-nums"],
+  },
+  dans: { fontSize: Type.bodyLarge, fontWeight: "600" },
   qui: { fontSize: Type.header, fontWeight: "800" },
   texte: { fontSize: Type.body, lineHeight: 23 },
+  jauge: {
+    height: 4,
+    borderRadius: 2,
+    overflow: "hidden",
+    marginTop: Spacing.two,
+  },
+  jaugeFaite: { height: 4, borderRadius: 2 },
+  trois: { flexDirection: "row", gap: Spacing.two },
+  tiers: { flex: 1, minHeight: 52, paddingHorizontal: Spacing.one },
   encadre: {
-    borderRadius: Radius.medium,
+    borderRadius: Radius.large,
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  titreEncadre: {
-    fontSize: Type.caption,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
+  titreEncadre: { fontSize: Type.small, fontWeight: "800" },
   consigne: {
     flexDirection: "row",
     gap: Spacing.two,
@@ -402,6 +421,4 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     fontVariant: ["tabular-nums"],
   },
-  secondaires: { flexDirection: "row", gap: Spacing.two },
-  secondaire: { flex: 1, paddingHorizontal: Spacing.two },
 });
