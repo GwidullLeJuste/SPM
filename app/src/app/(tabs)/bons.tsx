@@ -1,5 +1,5 @@
 /**
- * Onglet « Bons » : tous les bons de travaux (recherche, période, état), sorti du Classeur
+ * Onglet « Bons » : tous les bons de travaux (recherche, période, état), sorti de Documents
  * pour être trouvé du premier coup.
  */
 import { StyleSheet, Text } from "react-native";

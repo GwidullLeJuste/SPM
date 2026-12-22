@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
   },
   brandCompact: { justifyContent: "center", paddingHorizontal: 0 },
-  // Icône de l'appli (clé et « SPM » dorés sur bleu marine)
+  // Icône de l'appli (porte-clés)
   logo: { width: 44, height: 44, borderRadius: 12 },
   brandText: { fontSize: Type.section, fontWeight: "800", letterSpacing: -0.2 },
   sideList: { flex: 1, gap: 4 },

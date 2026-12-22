@@ -133,7 +133,7 @@ export function Screen({
     },
     [scrollRef],
   );
-  // « tabPress » n'arrive qu'aux écrans d'onglets (Suivi, Ma journée, Agenda, Classeur)
+  // « tabPress » n'arrive qu'aux écrans d'onglets (Suivi, Ma journée, Agenda, Documents)
   const navigation =
     useNavigation<
       BottomTabNavigationProp<Record<string, object | undefined>>

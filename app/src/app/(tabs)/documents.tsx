@@ -108,10 +108,10 @@ const CHOIX_VALIDES: readonly string[] = [
 ];
 
 /**
- * Onglet « Classeur » : 5 gros boutons en haut (Attestations, Devis, Factures,
+ * Onglet « Documents » : 5 gros boutons en haut (Attestations, Devis, Factures,
  * Commandes, Annuaire), puis la liste choisie. Les bons ont leur onglet (bons.tsx).
  */
-export default function Classeur() {
+export default function Documents() {
   // Ouvert par un lien (ex. factures depuis l'accueil) : ?onglet=facture, ?onglet=annuaire…
   const { onglet: demande } = useLocalSearchParams<{ onglet?: string }>();
   const voulu = demande && CHOIX_VALIDES.includes(demande) ? demande : null;

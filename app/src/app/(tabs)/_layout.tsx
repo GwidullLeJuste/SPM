@@ -242,9 +242,9 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="documents"
             options={{
-              title: "Classeur",
+              title: "Documents",
               tabBarAccessibilityLabel:
-                "Classeur : attestations, devis, factures, commandes et annuaire",
+                "Documents : attestations, devis, factures, commandes et annuaire",
             }}
           />
         </Tabs>

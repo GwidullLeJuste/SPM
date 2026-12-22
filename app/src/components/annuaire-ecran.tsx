@@ -1,5 +1,5 @@
 /**
- * Annuaire (dans l'onglet « Classeur ») : locataires, résidences, gestionnaires, fournisseurs et BPU.
+ * Annuaire (dans l'onglet « Documents ») : locataires, résidences, gestionnaires, fournisseurs et BPU.
  * Recherche sur le nom, la résidence, l'adresse, les téléphones, les codes d'accès et les n° de bons.
  * Fiche : appeler, itinéraire, mail, codes d'accès, documents rangés, et en direct les bons,
  * attestations, devis et matériel commandé du locataire ; pour une résidence, seulement les
@@ -63,7 +63,7 @@ const PAGE = 60;
 const notifyWeb = (m: string) =>
   Platform.OS === "web" ? window.alert(m) : undefined;
 
-/** Annuaire, ouvert dans l'onglet « Classeur » ; `entete` : le choix Documents / Annuaire. */
+/** Annuaire, ouvert dans l'onglet « Documents » ; `entete` : le choix Documents / Annuaire. */
 export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
   const { colors } = useDesign();
   const { data, loading } = useContacts();

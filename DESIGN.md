@@ -78,7 +78,7 @@ L'app est **verrouillée en portrait** sur téléphone et tablette. Il n'y a que
 ### Mobile (`'mobile'` : iOS, Android, et web < 700 px)
 - **Bulle d'en-tête flottante** en haut (`AppHeader`, rayon 22, à 12 px des bords, sous la zone sûre) : titre de l'écran + boutons ronds 44 px (`IconButton`) à droite.
 - **Paramètres** : roue dentée (`BoutonParametres`, `app/src/components/bouton-parametres.tsx`) dans l'en-tête de Ma journée et du Suivi ; elle défile avec la page, jamais posée par-dessus les cartes.
-- **Onglets** (téléphone) : Ma journée / Suivi, (Ma journée du patron), Agenda, **Bons**, Classeur. Le Classeur garde Attestations, Devis, Factures, Commandes, Annuaire.
+- **Onglets** (téléphone) : Ma journée / Suivi, (Ma journée du patron), Agenda, **Bons**, Documents (ancien Classeur). Il garde Attestations, Devis, Factures, Commandes, Annuaire.
 - **Barre d'onglets flottante** en bas (rayon 28, marges 12 px, ombre) : icône au-dessus d'un libellé court ; onglet actif = pilule `primarySoft`.
 - Le contenu défile **sous** la bulle et la barre : `<Screen>` réserve la place tout seul.
 

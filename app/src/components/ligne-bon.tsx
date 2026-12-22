@@ -70,7 +70,7 @@ export function LigneBon({ wo, left, testID, ...props }: Props) {
 }
 
 /**
- * Mise en page commune des lignes du Classeur (bons, attestations, devis) : n° en couleur
+ * Mise en page commune des lignes de Documents (bons, attestations, devis) : n° en couleur
  * et infos grises, puis qui (gras), où, objet (gris). `left` : pastilles déjà composées.
  */
 export function LigneCarte({

@@ -54,14 +54,14 @@ d'heures du comptable rempli tel quel. Fonctionne hors ligne et sans service d'I
 
 ## Capabilities and Constraints
 
-- Onglets principaux : Ma journée, Accueil (bureau), Bons, Agenda, Classeur (attestations et
+- Onglets principaux : Ma journée, Accueil (bureau), Bons, Agenda, Documents (attestations et
   devis), Annuaire, Factures, Commandes, Heures, Paramètres ; écrans Équipe, Mon compte,
   Sauvegardes, Signaler ou proposer.
 - Rôles : patron, admin, secrétaire, technicien ; droits vérifiés par les règles Firestore.
 - Hors ligne d'abord : file d'envoi, conflits résolus champ par champ.
 - Notifications push seulement, pas d'écran de notifications.
 - Vocabulaire : bon (BT), intervention sans bon, bon régularisé, attestation, devis, BPU,
-  bailleur, gestionnaire, résidence, locataire, Classeur, « À finir ».
+  bailleur, gestionnaire, résidence, locataire, Documents, « À finir ».
 - Langue : français uniquement.
 
 ## Brand Commitments
