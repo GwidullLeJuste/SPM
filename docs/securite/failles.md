@@ -449,3 +449,21 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 - **État :** CORRIGÉE (22/12) : photo dans le cache (jamais sauvegardé), copies du sélecteur effacées, toutes les photos effacées à la déconnexion (même imposée) et celles d'un autre compte à la connexion.
 - **Où :** `app/src/lib/hors-ligne/stockage.ts`, `components/fond-du-compte.tsx`, `components/fond-ecran-reglage.tsx`
 - **Scénario :** photo rangée dans Documents (sauvegardé par iCloud), copies laissées dans le cache, photo gardée après un compte désactivé.
+
+## Connecteur Claude et ChatGPT (22/12, trouvées à la relecture, avant envoi)
+
+### C1 · LOW · Un brouillon pouvait être réécrit sans avoir été montré
+
+- **État :** CORRIGÉE (22/12) : attestation ou devis déjà là, la version de l'aperçu est obligatoire pour enregistrer.
+- **Où :** `functions/src/connecteur/outils.ts` (`versionDocument`) ; existait déjà pour les attestations.
+- **Scénario :** un collègue ouvre un brouillon entre l'aperçu et le « oui » : son texte et ses lignes étaient remplacés.
+
+### C2 · LOW · Bon sans bailleur : prix du BPU d'un autre bailleur
+
+- **État :** CORRIGÉE (22/12) : bailleur vide = pas de BPU. Aussi : postes d'un devis annoncés avant d'être effacés, quantité
+  (100 000 au plus) et longueur des n°, codes et identifiants bornées.
+- **Où :** `functions/src/connecteur/outils.ts` (`bpuDe`), `mcp.ts`.
+
+### C3 · LOW · Un programme de l'ordinateur s'affiche « Claude » sur la page de connexion
+
+- **État :** limite connue : l'adresse `localhost` sert à Claude Code ; il faut déjà un programme malveillant sur l'ordinateur.

@@ -1,12 +1,12 @@
 /**
- * Connexion OAuth 2.1 du connecteur (ce que Claude exige d'un connecteur personnalisé) :
+ * Connexion OAuth 2.1 du connecteur (ce que Claude et ChatGPT exigent d'un connecteur personnalisé) :
  *   - découverte : /.well-known/oauth-protected-resource[/mcp] et /.well-known/oauth-authorization-server
  *   - enregistrement dynamique du client (RFC 7591) : POST /oauth/register
  *   - autorisation avec PKCE S256 : GET/POST /oauth/authorize (page e-mail + mot de passe SPM)
  *   - jetons : POST /oauth/token (code -> jeton d'accès 1 h + jeton de rafraîchissement 30 j, tournant)
  *
  * Sécurité :
- *   - adresses de retour limitées à Claude (claude.ai / claude.com) et à l'ordinateur local (Claude Code) ;
+ *   - adresses de retour limitées à Claude (claude.ai / claude.com), à ChatGPT (chatgpt.com) et à l'ordinateur local (Claude Code) ;
  *   - seuls des hachages SHA-256 des codes et jetons sont gardés ;
  *   - un jeton de rafraîchissement déjà utilisé coupe toute la connexion (vol probable) ;
  *   - compte désactivé, rôle retiré ou mot de passe changé = accès de Claude coupé ;
@@ -100,9 +100,20 @@ export interface Comptes {
   profil(uid: string): Promise<Profil | null>;
 }
 
-/** Adresses de retour acceptées : Claude (web, ordi, téléphone) et Claude Code en local. */
+/**
+ * Adresses de retour de ChatGPT (doc OpenAI « Authentication », 22/12) : la fixe, donnée aux serveurs
+ * qui renvoient `iss` (RFC 9207, notre cas), et celle propre à chaque connecteur.
+ */
+const RETOUR_CHATGPT = /^https:\/\/chatgpt\.com\/(connector_platform_oauth_redirect|connector\/oauth\/[A-Za-z0-9_-]{1,128})$/;
+
+/** Assistant qui se connecte : d'après l'adresse de retour (vérifiée), jamais le nom qu'il se donne */
+export const assistantDe = (redirectUri: string | undefined): "ChatGPT" | "Claude" =>
+  RETOUR_CHATGPT.test(redirectUri ?? "") ? "ChatGPT" : "Claude";
+
+/** Adresses de retour acceptées : Claude (web, ordi, téléphone), ChatGPT, et Claude Code en local. */
 function retourAutorise(uri: string): boolean {
   if (uri === "https://claude.ai/api/mcp/auth_callback" || uri === "https://claude.com/api/mcp/auth_callback") return true;
+  if (RETOUR_CHATGPT.test(uri)) return true;
   try {
     const u = new URL(uri);
     return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1") && !u.username && !u.password;
@@ -121,7 +132,10 @@ export function metadonneesServeur(base: string) {
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
-    scopes_supported: [PORTEE],
+    // offline_access : ChatGPT le cherche pour rester connecté (le jeton de rafraîchissement est toujours donné)
+    scopes_supported: [PORTEE, "offline_access"],
+    // `iss` est dans toutes les réponses, erreurs comprises : ChatGPT prend alors son adresse de retour fixe
+    authorization_response_iss_parameter_supported: true,
   };
 }
 
@@ -161,15 +175,16 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
       resource: s("resource"),
     };
     const client = d.client_id ? await stock.client(d.client_id) : null;
-    if (!client) return { faute: "Application inconnue. Retirez puis rajoutez le connecteur dans Claude." } as const;
+    if (!client) return { faute: "Application inconnue. Retirez puis rajoutez le connecteur dans votre assistant." } as const;
     if (!client.redirectUris.includes(d.redirect_uri) || !retourAutorise(d.redirect_uri))
       return { faute: "Adresse de retour refusée." } as const;
-    // À partir d'ici, les erreurs repartent vers Claude
+    // À partir d'ici, les erreurs repartent vers l'assistant
     const retour = (e: string, desc: string) => {
       const u = new URL(d.redirect_uri);
       u.searchParams.set("error", e);
       u.searchParams.set("error_description", desc);
       if (d.state) u.searchParams.set("state", d.state);
+      u.searchParams.set("iss", base);
       return { redirection: u.toString() } as const;
     };
     if (d.response_type !== "code") return retour("unsupported_response_type", "code seulement");
@@ -191,7 +206,7 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
       const c = (corps ?? {}) as Record<string, unknown>;
       const uris = Array.isArray(c.redirect_uris) ? c.redirect_uris.filter((x): x is string => typeof x === "string") : [];
       if (!uris.length || uris.length > 5 || !uris.every(retourAutorise))
-        return erreur(400, "invalid_redirect_uri", "Adresses de retour autorisées : Claude seulement.");
+        return erreur(400, "invalid_redirect_uri", "Adresses de retour autorisées : Claude et ChatGPT seulement.");
       const methode = c.token_endpoint_auth_method ?? "none";
       if (methode !== "none") return erreur(400, "invalid_client_metadata", "token_endpoint_auth_method: none");
       const id = aleatoire();
@@ -213,7 +228,7 @@ export function creerOAuth(stock: StockOAuth, comptes: Comptes, base: string, ma
 
     lireDemande,
 
-    /** POST de la page : vérifie le mot de passe et renvoie vers Claude avec un code */
+    /** POST de la page : vérifie le mot de passe et renvoie vers l'assistant avec un code */
     async autoriser(
       corps: Record<string, unknown>,
       ip = "",

@@ -117,4 +117,30 @@ describe("OAuth du connecteur", () => {
     expect(await o.utilisateur(`Bearer ${r.corps.access_token}`)).toBeNull();
     expect((await o.jeton({ grant_type: "refresh_token", refresh_token: r.corps.refresh_token })).statut).toBe(400);
   });
+
+  it("ChatGPT : adresses de retour exactes seulement", async () => {
+    const { o } = monter();
+    let i = 0;
+    const essai = async (uri: string) => (await o.enregistrer({ redirect_uris: [uri] }, `10.9.0.${++i}`)).statut;
+    expect(await essai("https://chatgpt.com/connector_platform_oauth_redirect")).toBe(201);
+    expect(await essai("https://chatgpt.com/connector/oauth/AbC_12-x")).toBe(201);
+    for (const uri of [
+      "http://chatgpt.com/connector_platform_oauth_redirect",
+      "https://chatgpt.com/",
+      "https://chatgpt.com/connector/oauth/",
+      "https://chatgpt.com/connector/oauth/a/../../../autre",
+      "https://chatgpt.com/connector/oauth/a?x=1",
+      "https://chatgpt.com/connector/oauth/a\n",
+      "https://chatgpt.com.pirate.example/connector/oauth/a",
+      "https://chatgpt.com@pirate.example/connector/oauth/a",
+    ])
+      expect([uri, await essai(uri)]).toEqual([uri, 400]);
+  });
+
+  it("iss donné aussi dans les erreurs (exigé par ChatGPT, RFC 9207)", async () => {
+    const { o } = monter();
+    const r = (await o.enregistrer({ redirect_uris: [RETOUR] }, "10.8.0.1")) as { corps: { client_id: string } };
+    const d = await o.lireDemande({ client_id: r.corps.client_id, redirect_uri: RETOUR, response_type: "token" });
+    expect("redirection" in d && new URL(d.redirection).searchParams.get("iss")).toBe(BASE);
+  });
 });

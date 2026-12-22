@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 22 décembre 2026 (v35) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 22 décembre 2026 (v36) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -434,8 +434,8 @@ firebase deploy --only functions</div>
 </ol>
 
 <!-- ============ PARTIE H ============ -->
-<h2>Partie H · Piloter l'appli depuis Claude (connecteur)</h2>
-<p>Avec ce connecteur, on peut demander à Claude, dans le chat, de lire ou de faire des choses dans l'appli SPM, avec son propre compte SPM. Coût : <b>inclus dans le gratuit</b>.</p>
+<h2>Partie H · Piloter l'appli depuis Claude ou ChatGPT (connecteur)</h2>
+<p>Avec ce connecteur, on peut demander à Claude ou à ChatGPT, dans le chat, de lire ou de faire des choses dans l'appli SPM, avec son propre compte SPM : agenda, rendez-vous, urgences, brouillons d'attestation et de <b>devis</b>. Exemple : « Fais un devis sur le bon 1234 pour remplacer le treuil ». L'assistant montre un aperçu et attend le « oui ». Signature, validation et envoi restent dans l'appli. Coût : <b>inclus dans le gratuit</b>.</p>
 
 <div class="step"><div class="n">1</div><div>
 <h3>Mettre en ligne le connecteur <span class="tag t-cla">Claude</span></h3>
@@ -460,6 +460,16 @@ firebase deploy --only functions</div>
 <li>Adresse : <span class="mono">https://&lt;identifiant&gt;.web.app/mcp</span></li>
 <li>Se connecter avec son <b>e-mail et mot de passe SPM</b> (pas ceux de Google). Claude n'a que les droits de ce compte SPM.</li>
 </ol>
+</div></div>
+
+<div class="step"><div class="n">4</div><div>
+<h3>Ajouter le connecteur dans ChatGPT <span class="tag t-lud">Ludwig</span></h3>
+<ol>
+<li>Sur ordinateur, ouvrir <span class="mono">chatgpt.com/plugins</span>, puis <b>« + » → « Add custom MCP server »</b>.</li>
+<li>Même adresse : <span class="mono">https://&lt;identifiant&gt;.web.app/mcp</span>, authentification <b>OAuth</b>, puis « Create as a plugin ».</li>
+<li>Se connecter avec son <b>e-mail et mot de passe SPM</b>. Dans une conversation, taper <b>@</b> et choisir SPM Bons.</li>
+</ol>
+<p class="small">D'après l'aide d'OpenAI (22/12/2026) : il faut un abonnement ChatGPT <b>Business, Enterprise ou Edu</b>, et c'est <b>sur le web seulement</b>, pas dans l'appli du téléphone. Rien n'est indiqué pour les abonnements personnels (Plus, Pro) : à essayer avant de payer quoi que ce soit. Claude, lui, marche aussi sur le téléphone.</p>
 </div></div>
 
 <!-- ============ PARTIE I ============ -->

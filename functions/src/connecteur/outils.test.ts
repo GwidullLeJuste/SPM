@@ -12,6 +12,9 @@ function monter(role: "ouvrier" | "secretaire" | "admin" = "ouvrier", uid: strin
   return { depot, o: creerOutils(depot, { uid, role }, () => NOW) };
 }
 
+/** Version donnée par l'aperçu, à renvoyer avec confirmer */
+const versionDe = async (apercu: Promise<{ texte: string }>) => Number(/version (\d+)/.exec((await apercu).texte)?.[1]);
+
 describe("lecture", () => {
   it("agenda de demain, avec les rendez-vous et l'événement", async () => {
     const { o } = monter();
@@ -172,7 +175,7 @@ describe("attestation", () => {
     expect((await bureau.rediger_attestation(a)).texte).toContain("Total HT 155,00 €");
     expect((await bureau.rediger_attestation(a)).texte).toContain("TTC 170,50 €");
     expect((await bureau.chercher_codes_bpu({ bailleur: "Erilia" })).texte).toContain("€");
-    await o.rediger_attestation({ ...a, confirmer: true });
+    await o.rediger_attestation({ ...a, confirmer: true, version: await versionDe(o.rediger_attestation(a)) });
     const r = await depot.document("r1");
     expect(r).toMatchObject({ totalHT: 155, totalTTC: 170.5, bpuId: "erilia-2027", status: "brouillon" });
     expect(r?.photos).toHaveLength(2);
@@ -198,6 +201,11 @@ describe("attestation", () => {
     // le bureau, oui
     await monter("secretaire", DEMO.bureau).o.rediger_attestation({ ...a, confirmer: true });
   });
+  it("bon sans bailleur : jamais le BPU d'un autre", async () => {
+    const { o, depot } = monter("secretaire", DEMO.bureau);
+    await depot.majBon("b2", { bailleur: "" });
+    await expect(o.rediger_devis({ numero_bon: "1235", travaux_proposes: "t", lignes: [{ code: "SE1-4", quantite: 1 }] })).rejects.toThrow(/Pas de BPU/);
+  });
   it("refuse un code absent du BPU", async () => {
     const { o } = monter();
     await expect(
@@ -214,8 +222,83 @@ describe("attestation", () => {
   });
   it("modifie les codes d'un brouillon", async () => {
     const { o, depot } = monter();
-    await o.modifier_attestation({ id: "r1", lignes: [{ code: "ME5-12", quantite: 2 }], confirmer: true });
+    const m = { id: "r1", lignes: [{ code: "ME5-12", quantite: 2 }] };
+    await expect(o.modifier_attestation({ ...m, confirmer: true })).rejects.toThrow(/aperçu/);
+    await o.modifier_attestation({ ...m, confirmer: true, version: await versionDe(o.modifier_attestation(m)) });
     expect(await depot.document("r1")).toMatchObject({ totalHT: 150, totalTTC: 165 });
+  });
+});
+
+describe("devis", () => {
+  const a = {
+    numero_bon: "1235",
+    travaux_proposes: "Remplacement du treuil.",
+    lignes: [{ code: "SE1-4", quantite: 1 }, { code: "ME5-11", quantite: 2 }],
+  };
+  it("aperçu, puis brouillon numéroté avec les prix du BPU", async () => {
+    const { o, depot } = monter("secretaire", DEMO.bureau);
+    const apercu = await o.rediger_devis(a);
+    expect(apercu.texte).toContain("APERÇU");
+    expect(apercu.texte).toContain("Total HT 270,00 €");
+    expect(await depot.documentsDuBon("b2")).toHaveLength(0);
+    const fait = await o.rediger_devis({ ...a, confirmer: true });
+    expect(fait.texte).toContain("D1001");
+    expect((await depot.documentsDuBon("b2"))[0]).toMatchObject({
+      type: "devis",
+      status: "brouillon",
+      numeroDevis: "D1001",
+      numeroDevisN: 1001,
+      authorId: DEMO.bureau,
+      dateIntervention: today,
+      constat: "Fenêtre de la chambre qui ferme mal",
+      totalHT: 270,
+      totalTTC: 297,
+    });
+  });
+  it("technicien : jamais de prix, et seulement sur ses bons", async () => {
+    const { o } = monter();
+    expect((await o.rediger_devis(a)).texte).not.toContain("€");
+    expect((await o.rediger_devis({ ...a, confirmer: true })).texte).not.toContain("€");
+    await expect(o.rediger_devis({ ...a, numero_bon: "1236" })).rejects.toThrow(/pas prévu sur ce bon/);
+  });
+  it("brouillon déjà là : complété, même n° ; un deuxième seulement sur demande", async () => {
+    const { o, depot } = monter("secretaire", DEMO.bureau);
+    await o.rediger_devis({ ...a, confirmer: true });
+    // Brouillon arrivé entre l'aperçu et le « oui » : jamais réécrit sans avoir été montré
+    await expect(o.rediger_devis({ ...a, constat: "Autre", confirmer: true })).rejects.toThrow(/aperçu/);
+    const id = (await depot.documentsDuBon("b2"))[0].id;
+    await depot.majDocument(id, { postes: [{ titre: "Cuisine", description: "Volet bloqué" }] });
+    expect((await o.rediger_devis(a)).texte).toContain("effacés : Cuisine : Volet bloqué");
+    await o.rediger_devis({ ...a, constat: "Autre", confirmer: true, version: await versionDe(o.rediger_devis(a)) });
+    let l = await depot.documentsDuBon("b2");
+    expect(l).toHaveLength(1);
+    expect(l[0]).toMatchObject({ constat: "Autre", numeroDevis: "D1001" });
+    await o.rediger_devis({ ...a, nouveau: true, confirmer: true });
+    l = await depot.documentsDuBon("b2");
+    expect(l.map((r) => r.numeroDevis)).toEqual(["D1001", "D1002"]);
+    // Deux brouillons : lequel ?
+    await expect(o.rediger_devis(a)).rejects.toThrow(/modifier_devis/);
+  });
+  it("devis déjà validé : jamais touché, nouveau devis seulement sur demande", async () => {
+    const { o, depot } = monter("secretaire", DEMO.bureau);
+    await o.rediger_devis({ ...a, confirmer: true });
+    const id = (await depot.documentsDuBon("b2"))[0].id;
+    await depot.majDocument(id, { status: "finalise" });
+    await expect(o.rediger_devis({ ...a, confirmer: true })).rejects.toThrow(/nouveau = true/);
+    await expect(o.modifier_devis({ id, constat: "x", confirmer: true })).rejects.toThrow(/validé/);
+  });
+  it("modifie un brouillon ; pas une attestation, ni le devis d'un autre", async () => {
+    const { o, depot } = monter("secretaire", DEMO.bureau);
+    await o.rediger_devis({ ...a, confirmer: true });
+    const id = (await depot.documentsDuBon("b2"))[0].id;
+    const m = { id, lignes: [{ code: "ME5-12", quantite: 2 }] };
+    expect((await o.modifier_devis(m)).texte).toContain("APERÇU");
+    expect((await depot.document(id))?.totalHT).toBe(270);
+    await o.modifier_devis({ ...m, confirmer: true, version: await versionDe(o.modifier_devis(m)) });
+    expect(await depot.document(id)).toMatchObject({ totalHT: 150, totalTTC: 165, numeroDevis: "D1001" });
+    await expect(o.modifier_devis({ id: "r1", constat: "x" })).rejects.toThrow(/introuvable/);
+    const romain = creerOutils(depot, { uid: DEMO.romain, role: "ouvrier" }, () => NOW);
+    await expect(romain.modifier_devis({ id, constat: "x" })).rejects.toThrow(/pas à toi/);
   });
 });
 

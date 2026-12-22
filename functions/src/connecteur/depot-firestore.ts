@@ -12,6 +12,7 @@ import type {
 } from "../partage/models";
 import { bpuAvecPrix, prixDesLignes, sansPrix, type Prix } from "../partage/prix";
 import { documentAvecPrix } from "../prix";
+import { formatNumeroDevis, NUMERO_DEVIS_MAX } from "../partage/numero-devis";
 import { cheminSous, docDe } from "../shared/chemins";
 import { ModifieEntreTemps, type Depot, type Plage, type Signalement } from "./depot";
 
@@ -137,10 +138,22 @@ export function depotFirestore(): Depot {
     },
     async creerDocument(data) {
       const ref = db.collection("reports").doc();
-      const lot = db.batch();
-      lot.set(ref, sansPrix(sansUndefined(data)));
-      lot.set(db.collection("reportsPrix").doc(ref.id), { prix: prixDesLignes(data.lignes), createdAt: data.createdAt });
-      await lot.commit();
+      const compteur = db.doc("compteurs/devis");
+      await db.runTransaction(async (t) => {
+        // Même numérotation que l'appli (services/compteurs.ts, règle avanceDeUn)
+        const n = data.type === "devis" ? ((await t.get(compteur)).get("prochain") as unknown) : null;
+        const numero =
+          typeof n === "number" && n <= NUMERO_DEVIS_MAX ? { numeroDevis: formatNumeroDevis(n), numeroDevisN: n } : null;
+        t.set(ref, { ...sansPrix(sansUndefined(data)), ...numero });
+        t.set(db.collection("reportsPrix").doc(ref.id), { prix: prixDesLignes(data.lignes), createdAt: data.createdAt });
+        if (numero)
+          t.update(compteur, {
+            prochain: numero.numeroDevisN + 1,
+            dernierDevis: ref.id,
+            updatedBy: data.authorId,
+            updatedAt: Date.now(),
+          });
+      });
       return ref.id;
     },
     majDocument(id, patch, version, garderPrix) {

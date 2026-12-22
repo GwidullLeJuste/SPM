@@ -18,6 +18,7 @@ const POINT_DE_DEPART = [
   "lib/bonLabels.ts",
   "lib/attestation-pdf.ts",
   "lib/devis-pdf.ts",
+  "lib/numero-devis.ts",
   "lib/prix.ts",
   "lib/attestation-prefill.ts",
 ];

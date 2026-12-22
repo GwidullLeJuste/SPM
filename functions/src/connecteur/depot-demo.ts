@@ -215,6 +215,7 @@ export function depotDemo(now = Date.now()): Depot {
   ];
 
   let n = 0;
+  let prochainDevis = 1001;
   const id = (p: string) => `${p}-nouveau-${++n}`;
   const copie = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
@@ -274,7 +275,8 @@ export function depotDemo(now = Date.now()): Depot {
     },
     async creerDocument(data) {
       const i = id("doc");
-      reports.push({ ...copie(data), id: i });
+      const nd = data.type === "devis" ? prochainDevis++ : null;
+      reports.push({ ...copie(data), id: i, ...(nd ? { numeroDevis: `D${nd}`, numeroDevisN: nd } : {}) });
       return i;
     },
     async majDocument(i, patch, version, garderPrix) {

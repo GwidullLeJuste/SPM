@@ -99,6 +99,8 @@ describe("découverte", () => {
     expect(pr.resource).toBe(`${base}/mcp`);
     const as = (await (await fetch(`${pr.authorization_servers[0]}/.well-known/oauth-authorization-server`)).json()) as Record<string, unknown>;
     expect(as.code_challenge_methods_supported).toEqual(["S256"]);
+    expect(as.authorization_response_iss_parameter_supported).toBe(true);
+    expect(as.scopes_supported).toContain("offline_access");
     expect(as.registration_endpoint).toBe(`${base}/oauth/register`);
   });
 });
@@ -111,6 +113,21 @@ describe("connexion", () => {
       body: JSON.stringify({ redirect_uris: ["https://pirate.example/cb"] }),
     });
     expect(r.status).toBe(400);
+  });
+  it("page de connexion au nom de ChatGPT, qui peut recevoir la réponse", async () => {
+    const retour = "https://chatgpt.com/connector_platform_oauth_redirect";
+    const r = await fetch(`${base}/oauth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": autreIp() },
+      body: JSON.stringify({ client_name: "Claude", redirect_uris: [retour] }),
+    });
+    const { client_id } = (await r.json()) as { client_id: string };
+    const demande = { client_id, redirect_uri: retour, response_type: "code", code_challenge: "a".repeat(43), code_challenge_method: "S256" };
+    const page = await fetch(`${base}/oauth/authorize?${formulaire(demande)}`);
+    const html = await page.text();
+    expect(html).toContain("Connecter ChatGPT");
+    expect(html).not.toContain("Claude");
+    expect(page.headers.get("content-security-policy")).toContain("https://chatgpt.com");
   });
   it("mauvais mot de passe : la page revient avec l'erreur", async () => {
     const { post } = await connecter("ludwig@spm-demo.fr", "faux");
@@ -177,7 +194,7 @@ describe("outils MCP", () => {
     const { tools } = await client.listTools();
     const noms = tools.map((t) => t.name);
     expect(noms).toEqual(
-      expect.arrayContaining(["agenda", "programmer_rdv", "creer_urgence", "rediger_attestation", "photos_du_bon"]),
+      expect.arrayContaining(["agenda", "programmer_rdv", "creer_urgence", "rediger_attestation", "rediger_devis", "modifier_devis", "photos_du_bon"]),
     );
     expect(tools.find((t) => t.name === "agenda")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((t) => t.name === "programmer_rdv")?.annotations?.readOnlyHint).toBe(false);

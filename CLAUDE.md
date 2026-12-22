@@ -144,7 +144,9 @@
   « Générer iCal ») → `evenements` (id tiré de l'UID iCal, personne attribuée si présente dans
   l'export, à vérifier) ; appliquer d'abord aux événements la règle « plus de 7 jours = pas de
   notification ». Partie G des deux guides (secrétaire : étapes 13 à 17).
-- Connecteur Claude (`docs/connecteur-claude.md`, partie H du guide) : fonctions `connecteur`
+- Connecteur Claude **et ChatGPT** (22/12, même serveur ; adresses de retour dans `retourAutorise`) ; outils `rediger_devis` /
+  `modifier_devis` (brouillon, BPU, n° du compteur `compteurs/devis` en transaction) ; document existant : `version` obligatoire.
+  (`docs/connecteur-claude.md`, partie H du guide) : fonctions `connecteur`
   (serveur MCP + connexion OAuth) et `connecteurCouper`, « rewrites » Hosting `/mcp`,
   `/oauth/**`, `/.well-known/oauth-*` (déployer Hosting aussi), collections fermées
   `connecteurClients/Codes/Jetons/Essais` (règle TTL sur `supprimeLe`), paramètres

@@ -57,6 +57,7 @@ export interface Depot {
   bpus(): Promise<Bpu[]>;
   documentsDuBon(workOrderId: string): Promise<Report[]>;
   document(id: string): Promise<Report | null>;
+  /** Devis : reçoit son n° en même temps (compteurs/devis), comme dans l'appli ; sans n° si le compteur n'est pas réglé */
   creerDocument(data: Omit<Report, "id">): Promise<string>;
   /** `garderPrix` (technicien) : un prix déjà posé sur la même ligne n'est pas remplacé */
   majDocument(id: string, patch: Partial<Report>, version?: number, garderPrix?: boolean): Promise<void>;

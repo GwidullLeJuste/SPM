@@ -1,7 +1,7 @@
-# Connecteur Claude (piloter SPM Bons depuis le chat Claude)
+# Connecteur Claude et ChatGPT (piloter SPM Bons depuis le chat)
 
 Un serveur MCP distant, dans la Cloud Function `connecteur` (europe-west1), derrière Firebase Hosting.
-La personne l'ajoute une fois dans Claude et se connecte avec **son** compte SPM : Claude a exactement
+La personne l'ajoute une fois dans Claude ou ChatGPT et se connecte avec **son** compte SPM : l'assistant a exactement
 les droits de ce compte, rien de plus.
 
 ## Ce que Claude peut faire
@@ -14,21 +14,25 @@ les droits de ce compte, rien de plus.
 | `creer_urgence` | Urgence sans bon (`URG-…`), avec ou sans RDV |
 | `rediger_attestation` | Brouillon d'attestation (constat, travaux, lignes du BPU du bailleur, prix pris du BPU ; prix montrés au bureau seul). Complète le brouillon déjà ouvert dans l'appli (photos gardées) |
 | `modifier_attestation` | Texte, date ou codes BPU d'un **brouillon** |
+| `rediger_devis` | Brouillon de devis d'un bon : constat, travaux proposés, lignes du BPU (prix montrés au bureau seul, TVA 10 %), n° donné par le compteur de l'appli. Complète le brouillon déjà ouvert ; un devis de plus seulement avec `nouveau` |
+| `modifier_devis` | Texte ou codes BPU d'un **brouillon** de devis |
 | `signalements`, `voir_signalement` | **Patron seul** : bugs et demandes de modification envoyés depuis l'appli (texte, appareil, capture) |
 | `traiter_signalement` | **Patron seul** : marquer lu / fait / pas retenu, avec une réponse lue par l'auteur (notifié). Utilisé par l'agent quotidien (`docs/agent-quotidien/`) |
 
 Chaque écriture se fait en deux temps : sans `confirmer`, l'outil renvoie un aperçu ; Claude le montre
-et ne rappelle avec `confirmer: true` qu'après le « oui » de la personne.
+et ne rappelle avec `confirmer: true` qu'après le « oui » de la personne. Attestation ou devis déjà là : la `version` de l'aperçu est obligatoire (un brouillon
+ouvert par un collègue entre-temps n'est jamais réécrit sans avoir été montré).
 
-**Restent dans l'appli** : signatures, validation et envoi au bailleur, ajout de photos, devis,
-factures, documents déjà validés, ce que le compte n'a pas le droit de faire.
+**Restent dans l'appli** : signatures, validation et envoi au bailleur, ajout de photos,
+factures, devis sans bon (depuis l'annuaire), ligne de devis hors BPU, postes d'un devis, documents déjà validés, ce que le compte n'a pas le droit de faire.
 Les photos envoyées dans le chat ne vont pas dans l'appli (un connecteur ajouté par adresse ne reçoit
 pas de fichiers) : Claude les lit pour rédiger, mais il faut les ajouter dans l'appli.
 
 ## Sécurité
 
 - OAuth 2.1 + PKCE S256, enregistrement dynamique du client. Adresses de retour : `https://claude.ai/api/mcp/auth_callback`,
-  `https://claude.com/api/mcp/auth_callback`, et `http://localhost:*` (Claude Code) seulement.
+  `https://claude.com/api/mcp/auth_callback`, ChatGPT (`https://chatgpt.com/connector_platform_oauth_redirect` et
+  `https://chatgpt.com/connector/oauth/<id>`), et `http://localhost:*` (Claude Code) seulement.
 - Mot de passe vérifié par Firebase Auth. 5 essais par e-mail et par quart d'heure.
 - Jeton d'accès 1 h, jeton de rafraîchissement 30 jours, tournant ; réutilisé = connexion coupée.
 - Seuls des hachages SHA-256 sont gardés (collections `connecteurClients`, `connecteurCodes`,
@@ -55,7 +59,13 @@ pas de fichiers) : Claude les lit pour rédiger, mais il faut les ajouter dans l
 4. Dans Claude (claude.ai, ordinateur) : Paramètres > Connecteurs > Ajouter un connecteur personnalisé,
    adresse `https://<projet>.web.app/mcp`, puis « Se connecter » et taper son e-mail et mot de passe SPM.
    Le connecteur suit ensuite le compte Claude sur téléphone.
-5. Essai : « Qu'est-ce que j'ai demain ? », puis « Mets le bon 1234 jeudi 10 h avec Romain ».
+5. Dans ChatGPT (chatgpt.com, sur ordinateur) : Plugins (`https://chatgpt.com/plugins`) > « + » > « Add custom MCP server »,
+   même adresse, authentification « OAuth », puis se connecter avec son compte SPM. Dans une conversation : `@` puis SPM Bons.
+   D'après l'aide d'OpenAI lue le 22/12 : ChatGPT **Business, Enterprise ou Edu**, **sur le web seulement** (pas l'appli
+   téléphone) ; en Business, un administrateur l'ajoute. Rien n'est écrit pour Free, Go, Plus et Pro : à essayer.
+   ChatGPT demande aussi sa propre confirmation avant chaque écriture. Jamais essayé avec le vrai ChatGPT.
+6. Essai : « Qu'est-ce que j'ai demain ? », puis « Mets le bon 1234 jeudi 10 h avec Romain »,
+   « Fais un devis sur le bon 1234 : remplacement du treuil ».
 
 ## Essayer sans vraie base
 

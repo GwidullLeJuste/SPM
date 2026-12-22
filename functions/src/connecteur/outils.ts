@@ -1,9 +1,9 @@
 /**
- * Ce que Claude peut faire avec le connecteur, au nom du compte connecté.
+ * Ce que Claude ou ChatGPT peut faire avec le connecteur, au nom du compte connecté.
  *
  * Les droits reprennent ceux de l'appli (firestore.rules) : l'Admin SDK passe outre les règles,
  * donc chaque écriture est vérifiée ici. Une écriture ne se fait que si `confirmer` est vrai :
- * sans lui, l'outil renvoie un aperçu, que Claude montre avant de demander « je valide ? ».
+ * sans lui, l'outil renvoie un aperçu, que l'assistant montre avant de demander « je valide ? ».
  * Les signatures, l'envoi au bailleur et la validation des documents restent dans l'appli.
  */
 import type {
@@ -64,6 +64,15 @@ function verifierVersion(lu: { updatedAt?: number }, attendue?: number): number 
   const v = lu.updatedAt ?? 0;
   if (attendue !== undefined && attendue !== v) throw new ModifieEntreTemps();
   return v;
+}
+/**
+ * Document déjà là : version de l'aperçu obligatoire. Sans elle, un brouillon ouvert par un collègue
+ * entre l'aperçu et le « oui » serait réécrit sans que la personne l'ait vu.
+ */
+function versionDocument(lu: Report, attendue?: number): number {
+  if (attendue === undefined)
+    throw new Refus("Un brouillon existe déjà : rien n'a été enregistré. Refais l'aperçu sans confirmer, montre-le, puis renvoie sa version.");
+  return verifierVersion(lu, attendue);
 }
 const ligneVersion = (lu: { updatedAt?: number }) =>
   `(version ${lu.updatedAt ?? 0} : à renvoyer avec confirmer = true)`;
@@ -172,12 +181,45 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       throw new Refus("Ce brouillon n'est pas à toi : ton compte ne peut pas le modifier.");
   }
 
+  /** Nouveau document : seulement sur un bon où l'on est prévu ou qu'on a créé (comme firestore.rules, N6) */
+  function peutCreerDocument(w: WorkOrder) {
+    if (!estEditeur(moi) && !(w.assignedTo ?? []).includes(moi.uid) && w.createdBy !== moi.uid)
+      throw new Refus(`Tu n'es pas prévu sur ce bon : ajoute-toi au bon ${w.numeroBon} dans l'appli, puis recommence.`);
+  }
+
+  /** Brouillon vide rempli avec les infos du bon (comme reportFromWorkOrder dans l'appli) */
+  const documentDuBon = (w: WorkOrder, type: Report["type"], t: number): Omit<Report, "id"> => ({
+    type,
+    workOrderId: w.id,
+    numeroBon: w.numeroBon,
+    bailleur: w.bailleur,
+    residence: w.residence,
+    adresse: { ...w.adresse },
+    lieuType: w.lieuType,
+    locataire: w.locataire ? { ...w.locataire } : null,
+    gestionnaire: (w.contactSurPlace as ContactSurPlace | null | undefined) ?? null,
+    objet: w.objet,
+    dateIntervention: jourIso(t),
+    constat: "",
+    travauxRealises: "",
+    lignes: [],
+    tauxTVA: TVA_DEFAUT,
+    totalHT: 0,
+    totalTTC: 0,
+    photoPaths: [],
+    status: "brouillon",
+    authorId: moi.uid,
+    createdAt: t,
+    updatedAt: t,
+  });
+
   /** BPU du bailleur (le plus récent, vérifié d'abord) */
   async function bpuDe(bailleur: string): Promise<Bpu | null> {
     const b = normaliser(bailleur);
+    if (!b) return null; // sinon « contient » serait vrai pour tous : BPU d'un autre bailleur
     const l = (await depot.bpus()).filter((x) => {
       const n = normaliser(x.bailleur);
-      return n === b || n.includes(b) || b.includes(n);
+      return !!n && (n.includes(b) || b.includes(n));
     });
     l.sort((x, y) => Number(!!x.aVerifier) - Number(!!y.aVerifier) || y.id.localeCompare(x.id));
     return l[0] ?? null;
@@ -185,7 +227,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
 
   async function lignesBpu(bailleur: string, demandees: { code: string; quantite: number }[]) {
     const bpu = await bpuDe(bailleur);
-    if (!bpu) throw new Refus(`Pas de BPU pour ${bailleur} dans l'appli : ajoute les lignes dans l'appli.`);
+    if (!bpu) throw new Refus(`Pas de BPU pour ${bailleur || "ce bon (bailleur vide)"} dans l'appli : ajoute les lignes dans l'appli.`);
     const lignes: ReportLine[] = demandees.map((d) => {
       const l: BpuLine | undefined = bpu.lignes.find((x) => normaliser(x.code) === normaliser(d.code));
       if (!l) throw new Refus(`Code ${d.code} absent du ${bpu.nom}. Cherche le bon code avec chercher_codes_bpu.`);
@@ -207,16 +249,23 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
     ].join("\n");
   };
 
+  /** Postes d'un devis (titres, descriptions tapés dans l'appli) perdus quand on remplace les lignes */
+  const postesPerdus = (r: Report | null) =>
+    r?.postes?.length
+      ? `\nAttention, les postes écrits dans l'appli seront effacés : ${r.postes.map((p) => [p.titre, p.description].filter(Boolean).join(" : ") || "(vide)").join(" ; ")}`
+      : "";
+
   async function documentLisible(r: Report): Promise<string> {
+    const devis = r.type === "devis";
     return [
-      `${r.type === "devis" ? `Devis ${r.numeroDevis ?? ""}` : "Attestation"} (id ${r.id}) · bon ${r.numeroBon} · ${r.status}`,
-      `  Intervention du ${r.dateIntervention}${r.intervenant ? ` par ${r.intervenant.nom}` : ""}`,
+      `${devis ? `Devis ${r.numeroDevis ?? "(sans n° pour l'instant)"}` : "Attestation"} (id ${r.id}) · bon ${r.numeroBon} · ${r.status}`,
+      `  ${devis ? "Fait le" : "Intervention du"} ${r.dateIntervention}${r.intervenant ? ` par ${r.intervenant.nom}` : ""}`,
       `  Constat : ${r.constat || "(vide)"}`,
-      `  Travaux réalisés : ${r.travauxRealises || "(vide)"}`,
+      `  Travaux ${devis ? "proposés" : "réalisés"} : ${r.travauxRealises || "(vide)"}`,
       r.defautsConstates ? `  Défauts déjà présents : ${r.defautsConstates}` : "",
       r.etatIntervention === "a_reprendre" ? `  À reprendre : ${r.resteAFaire ?? ""}` : "",
       `  Lignes :${r.lignes.length ? "\n" + lignesLisibles(r.lignes, r.tauxTVA) : " aucune"}`,
-      `  Photos : ${(r.photos ?? []).length || r.photoPaths.length} · Signé : ${r.signature ? "oui" : "non"}`,
+      `  Photos : ${(r.photos ?? []).length || r.photoPaths.length} ${devis ? "" : ` · Signé : ${r.signature ? "oui" : "non"}`}`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -288,8 +337,8 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
         texte: [
           `Compte connecté : ${u?.displayName ?? "?"} (${u ? libelleRole(u) : moi.role}).`,
           `Nous sommes ${jourLisible(t)}, il est ${heure(t)} (heure de Nice).`,
-          "Ce compte peut : voir l'agenda et les bons, programmer ou déplacer un rendez-vous, créer une urgence, rédiger un brouillon d'attestation.",
-          "Restent dans l'appli : signatures, validation et envoi au bailleur, ajout de photos, devis, factures.",
+          "Ce compte peut : voir l'agenda et les bons, programmer ou déplacer un rendez-vous, créer une urgence, rédiger un brouillon d'attestation ou de devis.",
+          "Restent dans l'appli : signatures, validation et envoi au bailleur, ajout de photos, factures.",
         ].join("\n"),
       };
     },
@@ -556,9 +605,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       if (!existant && docs.length)
         throw new Refus(`Le bon ${w.numeroBon} a déjà une attestation validée : modifie-la dans l'appli.`);
       if (existant) peutModifierDocument(existant);
-      // Nouveau document : seulement sur un bon où l'on est prévu ou qu'on a créé (comme firestore.rules, N6)
-      else if (!estEditeur(moi) && !(w.assignedTo ?? []).includes(moi.uid) && w.createdBy !== moi.uid)
-        throw new Refus(`Tu n'es pas prévu sur ce bon : ajoute-toi au bon ${w.numeroBon} dans l'appli, puis recommence.`);
+      else peutCreerDocument(w);
       if (a.date_intervention && debutJour(a.date_intervention) == null) throw new Refus("Date d'intervention invalide (format 2026-12-16).");
       const { bpu, lignes } = await lignesBpu(w.bailleur, a.lignes);
       const taux = existant?.tauxTVA ?? TVA_DEFAUT;
@@ -603,34 +650,9 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       if (!a.confirmer)
         return { texte: `${APERCU}\n${apercu}${existant ? `\n${ligneVersion(existant)}` : ""}` };
       if (existant) {
-        await depot.majDocument(existant.id, champs, verifierVersion(existant, a.version), !estEditeur(moi));
+        await depot.majDocument(existant.id, champs, versionDocument(existant, a.version), !estEditeur(moi));
       } else {
-        const doc: Omit<Report, "id"> = {
-          type: "attestation",
-          workOrderId: w.id,
-          numeroBon: w.numeroBon,
-          bailleur: w.bailleur,
-          residence: w.residence,
-          adresse: { ...w.adresse },
-          lieuType: w.lieuType,
-          locataire: w.locataire ? { ...w.locataire } : null,
-          gestionnaire: (w.contactSurPlace as ContactSurPlace | null | undefined) ?? null,
-          objet: w.objet,
-          dateIntervention,
-          constat: "",
-          travauxRealises: "",
-          lignes: [],
-          tauxTVA: taux,
-          totalHT: 0,
-          totalTTC: 0,
-          photoPaths: [],
-          status: "brouillon",
-          authorId: moi.uid,
-          createdAt: t,
-          updatedAt: t,
-          ...champs,
-        };
-        await depot.creerDocument(doc);
+        await depot.creerDocument({ ...documentDuBon(w, "attestation", t), ...champs });
       }
       return {
         texte: `C'est fait : brouillon enregistré.\n${apercu}\nÀ faire dans l'appli : ${existant ? "" : "ajouter les photos, "}relire, faire signer, valider puis envoyer.`,
@@ -672,11 +694,99 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       await depot.majDocument(
         r.id,
         { ...patch, updatedAt: maintenant(), updatedBy: moi.uid },
-        verifierVersion(r, a.version),
+        versionDocument(r, a.version),
         !estEditeur(moi),
       );
       return { texte: `C'est fait.\n${texte}` };
     },
+
+    async rediger_devis(a: {
+      numero_bon: string;
+      bailleur?: string;
+      constat?: string;
+      travaux_proposes: string;
+      lignes: { code: string; quantite: number }[];
+      nouveau?: boolean;
+      confirmer?: boolean;
+      version?: number;
+    }): Promise<Resultat> {
+      const w = await bonExige(a.numero_bon, a.bailleur);
+      const docs = a.nouveau ? [] : (await depot.documentsDuBon(w.id)).filter((r) => r.type === "devis");
+      const brouillons = docs.filter((r) => r.status === "brouillon");
+      if (brouillons.length > 1)
+        throw new Refus(
+          `Le bon ${w.numeroBon} a plusieurs brouillons de devis : ${brouillons.map((r) => `${r.numeroDevis ?? "sans n°"} (id ${r.id})`).join(", ")}. Demande lequel, puis utilise modifier_devis.`,
+        );
+      const existant = brouillons[0] ?? null;
+      if (!existant && docs.length)
+        throw new Refus(
+          `Le bon ${w.numeroBon} a déjà un devis validé : modifie-le dans l'appli, ou, si la personne veut un devis de plus, rappelle avec nouveau = true.`,
+        );
+      if (existant) peutModifierDocument(existant);
+      else peutCreerDocument(w);
+      const { bpu, lignes } = await lignesBpu(w.bailleur, a.lignes);
+      const t = maintenant();
+      const base = existant ?? documentDuBon(w, "devis", t);
+      const champs: Partial<Report> = {
+        constat: a.constat?.trim() || base.constat || w.objet,
+        travauxRealises: a.travaux_proposes.trim(),
+        lignes,
+        // Lignes remplacées : les anciens postes seraient vides
+        postes: [],
+        bpuId: bpu.id,
+        ...totaux(lignes, base.tauxTVA),
+        updatedAt: t,
+        updatedBy: moi.uid,
+      };
+      const apercu = [
+        `${existant ? `Compléter le brouillon de devis ${existant.numeroDevis ?? ""} déjà ouvert (ses lignes sont remplacées, photos gardées)` : "Nouveau brouillon de devis"} · bon ${w.numeroBon} · ${w.adresse.rue}, ${w.adresse.ville}`,
+        `  Constat : ${champs.constat}`,
+        `  Travaux proposés : ${champs.travauxRealises}`,
+        `  Lignes (${bpu.nom}) :\n${lignesLisibles(lignes, base.tauxTVA)}`,
+      ].join("\n");
+      if (!a.confirmer) return { texte: `${APERCU}\n${apercu}${postesPerdus(existant)}${existant ? `\n${ligneVersion(existant)}` : ""}` };
+      let numero = existant?.numeroDevis;
+      if (existant) {
+        await depot.majDocument(existant.id, champs, versionDocument(existant, a.version), !estEditeur(moi));
+      } else {
+        const id = await depot.creerDocument({ ...documentDuBon(w, "devis", t), ...champs });
+        numero = (await depot.document(id))?.numeroDevis;
+      }
+      return {
+        texte: `C'est fait : brouillon de devis ${numero ?? "enregistré (n° donné à l'ouverture dans l'appli)"}.\n${apercu}\nÀ faire dans l'appli : relire, ajouter les photos, valider puis envoyer.`,
+      };
+    },
+
+    async modifier_devis(a: {
+      id: string;
+      constat?: string;
+      travaux_proposes?: string;
+      lignes?: { code: string; quantite: number }[];
+      confirmer?: boolean;
+      version?: number;
+    }): Promise<Resultat> {
+      const r = await depot.document(a.id);
+      if (!r || r.type !== "devis") throw new Refus("Devis introuvable (id). Regarde voir_bon pour avoir l'id.");
+      peutModifierDocument(r);
+      const patch: Partial<Report> = {};
+      if (a.constat !== undefined) patch.constat = a.constat.trim();
+      if (a.travaux_proposes !== undefined) patch.travauxRealises = a.travaux_proposes.trim();
+      if (a.lignes) {
+        const { bpu, lignes } = await lignesBpu(r.bailleur, a.lignes);
+        Object.assign(patch, { lignes, postes: [], bpuId: bpu.id, ...totaux(lignes, r.tauxTVA) });
+      }
+      if (!Object.keys(patch).length) throw new Refus("Rien à changer : dis ce qu'il faut modifier.");
+      const texte = await documentLisible({ ...r, ...patch });
+      if (!a.confirmer) return { texte: `${APERCU}\nAprès modification :\n${texte}${a.lignes ? postesPerdus(r) : ""}\n${ligneVersion(r)}` };
+      await depot.majDocument(
+        r.id,
+        { ...patch, updatedAt: maintenant(), updatedBy: moi.uid },
+        versionDocument(r, a.version),
+        !estEditeur(moi),
+      );
+      return { texte: `C'est fait.\n${texte}` };
+    },
+
     async signalements(a: { tous?: boolean }): Promise<Resultat> {
       patronSeul();
       const l = (await depot.signalements(200)).filter(
