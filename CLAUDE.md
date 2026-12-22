@@ -64,6 +64,7 @@
   part des widgets (`telephonesVoiture`, module `spm-voiture`), jamais affichés. Partie O du guide Ludwig.
 - **22/12, demande de Ludwig :** tenir `docs/refonte-design/SUITE.md` à jour en permanence (ce qui est fait, ce
   qui reste, ce qui n'a pas été vérifié), dans le même commit que le travail, pour qu'un autre agent puisse reprendre.
+  Mode d'emploi : skill `suivi` (22/12, demande de Ludwig) ; ce fichier est celui du suivi, ne pas créer de `SUIVI.md`.
 
 ## Failles de sécurité — suivi
 
