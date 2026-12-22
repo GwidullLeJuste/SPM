@@ -54,10 +54,13 @@ grosse étape : poser les questions à Ludwig avant (« grill me »), puis relec
   avec Android Auto ici (`jitpack.io` bloqué, dépendance d'`expo-blur`) : à vérifier au build EAS.
   Le module Swift `spm-voiture` (iOS) n'est pas couvert par la CI. L'appel depuis CarPlay est à essayer.
 
+- **Swift CarPlay pas encore compilé** : GitHub n'a trouvé aucun Mac libre (deux essais le 22/12,
+  runs 51068644298 et 51071859697). À relancer : GitHub › Actions › « Apple TV, Watch et CarPlay » › Re-run jobs.
+
 ## À la mise en service (pas du code)
 
 - CarPlay : droit « Driving Task » à demander à Apple. Android Auto : facteur de forme dans Google
-  Play. Guide Ludwig, partie O.
+  Play. Guide Ludwig v35, partie O (Android Auto pas à pas).
 
 - Variable de dépôt `SPM_URL` (sans elle « Logiciel Windows » échoue, comme avant la refonte).
 - Google Play : facteurs de forme Wear OS et Android TV ; `EXPO_PUBLIC_FIREBASE_PROJECT_ID` dans EAS

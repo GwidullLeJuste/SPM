@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 22 décembre 2026 (v34) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 22 décembre 2026 (v35) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -644,5 +644,17 @@ firebase deploy --only functions</div>
 <li><b>Android Auto</b> : dans Google Play Console, <b>Paramètres avancés › Facteurs de forme › Android Auto</b>, puis piste de <b>test interne</b> (pas d'examen « voiture »). Une publication ouverte en demanderait un et pourrait être refusée.</li>
 <li>Ouvrir SPM sur le téléphone avant de partir : la voiture montre ce que l'appli a préparé à sa dernière ouverture.</li>
 </ul>
+<h3>Android Auto, pas à pas</h3>
+<p>Rien à programmer. Il faut d'abord que Firebase soit en service et que vous ayez votre compte Google Play.</p>
+<ol>
+<li><b>Créer l'appli</b> dans Google Play Console, avec l'identifiant <span class="mono">fr.spm.bons</span>.</li>
+<li><b>Construire l'appli</b>, sur un ordinateur, dans le dossier <span class="mono">app</span> : <span class="mono">eas build --profile production --platform android</span>.</li>
+<li><b>Déposer le fichier obtenu</b> (<span class="mono">.aab</span>) sur la piste <b>Test interne</b>. Le tout premier dépôt se fait à la main.</li>
+<li><b>Ajouter Android Auto</b> : Paramètres avancés › Facteurs de forme › Android Auto (les noms des menus peuvent être un peu différents).</li>
+<li><b>Ajouter les testeurs</b> (adresses Gmail de l'équipe), puis leur envoyer le lien de test.</li>
+<li><b>Sur chaque téléphone</b> : installer SPM depuis ce lien, ouvrir l'appli et se connecter.</li>
+<li><b>Dans la voiture</b> : brancher le téléphone, SPM apparaît parmi les applis d'Android Auto. Sinon, la chercher dans les réglages Android Auto du téléphone (personnalisation du lanceur).</li>
+</ol>
+<p>Rester en <b>test interne</b> : Google n'y fait pas d'examen « voiture ». La construction complète n'a encore jamais été faite avec Android Auto : si l'étape 2 échoue, envoyer le message d'erreur à Claude.</p>
 </body>
 </html>
