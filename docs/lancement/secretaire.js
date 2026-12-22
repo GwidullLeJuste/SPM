@@ -1,12 +1,13 @@
 // Page de lancement de la secrétaire. Reprend le guide PDF « Secrétaire » (docs/guide-mise-en-place/secretaire.html).
 module.exports = ({ liste }) => ({
   cle: 'spm-lancement-secretaire',
+  partage: true,
   resume: 'Liste d’étapes à cocher pour la secrétaire avant le lancement de l’application SPM : compte Google, Firebase, budget, Drive, Excel, Kizeo, FamilyWall. Barre d’avancement. Guide de lancement, checklist sans technique.',
   titre: 'Lancement de l’appli SPM, secrétaire',
   h1: 'Lancer l’application SPM',
   chapeau: 'Votre part, étape par étape. La partie technique est faite par Ludwig. Commencez par les étapes 1 à 6 : sans elles, il ne peut pas démarrer.',
   planTitre: 'Ce que vous avez à faire',
-  planIntro: `<p>À faire de préférence sur un ordinateur. Cochez chaque étape finie. Rien de ce que vous faites ici n’efface votre Excel, votre Drive, vos mails ni FamilyWall.</p>`,
+  planIntro: `<p>À faire de préférence sur un ordinateur. Cochez chaque étape finie. Rien de ce que vous faites ici n’efface votre Excel, votre Drive, vos mails ni FamilyWall.</p><p class="note js" id="etat" role="status"></p>`,
   parties: [
     {
       id: 'compte', titre: 'Créer le compte et le projet', duree: 'environ 45 min',
@@ -16,7 +17,7 @@ module.exports = ({ liste }) => ({
       etapes: [
         { id: 's1', titre: '1. Créer un compte Google neuf, rien que pour l’appli', corps: `<p><b>N’utilisez pas votre compte Google actuel</b>, celui de l’Excel et des bons dans le Drive. Avec un compte à part, vos données actuelles ne risquent rien.</p>
 <ol><li>Ouvrez <a href="https://accounts.google.com/signup">accounts.google.com/signup</a> et choisissez « Pour mon travail ou mon entreprise ».</li><li>Adresse conseillée : <code>spm.appli@gmail.com</code>, ou une adresse proche si elle est prise.</li><li>Activez la <b>validation en deux étapes</b>, avec le téléphone de l’entreprise en secours.</li><li>Notez le mot de passe <b>sur papier, au coffre</b>.</li></ol>` },
-        { id: 's2', titre: '2. Créer le projet Firebase', corps: `<ol><li>Ouvrez <a href="https://console.firebase.google.com">console.firebase.google.com</a>, connectée avec le <b>nouveau compte</b>.</li><li>Cliquez sur « Créer un projet ». Nom : <b>SPM Bons</b>.</li><li>Sous le nom s’affiche l’<b>identifiant du projet</b>, par exemple <code>spm-bons</code> ou <code>spm-bons-1a2b3</code>. <b>Notez-le</b> pour Ludwig.</li><li>Acceptez les conditions. L’assistant Gemini est au choix, l’appli n’en a pas besoin.</li><li><b>Google Analytics : désactivez-le.</b></li><li>Cliquez sur « Créer le projet » et attendez la fin.</li></ol>` },
+        { id: 's2', titre: '2. Créer le projet Firebase', corps: `<ol><li>Ouvrez <a href="https://console.firebase.google.com">console.firebase.google.com</a>, connectée avec le <b>nouveau compte</b>.</li><li>Cliquez sur « Créer un projet ». Nom : <b>SPM Bons</b>.</li><li>Sous le nom s’affiche l’<b>identifiant du projet</b>, par exemple <code>spm-bons</code> ou <code>spm-bons-1a2b3</code>. <b>Notez-le</b> et envoyez-le à Ludwig avec le champ ci-dessous.</li><li>Acceptez les conditions. L’assistant Gemini est au choix, l’appli n’en a pas besoin.</li><li><b>Google Analytics : désactivez-le.</b></li><li>Cliquez sur « Créer le projet » et attendez la fin.</li></ol><div class="js"><label class="champ" for="idp">Identifiant du projet</label><input id="idp" placeholder="spm-bons-1a2b3" autocapitalize="none" autocomplete="off" spellcheck="false"><button type="button" class="envoi" id="idp-ok">Envoyer à Ludwig</button><p id="idp-etat" role="status"></p></div>` },
         { id: 's3', titre: '3. Passer au forfait Blaze, avec la carte de l’entreprise', corps: `<p>Ce forfait est obligatoire pour garder les photos et les PDF, et pour envoyer les mails et les notifications. Il n’y a <b>pas d’abonnement</b> : on paie seulement ce qui dépasse le gratuit.</p>
 <ol><li>Dans Firebase, en bas à gauche, cliquez sur « Spark », puis « Mettre à niveau », et choisissez <b>Blaze</b>.</li><li>Créez le compte de facturation : pays <b>France</b>, type <b>Entreprise</b>, nom <b>SPM</b>, adresse, n° de TVA, puis la carte de l’entreprise.</li><li>Google peut proposer un crédit d’essai (acceptez si vous voulez) et faire une petite vérification sur la carte, annulée ensuite.</li></ol>` },
         { id: 's4', titre: '4. Régler l’alerte de budget à 10 €', corps: `<p>Firebase la propose pendant le passage à Blaze : mettez <b>10 € par mois</b>.</p>
@@ -74,5 +75,5 @@ module.exports = ({ liste }) => ({
       apres: `<h3 style="margin:26px 0 6px">Ensuite, au quotidien</h3><ul><li><b>Une alerte de sauvegarde à 8 h, ou un mail « budget » de Google :</b> prévenez Ludwig.</li><li><b>Heures des salariés :</b> l’appli remplit l’Excel du comptable. Vous validez les semaines signées, ou vous les rouvrez pour correction, puis vous exportez l’Excel de l’année ou le PDF du mois.</li><li><b>Mot de passe perdu :</b> « Mot de passe oublié » sur l’écran de connexion.</li><li><b>Un souci dans l’appli :</b> Paramètres, « Signaler un bug ou proposer une modification ».</li></ul>`,
     },
   ],
-  pied: 'Page tirée du guide PDF « Mise en place de l’application SPM, Secrétaire » (v12, 22 décembre 2026). Elle ne contient aucun mot de passe ni aucune clé. Les coches restent sur cet appareil, dans ce navigateur : elles ne sont envoyées à personne.',
+  pied: 'Page tirée du guide PDF « Mise en place de l’application SPM, Secrétaire » (v12, 22 décembre 2026). Elle ne contient aucun mot de passe ni aucune clé. Quand la page dit que vos coches sont transmises, Ludwig et son assistant Claude voient ce qui est coché, l’heure et l’identifiant du projet. Rien d’autre n’est envoyé.',
 });

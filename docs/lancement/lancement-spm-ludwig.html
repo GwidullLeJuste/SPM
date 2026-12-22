@@ -46,7 +46,7 @@ code{font:.88em/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgro
 .cmd button{display:block;width:100%;min-height:44px;border:0;border-top:1px solid #3a4655;background:none;color:inherit;font:600 15px system-ui,sans-serif;cursor:pointer}
 dl{margin:0 0 12px}dl div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:2px 16px;padding:10px 0;border-top:1px solid var(--trait)}dt{font-weight:600}dd{margin:0}
 @media(max-width:600px){dl div{grid-template-columns:minmax(0,1fr)}.corps{padding-left:0}}
-.champ{display:block;font-weight:600;margin:0 0 6px}.champ+input{width:100%;max-width:380px;min-height:52px;font:17px ui-monospace,Menlo,Consolas,monospace;padding:0 14px;border:2px solid var(--gris);border-radius:14px;background:var(--fond);color:inherit}
+.champ{display:block;font-weight:600;margin:0 0 6px}.champ+input::placeholder{color:var(--gris)}.envoi{min-height:48px;margin:10px 0;padding:0 20px;border:0;border-radius:14px;background:var(--plein);color:var(--surplein);font:600 16px system-ui,sans-serif;cursor:pointer}.champ+input{width:100%;max-width:380px;min-height:52px;font:17px ui-monospace,Menlo,Consolas,monospace;padding:0 14px;border:2px solid var(--gris);border-radius:14px;background:var(--fond);color:inherit}
 footer{margin-top:52px;padding:22px 0 44px;border-top:1px solid var(--trait);color:var(--gris);font-size:15px}
 .duo{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);gap:clamp(20px,4vw,44px);align-items:center;padding:26px 0;border-top:1px solid var(--trait)}.duo h3,section h3{font-size:21px;margin:0 0 8px}.duo+h3,figure+h3,dl+h3,ul+h3,p+h3{margin-top:28px!important}.tete h3{font-size:19px;margin:0}
 .duo img,.large img{display:block;width:100%;height:auto;border-radius:26px;border:1px solid var(--trait)}.large{margin:10px 0 0}.large img{border-radius:16px}figcaption{color:var(--gris);font-size:15px;padding-top:8px}
@@ -121,7 +121,7 @@ let m={};try{m=JSON.parse(localStorage.getItem(cle))||{}}catch{}
 const garde=()=>{try{localStorage.setItem(cle,JSON.stringify(m))}catch{}};
 const compte=()=>{if(!etapes.length)return;const n=etapes.filter(c=>c.checked).length;document.getElementById('n').textContent=n+' / '+etapes.length+' étapes';document.getElementById('j').style.width=100*n/etapes.length+'%'};
 for(const c of cases){if(m[c.id])c.checked=true;c.addEventListener('change',()=>{m[c.id]=c.checked;garde();compte()})}
-compte();
+compte();addEventListener('coches',()=>{try{m={...m,...JSON.parse(localStorage.getItem(cle))}}catch{}compte()});
 const p=document.getElementById('projet');
 if(p){const met=()=>{const v=p.value.trim().toLowerCase(),ok=/^[a-z][a-z0-9-]{3,40}$/.test(v);for(const s of document.querySelectorAll('.id'))s.textContent=ok?v:'<identifiant>'};
 p.value=typeof m.projet==='string'?m.projet:'';met();p.addEventListener('input',()=>{m.projet=p.value;garde();met()})}

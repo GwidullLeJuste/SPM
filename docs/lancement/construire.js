@@ -50,7 +50,7 @@ code{font:.88em/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgro
 .cmd button{display:block;width:100%;min-height:44px;border:0;border-top:1px solid #3a4655;background:none;color:inherit;font:600 15px system-ui,sans-serif;cursor:pointer}
 dl{margin:0 0 12px}dl div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:2px 16px;padding:10px 0;border-top:1px solid var(--trait)}dt{font-weight:600}dd{margin:0}
 @media(max-width:600px){dl div{grid-template-columns:minmax(0,1fr)}.corps{padding-left:0}}
-.champ{display:block;font-weight:600;margin:0 0 6px}.champ+input{width:100%;max-width:380px;min-height:52px;font:17px ui-monospace,Menlo,Consolas,monospace;padding:0 14px;border:2px solid var(--gris);border-radius:14px;background:var(--fond);color:inherit}
+.champ{display:block;font-weight:600;margin:0 0 6px}.champ+input::placeholder{color:var(--gris)}.envoi{min-height:48px;margin:10px 0;padding:0 20px;border:0;border-radius:14px;background:var(--plein);color:var(--surplein);font:600 16px system-ui,sans-serif;cursor:pointer}.champ+input{width:100%;max-width:380px;min-height:52px;font:17px ui-monospace,Menlo,Consolas,monospace;padding:0 14px;border:2px solid var(--gris);border-radius:14px;background:var(--fond);color:inherit}
 footer{margin-top:52px;padding:22px 0 44px;border-top:1px solid var(--trait);color:var(--gris);font-size:15px}
 .duo{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);gap:clamp(20px,4vw,44px);align-items:center;padding:26px 0;border-top:1px solid var(--trait)}.duo h3,section h3{font-size:21px;margin:0 0 8px}.duo+h3,figure+h3,dl+h3,ul+h3,p+h3{margin-top:28px!important}.tete h3{font-size:19px;margin:0}
 .duo img,.large img{display:block;width:100%;height:auto;border-radius:26px;border:1px solid var(--trait)}.large{margin:10px 0 0}.large img{border-radius:16px}figcaption{color:var(--gris);font-size:15px;padding-top:8px}
@@ -72,11 +72,38 @@ let m={};try{m=JSON.parse(localStorage.getItem(cle))||{}}catch{}
 const garde=()=>{try{localStorage.setItem(cle,JSON.stringify(m))}catch{}};
 const compte=()=>{if(!etapes.length)return;const n=etapes.filter(c=>c.checked).length;document.getElementById('n').textContent=n+' / '+etapes.length+' étapes';document.getElementById('j').style.width=100*n/etapes.length+'%'};
 for(const c of cases){if(m[c.id])c.checked=true;c.addEventListener('change',()=>{m[c.id]=c.checked;garde();compte()})}
-compte();
+compte();addEventListener('coches',()=>{try{m={...m,...JSON.parse(localStorage.getItem(cle))}}catch{}compte()});
 const p=document.getElementById('projet');
 if(p){const met=()=>{const v=p.value.trim().toLowerCase(),ok=/^[a-z][a-z0-9-]{3,40}$/.test(v);for(const s of document.querySelectorAll('.id'))s.textContent=ok?v:'<identifiant>'};
 p.value=typeof m.projet==='string'?m.projet:'';met();p.addEventListener('input',()=>{m.projet=p.value;garde();met()})}
 for(const b of document.querySelectorAll('.cmd button'))b.addEventListener('click',async()=>{const pre=b.previousElementSibling;try{await navigator.clipboard.writeText(pre.textContent);b.textContent='Copié'}catch{getSelection().selectAllChildren(pre);b.textContent='Sélectionné : copier avec Ctrl + C (Cmd + C sur Mac)'}setTimeout(()=>b.textContent='Copier',2500)});
+}`;
+
+// Artefact partagé seulement : coches et identifiant du projet gardés en commun (base « db »), lus par Ludwig et par Claude.
+// Fichier HTML ouvert seul, ou lecteur sans droit d'écriture : tout reste sur l'appareil, et la page le dit.
+const jsPartage = `{
+const etat=document.getElementById('etat'),dit=(t)=>{etat.textContent=t},cases=[...document.querySelectorAll('input[type=checkbox]')],cle=document.body.dataset.cle;
+const idp=document.getElementById('idp'),bouton=document.getElementById('idp-ok'),idpEtat=document.getElementById('idp-etat');
+const LOCAL='Vos coches restent sur cet appareil : Ludwig n’est pas prévenu. Pour qu’il le soit, ouvrez le lien avec l’adresse qu’il a invitée, connectée à Claude.';
+const OK='Vos coches sont transmises à Ludwig.';
+let db=null,moi=null,serveur=null,file=Promise.resolve();
+const propre=()=>{const v=idp.value.trim().toLowerCase();return /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(v)?v:''};
+const envoie=(chemin,donnees)=>{file=file.then(()=>db.doc(chemin).set({...donnees,le:new Date().toISOString(),par:moi})).then(()=>{dit(OK);return true},()=>{dit('La dernière coche n’est pas partie. Vérifiez internet, puis décochez et recochez la case.');return false});return file};
+const coche=c=>envoie('coches/'+c.id,{fait:c.checked});
+for(const c of cases)c.addEventListener('change',()=>{if(!db||!serveur)return;coche(c);for(const x of cases)if(x!==c&&x.checked&&!serveur.has(x.id))coche(x)});
+bouton.addEventListener('click',async()=>{const v=propre();if(!v){idpEtat.textContent='Cet identifiant n’a pas la bonne forme : lettres minuscules, chiffres et tirets.';return}
+if(!db){idpEtat.textContent='Pas transmis. Donnez-le à Ludwig.';return}bouton.disabled=true;idpEtat.textContent=await envoie('infos/projet',{identifiant:v})?'Transmis à Ludwig.':'Pas transmis. Réessayez.';bouton.disabled=false});
+(async()=>{dit(LOCAL);if(!window.claude?.use)return;dit('Connexion en cours…');const lent=setTimeout(()=>dit(LOCAL),10000);
+const [base,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+if(!base||!user||!(await user.canEdit())){clearTimeout(lent);dit(LOCAL);return}
+moi=await user.id();
+base.collection('coches').onSnapshot(s=>{const recu=new Map(s.docs.map(d=>[d.id,d.data()]));
+let m={};try{m=JSON.parse(localStorage.getItem(cle))||{}}catch{}
+for(const c of cases){const d=recu.get(c.id);if(d){c.checked=d.fait===true;m[c.id]=c.checked}}
+try{localStorage.setItem(cle,JSON.stringify(m))}catch{}dispatchEvent(new Event('coches'));
+if(!s.metadata.fromCache){clearTimeout(lent);if(!serveur)dit(OK);serveur=recu;db=base}},()=>{clearTimeout(lent);db=null;dit(LOCAL)});
+base.doc('infos/projet').onSnapshot(s=>{const v=s.exists&&s.data().identifiant;if(typeof v==='string'&&document.activeElement!==idp)idp.value=v},()=>{});
+})().catch(()=>dit(LOCAL));
 }`;
 
 const ID = '<span class="id">&lt;identifiant&gt;</span>';
@@ -103,7 +130,7 @@ ${d.parties.some((p) => p.etapes) ? `<div class="barre js"><div class="l"><div c
 ` : ''}<main><section><div class="l"><h2>${d.planTitre}</h2>${d.planIntro}<ol class="plan">${d.parties.map((p) => `<li><a href="#${p.id}"><b>${p.titre}</b><span>${p.duree}</span></a></li>`).join('')}</ol></div></section>
 ${parties}</main>
 <footer><div class="l">${d.pied}</div></footer>`)}
-<script>${js}</script></body></html>
+<script>${js}</script>${d.partage ? `<script>${jsPartage}</script>` : ''}</body></html>
 `;
 }
 
