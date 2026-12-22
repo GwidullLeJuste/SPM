@@ -26,6 +26,7 @@ import {
   commandesParRdv,
   etatMateriel,
 } from "./commandes";
+import { telLink } from "./format";
 
 /** Un rendez-vous tel que les widgets l'affichent */
 export type RdvWidget = {
@@ -176,6 +177,28 @@ function quiBon(w: WorkOrder): string {
   if (w.locataire?.nom?.trim()) return w.locataire.nom.trim();
   if (w.endroit?.trim()) return w.endroit.trim();
   return w.lieuType === "logement_vide" ? "Logement vide" : "Parties communes";
+}
+
+/** Le numéro à appeler pour un bon : locataire, sinon gardien ; chiffres et « + » seulement. */
+export const telBon = (w: WorkOrder): string =>
+  telLink(
+    w.locataire?.telephone?.trim() || w.contactSurPlace?.telephone?.trim(),
+  ).slice("tel:".length);
+
+/**
+ * Voiture (CarPlay, Android Auto) : numéros du bouton « Appeler », jamais affichés, rangés à
+ * part pour que les données des widgets (écran verrouillé) restent sans téléphone.
+ */
+export function telephonesVoiture(
+  bons: readonly WorkOrder[],
+  rdvs: readonly RdvWidget[],
+): Record<string, string> {
+  const affiches = new Set(rdvs.map((r) => r.bonId));
+  return Object.fromEntries(
+    bons
+      .filter((w) => affiches.has(w.id) && telBon(w))
+      .map((w) => [w.id, telBon(w)]),
+  );
 }
 
 export type EntreesWidgets = {

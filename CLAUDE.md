@@ -59,6 +59,9 @@
   tout nouveau champ affiché doit passer par `sansPrive`. Partie N du guide Ludwig.
 - Écrans larges (≥ 600 px) : barre latérale, liste des bons et fiche côte à côte (`components/bon-choisi.ts`).
 
+- **22/12, demande de Ludwig : appli en voiture** (CarPlay et Android Auto) : lecture seule, tournée,
+  matériel, « Y aller », « Appeler ». Skill `design-voiture` avant tout changement. Numéros : envoyés à
+  part des widgets (`telephonesVoiture`, module `spm-voiture`), jamais affichés. Partie O du guide Ludwig.
 - **22/12, demande de Ludwig :** tenir `docs/refonte-design/SUITE.md` à jour en permanence (ce qui est fait, ce
   qui reste, ce qui n'a pas été vérifié), dans le même commit que le travail, pour qu'un autre agent puisse reprendre.
 

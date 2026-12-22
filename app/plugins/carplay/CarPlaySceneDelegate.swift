@@ -2,13 +2,14 @@
 //
 // Lecture seule : les interventions des prochains jours et le matériel à récupérer, tels que
 // l'appli les a déjà préparés pour les widgets (même App Group). Aucun accès réseau ici,
-// jamais de téléphone ni de code d'accès à l'écran de la voiture.
+// jamais de code d'accès ; le téléphone sert au bouton « Appeler » et n'est pas affiché.
 // « Plans » et « Waze » ouvrent l'itinéraire vers l'adresse de l'intervention.
 
 import CarPlay
 import UIKit
 
 private struct RdvCarPlay {
+  let bonId: String
   let debut: Date
   let fin: Date
   let heure: String
@@ -23,6 +24,7 @@ private struct RdvCarPlay {
   init?(_ d: [String: Any]) {
     guard let debut = (d["debut"] as? NSNumber)?.doubleValue,
           let fin = (d["fin"] as? NSNumber)?.doubleValue else { return nil }
+    bonId = d["bonId"] as? String ?? ""
     self.debut = Date(timeIntervalSince1970: debut / 1000)
     self.fin = Date(timeIntervalSince1970: fin / 1000)
     heure = d["heure"] as? String ?? ""
@@ -72,6 +74,15 @@ private enum DonneesCarPlay {
     return liste.compactMap(RdvCarPlay.init).filter { $0.fin > maintenant }.sorted { $0.debut < $1.debut }
   }
 
+  /// Numéro du bouton « Appeler » (rangé par le module SpmVoiture) ; chiffres et « + » seulement.
+  static func telephone(_ bonId: String) -> String? {
+    guard let donnees = defaults?.string(forKey: "spm_voiture_telephones")?.data(using: .utf8),
+          let tels = (try? JSONSerialization.jsonObject(with: donnees)) as? [String: String],
+          let tel = tels[bonId],
+          tel.range(of: "^\\+?[0-9]{3,20}$", options: .regularExpression) != nil else { return nil }
+    return tel
+  }
+
   static func materiel() -> [MaterielCarPlay] {
     let liste = props("Materiel")?["materiel"] as? [[String: Any]] ?? []
     return liste.map {
@@ -85,6 +96,8 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
   private var scene: CPTemplateApplicationScene?
   private var tournee: CPListTemplate?
   private var materiel: CPListTemplate?
+  /// La fiche à l'écran : fermée dès que son intervention n'est plus à montrer
+  private var ouverte: (bonId: String, debut: Date)?
   private var minuteur: Timer?
   private var observateur: NSObjectProtocol?
 
@@ -130,6 +143,7 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     observateur = nil
     self.interfaceController = nil
     scene = nil
+    ouverte = nil
     tournee = nil
     materiel = nil
   }
@@ -139,6 +153,15 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
   private func rafraichir() {
     tournee?.updateSections(sectionsTournee())
     materiel?.updateSections(sectionsMateriel())
+    // Déconnexion, changement de compte, bon annulé : la fiche et son « Appeler » disparaissent
+    if let o = ouverte,
+       DonneesCarPlay.pour().isEmpty || !DonneesCarPlay.rdvs().contains(where: { $0.bonId == o.bonId && $0.debut == o.debut }) {
+      ouverte = nil
+      // Déjà revenu à la liste par « Retour » : rien à fermer
+      if interfaceController?.topTemplate is CPInformationTemplate {
+        interfaceController?.popToRootTemplate(animated: false, completion: { _, _ in })
+      }
+    }
   }
 
   private func vide(_ texte: String) -> [CPListSection] {
@@ -222,7 +245,13 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
         self?.ouvrir(adresse: r.adresse, waze: true)
       })
     }
+    if let tel = DonneesCarPlay.telephone(r.bonId), let url = URL(string: "tel:\(tel)") {
+      actions.append(CPTextButton(title: "Appeler", textStyle: .normal) { [weak self] _ in
+        self?.scene?.open(url, options: nil, completionHandler: nil)
+      })
+    }
     let fiche = CPInformationTemplate(title: r.titre, layout: .leading, items: infos, actions: actions)
+    ouverte = (r.bonId, r.debut)
     interfaceController?.pushTemplate(fiche, animated: true, completion: nil)
   }
 

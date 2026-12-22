@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 22 décembre 2026 (v33) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 22 décembre 2026 (v34) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -632,9 +632,17 @@ firebase deploy --only functions</div>
 <li>Elle n'affiche ni code d'accès, ni téléphone, ni nom de locataire, ni prix.</li>
 <li>Serveur : les fonctions <span class="mono">tvPlanning</span>, <span class="mono">tvAssocier</span>, <span class="mono">tvRetirer</span> sont publiées avec les autres. Rien à régler.</li>
 <li><b>Android TV</b> : <span class="mono">eas build --profile tele --platform android</span> (la variable <span class="mono">EXPO_PUBLIC_FIREBASE_PROJECT_ID</span> doit être dans EAS), puis facteur de forme <b>Android TV</b> dans Google Play, piste de test interne.</li>
-<li><b>Apple TV</b> : sur un Mac avec Xcode, dans <span class="mono">app/appletv</span> : <span class="mono">SPM_PROJET=&lt;identifiant Firebase&gt; xcodegen generate</span>, ouvrir le projet, choisir l'équipe de signature, envoyer sur la télé. GitHub vérifie seul que le code compile à chaque modification (« Apple TV et Watch (compilation) »).</li>
+<li><b>Apple TV</b> : sur un Mac avec Xcode, dans <span class="mono">app/appletv</span> : <span class="mono">SPM_PROJET=&lt;identifiant Firebase&gt; xcodegen generate</span>, ouvrir le projet, choisir l'équipe de signature, envoyer sur la télé. GitHub vérifie seul que le code compile à chaque modification (« Apple TV, Watch et CarPlay (compilation) »).</li>
 </ul>
 <h3>Écrans larges</h3>
 <p>iPhone Duo ouvert, iPad, Mac et Windows : barre sur le côté, liste des bons à gauche et fiche à droite. Rien à régler. À vérifier au premier essai sur le Duo (tailles estimées, pas mesurées).</p>
+
+<h2 class="pb">Partie O · En voiture : CarPlay et Android Auto</h2>
+<p>La voiture montre la tournée (aujourd'hui et les jours suivants), le matériel à récupérer et la fiche d'une intervention avec l'itinéraire et « Appeler ». Lecture seule. Apple et Google interdisent le reste en conduisant (documents, signatures, saisie) et imposent l'apparence des écrans. Jamais de code d'accès ni de prix ; le numéro de téléphone sert au bouton et ne s'affiche pas. Rien n'a été essayé dans une voiture.</p>
+<ul>
+<li><b>CarPlay</b> : demander à Apple le droit <b>CarPlay « Driving Task »</b> avec votre compte développeur. Quand il est accordé, mettre <span class="mono">entitlement</span> à <span class="mono">true</span> dans <span class="mono">app.json</span> (module <span class="mono">with-carplay</span>) et refaire le build.</li>
+<li><b>Android Auto</b> : dans Google Play Console, <b>Paramètres avancés › Facteurs de forme › Android Auto</b>, puis piste de <b>test interne</b> (pas d'examen « voiture »). Une publication ouverte en demanderait un et pourrait être refusée.</li>
+<li>Ouvrir SPM sur le téléphone avant de partir : la voiture montre ce que l'appli a préparé à sa dernière ouverture.</li>
+</ul>
 </body>
 </html>

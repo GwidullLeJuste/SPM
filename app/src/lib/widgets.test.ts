@@ -5,6 +5,7 @@ import {
   jourCourt,
   momentsTimeline,
   resteDuJour,
+  telephonesVoiture,
   type EntreesWidgets,
 } from "./widgets";
 
@@ -116,6 +117,16 @@ describe("donneesWidgets", () => {
   it("jamais le téléphone du locataire", () => {
     const d = donneesWidgets(entrees({ bons: [bon("b1")] }));
     expect(JSON.stringify(d)).not.toContain("06 00 00 00 01");
+  });
+
+  it("voiture : un numéro par bon affiché, à part des données des widgets", () => {
+    const bons = [
+      bon("b1"),
+      bon("b2", { locataire: null, contactSurPlace: null }),
+      bon("b3", { assignedTo: ["T2"] }),
+    ];
+    const d = donneesWidgets(entrees({ bons }));
+    expect(telephonesVoiture(bons, d.rdvs)).toEqual({ b1: "0600000001" });
   });
 
   it("parties communes : l'endroit à la place du locataire", () => {

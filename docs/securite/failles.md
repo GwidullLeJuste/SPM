@@ -434,6 +434,14 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 - **Scénario :** Un technicien crée une attestation avec `workOrderId` = le bon d'un collègue (qu'il n'a pas dans `assignedTo`), puis la valide. Le PDF officiel est fait par le serveur et copié dans le dossier Drive de ce bon.
 - **Correction conseillée :** À la création (et si `workOrderId` change), exiger `workOrderId` vide, ou un bon existant dont la personne est dans `assignedTo`, ou patron / secrétaire (comme `ouvrierDuBon`). Vérifier d'abord que l'appli écrit l'ajout au bon (« C'est moi qui interviens ») avant le document, y compris hors ligne.
 
+## Voiture (22/12, trouvée à la relecture, avant envoi)
+
+### V1 · MEDIUM · La fiche ouverte sur CarPlay restait à l'écran après la déconnexion
+
+- **État :** CORRIGÉE (22/12) : la fiche se ferme dès que son intervention n'est plus dans les données (déconnexion, autre compte, bon annulé). Jamais compilée ni essayée en voiture.
+- **Où :** `app/plugins/carplay/CarPlaySceneDelegate.swift` (`rafraichir`, `ouvrirFiche`) ; le défaut existait avant l'ajout du bouton « Appeler ».
+- **Scénario :** nom du locataire, adresse, travaux (et « Appeler ») encore visibles dans la voiture après la déconnexion du compte.
+
 ## Refonte : photo de fond d'écran (22/12, trouvées à la relecture, avant tout envoi)
 
 ### R1 · LOW · La photo de fond pouvait partir dans iCloud et rester sur le téléphone

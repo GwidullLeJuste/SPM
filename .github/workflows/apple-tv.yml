@@ -1,4 +1,4 @@
-name: Apple TV et Watch (compilation)
+name: Apple TV, Watch et CarPlay (compilation)
 # Quand le code Apple change (dépôt public : minutes macOS gratuites), ou à la main
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
     paths:
       - "app/appletv/**"
       - "app/targets/**"
+      - "app/plugins/carplay/**"
       - ".github/workflows/apple-tv.yml"
 permissions:
   contents: read
@@ -30,3 +31,9 @@ jobs:
             xcrun swiftc -typecheck -parse-as-library -module-name "${t/-/_}" -sdk "$sdk" \
               -target arm64-apple-watchos10.0-simulator "$t"/*.swift
           done
+      # Écran CarPlay : vérification des types Swift (le vrai build passe par EAS)
+      - working-directory: app/plugins/carplay
+        run: |
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -module-name SPM -sdk "$sdk" \
+            -target arm64-apple-ios16.4-simulator *.swift

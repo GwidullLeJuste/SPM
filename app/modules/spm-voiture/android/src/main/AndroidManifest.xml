@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+    <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2" />
+    <!-- Exporté : c'est Android Auto qui l'ouvre ; SpmCarService vérifie qui l'appelle -->
+    <service android:name=".SpmCarService" android:exported="true">
+      <intent-filter>
+        <action android:name="androidx.car.app.CarAppService" />
+        <category android:name="androidx.car.app.category.POI" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

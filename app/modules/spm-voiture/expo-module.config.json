@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["SpmVoitureModule"] },
+  "android": { "modules": ["expo.modules.spmvoiture.SpmVoitureModule"] }
+}

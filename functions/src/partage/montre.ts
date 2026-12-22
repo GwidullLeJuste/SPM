@@ -14,8 +14,12 @@
 import type { Commande, Contact, WorkOrder } from "./models";
 
 import { accesDuBon } from "./acces";
-import { telLink } from "./format";
-import { donneesWidgets, type EntreesWidgets, type RdvWidget } from "./widgets";
+import {
+  donneesWidgets,
+  telBon,
+  type EntreesWidgets,
+  type RdvWidget,
+} from "./widgets";
 
 type RdvMontre = Omit<RdvWidget, "lien" | "gps" | "jour"> & {
   /** « a_faire » ou « en_cours » (les bons finis ne sont pas envoyés) */
@@ -101,10 +105,7 @@ export function donneesMontre(e: EntreesMontre): MontreDonnees {
     return {
       ...reste,
       statut: bon?.status === "en_cours" ? "en_cours" : "a_faire",
-      telephone: telLink(
-        bon?.locataire?.telephone?.trim() ||
-          bon?.contactSurPlace?.telephone?.trim(),
-      ).slice("tel:".length),
+      telephone: bon ? telBon(bon) : "",
       codes: acces.codes.map((k) => ({ label: k.label, code: k.code })),
       notes: acces.notes,
       peutCommencer: !!bon && peutCommencer(bon, e.uid),

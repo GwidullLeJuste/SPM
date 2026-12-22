@@ -125,10 +125,16 @@ piste **test interne** seulement (testeurs par adresse Gmail).
 4. Premier build : vérifier que le code Swift se compile (montre, cadran,
    CarPlay, module SpmMontre) — il n'a jamais pu être compilé ici.
 
+### Voiture (CarPlay et Android Auto)
+
+- CarPlay : dans l'appli iPhone, sans effet tant qu'Apple n'a pas accordé le droit (section 6, point 4).
+- Android Auto : dans l'appli Android (`app/modules/spm-voiture`), rien à construire en plus. Dans Google Play Console, ajouter le facteur de forme **Android Auto** (Paramètres avancés › Facteurs de forme) et rester sur la piste de **test interne** (pas d'examen « voiture » ; une publication ouverte en demanderait un et pourrait être refusée).
+- Essai : ouvrir SPM sur le téléphone, puis brancher la voiture. La voiture montre ce que l'appli a préparé à sa dernière ouverture.
+
 ### Montre Android et télés
 
 - Wear OS : `eas build --profile montre --platform android` ; Android TV : `eas build --profile tele --platform android` (avec `EXPO_PUBLIC_FIREBASE_PROJECT_ID` dans EAS). Dans Google Play Console, activer les facteurs de forme Wear OS et Android TV, puis la piste de test interne de chacun.
-- Apple TV (`app/appletv/`, sur un Mac) : `SPM_PROJET=<projet> xcodegen generate`, puis Xcode. Le workflow GitHub « Apple TV et Watch (compilation) » vérifie que le code compile à chaque modification.
+- Apple TV (`app/appletv/`, sur un Mac) : `SPM_PROJET=<projet> xcodegen generate`, puis Xcode. Le workflow GitHub « Apple TV, Watch et CarPlay (compilation) » vérifie que le code compile à chaque modification.
 - Association d'une télé : Paramètres › « Télé du bureau » (administrateurs). Partie N du guide Ludwig.
 
 ## 9. Installation et essais sur appareils réels
@@ -137,8 +143,8 @@ iPhone et montre : distribution interne EAS (`eas device:create` pour chaque
 appareil, puis `eas build --profile equipe --platform ios`, valable 1 an). Android : test interne Google Play.
 
 Connexion, bons, photos, hors connexion, notifications, widgets, connexion de
-la montre puis usage sans iPhone (Wi-Fi ou cellulaire), complication, CarPlay
-si le droit est accordé.
+la montre puis usage sans iPhone (Wi-Fi ou cellulaire), complication, Android Auto,
+CarPlay si le droit est accordé (bouton « Appeler » compris).
 
 ## 10. Mise en ligne
 

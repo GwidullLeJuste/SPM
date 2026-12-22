@@ -18,7 +18,8 @@ import {
   useUsers,
   useWorkOrdersForRange,
 } from "@/hooks/use-collection";
-import { donneesWidgets } from "@/lib/widgets";
+import { donneesWidgets, telephonesVoiture } from "@/lib/widgets";
+import { envoyerTelephonesVoiture } from "@/voiture";
 import { mettreAJourWidgets, WIDGETS_DISPONIBLES } from "@/widgets";
 
 export function WidgetsSync() {
@@ -71,22 +72,22 @@ function Sync() {
     if (!uid || !role || !bons) return;
     const t = setTimeout(() => {
       try {
-        mettreAJourWidgets(
-          donneesWidgets({
-            uid,
-            role,
-            prenom: (user?.displayName ?? "").trim().split(/\s+/)[0] ?? "",
-            bons: bons ?? [],
-            evenements: evenements ?? [],
-            commandes: commandes ?? [],
-            reports: reports ?? [],
-            ouverts: ouverts ?? [],
-            tousBons: tousBons ?? [],
-            nomDe: (u) => (u ? (noms.get(u) ?? "").split(/\s+/)[0] : ""),
-            now: Date.now(),
-            debuts,
-          }),
-        );
+        const d = donneesWidgets({
+          uid,
+          role,
+          prenom: (user?.displayName ?? "").trim().split(/\s+/)[0] ?? "",
+          bons: bons ?? [],
+          evenements: evenements ?? [],
+          commandes: commandes ?? [],
+          reports: reports ?? [],
+          ouverts: ouverts ?? [],
+          tousBons: tousBons ?? [],
+          nomDe: (u) => (u ? (noms.get(u) ?? "").split(/\s+/)[0] : ""),
+          now: Date.now(),
+          debuts,
+        });
+        mettreAJourWidgets(d);
+        envoyerTelephonesVoiture(telephonesVoiture(bons ?? [], d.rdvs));
       } catch {
         // Un widget qui ne se met pas à jour ne doit jamais gêner l'appli
       }

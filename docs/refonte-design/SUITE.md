@@ -13,6 +13,12 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - Android (style Android en verre, Apple garde le sien) : widgets, montre Wear OS (`app/montre-wear/`),
   Android TV (`app/tele-android/`). Ajoutés au projet par `app/plugins/with-wear.js`.
 - Apple TV (`app/appletv/`) ; télé du bureau côté serveur (`functions/src/tv`) et réglage « Télé du bureau ».
+- Voiture (demande du 22/12) : CarPlay (`app/plugins/carplay/`, existait, ajout du bouton « Appeler »)
+  et Android Auto (nouveau, `app/modules/spm-voiture/`). Skill `.claude/skills/design-voiture/`,
+  maquettes `voiture/voiture-maquettes.png`. 2 tests Android passent.
+- Relecture de sécurité de la voiture : une faille (V1, `docs/securite/failles.md`), la fiche CarPlay restait
+  affichée après déconnexion ; corrigée. Android Auto : minuteur retiré (Google ferme une appli qui change
+  trop d'écran), redessin à l'affichage et à chaque changement des données.
 - Guides PDF, `DEPLOIEMENT.md`, `DESIGN.md`, `PRODUCT.md`.
 - CI `.github/workflows/apple-tv.yml` : compile l'Apple TV et vérifie le Swift de la montre à chaque
   modification du code Apple. Apple TV : compile. Montre : première vérification en échec
@@ -29,7 +35,14 @@ Rien côté code pour la refonte. Restent les essais sur appareils et la mise en
 - iPhone Duo : tailles estimées (466 × 678 et 669 × 951), pas vérifiées dans le simulateur Xcode.
 - Le code Swift des widgets iPhone du module `spm-montre` (iOS) n'est pas couvert par la CI.
 
+- Voiture : jamais essayée (ni voiture ni simulateur). L'appli Android entière n'a pas été compilée
+  avec Android Auto ici (`jitpack.io` bloqué, dépendance d'`expo-blur`) : à vérifier au build EAS.
+  Le module Swift `spm-voiture` (iOS) n'est pas couvert par la CI. L'appel depuis CarPlay est à essayer.
+
 ## À la mise en service (pas du code)
+
+- CarPlay : droit « Driving Task » à demander à Apple. Android Auto : facteur de forme dans Google
+  Play. Guide Ludwig, partie O.
 
 - Variable de dépôt `SPM_URL` (sans elle « Logiciel Windows » échoue, comme avant la refonte).
 - Google Play : facteurs de forme Wear OS et Android TV ; `EXPO_PUBLIC_FIREBASE_PROJECT_ID` dans EAS

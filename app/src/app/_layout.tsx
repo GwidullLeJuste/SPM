@@ -37,6 +37,7 @@ import {
 import { vider } from "@/services/file-envoi";
 import { MontreSync } from "@/components/montre-sync";
 import { WidgetsSync } from "@/components/widgets-sync";
+import { envoyerTelephonesVoiture } from "@/voiture";
 import { viderWidgets } from "@/widgets";
 import { installerToucherWeb } from "@/lib/toucher-web";
 import { installerSuiviPlantages, noterEcran } from "@/services/plantages";
@@ -108,7 +109,10 @@ function RootNavigator() {
   // notification ouvre le bon, le document ou la facture concernés
   // Déconnexion : les widgets (écran verrouillé, voiture) n'affichent plus rien
   useEffect(() => {
-    if (!loading && !uid) viderWidgets();
+    if (!loading && !uid) {
+      viderWidgets();
+      envoyerTelephonesVoiture({});
+    }
   }, [loading, uid]);
 
   useEffect(() => {
