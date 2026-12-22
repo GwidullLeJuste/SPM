@@ -1,8 +1,10 @@
 /** Paramètres → « Fond d'écran » : choix du fond, photo de l'appareil, mode clair ou sombre. */
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
 
+import { RecadrerFond } from "@/components/recadrer-fond";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Icons } from "@/components/ui/icon";
@@ -34,6 +36,7 @@ export function FondEcranReglage() {
   const { colors } = useDesign();
   const { fondEcran, flouPhoto, apparence, photo, setPhoto, changer } =
     useAppStyle();
+  const [recadre, setRecadre] = useState(false);
 
   const choisirPhoto = async () => {
     // copies du sélecteur et de la réduction : effacées même si une étape échoue
@@ -109,6 +112,16 @@ export function FondEcranReglage() {
             onPress={choisirPhoto}
             fullWidth
           />
+          <Button
+            title="Recadrer ma photo"
+            variant="secondary"
+            onPress={() => setRecadre(true)}
+            fullWidth
+            testID="fond-recadrer"
+          />
+          {photo && recadre ? (
+            <RecadrerFond photo={photo} onClose={() => setRecadre(false)} />
+          ) : null}
           <View style={styles.ligne}>
             <Text style={[styles.label, styles.texte, { color: colors.text }]}>
               Flouter ma photo

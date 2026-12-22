@@ -6,7 +6,7 @@ Interdits : textures parchemin, cadres dorés, polices à empattement anciennes,
 ## 1. Clair et sombre, fond d'écran
 
 - Chaque écran est correct **en clair et en sombre** (le mode suit le téléphone par défaut).
-- Fond d'écran (Paramètres, gardé sur l'appareil, clé `spm-affichage-3`) : **coucher de soleil** (défaut ; « soir » en sombre), dégradé, uni, ou une **photo** (floutée au choix). La photo ne quitte jamais l'appareil et s'efface avec le compte.
+- Fond d'écran (Paramètres, gardé sur l'appareil, clé `spm-affichage-3`) : **coucher de soleil** (défaut ; « soir » en sombre), dégradé, uni, ou une **photo** (floutée au choix, remplit l'écran toute seule ; « Recadrer ma photo » garde un cadrage écran debout et un écran couché). La photo ne quitte jamais l'appareil et s'efface avec le compte.
 - Texte posé sur une image : `colors.surFond` + `OmbreSurFond` (`useDesign().fondImage`).
 - Les couleurs passent **uniquement par les jetons** (`useDesign()` / `useTheme()`), aucune en dur.
 - Pas de verre fait à la main : `GlassSurface`, `Card`, `ListGroup` ou `useSurface()`.

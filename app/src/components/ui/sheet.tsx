@@ -31,6 +31,8 @@ type SheetProps = {
   children: ReactNode;
   /** Ordinateur : grand panneau (listes à lire). Sur téléphone, toutes les fenêtres sont en plein écran. */
   plein?: boolean;
+  /** Reste en place au-dessus du contenu qui défile (zone que l'on déplace au doigt) */
+  fixe?: ReactNode;
 };
 
 /**
@@ -43,6 +45,7 @@ export function Sheet({
   title,
   children,
   plein: pleinDemande,
+  fixe,
 }: SheetProps) {
   const { colors } = useDesign();
   const insets = useSafeAreaInsets();
@@ -130,6 +133,7 @@ export function Sheet({
                 {title ?? ""}
               </Text>
             </View>
+            {fixe}
             <ScrollView
               style={[styles.scroll, plein && styles.scrollPlein]}
               contentContainerStyle={styles.body}

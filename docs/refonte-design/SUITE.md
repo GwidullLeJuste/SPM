@@ -9,6 +9,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - Style verre sans couleur, fond d'écran au choix, « Documents », bouton SMS, nouveau logo, tous les écrans.
 - Écrans larges (≥ 600 px : iPhone Duo ouvert, Mac, ordinateur) : barre latérale, liste des bons + fiche.
   Liste seule en dessous ; la saisie reste quand on plie (essayé dans la démo web).
+- Fond d'écran « Ma photo » : « Recadrer ma photo » (doigt, pincement ou boutons), un cadrage écran debout et un écran
+  couché ; sans réglage, la photo remplit l'écran. Essayé dans une copie web avec la photo activée ; à essayer sur un
+  vrai iPhone et un vrai Android (gestes dans la fenêtre, flou, VoiceOver, TalkBack).
 - Widgets iPhone ; Apple Watch (`app/targets/`).
 - Android (style Android en verre, Apple garde le sien) : widgets, montre Wear OS (`app/montre-wear/`),
   Android TV (`app/tele-android/`). Ajoutés au projet par `app/plugins/with-wear.js`.
