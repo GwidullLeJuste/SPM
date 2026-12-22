@@ -1,6 +1,7 @@
 // Page de lancement de la secrétaire. Reprend le guide PDF « Secrétaire » (docs/guide-mise-en-place/secretaire.html).
 module.exports = ({ liste }) => ({
   cle: 'spm-lancement-secretaire',
+  resume: 'Liste d’étapes à cocher pour la secrétaire avant le lancement de l’application SPM : compte Google, Firebase, budget, Drive, Excel, Kizeo, FamilyWall. Barre d’avancement. Guide de lancement, checklist sans technique.',
   titre: 'Lancement de l’appli SPM, secrétaire',
   h1: 'Lancer l’application SPM',
   chapeau: 'Votre part, étape par étape. La partie technique est faite par Ludwig. Commencez par les étapes 1 à 6 : sans elles, il ne peut pas démarrer.',

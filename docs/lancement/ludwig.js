@@ -1,6 +1,7 @@
 // Page de lancement de Ludwig. Reprend le guide PDF « Ludwig » (docs/guide-mise-en-place/ludwig.html) et docs/DEPLOIEMENT.md.
 module.exports = ({ cmd, liste, dl }) => ({
   cle: 'spm-lancement-ludwig',
+  resume: 'Liste d’étapes à cocher pour mettre en service l’application SPM : serveur Firebase, sauvegardes, comptes, téléphones, essais, reprise des données, bascule. Commandes à copier et barre d’avancement. Guide de lancement, checklist technique.',
   titre: 'Lancement de l’appli SPM, Ludwig',
   h1: 'Mettre l’appli SPM en service',
   chapeau: 'Tout ce qu’il y a à faire, dans l’ordre, du projet Firebase vide jusqu’au jour de la bascule. Compte une demi-journée pour le serveur, puis les téléphones et la reprise des données.',

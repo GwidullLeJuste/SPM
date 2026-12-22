@@ -6,8 +6,9 @@ const path = require('path');
 
 const css = `
 :root{--fond:#fff;--encre:#16181d;--gris:#5a5f69;--trait:#d9dbe0;--doux:#f1f2f4;--plein:#16181d;--surplein:#fff;--alerte:#b3261e}
-@media(prefers-color-scheme:dark){:root{--fond:#121419;--encre:#f1f2f4;--gris:#a9aeb8;--trait:#343841;--doux:#1e2128;--plein:#f1f2f4;--surplein:#121419;--alerte:#ff9d94}}
-:root{color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--fond:#121419;--encre:#f1f2f4;--gris:#a9aeb8;--trait:#343841;--doux:#1e2128;--plein:#f1f2f4;--surplein:#121419;--alerte:#ff9d94}}
+:root[data-theme=dark]{--fond:#121419;--encre:#f1f2f4;--gris:#a9aeb8;--trait:#343841;--doux:#1e2128;--plein:#f1f2f4;--surplein:#121419;--alerte:#ff9d94}
+:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -95,7 +96,7 @@ function page(d) {
   const parties = d.parties.map((p) => `<section id="${p.id}"><div class="l"><h2>${p.titre}</h2>${p.intro ? `<p>${p.intro}</p>` : ''}${p.avant || ''}${(p.etapes || []).map((e) => `
 <article><label class="tete"><input type="checkbox" id="${e.id}"><h3>${e.titre}${e.qui ? `<small>${e.qui}</small>` : ''}</h3></label><div class="corps">${e.corps}</div></article>`).join('')}${p.apres || ''}</div></section>`).join('\n');
   return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${d.titre}</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${d.titre}</title><meta name="claude:search" content="${d.resume}">
 <style>${css}</style></head><body data-cle="${d.cle}">
 ${insecable(`<header>${ciel}<div class="l"><h1>${d.h1}</h1><p>${d.chapeau}</p></div></header>
 ${d.parties.some((p) => p.etapes) ? `<div class="barre js"><div class="l"><div class="jauge"><i id="j"></i></div><b id="n"></b></div></div>

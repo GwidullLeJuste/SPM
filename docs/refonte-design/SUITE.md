@@ -23,6 +23,7 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   affichée après déconnexion ; corrigée. Android Auto : minuteur retiré (Google ferme une appli qui change
   trop d'écran), redessin à l'affichage et à chaque changement des données.
 - Pages HTML à envoyer (`docs/lancement/`) : lancement Ludwig, lancement secrétaire, fonctionnement de l'appli.
+  Les deux pages de lancement sont aussi des artefacts privés du compte de Ludwig (22/12) : à remettre à jour après chaque changement.
 - Guides PDF, `DEPLOIEMENT.md`, `DESIGN.md`, `PRODUCT.md`.
 - CI `.github/workflows/apple-tv.yml` : compile l'Apple TV et vérifie le Swift de la montre à chaque
   modification du code Apple. Apple TV : compile. Montre : première vérification en échec

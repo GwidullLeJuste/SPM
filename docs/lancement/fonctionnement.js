@@ -3,6 +3,7 @@ module.exports = ({ img, dl }) => {
   const bloc = (photo, alt, titre, texte) => `<div class="duo">${img(photo, alt)}<div><h3>${titre}</h3>${texte}</div></div>`;
   return {
     cle: 'spm-fonctionnement',
+    resume: 'Page illustrée qui explique l’application SPM : trajet d’un bon de travaux, rôles, écrans, notifications, travail sans réseau. Mode d’emploi avec captures de démonstration.',
     titre: 'Comment fonctionne l’appli SPM',
     h1: 'Comment fonctionne l’appli SPM',
     chapeau: 'Un bon de travaux arrive, il est planifié, fait, attesté, envoyé puis facturé. Tout se passe au même endroit, sans rien retaper.',

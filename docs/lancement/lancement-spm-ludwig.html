@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Lancement de l’appli SPM, Ludwig</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Lancement de l’appli SPM, Ludwig</title><meta name="claude:search" content="Liste d’étapes à cocher pour mettre en service l’application SPM : serveur Firebase, sauvegardes, comptes, téléphones, essais, reprise des données, bascule. Commandes à copier et barre d’avancement. Guide de lancement, checklist technique.">
 <style>
 :root{--fond:#fff;--encre:#16181d;--gris:#5a5f69;--trait:#d9dbe0;--doux:#f1f2f4;--plein:#16181d;--surplein:#fff;--alerte:#b3261e}
-@media(prefers-color-scheme:dark){:root{--fond:#121419;--encre:#f1f2f4;--gris:#a9aeb8;--trait:#343841;--doux:#1e2128;--plein:#f1f2f4;--surplein:#121419;--alerte:#ff9d94}}
-:root{color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--fond:#121419;--encre:#f1f2f4;--gris:#a9aeb8;--trait:#343841;--doux:#1e2128;--plein:#f1f2f4;--surplein:#121419;--alerte:#ff9d94}}
+:root[data-theme=dark]{--fond:#121419;--encre:#f1f2f4;--gris:#a9aeb8;--trait:#343841;--doux:#1e2128;--plein:#f1f2f4;--surplein:#121419;--alerte:#ff9d94}
+:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:76px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
