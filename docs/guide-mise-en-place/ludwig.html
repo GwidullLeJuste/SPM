@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 20 décembre 2026 (v30) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 22 décembre 2026 (v31) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -181,6 +181,7 @@ firebase deploy --only firestore:rules,firestore:indexes,storage
 firebase deploy --only functions</div>
 <p>Claude vérifie ensuite que les index de la base sont tous « Activés », que les fonctions sont en ligne (38, dont <span class="mono">decompteHeures</span>, <span class="mono">decompteHeuresAbsence</span> et <span class="mono">decompteHeuresMotif</span> pour le fichier Excel des heures, plus <span class="mono">connecteur</span> et <span class="mono">connecteurCouper</span> avec le connecteur Claude) en <span class="mono">europe-west1</span>, et que le rappel de 18 h (lundi au vendredi, heure de Paris) et la copie des comptes de 1 h 45 sont bien programmés. S'il manque une autorisation Google (première mise en ligne, en particulier pour les fonctions déclenchées par le stockage), Claude l'active.</p>
 <p>Fonctions ajoutées le 17/12 : <span class="mono">onReportFileFinalized</span> (un PDF ou une photo arrivé du téléphone après le document est copié dans le Drive à son arrivée), <span class="mono">onAbsencePriveEcrite</span> (l'arrêt de travail est effacé du stockage quand l'absence est supprimée ou l'arrêt retiré), <span class="mono">exportComptes</span> (copie des comptes, partie F) et <span class="mono">decompteHeuresMotif</span> (le fichier Excel des heures est refait quand le motif d'une absence change, partie I). Deux index de plus (notes de frais par personne ; brouillons du rappel du soir, limités aux 12 derniers mois comme l'appli). La copie Drive réserve la création de chaque dossier dans la base (collection fermée <span class="mono">driveVerrous</span>) et marque chaque fichier copié : plus de dossier ni de fichier en double.</p>
+<p>Fonction ajoutée le 22/12 : <span class="mono">limiterUploads</span> (envois temporaires : 1 Go par personne et par jour au plus, le reste est effacé tout seul). Rien à régler.</p>
 <p><b>Ensuite, c'est automatique :</b> une fois la clé enregistrée dans GitHub (partie M), chaque mise à jour de la version principale de l'appli remet le serveur à jour toute seule.</p>
 </div></div>
 
@@ -211,7 +212,7 @@ firebase deploy --only functions</div>
 
 <div class="step"><div class="n">12</div><div>
 <h3>Essais réels <span class="tag t-lud">Ludwig</span></h3>
-<p>Connexion, création d'un bon, photos, PDF, mode hors connexion, mail d'invitation, notification, rappel de 18 h (le lendemain), copie dans le Drive, montre. Noter ce qui ne va pas et le donner à Claude.</p>
+<p>Connexion, création d'un bon, photos, PDF, mode hors connexion, mail d'invitation, notification, rappel de 18 h (le lendemain), copie dans le Drive, montre (Paramètres › « Connecter la montre », le mot de passe est demandé). Noter ce qui ne va pas et le donner à Claude.</p>
 </div></div>
 
 <div class="box info"><p><b>Ensuite (applis iPhone, Android, montre, Mac, Windows) :</b> avec <b>les comptes développeur Apple et Google Play de Ludwig</b> (pas de compte au nom de SPM, pas de numéro D-U-N-S). L'appli n'est <b>pas publiée</b> dans les magasins : elle est installée seulement sur les téléphones de l'équipe (5 personnes), le nom de Ludwig n'apparaît nulle part en public.</p>

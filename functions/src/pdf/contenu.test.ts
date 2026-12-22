@@ -97,6 +97,8 @@ describe("photos bornées (N5)", () => {
     expect(lues * 12 * 1024 * 1024).toBeLessThanOrEqual(PHOTOS_OCTETS_MAX + 12 * 1024 * 1024);
     expect(html.length).toBeLessThan((PHOTOS_OCTETS_MAX * 4) / 3 + 1024 * 1024);
     expect(avertis).toHaveLength(1);
+    // Écrit dans le PDF : personne ne croit qu'il est complet
+    expect(/Autres photos \(\d+\) disponibles sur demande/.test(html)).toBe(true);
   });
 });
 

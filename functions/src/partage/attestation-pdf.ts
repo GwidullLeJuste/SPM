@@ -77,6 +77,10 @@ const PHOTO_TITLES: Record<PhotoKind, string> = {
 /** Ordre des photos : avant, puis défauts déjà présents, puis après. */
 const PHOTO_ORDRE: PhotoKind[] = ["avant", "defaut", "apres"];
 
+/** Photos trop lourdes pour tenir dans le PDF du serveur : dit sur le document */
+export const notePhotosManquantes = (n: number | undefined): string =>
+  n ? `<p>Autres photos (${n}) disponibles sur demande.</p>` : "";
+
 function photosBlock(photos: PdfPhoto[], kind: PhotoKind): string {
   const list = photos.filter((p) => p.kind === kind);
   if (!list.length) return "";
@@ -96,6 +100,7 @@ export function attestationHtml(
   r: Report,
   opts: {
     photos?: PdfPhoto[];
+    photosManquantes?: number;
     cachet?: string | null;
     entreprise?: Entreprise;
   } = {},
@@ -210,7 +215,7 @@ ${section("Constat", `<div>${para(r.constat)}</div>`)}
 ${aDefauts ? section("Défauts constatés au préalable", `<div>${para(r.defautsConstates)}</div>`) : ""}
 ${section("Compte-rendu de l'intervention", `<div>${para(r.travauxRealises)}</div>`)}
 ${lignesHtml ? section("Pièces remplacées et prestations", lignesHtml) : ""}
-${PHOTO_ORDRE.map((k) => photosBlock(photos, k)).join("")}
+${PHOTO_ORDRE.map((k) => photosBlock(photos, k)).join("")}${notePhotosManquantes(opts.photosManquantes)}
 </div>
 </div>
 <div class="signatures">

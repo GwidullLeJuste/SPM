@@ -39,17 +39,24 @@ export function versDataUri(contentType: string | undefined, taille: number, oct
 
 export async function htmlDuDocument(id: string, r: Report, lire: LecteurFichiers): Promise<string> {
   const photos: PdfPhoto[] = [];
-  const vues = new Set<string>();
+  // Seulement les photos rangées sous le document lui-même, chacune une fois
+  const aLire = [
+    ...new Map(
+      (Array.isArray(r.photos) ? r.photos : [])
+        .slice(0, PHOTOS_MAX)
+        .filter((p) => p && cheminDuDocument(p.path, id))
+        .map((p) => [p.path, p]),
+    ).values(),
+  ];
   let octets = 0;
+  let photosManquantes = 0;
   // Une à la fois : jamais cent photos en mémoire avant de savoir leur poids
-  for (const p of (Array.isArray(r.photos) ? r.photos : []).slice(0, PHOTOS_MAX)) {
-    // Seulement les photos rangées sous le document lui-même, chacune une fois
-    if (!p || !cheminDuDocument(p.path, id) || vues.has(p.path)) continue;
-    vues.add(p.path);
+  for (const [i, p] of aLire.entries()) {
     const src = await lire.image(p.path).catch(() => null);
     if (!src) continue;
     octets += (src.length * 3) / 4;
     if (octets > PHOTOS_OCTETS_MAX) {
+      photosManquantes = aLire.length - i;
       lire.avertir?.("photos trop lourdes : les dernières ne sont pas dans le PDF");
       break;
     }
@@ -62,8 +69,8 @@ export async function htmlDuDocument(id: string, r: Report, lire: LecteurFichier
   if (r.type === "devis") {
     const etabliPar = r.authorId ? await lire.nomUtilisateur(r.authorId).catch(() => null) : null;
     // PDF officiel = version avec les prix (sansPrix n'est jamais rangé)
-    return devisHtml(r, { photos, entreprise, ...(etabliPar ? { etabliPar } : {}) });
+    return devisHtml(r, { photos, photosManquantes, entreprise, ...(etabliPar ? { etabliPar } : {}) });
   }
   const cachet = await lire.image(CACHET_PATH).catch(() => null);
-  return attestationHtml(r, { photos, cachet, entreprise });
+  return attestationHtml(r, { photos, photosManquantes, cachet, entreprise });
 }

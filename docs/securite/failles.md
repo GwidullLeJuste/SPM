@@ -64,14 +64,11 @@ les corrections partent en ligne au premier déploiement.
   fichiers nouveaux.
 - Noms (20/12) : facture créée hors ligne juste avant un changement de nom par l'administrateur → refusée
   (gardée dans « Changements pas enregistrés »), rare, accepté. `plantages.auteurNom` pas vérifié (lu par Ludwig seul).
-- Montre (relecture N1, 22/12) : quelqu'un qui tient la session ouverte d'un autre peut demander une session de
-  montre (connexion « récente » pour Firebase), changer le mot de passe avec, puis passer `authRecente()`. Il faut
-  déjà le téléphone déverrouillé. Correction complète : mot de passe retapé pour associer la montre (gêne à chaque
-  association). Pas encore corrigé.
 - Annuaire (relecture F35, 22/12) : en ajoutant un faux document, un technicien peut retirer un n° de bon sans PDF ; il
   peut changer les codes un par un, et vider ceux des fiches locataires et des siennes (voulu, écran de la fiche). Accepté.
 
-Corrigés le 22/12 : PDF des heures (motif inconnu, plages absentes), aperçu sans script (`sandbox`), en-tête CSP du
+Corrigés le 22/12 : session de la montre (`montreJeton` exige un mot de passe tapé depuis moins de 5 minutes,
+`motDePasseRecent`), photos trop lourdes signalées dans le PDF, PDF des heures (motif inconnu, plages absentes), aperçu sans script (`sandbox`), en-tête CSP du
 site, `statusLabel`, `formatRdv`, fiche vide de `motDePasseTemporaire`, `displayName` d'un autre type, message de
 `creer_urgence`, `suiteDevis` et statut à la création, photo remplacée après validation.
 
@@ -85,7 +82,7 @@ site, `statusLabel`, `formatRdv`, fiche vide de `motDePasseTemporaire`, `display
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 6 nouvelles en fin de liste (N1 à N6). Lignes de code données au moment du scan : elles ont pu bouger.
-Tout est corrigé (22/12), sauf F16 et la fin de F17 (à la mise en service du connecteur) et F4 en partie.
+Tout est corrigé (22/12), sauf F16 et la fin de F17 (à la mise en service du connecteur).
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
 
@@ -113,7 +110,7 @@ Tout est corrigé (22/12), sauf F16 et la fin de F17 (à la mise en service du c
 
 ### F4 · MEDIUM · uploads/{uid} accepts unlimited 25 MB uploads from any signed-in Firebase account, with no role or active-account check
 
-- **État :** en partie (6f746fc) : uploads/ réservé aux comptes de l'équipe actifs ; pas de quota de volume par personne (effacé après 7 j)
+- **État :** CORRIGÉE (6f746fc, puis 22/12) : uploads/ réservé aux comptes de l'équipe actifs ; 1 Go par compte et par jour au plus, le reste est effacé à l'arrivée (`limiterUploads`, compteur `uploadsVolume/{uid}`). Limite : un fichier effacé reste 30 jours dans la corbeille Google, donc facturé ; l'alerte budget (guide Ludwig, partie B) prévient.
 - **Où :** `storage.rules:79`
 - **Impact :** An outsider with no company account can store and serve any number of 25 MB PDFs or images from the company's Firebase bucket. The company pays the storage and egress (denial of wallet), and its project can host phishing or malware PDFs on firebasestorage.googleapis.com. Each upload also triggers a function invocation. A disabled account whose token is still valid keeps this access too.
 - **Scénario :** The attacker opens the public web app and copies the Firebase web API key. They POST to identitytoolkit.googleapis.com/v1/accounts:signUp?key=<key> with any email and password and receive an ID token. In a loop, they upload 25 MB application/pdf objects to uploads/<their uid>/<n>.pdf with the Firebase Storage REST API, then share download-token URLs to those files.

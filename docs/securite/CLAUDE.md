@@ -28,15 +28,11 @@ Méthode complète (tests des règles, des fonctions, de l'appli, commit, envoi 
 
 ## Restent à faire (ordre)
 
-Toutes les failles du scan et les points faibles sont corrigés (22/12), sauf la section suivante et :
-
-1. **Session de la montre** (faible, `failles.md`, « Points vus en relecture ») : demander le mot de passe pour
-   associer l'Apple Watch. Gêne à l'usage : à proposer à Ludwig avant.
+Rien (22/12) : toutes les failles du scan et les points faibles sont corrigés, sauf la section suivante.
 
 ## À la mise en service seulement
 
 - **F16** (et la fin de **F17**) : adresse IP fiable derrière Firebase Hosting, méthode dans `failles.md`.
-- **F4** en partie : pas de quota de volume par personne dans `uploads/` (effacé après 7 jours).
 
 ## Ne pas corriger sans Ludwig
 

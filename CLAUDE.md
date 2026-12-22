@@ -141,7 +141,9 @@
 - Fichiers du stockage (22/12) : photo nommée avec le compte qui l'envoie (`reports/{id}/photos/<type>-<uid>-…`,
   `evenements|commandes/{id}/photos/<uid>-…`) ; l'appli n'écrit que des photos sous `reports/` ; `sources/{bon}/` :
   bureau, créateur ou technicien prévu (nom `<uid>-…`) ; `annuaire/` : bureau seul. Tout nouvel envoi doit suivre ces noms.
-  Session de l'Apple Watch : jamais « récente » (RIB, cachet : mot de passe retapé sur le téléphone). Aucun réglage.
+  Session de l'Apple Watch : jamais « récente » (RIB, cachet : mot de passe retapé sur le téléphone) ; associer la montre
+  demande un mot de passe tapé depuis moins de 5 min. `uploads/` : 1 Go par compte et par jour (`limiterUploads`, compteur
+  `uploadsVolume/{uid}`, collection fermée). Photos au-delà de 60 Mo : note dans le PDF officiel. Aucun réglage.
 - Copie Drive (17/12) : fonction Storage `onReportFileFinalized` (PDF / photo `reports/{id}/…`
   arrivé après le document → copié à son arrivée ; le PDF est écrit par l'appli téléphone à
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`

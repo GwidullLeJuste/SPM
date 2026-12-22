@@ -9,12 +9,15 @@ import { Deroulant } from "@/components/ui/deroulant";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
+import { TextField } from "@/components/ui/text-field";
 import { FONDS, FOND_IDS, Spacing, Type } from "@/constants/theme";
 import { useAppStyle } from "@/hooks/use-app-style";
 import { useDesign } from "@/hooks/use-design";
+import { useQuandChange } from "@/hooks/use-quand-change";
 import { connecterMontre } from "@/lib/montre-connexion";
 import { showToast } from "@/lib/toast";
 import { montre } from "@/montre";
+import { authErrorMessage, confirmerMotDePasse } from "@/services/auth";
 
 type SettingsSheetProps = {
   visible: boolean;
@@ -78,8 +81,27 @@ export function SettingsSheet({
     useAppStyle();
   const [connexion, setConnexion] = useState(false);
   const montreDispo = visible && montre.disponible();
+  // Mot de passe demandé pour connecter la montre (null : pas encore demandé)
+  const [mdp, setMdp] = useState<string | null>(null);
+  const [mdpErreur, setMdpErreur] = useState<string | null>(null);
+  const oublierMdp = () => {
+    setMdp(null);
+    setMdpErreur(null);
+  };
+  // Feuille fermée, quel que soit le chemin (« Mon compte », Retour…) : rien ne reste dans le champ
+  useQuandChange(visible, oublierMdp);
   const connecter = async () => {
+    if (mdp === null) return setMdp("");
     setConnexion(true);
+    setMdpErreur(null);
+    try {
+      await confirmerMotDePasse(mdp);
+    } catch (e) {
+      setMdpErreur(authErrorMessage(e));
+      setConnexion(false);
+      return;
+    }
+    oublierMdp();
     try {
       await connecterMontre();
       showToast("Montre connectée");
@@ -93,7 +115,11 @@ export function SettingsSheet({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Paramètres">
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="Paramètres"
+    >
       {userName || userEmail ? (
         <Pressable
           style={styles.compte}
@@ -341,6 +367,20 @@ export function SettingsSheet({
           <Text style={[styles.label, { color: colors.text }]}>
             Apple Watch
           </Text>
+          {mdp !== null ? (
+            <TextField
+              label="Votre mot de passe"
+              value={mdp}
+              onChangeText={setMdp}
+              secureTextEntry
+              secureToggle
+              autoCapitalize="none"
+              autoComplete="current-password"
+              error={mdpErreur}
+              onSubmitEditing={connecter}
+              testID="mdp-montre"
+            />
+          ) : null}
           <Button
             title="Connecter la montre"
             icon={Icons.montre}

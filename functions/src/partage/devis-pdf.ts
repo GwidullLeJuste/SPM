@@ -8,7 +8,7 @@ import { PAGE_A4_CSS } from "./pdf-page";
 import { ENTREPRISE_DEFAUT, type Entreprise } from "./entreprise";
 import type { Report, ReportLine } from "./models";
 
-import type { PdfPhoto } from "./attestation-pdf";
+import { notePhotosManquantes, type PdfPhoto } from "./attestation-pdf";
 import {
   bandeau,
   champ,
@@ -91,6 +91,7 @@ export function devisHtml(
   r: Report,
   opts: {
     photos?: PdfPhoto[];
+    photosManquantes?: number;
     etabliPar?: string;
     entreprise?: Entreprise;
     /** Version technicien : ni prix, ni totaux, ni RIB */
@@ -153,7 +154,7 @@ export function devisHtml(
           (p) =>
             `<figure><img src="${esc(p.src)}" alt=""><figcaption>${esc(p.legende || "État actuel")}</figcaption></figure>`,
         )
-        .join("")}</div></div>`
+        .join("")}</div>${notePhotosManquantes(opts.photosManquantes)}</div>`
     : "";
 
   const sousTitre = [

@@ -23,6 +23,21 @@ export function sessionCoupee(token: { auth_time?: unknown }, tokensValidAfterTi
   return token.auth_time * 1000 < Date.parse(tokensValidAfterTime);
 }
 
+/**
+ * Mot de passe tapé il y a moins de 5 minutes, comme `authRecente()` des règles : sans lui, un téléphone
+ * laissé ouvert suffirait à obtenir une connexion « récente », puis à changer le mot de passe.
+ */
+export function motDePasseRecent(
+  token: { auth_time?: unknown; firebase?: { sign_in_provider?: unknown } },
+  maintenant: number,
+): boolean {
+  return (
+    typeof token.auth_time === "number" &&
+    maintenant - token.auth_time * 1000 < 5 * 60_000 &&
+    token.firebase?.sign_in_provider === "password"
+  );
+}
+
 /** Du début du jour (heure de Nice) à J+8 */
 export function fenetre(now: number): { debut: number; fin: number } {
   const jour = new Intl.DateTimeFormat("en-CA", {

@@ -41,3 +41,4 @@ export { etatSauvegardes, exportComptes } from "./sauvegardes";
 export { connecteur, connecteurCouper } from "./connecteur";
 export { decompteHeures, decompteHeuresAbsence, decompteHeuresMotif } from "./heures";
 export { genererPdfDocument } from "./pdf";
+export { limiterUploads } from "./uploads";

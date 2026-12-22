@@ -7,6 +7,7 @@
  *                                            compte. Il n'est PAS à usage unique (Firebase ne le
  *                                            permet pas sans Identity Platform) : il reste valable
  *                                            1 heure et ne doit jamais être gardé ni journalisé.
+ *                                            Mot de passe tapé il y a moins de 5 minutes exigé.
  *                                            Un compte désactivé est refusé par chaque appel.
  *   montreTournee()        -> MontreDonnees  rendez-vous des 8 jours, matériel, codes d'accès
  *   montreAction(action)   -> { ok: true }   « Je commence », « Terminé », « Matériel récupéré »
@@ -26,7 +27,7 @@ import {
   lireAction,
   type MontreDonnees,
 } from "../partage/montre";
-import { aLHeureDeNice, fenetre, roleEffectif, sessionCoupee, type RoleMontre } from "./regles";
+import { aLHeureDeNice, fenetre, motDePasseRecent, roleEffectif, sessionCoupee, type RoleMontre } from "./regles";
 
 type Appelant = { uid: string; role: RoleMontre; prenom: string };
 
@@ -81,6 +82,8 @@ async function commandesDe(a: Appelant, editeur: boolean): Promise<Commande[]> {
 
 export const montreJeton = onCall(async (req): Promise<{ jeton: string }> => {
   const a = await appelant(req);
+  if (!req.auth || !motDePasseRecent(req.auth.token, Date.now()))
+    throw new HttpsError("failed-precondition", "Montre : dans Paramètres, touchez « Connecter la montre » et tapez votre mot de passe.");
   const jeton = await getAuth().createCustomToken(a.uid, { montre: true });
   return { jeton };
 });
