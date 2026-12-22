@@ -75,6 +75,12 @@ service firebase.storage {
               || (resource.metadata != null && resource.metadata.get('uploadedBy', '') == request.auth.uid));
     }
 
+    // Photo nommée « …<compte>-… » : le compte qui l'envoie
+    function maPhoto(nom) {
+      return nom.matches('([a-z_]+-)?' + request.auth.uid + '-[^/]+')
+          && request.resource.contentType.matches('image/.*');
+    }
+
     // ---------- Uploads temporaires (extraction) ----------
     match /uploads/{uid}/{allPaths=**} {
       allow read, delete: if isSignedIn() && request.auth.uid == uid;
@@ -83,23 +89,43 @@ service firebase.storage {
     }
 
     // ---------- Fichiers d'origine des bons ----------
-    match /sources/{allPaths=**} {
+    // Déposés par le bureau, le créateur du bon ou un technicien prévu dessus (F36) ; un bon créé sans
+    // réseau peut arriver au serveur après son fichier.
+    match /sources/{workOrderId}/{fileName} {
+      function monBon() {
+        let w = /databases/(default)/documents/workOrders/$(workOrderId);
+        return !firestore.exists(w)
+            || firestore.get(w).data.get('createdBy', '') == request.auth.uid
+            || request.auth.uid in firestore.get(w).data.get('assignedTo', []);
+      }
       allow read: if hasRole();
-      allow create, update: if peutEcrire();
+      allow create, update: if peutEcrire() && (isEditor()
+                               || (fileName.matches(request.auth.uid + '-.*') && monBon()));
       allow delete: if isEditor();
     }
 
     // ---------- PDF et photos des attestations / devis ----------
     match /reports/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if peutEcrire();
       allow delete: if isEditor();
+    }
+    // L'appli n'envoie que des photos (le PDF officiel est écrit par le serveur). Le nom porte le
+    // compte qui envoie : personne ne prend la place de la photo d'un collègue (F36). Plus remplacée
+    // une fois le document validé.
+    match /reports/{reportId}/photos/{fileName} {
+      function pasValide() {
+        let d = /databases/(default)/documents/reports/$(reportId);
+        return !firestore.exists(d) || firestore.get(d).data.get('status', 'brouillon') == 'brouillon';
+      }
+      allow create, update: if hasRole() && isValidFile() && signe() && maPhoto(fileName)
+                            && (resource == null || pasValide());
     }
 
     // ---------- Documents de l'annuaire (BT, devis, BPU…) ----------
+    // Rangés par le bureau (F35) ; l'appli y met d'habitude le fichier de sources/
     match /annuaire/{allPaths=**} {
       allow read: if hasRole();
-      allow create, update: if peutEcrire();
+      allow create, update: if isEditor() && peutEcrire();
       allow delete: if isEditor();
     }
 
@@ -107,7 +133,7 @@ service firebase.storage {
     // evenements/{evenementId}/photos/{horodatage}.jpg : lues par l'équipe, envoyées signées
     match /evenements/{evenementId}/photos/{fileName} {
       allow read: if hasRole();
-      allow create, update: if peutEcrire() && request.resource.contentType.matches('image/.*');
+      allow create, update: if peutEcrire() && maPhoto(fileName);
       allow delete: if isEditor();
     }
 
@@ -130,7 +156,7 @@ service firebase.storage {
     // ---------- Photos des commandes de matériel ----------
     match /commandes/{commandeId}/photos/{fileName} {
       allow read: if hasRole();
-      allow create, update: if peutEcrire() && request.resource.contentType.matches('image/.*');
+      allow create, update: if peutEcrire() && maPhoto(fileName);
       allow delete: if isEditor();
     }
 

@@ -52,19 +52,8 @@ les corrections partent en ligne au premier déploiement.
 - `bootstrap-admin.ts` : refuse un compte existant créé hors de l'appli (8fd6980) ; couper
   l'inscription libre dans la console (guide Ludwig partie B).
 
-## Points vus en relecture, pas encore corrigés (faibles)
+## Points vus en relecture (faibles) : acceptés ou restants
 
-- Signature (`signature.image`) : l'adresse peut être un site extérieur (voir aussi F30).
-- Absence au motif inconnu ou `plages` nul : le PDF des heures plante.
-- Aperçu avant impression : iframe sans `sandbox` ; Hosting sans en-tête CSP.
-- `statusLabel("toString")` renvoie une fonction héritée ; `formatRdv` plante sur NaN.
-- `motDePasseTemporaire` peut créer une fiche vide (administrateurs seulement).
-- Admin : peut écrire un `displayName` d'un autre type dans `users/{uid}` (faible, admin de confiance).
-- Connecteur `creer_urgence` : message « Un texte est trop long. » sans dire lequel.
-- Storage `reports/{id}/…` (relecture F5/F6, 20/12) : celui qui a envoyé une photo quand le document était
-  brouillon peut encore la remplacer au même chemin après validation (recopiée dans le Drive si elle est dans
-  `photoPaths`). Correction : dans `storage.rules`, pour `reports/{id}/{f}`, remplacement seulement si
-  `resource == null || isEditor()` (une photo n'est jamais remplacée sur place par l'appli, à vérifier).
 - Deuxième technicien seulement prévu sur le bon, quand l'intervenant choisi est quelqu'un d'autre : après la
   signature du locataire, le formulaire passe en lecture seule pour lui (il doit d'abord faire « C'est moi qui
   interviens »). Accepté.
@@ -75,11 +64,16 @@ les corrections partent en ligne au premier déploiement.
   fichiers nouveaux.
 - Noms (20/12) : facture créée hors ligne juste avant un changement de nom par l'administrateur → refusée
   (gardée dans « Changements pas enregistrés »), rare, accepté. `plantages.auteurNom` pas vérifié (lu par Ludwig seul).
-- Création d'un document : `suiteDevis` n'est pas contrôlé (valeur inconnue possible) ; ensuite toute
-  modification échoue sur `suiteDevisOk`. Correction : à la création, `suiteDevis` null ou dans
-  ['accepte','refuse','travaux_faits'], ou ['facture','paye'] pour le bureau.
-- Création d'un bon : statut quelconque accepté hors bureau (`annule`, valeur inconnue) ; limiter à
-  ['a_planifier','planifie','en_cours','termine'] comme en modification.
+- Montre (relecture N1, 22/12) : quelqu'un qui tient la session ouverte d'un autre peut demander une session de
+  montre (connexion « récente » pour Firebase), changer le mot de passe avec, puis passer `authRecente()`. Il faut
+  déjà le téléphone déverrouillé. Correction complète : mot de passe retapé pour associer la montre (gêne à chaque
+  association). Pas encore corrigé.
+- Annuaire (relecture F35, 22/12) : en ajoutant un faux document, un technicien peut retirer un n° de bon sans PDF ; il
+  peut changer les codes un par un, et vider ceux des fiches locataires et des siennes (voulu, écran de la fiche). Accepté.
+
+Corrigés le 22/12 : PDF des heures (motif inconnu, plages absentes), aperçu sans script (`sandbox`), en-tête CSP du
+site, `statusLabel`, `formatRdv`, fiche vide de `motDePasseTemporaire`, `displayName` d'un autre type, message de
+`creer_urgence`, `suiteDevis` et statut à la création, photo remplacée après validation.
 
 ## Limites connues (choix, ne pas corriger sans Ludwig)
 
@@ -91,7 +85,7 @@ les corrections partent en ligne au premier déploiement.
 
 Scan du 19-20/12 sur le commit dd0847c, terminé (273 vérifications, aucune erreur) : 38 failles, dont
 6 nouvelles en fin de liste (N1 à N6). Lignes de code données au moment du scan : elles ont pu bouger.
-Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le reste ; F16 à la mise en service du connecteur.
+Tout est corrigé (22/12), sauf F16 et la fin de F17 (à la mise en service du connecteur) et F4 en partie.
 
 ### F1 · MEDIUM · Work-order status is written to the Suivi Google Sheet without the formula-neutralising apostrophe (spreadsheet formula injection)
 
@@ -231,7 +225,7 @@ Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le re
 
 ### F18 · LOW · Quote-number counter can hand the same number to several quotes in one batch
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : le n° ne va qu'au devis désigné par le compteur (`dernierDevis`), dans la même écriture.
 - **Où :** `firestore.rules:458`
 - **Impact :** The uniqueness of commercial quote numbers, which the rules explicitly enforce, is broken. Duplicate numbers can be used to confuse quote tracking and billing.
 - **Scénario :** A technician writes one batch: update reports/A and reports/B with numeroDevis 'D120' / numeroDevisN 120, and update compteurs/devis {prochain:121, dernierDevis:'A', updatedBy:self, updatedAt:now}. Two different quotes are now numbered D120.
@@ -327,7 +321,7 @@ Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le re
 
 ### F30 · LOW · Signature image URLs set by staff are loaded without a scheme check, so a colleague's preview acts as a tracking pixel
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : signature = tracé `data:image/…` de 500 000 caractères au plus (règles) ; les anciennes adresses extérieures ne sont ni affichées (`normaliserDocument`) ni mises dans le PDF (`estTrace`). Même trou trouvé et fermé dans la signature des heures (`heures`, règle et PDF).
 - **Où :** `app/src/lib/attestation-pdf.ts:213`
 - **Impact :** An insider learns a colleague's IP address, device or browser and when they read the document. Confidentiality is only slightly affected; nothing else.
 - **Scénario :** A technician writes to Firestore directly, setting signature.image on an attestation they can edit to https://attacker.example/p.gif?doc=X. When the boss or a secretary opens that attestation or its PDF preview, their browser or phone requests the attacker's URL. That gives away their IP address, user agent and the time they viewed the document. The official server PDF shows a broken image.
@@ -335,7 +329,7 @@ Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le re
 
 ### F31 · LOW · Unbounded assignedTo copied into commandes.equipe lets any employee lock all commandes of a bon or event against client updates
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : 20 personnes au plus sur un bon ou un événement (déjà dans les règles, création et modification) ; l'équipe d'une commande est coupée à 20 par le serveur et écrite par paquets de 500.
 - **Où :** `functions/src/commandes/index.ts:30`
 - **Impact :** Denial of service on the material-order workflow for a chosen bon or event. Commande updates are blocked for every role, and the equipe visibility sync can fail. Nothing is disclosed and no record is corrupted, and the effect can be reversed.
 - **Scénario :** A technician (ouvrier) updates another person's bon and sets assignedTo to 21 or more distinct strings, which the rules allow. The trigger writes that list as equipe into every commande of the bon. After that, the patron and the secretaries cannot mark the material as ordered or ready, and technicians cannot mark it collected, until someone notices and shortens assignedTo again.
@@ -343,7 +337,7 @@ Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le re
 
 ### F32 · LOW · Nightly report written in plaintext to the encrypted backup disk can leak GCS object paths (file names that may contain tenant names)
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : le compte rendu, l'écran et l'appli ne reçoivent plus le message brut d'une erreur, seulement sa raison (`raison()` : « introuvable », « accès refusé », code du disque).
 - **Où :** `sauvegarde-locale/sauvegarder.mjs:76`
 - **Impact :** Limited confidentiality loss: at most about 20 file-error lines plus the account-copy errors from the most recent night. They expose object paths that can hold personal data (tenant names or addresses in uploaded file names, user UIDs, and whether a sick-leave certificate exists under absences/{uid}/). This breaks the stated guarantee that a lost external disk shows nothing, not even names.
 - **Scénario :** The office's external backup disk is lost or stolen. The finder opens E:\SPM-sauvegarde\dernier-compte-rendu.txt without any password. The night before, the uploads/ lifecycle rule deleted a few temporary uploads between listing and download. The report holds lines like 'fichier non copié : No such object: <bucket>/uploads/<uid>/1712345678-BC_4512_Mme_Martin_12_rue_X_appt_3.pdf'. These reveal tenant names, addresses and work-order identifiers that the README says a lost disk would not show.
@@ -359,7 +353,7 @@ Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le re
 
 ### F34 · LOW · Plantage creates have no server-side rate limit and the empreinte is client-chosen, so any employee can use up the 20-per-day crash-alert budget
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : regroupement calculé par le serveur (`empreinteServeur`) ; par compte et par jour, 30 plantages gardés (les suivants sont effacés) et 5 avis au plus sur les 20.
 - **Où :** `firestore.rules:792`
 - **Impact :** Crash alerting is suppressed for a whole day, every day, and the developer is spammed. Firestore storage and Cloud Function invocations grow without limit, which raises cost.
 - **Scénario :** A disgruntled technician runs a script with his own Firebase ID token. Just after 00:00 UTC it creates 20 plantages/{id} documents, each with a random 16-hex empreinte and junk texte. Ludwig gets 20 'L'appli a planté' pushes, and the daily counter plantagesAvis/total reaches 20. Real crashes that day produce no alert. The script keeps adding thousands of documents so that real crashes drop out of Ludwig's 300-item list, and repeats this every day.
@@ -367,7 +361,7 @@ Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le re
 
 ### F35 · LOW · Technician can delete or replace the document list (docs[].storagePath) and access codes on any annuaire contact, though only phones are kept add-only
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : un technicien ajoute des documents et des n° de bons à une fiche, sans en retirer ni en remplacer (`rangementOk`) ; un seul code d'accès change à la fois, sur place, et aucun ne s'efface (sauf fiches locataires et les siennes) ; `annuaire/` du stockage écrit par le bureau seul ; l'appli refuse d'ouvrir une adresse complète à la place d'un chemin.
 - **Où :** `firestore.rules:687`
 - **Impact :** Integrity of the shared directory: document references, bons and access codes on contacts the technician does not own can be removed or replaced, and a forged PDF can be substituted for an office-filed one. Stored files are not deleted, and no data beyond what the technician can already read is disclosed.
 - **Scénario :** A technician uploads a forged devis PDF (for example with a different RIB or amounts) to a new path such as annuaire/x/forge.pdf. He then sends one updateDoc on a residence created by the office, replacing docs[] so that the existing 'Devis 2026-…' entry points at his file. He can also empty docs[] or replace codes[] with wrong door codes. The patron or a colleague who opens that devis from the annuaire sees the forged document. Without docs, colleagues lose the BT/BPU references and the right access codes for that residence.
@@ -375,7 +369,7 @@ Ordre conseillé pour les « À FAIRE » : N1 (à vérifier), N4, N5, puis le re
 
 ### F36 · LOW · Any technician can be first to create a file at an empty path inside another person's report or work-order folder, and that file then counts as the official one
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : une photo porte le compte qui l'envoie dans son nom (`avant-<compte>-…`), personne ne prend la place d'un collègue ; l'appli n'écrit plus que des photos sous `reports/{id}/` ; `sources/{bon}/` : bureau, créateur du bon ou technicien prévu dessus, avec son compte dans le nom ; une photo n'est plus remplacée après validation.
 - **Où :** `storage.rules:72`
 - **Impact :** A technician who is not allowed to edit another person's attestation or quote can insert their own image or PDF in place of a pending photo or source file. The fake then appears in the server-made PDF and the Drive copy. The real upload is refused and the real file is lost.
 - **Scénario :** A technician watches reports with a Firestore listener. When a colleague's report adds a photoPaths entry whose object does not exist yet (getMetadata returns not-found), they upload a forged JPEG to that exact path with uploadedBy set to their own uid. The colleague's queued upload then gets storage/unauthorized, and Drive and the PDF use the forged photo.
@@ -388,7 +382,7 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 
 ### N1 · MEDIUM · montreJeton turns an ID token whose session was revoked into a new, long-lived session (survives revokeRefreshTokens)
 
-- **État :** À VÉRIFIER : f0f00d1 (sessionCoupee dans appelant, couvre montreJeton) devrait déjà la fermer ; ajouter un test montreJeton avec session coupée
+- **État :** CORRIGÉE (21/12) : `appelant()` refuse une session coupée (test `functions/src/montre/index.test.ts`) ; une session de montre n'est jamais « récente » (`authRecente()`, cachet) : RIB et cachet demandent le mot de passe sur le téléphone.
 - **Où :** `functions/src/montre/index.ts:79`
 - **Impact :** Persistent access as a compromised user after the admin's session cut-off (password reset or role change), with everything that user's role can read and write.
 - **Scénario :** An attacker has phished a technician's password, or holds their session from a lost phone. The patron notices and uses 'mot de passe temporaire', which changes the password and revokes all refresh tokens. The attacker's client has been refreshing its ID token every few minutes. When refresh fails, it still holds an ID token valid for up to an hour. It calls montreJeton, signs in with the returned custom token, and gets a new refresh token issued after the revocation. It keeps reading work orders, tenant contacts, access codes and the team calendar as that user, and keeps writing as them, until the account is fully deactivated.
@@ -412,7 +406,7 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 
 ### N4 · LOW · An admin can set a temporary password on the voitPlantages account, log in as that account and read crash reports that admins must not see
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (21/12) : `motDePasseTemporaire` refuse le compte qui lit les plantages ; avec un mot de passe temporaire, les règles n'ouvrent plus `plantages`.
 - **Où :** `functions/src/users/index.ts:228`
 - **Impact :** An admin can read, change the status of and delete crash reports (error text, stack traces, device details, author names) that the rules reserve for one account, and can take over that account's session.
 - **Scénario :** An admin finds the crash reader's uid in the team list and calls motDePasseTemporaire({ uid }), which returns the temporary password. The admin signs in with that account's email and the temporary password through the Firebase Auth REST API, or in the app by choosing a new password on the forced screen. The resulting ID token carries voitPlantages: true, so the admin can list, mark as done and delete every document in plantages/, which the rules say must stay closed to admins.
@@ -420,7 +414,7 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 
 ### N5 · LOW · No total-size limit on photos read into one server PDF, and each retry of a failing render counts again against the daily PDF limit
 
-- **État :** À FAIRE
+- **État :** CORRIGÉE (22/12) : photos lues une à une, chacune une fois, 60 Mo au plus par document (au-delà, les dernières manquent, signalé dans les journaux) ; un PDF raté est réessayé 3 fois sans reprendre de place du jour (`pdfServeur/{id}.essai`).
 - **Où :** `functions/src/pdf/contenu.ts:39`
 - **Impact :** Availability of official PDF generation. The single PDF worker is held for up to an hour, other documents' PDF events can be dropped, and the daily slots are consumed. Each attempt also costs a 2 GiB instance.
 - **Scénario :** A technician uploads one 12 MB JPEG to reports/{hisId}/a.jpg. He sets photos to 100 entries that all point to that path and saves the report as finalise. The only PDF instance tries to load about 2.8 GB into a 2 GiB container, crashes, and is retried for an hour. Each retry takes another daily slot. Meanwhile the PDF events of other documents queue behind it and are dropped once they are older than an hour.

@@ -191,9 +191,18 @@ function dureePlage(p: PlageHoraire): number {
   return f >= d ? f - d : f + 1440 - d;
 }
 
+/** Plages lisibles : la base accepte n'importe quoi dans un jour, le décompte ne doit pas planter */
+function plagesSures(v: unknown): PlageHoraire[] {
+  return Array.isArray(v)
+    ? v.filter(
+        (p) => typeof p?.debut === "string" && typeof p?.fin === "string",
+      )
+    : [];
+}
+
 export function dureeJour(j: JourHeures | undefined | null): number {
   if (!j || j.absence) return 0;
-  return j.plages.reduce((t, p) => t + dureePlage(p), 0);
+  return plagesSures(j.plages).reduce((t, p) => t + dureePlage(p), 0);
 }
 
 /** Problème dans les plages d'un jour, ou null si tout va bien */
@@ -305,10 +314,11 @@ export function jourAffiche(
   iso: string,
   absenceAuto: AbsenceMotif | null,
 ): JourAffiche {
-  const j = semaine?.jours[iso] ?? null;
+  const lu = semaine?.jours[iso] ?? null;
+  const j = lu && { ...lu, plages: plagesSures(lu.plages) };
   if (j?.absence)
     return { iso, jour: j, absence: j.absence, etat: "absent", minutes: 0 };
-  if (j && j.plages.length)
+  if (j?.plages.length)
     return {
       iso,
       jour: j,

@@ -49,8 +49,7 @@ service cloud.firestore {
       return isSignedIn() && role() in ['admin', 'ouvrier', 'secretaire'] && compteActif();
     }
 
-    // Mot de passe retapé il y a moins de 5 minutes (opérations sensibles : RIB, cachet)
-    // Mot de passe retapé il y a moins de 5 minutes ; jamais une session ouverte par la montre
+    // Mot de passe retapé il y a moins de 5 minutes (opérations sensibles : RIB, cachet) ; jamais une session ouverte par la montre
     // (jeton fait par le serveur, N1)
     function authRecente() {
       return request.auth.token.auth_time > request.time.toMillis() / 1000 - 300
@@ -132,7 +131,8 @@ service cloud.firestore {
       allow read: if (isSignedIn() && request.auth.uid == uid) || isStaff() || isSecretaire();
 
       // Écriture réservée à l'admin (en pratique via Cloud Functions / Admin SDK)
-      allow create, delete: if isAdmin();
+      allow create: if isAdmin() && profilOk();
+      allow delete: if isAdmin();
 
       // L'admin modifie tout sauf la couleur et l'apparence des autres (chacun choisit les
       // siennes) ; un utilisateur ne modifie que sa couleur, son téléphone, son apparence et sa photo
@@ -161,7 +161,7 @@ service cloud.firestore {
       function profilOk() {
         let d = request.resource.data;
         return (!('color' in d) || d.color == null || (d.color is string && d.color.matches('#[0-9A-Fa-f]{6}')))
-            && texteBorne(d, 'phone', 30);
+            && texteBorne(d, 'phone', 30) && texteBorne(d, 'displayName', 200);
       }
       allow update: if affichageOk() && profilOk() && photoOk()
                     && ((isAdmin() && (request.auth.uid == uid || doesNotChange(['color', 'affichage'])))
@@ -293,7 +293,9 @@ service cloud.firestore {
             && d.jours is map && d.jours.size() <= 7
             && d.statut in ['brouillon', 'signee', 'validee']
             && (!('signature' in d) || d.signature == null
-                || (d.signature is string && d.signature.size() <= 200000))
+                || (d.signature is string && d.signature.size() <= 200000
+                    // Tracé, jamais l'adresse d'un site (F30)
+                    && d.signature.matches('(?s)data:image/.*')))
             && (d.statut == 'brouillon' || (d.signature is string && d.signeLe is number));
       }
       allow read: if hasRole() && (bureau() || resource.data.uid == request.auth.uid);
@@ -446,7 +448,7 @@ service cloud.firestore {
                     && (isAdmin() || !request.resource.data.keys().hasAny(serverFields()))
                     // Suite administrative (régularisé, facturé, payé) : bureau seulement, comme en modification
                     && (isEditor() || (!('regularisation' in request.resource.data)
-                        && !(request.resource.data.get('status', '') in ['a_regulariser', 'facture', 'paye'])));
+                        && request.resource.data.get('status', '') in ['a_planifier', 'planifie', 'en_cours', 'termine']));
 
       // Mise à jour :
       //  - patron / secrétaire : tout sauf champs Drive (patron : tout)
@@ -513,7 +515,9 @@ service cloud.firestore {
             && d.numeroDevisN is int
             && d.numeroDevis == 'D' + string(d.numeroDevisN)
             && get(c).data.prochain == d.numeroDevisN
-            && getAfter(c).data.prochain == d.numeroDevisN + 1;
+            && getAfter(c).data.prochain == d.numeroDevisN + 1
+            // Un n° = un seul devis : celui que le compteur désigne (F18)
+            && getAfter(c).data.get('dernierDevis', '') == reportId;
       }
       function numeroDevisOk() {
         let a = resource.data;
@@ -523,6 +527,17 @@ service cloud.firestore {
                && d.get('numeroDevisN', null) == a.get('numeroDevisN', null))
             : (d.get('numeroDevis', '') == '' && !('numeroDevisN' in d))
               || numeroDuCompteur(d);
+      }
+
+      // Signatures : tracé gardé dans le document. Une adresse extérieure préviendrait son site
+      // à chaque ouverture du document (F30)
+      function traceOk(d, k) {
+        let v = d.get(k, null);
+        return v == null || (v is map && (v.get('image', null) == null
+            || (v.image is string && v.image.size() <= 500000 && v.image.matches('(?s)data:image/.*'))));
+      }
+      function signaturesOk(d) {
+        return traceOk(d, 'signature') && traceOk(d, 'intervenant');
       }
 
       // Photos : listes bornées (le serveur ne suit de toute façon que les chemins reports/{id}/…)
@@ -545,11 +560,14 @@ service cloud.firestore {
       allow create: if hasRole()
                     && lienBonOk(request.resource.data)
                     && photosOk(request.resource.data)
+                    && signaturesOk(request.resource.data)
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
                     && avisOk(request.resource.data)
                     && !request.resource.data.keys().hasAny(serverFields())
-                    && (isEditor() || !(request.resource.data.get('suiteDevis', null) in ['facture', 'paye']))
+                    && (request.resource.data.get('suiteDevis', null) == null
+                        || request.resource.data.suiteDevis in ['accepte', 'refuse', 'travaux_faits']
+                        || (isEditor() && request.resource.data.suiteDevis in ['facture', 'paye']))
                     && request.resource.data.get('numeroDevis', '') == ''
                     && !('numeroDevisN' in request.resource.data);
 
@@ -578,7 +596,7 @@ service cloud.firestore {
         return r.status == 'brouillon' && r.get('signature', null) == null;
       }
       allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data)
-                    && photosOk(request.resource.data)
+                    && photosOk(request.resource.data) && signaturesOk(request.resource.data)
                     // Bon du document changé : seulement vers aucun bon ou un bon où l'on est prévu (N6)
                     && (doesNotChange(['workOrderId']) || lienBonOk(request.resource.data)) && (
                        (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
@@ -747,6 +765,18 @@ service cloud.firestore {
             && listeBornee(d, 'bons', 5000) && listeBornee(d, 'docs', 5000);
       }
 
+      // Technicien : documents et n° de bons rangés dans une fiche seulement ajoutés, jamais retirés ni
+      // remplacés (F35). Seule exception : un n° sans PDF s'en va quand son PDF arrive.
+      function rangementOk() {
+        let a = resource.data;
+        let d = request.resource.data;
+        return d.get('docs', []).hasAll(a.get('docs', []))
+            && (d.get('bons', []).hasAll(a.get('bons', []))
+                || (d.get('docs', []).size() > a.get('docs', []).size()
+                    && d.get('bons', []).size() == a.get('bons', []).size() - 1
+                    && a.get('bons', []).hasAll(d.get('bons', []))));
+      }
+
       allow read: if hasRole();
 
       // Création : tout le monde (fiches créées automatiquement depuis le planning et les bons)
@@ -758,7 +788,7 @@ service cloud.firestore {
       //  - ouvrier : les fiches qu'il a créées et toutes les fiches locataires ; sur les autres, seulement la mise à jour
       //    automatique (gestionnaire lié, bons et documents rattachés, téléphone ajouté, code d'accès
       //    noté sur un événement de l'agenda, champs dérivés)
-      allow update: if bornes(request.resource.data) && (isEditor()
+      allow update: if bornes(request.resource.data) && (isEditor() || rangementOk()) && (isEditor()
                     || (isOuvrier() && resource.data.get('createdBy', '') == request.auth.uid
                         && doesNotChange(['createdBy']))
                     // Fiches locataires : tout technicien les corrige (téléphone, adresse…)
@@ -768,7 +798,10 @@ service cloud.firestore {
                     || (isOuvrier() && onlyChanges(['sub', 'gestionnaireContactId', 'bons', 'docs', 'searchText', 'updatedAt',
                                                     'tels', 'residenceContactId', 'codes'])
                         // téléphones : on peut en ajouter, jamais en retirer
-                        && request.resource.data.get('tels', []).hasAll(resource.data.get('tels', []))));
+                        && request.resource.data.get('tels', []).hasAll(resource.data.get('tels', []))
+                        // codes d'accès : un seul change à la fois, sur place ; aucun n'est retiré
+                        && request.resource.data.get('codes', []).size() >= resource.data.get('codes', []).size()
+                        && resource.data.get('codes', []).toSet().difference(request.resource.data.get('codes', []).toSet()).size() <= 1));
 
       allow delete: if isEditor();
     }

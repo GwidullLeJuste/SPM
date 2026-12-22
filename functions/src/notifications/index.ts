@@ -53,7 +53,8 @@ import {
   notifsRetour,
   avisDuJour,
   avisPlantage,
-  empreintePlantage,
+  empreinteServeur,
+  plantageDuCompte,
   notifsPlantage,
   PLANTAGE_GARDE_MS,
   texteRappel,
@@ -216,22 +217,27 @@ export const notifierPlantage = onDocumentCreated(
     const p = snap.data() as {
       texte?: unknown;
       auteurUid?: unknown;
-      plantage?: { ecran?: unknown; empreinte?: unknown };
+      plantage?: { ecran?: unknown; pile?: unknown };
     };
     const maintenant = Date.now();
     const supprimeLe = Timestamp.fromMillis(maintenant + PLANTAGE_GARDE_MS);
-    await snap.ref.update({ supprimeLe });
-    const emp = empreintePlantage(p.plantage?.empreinte);
-    if (!emp) return;
+    const emp = empreinteServeur(p);
     const db = getFirestore();
     const ref = db.doc(`plantagesAvis/${emp}`);
     const refTotal = db.doc("plantagesAvis/total");
+    // auteurUid = le compte connecté (vérifié par les règles)
+    const refCompte = db.doc(`plantagesAvis/compte-${String(p.auteurUid)}`);
     const avis = await db.runTransaction(async (tx) => {
-      const [s, t] = await Promise.all([tx.get(ref), tx.get(refTotal)]);
+      const [s, t, c] = await Promise.all([tx.get(ref), tx.get(refTotal), tx.get(refCompte)]);
+      const duCompte = plantageDuCompte(c.data(), maintenant);
+      if (!duCompte.garder) {
+        tx.set(refCompte, { ...duCompte.compte, supprimeLe });
+        return null;
+      }
       let a = avisPlantage(s.exists ? s.data() : undefined, maintenant);
       if (a.notifier) {
         const j = avisDuJour(t.exists ? t.data() : undefined, maintenant);
-        if (j.ok) tx.set(refTotal, { jour: j.jour, nombre: j.nombre });
+        if (j.ok && duCompte.peutPrevenir) tx.set(refTotal, { jour: j.jour, nombre: j.nombre });
         else {
           // Pas d'avis aujourd'hui : le prochain plantage de cette erreur pourra prévenir
           const avant = s.exists ? s.get("dernierAvis") : undefined;
@@ -239,8 +245,19 @@ export const notifierPlantage = onDocumentCreated(
         }
       }
       tx.set(ref, { ...a, supprimeLe });
+      tx.set(refCompte, {
+        ...duCompte.compte,
+        avis: duCompte.compte.avis + (a.notifier ? 1 : 0),
+        supprimeLe,
+      });
       return a;
     });
+    // Trop de plantages de ce compte aujourd'hui : effacé, la liste de Ludwig reste lisible
+    if (!avis) {
+      await snap.ref.delete();
+      return;
+    }
+    await snap.ref.update({ supprimeLe, "plantage.empreinte": emp });
     if (!avis.notifier) return;
     const notifs = notifsPlantage(p, await voientPlantages(), avis.nombre);
     if (notifs.length) await envoyer(notifs);

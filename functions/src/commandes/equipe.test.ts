@@ -6,6 +6,9 @@ describe("équipe d’un rendez-vous", () => {
     expect(equipeRdv([], "bon")).toEqual([]);
     expect(equipeRdv([], "evenement")).toEqual(["tous"]);
   });
+  it("20 personnes au plus (règle des commandes, F31)", () => {
+    expect(equipeRdv(Array.from({ length: 30 }, (_, i) => `u${i}`), "bon")).toHaveLength(20);
+  });
   it("mise à jour seulement si les personnes changent", () => {
     expect(
       equipeChangee("bon", { assignedTo: ["R"] }, { assignedTo: ["R"] }),

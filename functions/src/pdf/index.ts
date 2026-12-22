@@ -67,12 +67,14 @@ function dependances(): DepsPdf {
     transaction: (id, jour, compte, decider) =>
       db.runTransaction(async (tx) => {
         const refJour = db.collection(COMPTEURS).doc(jour);
-        const marqueur = ((await tx.get(db.collection(MARQUEURS).doc(id))).data() ?? null) as Marqueur;
+        const refMarqueur = db.collection(MARQUEURS).doc(id);
+        const marqueur = ((await tx.get(refMarqueur)).data() ?? null) as Marqueur;
         const jourSnap = await tx.get(refJour);
         const faits = jourSnap.get("faits") as number | undefined;
         const faitsDuCompte = jourSnap.get(new FieldPath("comptes", compte)) as number | undefined;
         const r = decider(marqueur, faits, faitsDuCompte);
-        if (r.faire)
+        if (r.faire) tx.set(refMarqueur, { essai: r.essai }, { merge: true });
+        if (r.faire && r.compter)
           tx.set(
             refJour,
             { faits: FieldValue.increment(1), comptes: { [compte]: FieldValue.increment(1) }, le: Date.now() },
@@ -80,7 +82,8 @@ function dependances(): DepsPdf {
           );
         return r;
       }),
-    html: (id, doc) => htmlDuDocument(id, doc, lecteur()),
+    html: (id, doc) =>
+      htmlDuDocument(id, doc, { ...lecteur(), avertir: (m) => logger.warn(`genererPdfDocument : ${m}`, { id }) }),
     rendre: htmlVersPdf,
     async ecrirePdf(chemin, pdf) {
       await bucket.file(chemin).save(pdf, {

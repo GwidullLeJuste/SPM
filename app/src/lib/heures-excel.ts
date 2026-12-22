@@ -207,7 +207,7 @@ function remplirFeuille(
     }
     x = ecrireCase(x, `J${r}`, {
       texte: a.absence
-        ? MOTIF_LABELS[a.absence]
+        ? (MOTIF_LABELS[a.absence] ?? "Absence")
         : a.etat === "ferie"
           ? `Férié (${jourFerie(jourIso)})`
           : "",

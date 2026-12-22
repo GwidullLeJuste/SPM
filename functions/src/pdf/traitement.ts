@@ -12,7 +12,7 @@ export type DepsPdf = {
   lireDoc(id: string): Promise<DocPdf | null>;
   /**
    * Transaction : lit pdfServeur/{id} et pdfCompteurs/{jour} (total et part de `compte`),
-   * compte +1 aux deux si `decider` dit de faire
+   * note l'essai sur le marqueur si `decider` dit de faire, +1 aux deux compteurs s'il dit de compter
    */
   transaction(
     id: string,
@@ -51,7 +51,7 @@ export async function traiterDocument(
     deps.log.warn("genererPdfDocument : nom de fichier refusé", { id });
     return "nom-refuse";
   }
-  const r = await deps.transaction(id, deps.jour, compte, (m, faits, fc) => reserver(avant, doc, m, faits, fc));
+  const r = await deps.transaction(id, deps.jour, compte, (m, faits, fc) => reserver(avant, doc, m, deps.jour, faits, fc));
   if (!r.faire) {
     if (r.plein) {
       deps.log.warn(`genererPdfDocument : limite du jour atteinte (${PDF_PAR_JOUR} en tout, ${PDF_PAR_COMPTE} par personne)`, { id, jour: deps.jour, compte });

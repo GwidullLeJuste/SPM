@@ -84,6 +84,9 @@ export function getDownloadUrl(path: string): Promise<string> {
   // photo prise sans réseau, pas encore envoyée : copie gardée sur le téléphone
   const local = fichierEnAttente(path);
   if (local) return Promise.resolve(local);
+  // Chemin du stockage de l'appli seulement : une adresse complète ouvrirait le fichier d'un autre (F35)
+  if (path.includes("://"))
+    return Promise.reject(new Error("Fichier introuvable."));
   return getDownloadURL(ref(storage, path));
 }
 
@@ -99,7 +102,8 @@ export async function moveUploadToSource(
   fileName: string,
   localUri?: string,
 ): Promise<string> {
-  const dest = `sources/${workOrderId}/${safeFileName(fileName)}`;
+  // Nom avec le compte qui envoie : personne ne prend la place du fichier d'un collègue (F36)
+  const dest = `sources/${workOrderId}/${auth.currentUser?.uid ?? ""}-${safeFileName(fileName)}`;
   if (localUri) {
     try {
       // Sans réseau (sous-sol) : gardé sur le téléphone, envoyé au retour du réseau

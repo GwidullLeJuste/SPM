@@ -1,4 +1,4 @@
-import { CACHET_PATH, htmlDuDocument, versDataUri, type LecteurFichiers } from "./contenu";
+import { CACHET_PATH, htmlDuDocument, PHOTOS_OCTETS_MAX, versDataUri, type LecteurFichiers } from "./contenu";
 import type { Report } from "../partage/models";
 
 const lecteur = (): LecteurFichiers & { lus: string[] } => {
@@ -59,6 +59,59 @@ describe("htmlDuDocument", () => {
     expect(html).toContain("Établi par : Romain");
     expect(html).toMatch(/PU HT/);
     expect(l.lus).not.toContain(CACHET_PATH);
+  });
+});
+
+describe("photos bornées (N5)", () => {
+  const avecPhotos = (chemins: string[]) => doc({ photos: chemins.map((path) => ({ kind: "apres", path })) as never });
+
+  it("même photo citée cent fois : lue une seule fois", async () => {
+    const l = lecteur();
+    await htmlDuDocument("a1", avecPhotos(Array(100).fill("reports/a1/p.jpg")), l);
+    expect(l.lus.filter((p) => p === "reports/a1/p.jpg")).toHaveLength(1);
+  });
+
+  it("une photo lue à la fois, et arrêt au volume maximal avec un avertissement", async () => {
+    let enCours = 0;
+    let max = 0;
+    let lues = 0;
+    const avertis: string[] = [];
+    const grosse = `data:image/jpeg;base64,${"A".repeat(16 * 1024 * 1024)}`; // 12 Mo
+    const html = await htmlDuDocument(
+      "a1",
+      avecPhotos(Array.from({ length: 100 }, (_, i) => `reports/a1/${i}.jpg`)),
+      {
+        ...lecteur(),
+        image: async (p) => {
+          if (p === CACHET_PATH) return null;
+          max = Math.max(max, ++enCours);
+          await Promise.resolve();
+          enCours--;
+          lues++;
+          return grosse;
+        },
+        avertir: (m) => void avertis.push(m),
+      },
+    );
+    expect(max).toBe(1);
+    expect(lues * 12 * 1024 * 1024).toBeLessThanOrEqual(PHOTOS_OCTETS_MAX + 12 * 1024 * 1024);
+    expect(html.length).toBeLessThan((PHOTOS_OCTETS_MAX * 4) / 3 + 1024 * 1024);
+    expect(avertis).toHaveLength(1);
+  });
+});
+
+describe("signature (F30)", () => {
+  it("adresse d'un autre site jamais mise dans le document", async () => {
+    const html = await htmlDuDocument(
+      "a1",
+      doc({
+        signature: { nom: "L", image: "https://espion.example/p.gif" } as never,
+        intervenant: { uid: "u", nom: "I", image: "https://espion.example/q.gif" } as never,
+      }),
+      lecteur(),
+    );
+    expect(html).not.toContain("espion.example");
+    expect(html).toContain("Non signé");
   });
 });
 

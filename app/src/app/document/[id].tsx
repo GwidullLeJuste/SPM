@@ -831,7 +831,7 @@ function Editor({
       return;
     }
     const ext = p.mimeType.includes("png") ? "png" : "jpg";
-    const path = `reports/${report.id}/photos/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const path = `reports/${report.id}/photos/${kind}-${uid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     await envoyerFichierPlusTard(p.uri, path, p.mimeType);
     setF((cur) => {
       dirty.current = true;

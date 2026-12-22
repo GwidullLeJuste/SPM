@@ -13,7 +13,11 @@ import {
   avisDuJour,
   avisPlantage,
   PLANTAGE_AVIS_PAR_JOUR,
-  empreintePlantage,
+  empreinteServeur,
+  plantageDuCompte,
+  PLANTAGES_PAR_COMPTE,
+  PLANTAGE_AVIS_PAR_COMPTE,
+  type CompteDuJour,
   notifsPlantage,
   PLANTAGE_AVIS_MS,
   quandFr,
@@ -1021,11 +1025,6 @@ describe("plantages", () => {
     expect(avisPlantage(b, t0 + PLANTAGE_AVIS_MS).notifier).toBe(true);
     expect(avisPlantage({ nombre: "x", dernierAvis: null }, t0).nombre).toBe(1);
   });
-  it("empreinte : 16 caractères hexadécimaux seulement", () => {
-    expect(empreintePlantage("0123456789abcdef")).toBe("0123456789abcdef");
-    expect(empreintePlantage("../x")).toBeNull();
-    expect(empreintePlantage(12)).toBeNull();
-  });
   it("avis pour Ludwig seul, pas à l'auteur", () => {
     const p = { texte: "TypeError: x", auteurUid: "O", plantage: { ecran: "/bons/:id" } };
     expect(notifsPlantage(p, ["LW"], 3)).toEqual([
@@ -1039,6 +1038,33 @@ describe("plantages", () => {
     ]);
     expect(notifsPlantage({ ...p, auteurUid: "LW" }, ["LW"], 1)).toEqual([]);
     expect(notifsPlantage(p, [], 1)).toEqual([]);
+  });
+});
+
+describe("plantages d'un seul compte (F34)", () => {
+  const t0 = Date.UTC(2026, 11, 17, 10);
+  it("empreinte calculée par le serveur : même erreur au même endroit, sans la ligne", () => {
+    const p = (pile: string, texte = "TypeError: x") => ({ texte, plantage: { pile } });
+    const a = empreinteServeur(p("at f (app.js:10:2)\nat g"));
+    expect(a).toMatch(/^[0-9a-f]{16}$/);
+    expect(empreinteServeur(p("at f (app.js:99:7)\nat h"))).toBe(a);
+    expect(empreinteServeur(p("at f (app.js:10:2)", "TypeError: y"))).not.toBe(a);
+    expect(empreinteServeur({})).toMatch(/^[0-9a-f]{16}$/);
+  });
+  it("au-delà de 30 par jour : pas gardés ; 5 avis au plus ; remis à zéro le lendemain", () => {
+    let c: Partial<CompteDuJour> | undefined;
+    let gardes = 0;
+    let avis = 0;
+    for (let i = 0; i < 100; i++) {
+      const r = plantageDuCompte(c, t0);
+      if (r.garder) gardes++;
+      if (r.peutPrevenir) avis++;
+      c = { ...r.compte, avis: r.compte.avis + (r.peutPrevenir ? 1 : 0) };
+    }
+    expect(gardes).toBe(PLANTAGES_PAR_COMPTE);
+    expect(avis).toBe(PLANTAGE_AVIS_PAR_COMPTE);
+    expect(PLANTAGE_AVIS_PAR_COMPTE).toBeLessThan(PLANTAGE_AVIS_PAR_JOUR);
+    expect(plantageDuCompte(c, t0 + 24 * 3600_000)).toMatchObject({ garder: true, peutPrevenir: true });
   });
 });
 

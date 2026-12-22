@@ -63,6 +63,11 @@ const r = [];
 const t = async (name, p, ok) => { try { await (ok ? assertSucceeds(p) : assertFails(p)); r.push(['OK', name]); } catch (e) { r.push(['ÉCHEC', name, e.message.slice(0, 100)]); } };
 // Bons
 await t('secrétaire crée un bon', setDoc(doc(sec, 'workOrders/n1'), wo('S')), true);
+await t('technicien NE crée PAS un bon annulé ou de statut inconnu', setDoc(doc(ouv, 'workOrders/n-ann'), { ...wo('O'), status: 'annule' }), false);
+await t('technicien crée un bon planifié', setDoc(doc(ouv, 'workOrders/n-plan'), { ...wo('O'), status: 'planifie' }), true);
+await t('devis NON créé avec une suite inconnue', setDoc(doc(ouv, 'reports/d-suite'), { type: 'devis', authorId: 'O', suiteDevis: 'zzz' }), false);
+await t('devis créé sans suite', setDoc(doc(ouv, 'reports/d-suite2'), { type: 'devis', authorId: 'O', suiteDevis: null }), true);
+await t('admin NE met PAS un nom d’un autre type', updateDoc(doc(admin, 'users/O2'), { displayName: { a: 1 } }), false);
 await t('secrétaire modifie l\'objet d\'un bon', updateDoc(doc(sec, 'workOrders/w-admin'), { objet: 'y' }), true);
 await t('ouvrier modifie l\'objet de son bon', updateDoc(doc(ouv, 'workOrders/w-ouv'), { objet: 'y' }), true);
 await t('ouvrier NE modifie PAS l\'objet d\'un autre bon', updateDoc(doc(ouv, 'workOrders/w-admin'), { objet: 'z' }), false);
@@ -70,6 +75,7 @@ await t('ouvrier NE modifie PAS l\'objet d\'un autre bon', updateDoc(doc(ouv, 'w
 await t('ouvrier corrige l\'endroit', updateDoc(doc(ouv, 'workOrders/w-admin'), { endroit: 'Hall B' }), true);
 // Agenda (.ics) : une date absurde ou un mauvais type ne passe pas (F12, F13)
 const H = 3600000;
+await t('F31 : bon modifié avec plus de 20 personnes refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { assignedTo: Array.from({ length: 21 }, (_, i) => 'u' + i) }), false);
 await t('rdv valide sur un bon accepté', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 1e12, end: 1e12 + H } }), true);
 await t('rdv du bon avec fin géante refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 1e12, end: 1e300 } }), false);
 await t('rdv du bon en texte refusé', updateDoc(doc(ouv, 'workOrders/w-admin'), { rdv: { start: 'x', end: 'y' } }), false);
@@ -276,6 +282,25 @@ await t("technicien corrige un locataire (nom, téléphone)", updateDoc(doc(ouv,
 await t("technicien ne change pas la catégorie d'un locataire", updateDoc(doc(ouv, 'contacts/c-loc'), { cat: 'Fournisseurs' }), false);
 await t("technicien ne renomme pas une résidence d'un autre", updateDoc(doc(ouv, 'contacts/c1'), { nom: 'X' }), false);
 await t("technicien ajoute un n° de bon", updateDoc(doc(ouv, 'contacts/c-loc'), { bons: [{ type: 'BT', numero: '1' }], updatedAt: 7 }), true);
+// F35 : documents, bons et codes d'une fiche : un technicien en ajoute, n'en retire ni n'en remplace
+const D1 = { type: 'Devis', numero: 'Devis 2026-1', storagePath: 'annuaire/x/devis.pdf' }, D2 = { type: 'BT', numero: '77', storagePath: 'sources/w/bt.pdf' };
+const fiche35 = { cat: 'Résidences', nom: 'R35', sub: '', tels: [], createdBy: 'S', docs: [D1], bons: [{ type: 'BT', numero: '77' }, { type: 'BT', numero: '78' }], codes: [{ label: 'Hall', code: '1' }, { label: 'Portail', code: '3' }] };
+await env.withSecurityRulesDisabled(async (c) => {
+  for (const id of ['c-35', 'c-35b']) await setDoc(doc(c.firestore(), 'contacts/' + id), fiche35);
+  await setDoc(doc(c.firestore(), 'contacts/c-35loc'), { ...fiche35, cat: 'Locataires' });
+  await setDoc(doc(c.firestore(), 'contacts/c-35moi'), { ...fiche35, createdBy: 'O' });
+});
+for (const id of ['c-35', 'c-35loc', 'c-35moi']) {
+  await t(`F35 : ${id} : technicien NE remplace PAS un document`, updateDoc(doc(ouv, 'contacts/' + id), { docs: [{ ...D1, storagePath: 'annuaire/x/faux.pdf' }] }), false);
+  await t(`F35 : ${id} : technicien NE vide PAS les documents`, updateDoc(doc(ouv, 'contacts/' + id), { docs: [] }), false);
+  await t(`F35 : ${id} : technicien NE vide PAS les bons`, updateDoc(doc(ouv, 'contacts/' + id), { bons: [] }), false);
+}
+await t('F35 : technicien NE vide PAS les codes d’une résidence', updateDoc(doc(ouv, 'contacts/c-35'), { codes: [] }), false);
+await t('F35 : technicien met à jour un code (code changé sur place)', updateDoc(doc(ouv, 'contacts/c-35'), { codes: [{ label: 'Hall', code: '2' }, { label: 'Portail', code: '3' }] }), true);
+await t('F35 : technicien NE remplace PAS tous les codes d’un coup', updateDoc(doc(ouv, 'contacts/c-35b'), { codes: [{ label: 'Hall', code: '8' }, { label: 'Portail', code: '9' }] }), false);
+await t('F35 : PDF du bon ajouté, sa référence sans PDF retirée', updateDoc(doc(ouv, 'contacts/c-35'), { docs: [D1, D2], bons: [{ type: 'BT', numero: '78' }] }), true);
+await t('F35 : ajout d’un bon', updateDoc(doc(ouv, 'contacts/c-35b'), { bons: [...fiche35.bons, { type: 'BT', numero: '79' }] }), true);
+await t('F35 : le bureau retire un document', updateDoc(doc(sec, 'contacts/c-35b'), { docs: [] }), true);
 await t("fiche : nom trop long refusé", setDoc(doc(ouv, 'contacts/c-long'), { cat: 'Locataires', nom: 'x'.repeat(201), sub: '', tels: [] }), false);
 await t("fiche : trop de codes refusés", updateDoc(doc(ouv, 'contacts/c-loc'), { codes: Array.from({ length: 51 }, (_, k) => ({ label: 'c', code: String(k) })), updatedAt: 8 }), false);
 await t("bon : objet trop long refusé", setDoc(doc(sec, 'workOrders/n-long'), { ...wo('S'), objet: 'x'.repeat(5001) }), false);
@@ -393,6 +418,24 @@ await t('n° NON pris en sautant le compteur', numeroter(ouv, 'd-ouv', 600), fal
 await t('n° donné par le compteur', numeroter(ouv, 'd-ouv', 500), true);
 await t('le même devis NE reçoit PAS un 2e n°', numeroter(ouv, 'd-ouv', 501), false);
 await t('n° suivant pour un autre devis', numeroter(ouv, 'd-ouv2', 501), true);
+// F18 : un même n° donné à deux devis dans la même écriture
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'reports/d-f18a'), { type: 'devis', authorId: 'O', constat: '' });
+  await setDoc(doc(c.firestore(), 'reports/d-f18b'), { type: 'devis', authorId: 'O', constat: '' });
+});
+await t('F18 : deux devis NE prennent PAS le même n°', runTransaction(ouv, async (tx) => {
+  const c = doc(ouv, 'compteurs/devis'); await tx.get(c);
+  tx.update(c, { prochain: 503, dernierDevis: 'd-f18a', updatedBy: 'O', updatedAt: 1 });
+  for (const id of ['d-f18a', 'd-f18b']) tx.update(doc(ouv, `reports/${id}`), { numeroDevis: 'D502', numeroDevisN: 502 });
+}), false);
+// F30 : image de signature = tracé enregistré dans le document, jamais une adresse extérieure
+const SVG = 'data:image/svg+xml;charset=utf-8,%3Csvg%3E';
+await t('F30 : signature tracée acceptée', updateDoc(doc(ouv, 'reports/d-f18a'), { signature: { nom: 'L', image: SVG }, intervenant: { uid: 'O', nom: 'O', image: SVG } }), true);
+await t('F30 : signature retirée acceptée', updateDoc(doc(ouv, 'reports/d-f18a'), { signature: null, intervenant: { uid: 'O', nom: 'O', image: null } }), true);
+await t('F30 : signature sur un autre site refusée', updateDoc(doc(ouv, 'reports/d-f18a'), { signature: { nom: 'L', image: 'https://espion.example/p.gif' } }), false);
+await t('F30 : intervenant avec image d’un autre site refusé', updateDoc(doc(ouv, 'reports/d-f18a'), { intervenant: { uid: 'O', nom: 'O', image: 'https://espion.example/p.gif' } }), false);
+await t('F30 : refusée aussi à la création', setDoc(doc(ouv, 'reports/d-f30'), { type: 'attestation', authorId: 'O', signature: { nom: 'L', image: 'https://espion.example/p.gif' } }), false);
+await t('F30 : signature géante refusée', updateDoc(doc(ouv, 'reports/d-f18a'), { signature: { nom: 'L', image: 'data:image/png;base64,' + 'A'.repeat(500001) } }), false);
 await t('n° NON modifié ensuite', updateDoc(doc(ouv, 'reports/d-ouv'), { numeroDevis: 'D1' }), false);
 await t('n° NON modifié par le patron', updateDoc(doc(admin, 'reports/d-ouv'), { numeroDevis: 'D1', numeroDevisN: 1 }), false);
 await t('n° NON effacé', updateDoc(doc(admin, 'reports/d-ouv'), { numeroDevis: '' }), false);
@@ -407,6 +450,7 @@ await t('patron N’écrit PAS les verrous Drive', setDoc(doc(admin, 'driveVerro
 // Heures de travail : chacun les siennes ; patron et secrétaires tout ; signée = figée
 const sem = (uid, p) => ({ uid, lundi: '2026-12-14', jours: { '2026-12-14': { plages: [{ debut: '08:00', fin: '12:00' }] } }, statut: 'brouillon', createdAt: 1, updatedAt: 1, ...p });
 await t('technicien note ses heures', setDoc(doc(ouv, 'heures/O_2026-12-14'), sem('O')), true);
+await t('F30 : signature des heures sur un autre site refusée', updateDoc(doc(ouv, 'heures/O_2026-12-14'), { signature: 'https://espion.example/p.gif', signeLe: 1 }), false);
 await t('technicien NE note PAS les heures d’un autre', setDoc(doc(ouv, 'heures/O2_2026-12-14'), sem('O2')), false);
 await t('id de semaine faux refusé', setDoc(doc(ouv, 'heures/O_2026-12-15'), sem('O')), false);
 await t('collègue NE lit PAS les heures', getDoc(doc(ouv2, 'heures/O_2026-12-14')), false);

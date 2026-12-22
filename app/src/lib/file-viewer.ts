@@ -21,7 +21,11 @@ export function onShowFile(l: Listener): () => void {
 
 /** « sources/wo-1/BT-2026.pdf » → « BT-2026.pdf » */
 export function fileLabel(path: string): string {
-  const last = path.split("?")[0].split("/").pop() ?? path;
+  // Compte qui a envoyé le fichier (28 caractères, sources/) : pas montré
+  const last = (path.split("?")[0].split("/").pop() ?? path).replace(
+    /^[A-Za-z0-9]{28}-/,
+    "",
+  );
   try {
     return decodeURIComponent(last);
   } catch {

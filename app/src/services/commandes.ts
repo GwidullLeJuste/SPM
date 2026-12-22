@@ -118,7 +118,7 @@ export async function uploadCommandePhoto(
         ? "webp"
         : "jpg";
   const takenAt = Date.now();
-  const path = `commandes/${safeFileName(id)}/photos/${takenAt}.${ext}`;
+  const path = `commandes/${safeFileName(id)}/photos/${uid}-${takenAt}.${ext}`;
   await envoyerFichierPlusTard(
     photo.uri,
     path,

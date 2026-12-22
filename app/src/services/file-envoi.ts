@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
 } from "firebase/firestore";
-import { ref, uploadBytes } from "firebase/storage";
+import { getMetadata, ref, uploadBytes } from "firebase/storage";
 import { useSyncExternalStore } from "react";
 
 import {
@@ -308,6 +308,16 @@ function relancerSuite(chemin: string) {
       lancerDoc(o);
 }
 
+/** Ce fichier est déjà sur le serveur, envoyé par ce compte (même taille : pas un autre du même nom) */
+async function dejaEnvoye(op: OpFichier, taille: number): Promise<boolean> {
+  const m = await getMetadata(ref(storage, op.chemin)).catch(() => null);
+  return (
+    !!m &&
+    m.size === taille &&
+    m.customMetadata?.uploadedBy === auth.currentUser?.uid
+  );
+}
+
 async function envoyerFichier(op: OpFichier): Promise<boolean> {
   const local = fichierLocal(op.local);
   if (!local) {
@@ -316,8 +326,10 @@ async function envoyerFichier(op: OpFichier): Promise<boolean> {
     echec(op, true);
     return true;
   }
+  let taille = -1;
   try {
     const blob = await (await fetch(local)).blob();
+    taille = blob.size;
     await uploadBytes(ref(storage, op.chemin), blob, {
       contentType: op.contentType,
       customMetadata: { uploadedBy: auth.currentUser?.uid ?? "" },
@@ -326,6 +338,12 @@ async function envoyerFichier(op: OpFichier): Promise<boolean> {
     supprimerFichier(local);
     return true;
   } catch (e) {
+    // Déjà arrivé (réponse perdue), document validé depuis : le serveur refuse le 2e envoi, rien à refaire
+    if ((e as { code?: string })?.code === "storage/unauthorized" && (await dejaEnvoye(op, taille))) {
+      retirer(op.id);
+      supprimerFichier(local);
+      return true;
+    }
     if (erreurDefinitive((e as { code?: string })?.code)) {
       retirer(op.id);
       echec(op);

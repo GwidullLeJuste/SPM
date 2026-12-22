@@ -40,6 +40,24 @@ const SAUVER_INDEX_MS = 2 * 60 * 1000;
 /** Nom de dossier ou de fichier produit par nomOpaque : rien d'autre n'est accepté depuis l'index. */
 const OPAQUE = /^[0-9a-f]{64}$/;
 
+/** Erreur de ce programme : message sans nom de fichier, montrable tel quel. */
+class ErreurCopie extends Error {
+  sansNom = true;
+}
+
+/**
+ * Raison d'un échec, montrable en clair : le compte rendu est lisible sur le disque externe, et le
+ * message d'une erreur (Google, disque) peut citer un nom de fichier, donc un locataire (F32).
+ */
+export function raison(err) {
+  if (err?.sansNom === true) return err.message;
+  const code = err?.code;
+  if (code === 404) return "introuvable";
+  if (code === 401 || code === 403) return "accès refusé";
+  if (typeof code === "number" || /^[A-Z][A-Z0-9_]{1,39}$/.test(String(code ?? ""))) return String(code);
+  return /^[A-Za-z]{1,40}$/.test(String(err?.name ?? "")) ? `erreur ${err.name}` : "erreur inconnue";
+}
+
 async function ecrireAtomique(chemin, donnees) {
   await mkdir(dirname(chemin), { recursive: true });
   const temp = `${chemin}.tmp-${process.pid}`;
@@ -65,7 +83,7 @@ export async function ouvrirDestination(racine, motDePasse) {
     sel = await readFile(cheminSel);
     cle = cleDepuisMotDePasse(motDePasse, sel);
     const temoin = dechiffrer(cle, await readFile(cheminTemoin), "temoin").toString("utf8");
-    if (temoin !== TEXTE_TEMOIN) throw new Error("Fichier témoin inattendu");
+    if (temoin !== TEXTE_TEMOIN) throw new ErreurCopie("Fichier témoin inattendu");
   } else {
     sel = nouveauSel();
     cle = cleDepuisMotDePasse(motDePasse, sel);
@@ -85,7 +103,7 @@ async function sauverIndexes(destinations, bilan) {
     try {
       await sauverIndex(d);
     } catch (err) {
-      bilan.erreurs.push(`index non enregistré (${d.racine}) : ${err.message}`);
+      bilan.erreurs.push(`index non enregistré (${d.racine}) : ${raison(err)}`);
     }
   }
 }
@@ -99,13 +117,13 @@ function md5Base64(donnees) {
 }
 
 function cheminCopie(dest, nom) {
-  if (!OPAQUE.test(String(nom))) throw new Error(`Nom de copie refusé : ${nom}`);
+  if (!OPAQUE.test(String(nom))) throw new ErreurCopie("Nom de copie refusé");
   return join(dest.dossier, "fichiers", nom.slice(0, 2), `${nom}.spm`);
 }
 
 /** Dossier d'un export de la base, toujours sous base/ de la copie. */
 export function dossierBase(dest, nom) {
-  if (!OPAQUE.test(String(nom))) throw new Error(`Dossier de base refusé : ${nom}`);
+  if (!OPAQUE.test(String(nom))) throw new ErreurCopie("Dossier de base refusé");
   return join(dest.dossier, "base", nom);
 }
 
@@ -154,7 +172,7 @@ export async function copierFichiers(source, destinations, maintenant = new Date
     let place = Infinity;
     let erreurPlace = "";
     for (const d of manquantes)
-      place = Math.min(place, await espaceLibre(d.dossier).catch((e) => ((erreurPlace = e.message), 0)));
+      place = Math.min(place, await espaceLibre(d.dossier).catch((e) => ((erreurPlace = raison(e)), 0)));
     if (place < taille + marge) {
       bilan.erreurs.push(
         erreurPlace ? `place libre illisible (${erreurPlace}) : copie arrêtée` : "plus assez de place sur un disque : copie arrêtée",
@@ -165,10 +183,10 @@ export async function copierFichiers(source, destinations, maintenant = new Date
     try {
       donnees = await source.telecharger(obj.nom);
       if (obj.md5 && md5Base64(donnees) !== obj.md5) {
-        throw new Error("contenu reçu différent de l'original (md5)");
+        throw new ErreurCopie("contenu reçu différent de l'original (md5)");
       }
     } catch (err) {
-      bilan.erreurs.push(`fichier non copié : ${err.message}`);
+      bilan.erreurs.push(`fichier non copié : ${raison(err)}`);
       continue;
     }
     volume += donnees.length;
@@ -179,7 +197,7 @@ export async function copierFichiers(source, destinations, maintenant = new Date
         // Contexte = nom de la copie : deux copies échangées sur le disque ne se déchiffrent plus
         await ecrireAtomique(cheminCopie(dest, nom), chiffrer(dest.cle, donnees, nom));
       } catch (err) {
-        bilan.erreurs.push(`écriture impossible : ${err.message}`);
+        bilan.erreurs.push(`écriture impossible : ${raison(err)}`);
         continue;
       }
       (dest.index.fichiers[obj.nom] ??= []).push({
@@ -244,7 +262,7 @@ export async function copierBase(source, destinations, garder = 30) {
     try {
       for (const obj of fichiers) {
         const donnees = await source.telecharger(obj.nom);
-        if (obj.md5 && md5Base64(donnees) !== obj.md5) throw new Error("export reçu abîmé (md5)");
+        if (obj.md5 && md5Base64(donnees) !== obj.md5) throw new ErreurCopie("export reçu abîmé (md5)");
         const relatif = obj.nom.slice(id.length + 1);
         for (const dest of manquantes) {
           const entree = entrees.get(dest);
@@ -254,7 +272,7 @@ export async function copierBase(source, destinations, garder = 30) {
         }
       }
     } catch (err) {
-      bilan.erreurs.push(`base non copiée : ${err.message}`);
+      bilan.erreurs.push(`base non copiée : ${raison(err)}`);
       return bilan;
     }
     for (const dest of manquantes) dest.index.bases.push(entrees.get(dest));
@@ -267,7 +285,7 @@ export async function copierBase(source, destinations, garder = 30) {
       try {
         await rm(dossierBase(dest, ancienne.dossier), { recursive: true, force: true });
       } catch (err) {
-        bilan.erreurs.push(`ancienne base non effacée : ${err.message}`);
+        bilan.erreurs.push(`ancienne base non effacée : ${raison(err)}`);
       }
     }
     await sauverIndex(dest);

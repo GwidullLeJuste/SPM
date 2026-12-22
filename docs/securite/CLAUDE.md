@@ -28,24 +28,10 @@ Méthode complète (tests des règles, des fonctions, de l'appli, commit, envoi 
 
 ## Restent à faire (ordre)
 
-1. **N1 + N4 : corrigées, pas encore sur `main`** (commit 81b0575, branche `claude/dazzling-knuth-59huuw`).
-   Reste : relancer les tests des règles, relecture de sécurité, état dans `failles.md`, note du `CLAUDE.md`
-   (plantages : pas de mot de passe temporaire ; session montre jamais « récente »), puis envoyer sur `main`.
-2. **N5** : PDF du serveur : taille totale des photos bornée par document, photos lues une à une,
-   chemins en double retirés, un essai raté ne reprend pas une place du quota du jour (`functions/src/pdf/`).
-3. **F18** : n° de devis en double dans un même lot : exiger `getAfter(compteur).dernierDevis == id du document`.
-4. **F30** : image de signature venue d'un site extérieur : seulement `data:image/…` (règles + `attestationHtml`).
-5. **F31** : `assignedTo` sans limite en modification : `listeBornee(…, 20)` (bons et événements) et
-   écriture par paquets dans `functions/src/commandes`.
-6. **F32** : compte rendu de la sauvegarde locale en clair sur le disque : seulement des nombres et des
-   types d'erreur, sans chemin de fichier.
-7. **F34** : plantages : clé de regroupement calculée par le serveur + limite par personne et par jour.
-8. **F35** : annuaire : `docs`, `bons`, `codes` en ajout seulement pour les techniciens, `storagePath` vérifié.
-9. **F36** : Storage : créer un fichier dans `reports/{id}/` ou `sources/{id}/` seulement si on peut modifier
-   ce document ou ce bon (`firestore.get`).
-10. **Points faibles vus en relecture** (liste dans `failles.md`) : photo remplaçable après validation,
-    `suiteDevis` et statut d'un bon non contrôlés à la création, PDF des heures qui plante sur un motif
-    inconnu, aperçu sans `sandbox` / sans CSP, `statusLabel("toString")`, `formatRdv` sur NaN, etc.
+Toutes les failles du scan et les points faibles sont corrigés (22/12), sauf la section suivante et :
+
+1. **Session de la montre** (faible, `failles.md`, « Points vus en relecture ») : demander le mot de passe pour
+   associer l'Apple Watch. Gêne à l'usage : à proposer à Ludwig avant.
 
 ## À la mise en service seulement
 

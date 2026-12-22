@@ -332,10 +332,10 @@ const STATUS_LABELS: Record<WorkOrderStatus, string> = {
 export const DELETED_LABEL = "Supprimé";
 
 export function statusLabel(status: unknown): string {
-  return (
-    (STATUS_LABELS as Record<string, string>)[String(status)] ??
-    textCell(status)
-  );
+  const s = String(status);
+  return Object.hasOwn(STATUS_LABELS, s)
+    ? STATUS_LABELS[s as WorkOrderStatus]
+    : textCell(status);
 }
 
 /**
@@ -359,7 +359,9 @@ function dateCell(value: unknown): string {
 export function formatRdv(
   rdv: { start: number; end: number } | null | undefined,
 ): string {
-  if (!rdv || typeof rdv.start !== "number") return "";
+  // Une date impossible (NaN, au-delà de l'an 275760) ferait planter la mise en forme
+  const lisible = (v: unknown) => typeof v === "number" && !Number.isNaN(new Date(v).getTime());
+  if (!rdv || !lisible(rdv.start)) return "";
   const date = new Intl.DateTimeFormat("fr-FR", {
     timeZone: TIME_ZONE,
     day: "2-digit",
@@ -372,7 +374,7 @@ export function formatRdv(
       hour: "2-digit",
       minute: "2-digit",
     }).format(new Date(ms));
-  return typeof rdv.end === "number"
+  return lisible(rdv.end)
     ? `${date} ${time(rdv.start)}–${time(rdv.end)}`
     : `${date} ${time(rdv.start)}`;
 }

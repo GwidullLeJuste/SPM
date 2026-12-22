@@ -86,7 +86,7 @@ function feuilleMois(
       cases,
       minutes: p.length ? a.minutes : null,
       note: a.absence
-        ? MOTIF_LABELS[a.absence]
+        ? (MOTIF_LABELS[a.absence] ?? "Absence")
         : a.etat === "ferie"
           ? `Férié (${jourFerie(iso)})`
           : "",
@@ -144,7 +144,7 @@ export function heuresHtml(
   };
   const sem = (s: LigneSemaine) =>
     `<tr><td>Semaine ${s.numero}</td><td>${s.du}</td><td>${s.au}</td><td>${hm(s.minutes)}</td><td>${hm(s.auDela)}</td><td class="sig">${
-      s.signature ? `<img src="${esc(s.signature)}" alt="signature"/>` : ""
+      s.signature?.startsWith("data:image/") ? `<img src="${esc(s.signature)}" alt="signature"/>` : ""
     }${s.signeLe ? `<span>Signée le ${new Date(s.signeLe).toLocaleDateString("fr-FR")}</span>` : ""}</td></tr>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(
     heuresFileName(d.nom, annee, mois),

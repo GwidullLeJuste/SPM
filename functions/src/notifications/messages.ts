@@ -4,6 +4,8 @@
  * Ludwig 16/12. L'action et la date sont dans le titre, la fiche du bon (ficheBon) dans le
  * texte ; c'est le téléphone qui coupe ce qui dépasse.
  */
+import { createHash } from "node:crypto";
+
 import type {
   CalendarSlot,
   EtatSauvegardes,
@@ -928,9 +930,43 @@ export function avisDuJour(
     : { ok: true, jour, nombre: deja + 1 };
 }
 
-/** Empreinte d'un plantage utilisable comme id de document (sinon null). */
-export const empreintePlantage = (e: unknown): string | null =>
-  typeof e === "string" && /^[0-9a-f]{16}$/.test(e) ? e : null;
+/**
+ * Empreinte d'un plantage, calculée ici (jamais celle du téléphone, qui peut mentir) : même message
+ * au même endroit, sans le n° de ligne qui bouge à chaque version. Sert d'id de document.
+ */
+export function empreinteServeur(p: {
+  texte?: unknown;
+  plantage?: { pile?: unknown };
+}): string {
+  const pile = typeof p.plantage?.pile === "string" ? p.plantage.pile : "";
+  const cadre = pile.split("\n")[0].replace(/:\d+(:\d+)?\)?$/, "");
+  const texte = typeof p.texte === "string" ? p.texte : "";
+  return createHash("sha256").update(`${texte}|${cadre}`).digest("hex").slice(0, 16);
+}
+
+/** Plantages gardés par compte et par jour (l'appli en envoie 10 au plus par appareil) */
+export const PLANTAGES_PAR_COMPTE = 30;
+/** Avis par compte et par jour : un seul compte ne prend pas les 20 avis de tous (F34) */
+export const PLANTAGE_AVIS_PAR_COMPTE = 5;
+
+export type CompteDuJour = { jour: string; recus: number; avis: number };
+
+/** Un plantage de plus pour ce compte : le garder ? peut-il encore déclencher un avis ? */
+export function plantageDuCompte(
+  c: { jour?: unknown; recus?: unknown; avis?: unknown } | undefined,
+  maintenant: number,
+): { garder: boolean; peutPrevenir: boolean; compte: CompteDuJour } {
+  const jour = new Date(maintenant).toISOString().slice(0, 10);
+  const n = (v: unknown) => (c?.jour === jour && typeof v === "number" ? v : 0);
+  const recus = n(c?.recus) + 1;
+  const avis = n(c?.avis);
+  const garder = recus <= PLANTAGES_PAR_COMPTE;
+  return {
+    garder,
+    peutPrevenir: garder && avis < PLANTAGE_AVIS_PAR_COMPTE,
+    compte: { jour, recus, avis },
+  };
+}
 
 /** Avis d'un nouveau plantage, pour Ludwig seul (comptes au jeton voitPlantages). */
 export function notifsPlantage(

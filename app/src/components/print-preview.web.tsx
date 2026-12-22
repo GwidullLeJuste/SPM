@@ -128,6 +128,8 @@ export function PrintPreviewHost() {
             ref={frame}
             title={doc.title}
             srcDoc={doc.html}
+            // Aucun script dans l'aperçu ; « modals » pour l'impression
+            sandbox="allow-same-origin allow-modals"
             scrolling="no"
             onLoad={() => {
               const d = frame.current?.contentDocument;

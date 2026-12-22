@@ -19,6 +19,8 @@ import { cheminDuDocument } from "../shared/chemins";
 export const PDF_PAR_JOUR = 200;
 /** Et par personne : un seul compte ne prive pas les autres de leurs PDF */
 export const PDF_PAR_COMPTE = 40;
+/** Nouveaux essais d'un même PDF raté qui ne reprennent pas de place dans la journée */
+export const ESSAIS_GRATUITS = 3;
 
 /**
  * Champs lus par attestationHtml / devisHtml / noms de fichier (partage/attestation-pdf.ts,
@@ -86,7 +88,10 @@ export function cheminPdf(id: string, d: DocPdf): string | null {
   return cheminDuDocument(chemin, id) ? chemin : null;
 }
 
-export type Marqueur = { empreinte?: string; chemin?: string } | null;
+/** Dernière place prise pour un document : quel contenu, quel jour, combien de nouveaux essais */
+export type Essai = { empreinte: string; jour: string; nombre: number };
+
+export type Marqueur = { empreinte?: string; chemin?: string; essai?: Essai } | null;
 
 /**
  * Faut-il faire le PDF ?
@@ -117,17 +122,26 @@ export function placeDuJour(faits: number | undefined): boolean {
   return (faits ?? 0) < PDF_PAR_JOUR;
 }
 
-export type Reservation = { faire: false; plein?: true } | { faire: true; empreinte: string };
+export type Reservation =
+  | { faire: false; plein?: true }
+  /** `compter` : prend une place du jour ; faux pour un nouvel essai du même PDF raté */
+  | { faire: true; empreinte: string; compter: boolean; essai: Essai };
 
 /** Décision prise dans la transaction : PDF à faire (et compté) si place dans la journée */
 export function reserver(
   avant: DocPdf | null,
   doc: DocPdf | null,
   marqueur: Marqueur,
+  jour: string,
   faitsDuJour: number | undefined,
   faitsDuCompte?: number,
 ): Reservation {
   const d = faireLePdf(avant, doc, marqueur);
   if (!d.faire) return d;
-  return placeDuJour(faitsDuJour) && (faitsDuCompte ?? 0) < PDF_PAR_COMPTE ? d : { faire: false, plein: true };
+  const e = marqueur?.essai;
+  if (e?.empreinte === d.empreinte && e.jour === jour && e.nombre < ESSAIS_GRATUITS)
+    return { ...d, compter: false, essai: { ...e, nombre: e.nombre + 1 } };
+  return placeDuJour(faitsDuJour) && (faitsDuCompte ?? 0) < PDF_PAR_COMPTE
+    ? { ...d, compter: true, essai: { empreinte: d.empreinte, jour, nombre: 0 } }
+    : { faire: false, plein: true };
 }

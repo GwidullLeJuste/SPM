@@ -12,6 +12,7 @@ import {
   copierFichiers,
   dernierExportComplet,
   ouvrirDestination,
+  raison,
   sourceDossier,
   verifierDestination,
 } from "../src/copie.mjs";
@@ -102,6 +103,27 @@ test("fichiers : téléchargement abîmé (md5) signalé et non copié", async (
   assert.equal(bilan.copies, 0);
   assert.equal(bilan.erreurs.length, 1);
   assert.equal(d.index.fichiers["a.pdf"], undefined);
+});
+
+test("F32 : aucun nom de fichier dans les erreurs (compte rendu lisible sur le disque)", async () => {
+  const nom = "sources/u1/BC_4512_Mme_Martin_12_rue_X.pdf";
+  const id = "2026-12-05T01:00:00_5";
+  const panne = Object.assign(new Error(`No such object: spm.appspot.com/${nom}`), { code: 404 });
+  const source = fausseSource({ [nom]: Buffer.from("x"), [`${id}/${id}.overall_export_metadata`]: Buffer.from("m") });
+  source.telecharger = async () => {
+    throw panne;
+  };
+  const d = await ouvrirDestination(await dossierVide(), MDP);
+  const bilans = [await copierFichiers(source, [d]), await copierBase(source, [d])];
+  const texte = JSON.stringify(bilans);
+  assert.match(texte, /fichier non copié : introuvable/);
+  assert.match(texte, /base non copiée : introuvable/);
+  assert.doesNotMatch(texte, /Martin|sources|appspot/);
+  assert.equal(raison(Object.assign(new Error("ENOSPC: 'E:/x'"), { code: "ENOSPC" })), "ENOSPC");
+  assert.equal(raison(Object.assign(new Error("x"), { code: 403 })), "accès refusé");
+  assert.equal(raison(new SyntaxError('Unexpected token in "Mme Martin"')), "erreur SyntaxError");
+  assert.equal(raison("Mme Martin"), "erreur inconnue");
+  assert.match(raison(new FichierAbime()), /mot de passe faux/);
 });
 
 test("vérification : un fichier abîmé sur le disque est repéré", async () => {

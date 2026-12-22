@@ -221,16 +221,16 @@ export const motDePasseTemporaire = onCall(async (request): Promise<{ motDePasse
   const user = await getAuthUserOrThrow(uid);
   const refus = refusMotDePasseTemporaire(adminUid, uid, user.disabled, user.customClaims ?? {});
   if (refus) throw new HttpsError('failed-precondition', refus);
+  // Jamais de fiche créée ici : seul un compte de l'équipe en a une
+  const fiche = getFirestore().collection(USERS).doc(uid);
+  if (!(await fiche.get()).exists) throw new HttpsError('failed-precondition', "Ce compte ne fait pas partie de l'équipe.");
 
   const motDePasse = tirerMotDePasse();
   const auth = getAuth();
   await auth.updateUser(uid, { password: motDePasse });
   await auth.setCustomUserClaims(uid, { ...(user.customClaims ?? {}), mdpTemporaire: true });
   await auth.revokeRefreshTokens(uid);
-  await getFirestore()
-    .collection(USERS)
-    .doc(uid)
-    .set({ mdpTemporaire: true, mdpTemporaireLe: Date.now(), mdpTemporairePar: adminUid }, { merge: true });
+  await fiche.update({ mdpTemporaire: true, mdpTemporaireLe: Date.now(), mdpTemporairePar: adminUid });
 
   logger.info('motDePasseTemporaire', { uid, by: adminUid });
   return { motDePasse };

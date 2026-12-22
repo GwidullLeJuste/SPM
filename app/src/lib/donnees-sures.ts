@@ -234,12 +234,22 @@ function ligne(v: unknown): ReportLine {
   } as ReportLine;
 }
 
+/** Signature : tracé gardé dans le document, jamais l'adresse d'un site (F30) */
+function sansImageExterieure(v: unknown): unknown {
+  if (!estObjet(v) || v.image == null) return v;
+  return typeof v.image === "string" && v.image.startsWith("data:image/")
+    ? v
+    : { ...v, image: null };
+}
+
 /** Attestation / devis (`reports`). */
 export function normaliserDocument(data: unknown, id: string): Report {
   const d = estObjet(data) ? data : {};
   const extras: Brut = {};
   for (const k of ["photos", "postes", "mesures"] as const)
     if (d[k] !== undefined) extras[k] = liste(d[k]);
+  for (const k of ["signature", "intervenant"] as const)
+    if (d[k] !== undefined) extras[k] = sansImageExterieure(d[k]);
   return {
     ...d,
     ...extras,

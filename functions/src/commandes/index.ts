@@ -26,9 +26,12 @@ async function majEquipe(
     .where("planning.id", "==", id)
     .get();
   if (snap.empty) return;
-  const batch = db.batch();
-  snap.docs.forEach((d) => batch.update(d.ref, { equipe }));
-  await batch.commit();
+  // 500 écritures au plus par envoi
+  for (let i = 0; i < snap.docs.length; i += 500) {
+    const batch = db.batch();
+    snap.docs.slice(i, i + 500).forEach((d) => batch.update(d.ref, { equipe }));
+    await batch.commit();
+  }
 }
 
 export const equipeCommandesBon = onDocumentWritten(

@@ -13,6 +13,9 @@ const ETIQUETTE = 16;
 export const TEXTE_TEMOIN = "SPM sauvegarde locale";
 
 export class FichierAbime extends Error {
+  /** Message sans nom de fichier : montrable dans le compte rendu (voir raison(), copie.mjs) */
+  sansNom = true;
+
   constructor(message = "Fichier chiffré abîmé ou mot de passe faux") {
     super(message);
     this.name = "FichierAbime";
@@ -22,7 +25,7 @@ export class FichierAbime extends Error {
 /** Tire une clé de 32 octets du mot de passe et du sel de la destination. */
 export function cleDepuisMotDePasse(motDePasse, sel) {
   if (!motDePasse || motDePasse.length < 12) {
-    throw new Error("Mot de passe de sauvegarde trop court (12 caractères minimum).");
+    throw Object.assign(new Error("Mot de passe de sauvegarde trop court (12 caractères minimum)."), { sansNom: true });
   }
   return scryptSync(motDePasse, sel, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
 }

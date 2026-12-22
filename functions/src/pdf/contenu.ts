@@ -18,6 +18,9 @@ export const IMAGE_MAX = 12 * 1024 * 1024;
 /** Photos lues au plus */
 const PHOTOS_MAX = 100;
 
+/** Volume des photos d'un document au plus (N5) : Chromium refuse une page de plus de 100 Mo environ, base64 compris */
+export const PHOTOS_OCTETS_MAX = 60 * 1024 * 1024;
+
 export const CACHET_PATH = "parametres/cachet.jpg";
 
 export type LecteurFichiers = {
@@ -25,6 +28,7 @@ export type LecteurFichiers = {
   image(path: string): Promise<string | null>;
   entreprise(): Promise<Partial<Entreprise> | null>;
   nomUtilisateur(uid: string): Promise<string | null>;
+  avertir?(message: string): void;
 };
 
 export function versDataUri(contentType: string | undefined, taille: number, octets: Buffer): string | null {
@@ -34,17 +38,23 @@ export function versDataUri(contentType: string | undefined, taille: number, oct
 }
 
 export async function htmlDuDocument(id: string, r: Report, lire: LecteurFichiers): Promise<string> {
-  const photos = (
-    await Promise.all(
-      (Array.isArray(r.photos) ? r.photos : []).slice(0, PHOTOS_MAX).map(async (p) => {
-        // Seulement les photos rangées sous le document lui-même
-        if (!p || !cheminDuDocument(p.path, id)) return null;
-        const src = await lire.image(p.path).catch(() => null);
-        if (!src) return null;
-        return { kind: p.kind, src, ...(p.legende ? { legende: p.legende } : {}) } as PdfPhoto;
-      }),
-    )
-  ).filter((p): p is PdfPhoto => !!p);
+  const photos: PdfPhoto[] = [];
+  const vues = new Set<string>();
+  let octets = 0;
+  // Une à la fois : jamais cent photos en mémoire avant de savoir leur poids
+  for (const p of (Array.isArray(r.photos) ? r.photos : []).slice(0, PHOTOS_MAX)) {
+    // Seulement les photos rangées sous le document lui-même, chacune une fois
+    if (!p || !cheminDuDocument(p.path, id) || vues.has(p.path)) continue;
+    vues.add(p.path);
+    const src = await lire.image(p.path).catch(() => null);
+    if (!src) continue;
+    octets += (src.length * 3) / 4;
+    if (octets > PHOTOS_OCTETS_MAX) {
+      lire.avertir?.("photos trop lourdes : les dernières ne sont pas dans le PDF");
+      break;
+    }
+    photos.push({ kind: p.kind, src, ...(p.legende ? { legende: p.legende } : {}) } as PdfPhoto);
+  }
   const entreprise: Entreprise = {
     ...ENTREPRISE_DEFAUT,
     ...((await lire.entreprise().catch(() => null)) ?? {}),

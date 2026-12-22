@@ -173,3 +173,15 @@ describe("formateurs avec entrées absentes ou bizarres", () => {
     expect(egal("x", "")).toBe(false);
   });
 });
+
+it("signature : une adresse extérieure n'est jamais affichée (F30)", () => {
+  const r = normaliserDocument(
+    {
+      signature: { nom: "L", image: "https://espion.example/p.gif" },
+      intervenant: { uid: "u", nom: "I", image: "data:image/svg+xml,x" },
+    },
+    "r",
+  );
+  expect(r.signature?.image).toBeNull();
+  expect(r.intervenant?.image).toBe("data:image/svg+xml,x");
+});

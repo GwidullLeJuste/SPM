@@ -1,4 +1,4 @@
-import { PDF_PAR_COMPTE, PDF_PAR_JOUR, type DocPdf, type Marqueur, type Reservation } from "./decision";
+import { ESSAIS_GRATUITS, PDF_PAR_COMPTE, PDF_PAR_JOUR, type DocPdf, type Marqueur, type Reservation } from "./decision";
 import { traiterDocument, type DepsPdf } from "./traitement";
 
 /** Faux Firestore / Storage / Chromium en mémoire */
@@ -18,7 +18,8 @@ function monde(doc: DocPdf | null, faitsDuJour = 0) {
     lireDoc: async () => etat.doc,
     transaction: async (id, _jour, compte, decider: (m: Marqueur, f: number | undefined, fc: number | undefined) => Reservation) => {
       const r = decider(etat.marqueurs.get(id) ?? null, etat.faits, etat.parCompte.get(compte));
-      if (r.faire) {
+      if (r.faire) etat.marqueurs.set(id, { ...etat.marqueurs.get(id), essai: r.essai });
+      if (r.faire && r.compter) {
         etat.faits++;
         etat.parCompte.set(compte, (etat.parCompte.get(compte) ?? 0) + 1);
       }
@@ -99,6 +100,20 @@ describe("traiterDocument", () => {
     await expect(traiterDocument(deps, "a", brouillon, valide)).rejects.toThrow("chromium");
     deps.rendre = vrai;
     expect(await traiterDocument(deps, "a", brouillon, valide)).toBe("fait");
+  });
+
+  it("N5 : les nouveaux essais d'un PDF raté ne reprennent pas de place, trois au plus", async () => {
+    const { etat, deps } = monde(valide);
+    deps.rendre = async () => {
+      throw new Error("chromium");
+    };
+    const essayer = () => expect(traiterDocument(deps, "a", brouillon, valide, "O")).rejects.toThrow("chromium");
+    for (let i = 0; i < 1 + ESSAIS_GRATUITS; i++) await essayer();
+    expect(etat.faits).toBe(1);
+    // Au-delà, une place de plus : un document qui échoue toujours ne tourne pas sans fin
+    await essayer();
+    expect(etat.faits).toBe(2);
+    expect(etat.parCompte.get("O")).toBe(2);
   });
 
   it("document repassé en brouillon entre-temps : rien", async () => {

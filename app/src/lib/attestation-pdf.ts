@@ -19,6 +19,10 @@ import {
 import { SIGNATAIRE_LABELS } from "./attestation";
 import { formatAdresse, formatPhoneFr } from "./format";
 
+/** Signature tracée, gardée dans le document ; jamais l'adresse d'un site, prévenu à chaque lecture */
+export const estTrace = (v: unknown): v is string =>
+  typeof v === "string" && v.startsWith("data:image/");
+
 export type PdfPhoto = { kind: PhotoKind; src: string; legende?: string };
 
 /** jj/mm/aaaa */
@@ -210,11 +214,11 @@ ${PHOTO_ORDRE.map((k) => photosBlock(photos, k)).join("")}
 </div>
 <div class="signatures">
   <div class="sig"><div class="t">L'intervenant${inter?.nom ? ` : ${esc(inter.nom)}` : ""}</div>
-    ${inter?.image ? `<img class="trace" src="${esc(inter.image)}" alt="">` : '<div class="c">Non signé</div>'}
+    ${estTrace(inter?.image) ? `<img class="trace" src="${esc(inter?.image)}" alt="">` : '<div class="c">Non signé</div>'}
     ${opts.cachet ? `<img class="cachet" src="${esc(opts.cachet)}" alt="Cachet de l'entreprise">` : ""}
   </div>
   <div class="sig"><div class="t">${esc(sigQui || "Signataire")}</div>${sigCoord ? `<div class="c">${esc(sigCoord)}</div>` : ""}
-    ${sig?.image ? `<img class="trace" src="${esc(sig.image)}" alt="">` : '<div class="c">Non signé</div>'}
+    ${estTrace(sig?.image) ? `<img class="trace" src="${esc(sig?.image)}" alt="">` : '<div class="c">Non signé</div>'}
     ${sig?.signedAt ? `<div class="c">Signé le ${esc(dateFr(sig.signedAt))}</div>` : ""}
     ${avisHtml}
   </div>

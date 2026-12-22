@@ -132,6 +132,9 @@ describe('Google Sheet', () => {
   it('statuts en français', () => {
     expect(statusLabel('a_planifier')).toBe('À planifier');
     expect(statusLabel('facture')).toBe('Facturé');
+    expect(statusLabel('toString')).toBe("'toString");
+    expect(formatRdv({ start: NaN, end: 1 })).toBe('');
+    expect(formatRdv({ start: 1e300, end: 1 })).toBe('');
     expect(statusLabel('devis_a_faire')).toBe('Devis à faire');
     // Statut inconnu écrit par l'appli : jamais lu comme une formule par Sheets
     expect(statusLabel('=IMPORTXML("https://x","//a")')).toBe(`'=IMPORTXML("https://x","//a")`);

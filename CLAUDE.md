@@ -138,6 +138,10 @@
   `app/src/lib/hors-ligne/compte.ts`) ; à la connexion d'un compte, celles des autres comptes
   (déconnexion imposée sans effacement) et celles d'avant ce rangement sont effacées ; file
   d'envoi, session et photos en attente gardées. Aucun réglage Firebase.
+- Fichiers du stockage (22/12) : photo nommée avec le compte qui l'envoie (`reports/{id}/photos/<type>-<uid>-…`,
+  `evenements|commandes/{id}/photos/<uid>-…`) ; l'appli n'écrit que des photos sous `reports/` ; `sources/{bon}/` :
+  bureau, créateur ou technicien prévu (nom `<uid>-…`) ; `annuaire/` : bureau seul. Tout nouvel envoi doit suivre ces noms.
+  Session de l'Apple Watch : jamais « récente » (RIB, cachet : mot de passe retapé sur le téléphone). Aucun réglage.
 - Copie Drive (17/12) : fonction Storage `onReportFileFinalized` (PDF / photo `reports/{id}/…`
   arrivé après le document → copié à son arrivée ; le PDF est écrit par l'appli téléphone à
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`
@@ -172,7 +176,7 @@
   téléphone (`file-refusee`), montrée à la réouverture du document (renvoyer / effacer).
 - Hosting (17/12) : `predeploy` reconstruit le site (`npm --prefix app run build:web`, jamais la
   démo) ; en-têtes `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-  `Cache-Control: no-cache` sur tout le site (`firebase.json`, partie B étape 10 du guide).
+  `Content-Security-Policy` (sans objets ni cadres, 22/12), `Cache-Control: no-cache` sur tout le site (`firebase.json`, partie B étape 10 du guide).
   `app/.env` ignoré par git : valeurs `EXPO_PUBLIC_FIREBASE_*` dans EAS (`eas env`) pour les
   builds. Appli Android : `allowBackup` à false (les données gardées hors ligne ne partent pas
   dans la sauvegarde Google du téléphone).
@@ -201,6 +205,8 @@
   `/plantages` (Paramètres, Ludwig seul). Fonction `notifierPlantage` : `supprimeLe` (+90 j,
   **règle TTL** sur `plantages` et `plantagesAvis`), compteur `plantagesAvis/{empreinte}` (fermée),
   avis à Ludwig 1 / jour / empreinte, 20 / jour en tout. Hors connecteur et agent du matin.
+  Depuis le 22/12 : empreinte recalculée par le serveur ; par compte et par jour, 30 gardés et 5 avis au plus.
+  Pas de mot de passe temporaire pour ce compte (`motDePasseTemporaire` le refuse).
 - Volume (16/12) : l'appli ne charge en direct que 12 mois de bons et de documents
   (`createdAt >= debutEnDirect()`, `app/src/lib/archives.ts`) + les bons encore ouverts ;
   le reste se lit à la demande (« Chercher dans les archives », n° de bon ou locataire

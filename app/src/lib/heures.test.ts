@@ -232,3 +232,15 @@ describe("heures de la veille (et du jour après 18 h) à remplir", () => {
     );
   });
 });
+
+it.each([{}, { plages: "x" }, { plages: [null] }])("jour abîmé %j : compté 0, sans planter", (brut) => {
+  const abime = brut as unknown as SemaineHeures["jours"][string];
+  expect(dureeJour(abime)).toBe(0);
+  const [j] = joursAffiches(
+    semaine("2026-12-14", { "2026-12-14": abime }),
+    "2026-12-14",
+    "u",
+    [],
+  );
+  expect(j.minutes).toBe(0);
+});

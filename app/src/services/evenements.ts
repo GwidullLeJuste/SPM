@@ -85,7 +85,7 @@ export async function uploadEvenementPhoto(
         ? "webp"
         : "jpg";
   const takenAt = Date.now();
-  const path = `evenements/${safeFileName(id)}/photos/${takenAt}.${ext}`;
+  const path = `evenements/${safeFileName(id)}/photos/${uid}-${takenAt}.${ext}`;
   await envoyerFichierPlusTard(
     photo.uri,
     path,

@@ -13,7 +13,8 @@ export function equipeRdv(
       ),
     ),
   ];
-  return l.length ? l : type === "evenement" ? ["tous"] : [];
+  // 20 au plus : au-delà, les règles bloqueraient toute modification de la commande (F31)
+  return l.length ? l.slice(0, 20) : type === "evenement" ? ["tous"] : [];
 }
 
 /** Nouvelle équipe si les personnes du rendez-vous ont changé, sinon null. */
