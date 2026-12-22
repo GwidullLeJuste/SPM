@@ -1,11 +1,12 @@
-import { Platform, useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 
 import { Layout } from "@/constants/theme";
 
 /**
- * - 'mobile' : téléphone / tablette (portrait) et web étroit (< 700 px) ;
- * - 'desktop-compact' : web entre 700 et 1024 px → barre latérale réduite aux icônes ;
- * - 'desktop' : web ≥ 1024 px → barre latérale complète, colonne centrée.
+ * Selon la place disponible, sur téléphone comme sur le web (iPhone Duo ouvert, Mac, iPad) :
+ * - 'mobile' : moins de 600 px de large, ou peu de hauteur ;
+ * - 'desktop-compact' : de 600 à 1024 px → barre latérale réduite aux icônes ;
+ * - 'desktop' : 1024 px et plus → barre latérale complète.
  */
 type LayoutFormat = "mobile" | "desktop" | "desktop-compact";
 
@@ -14,7 +15,6 @@ const HAUTEUR_TELEPHONE = 500;
 
 export function useLayoutFormat(): LayoutFormat {
   const { width, height } = useWindowDimensions();
-  if (Platform.OS !== "web") return "mobile";
   // Téléphone tourné : on garde la barre d'onglets en bas
   if (height < HAUTEUR_TELEPHONE) return "mobile";
   if (width >= Layout.desktopBreakpoint) return "desktop";

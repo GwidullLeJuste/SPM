@@ -125,6 +125,12 @@ piste **test interne** seulement (testeurs par adresse Gmail).
 4. Premier build : vérifier que le code Swift se compile (montre, cadran,
    CarPlay, module SpmMontre) — il n'a jamais pu être compilé ici.
 
+### Montre Android et télés
+
+- Wear OS : `eas build --profile montre --platform android` ; Android TV : `eas build --profile tele --platform android` (avec `EXPO_PUBLIC_FIREBASE_PROJECT_ID` dans EAS). Dans Google Play Console, activer les facteurs de forme Wear OS et Android TV, puis la piste de test interne de chacun.
+- Apple TV (`app/appletv/`, sur un Mac) : `SPM_PROJET=<projet> xcodegen generate`, puis Xcode. Workflow GitHub « Apple TV (compilation) » à la main pour vérifier que ça compile.
+- Association d'une télé : Paramètres › « Télé du bureau » (administrateurs). Partie N du guide Ludwig.
+
 ## 9. Installation et essais sur appareils réels
 
 iPhone et montre : distribution interne EAS (`eas device:create` pour chaque

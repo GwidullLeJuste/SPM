@@ -3,8 +3,16 @@
  * Attestations et devis se créent depuis un rendez-vous de l'agenda (ou, pour un devis, une fiche de l'annuaire).
  */
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  use,
+} from "react";
 
+import { BonChoisiContext } from "@/components/bon-choisi";
 import { AnnuaireEcran } from "@/components/annuaire-ecran";
 import {
   ChoixClasseurGrille,
@@ -17,6 +25,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 
 import { Badge } from "@/components/ui/badge";
@@ -220,7 +229,9 @@ export function DocumentsEcran({
 
   // Patron et secrétaires : « À envoyer » en premier (leur travail) ; technicien : ses brouillons
   const editeur = isEditorRole(role);
-  const colonnes = useLayoutFormat() !== "mobile";
+  // Tableau seulement s'il a la place (pas sur l'iPhone Duo ouvert en hauteur)
+  const { width } = useWindowDimensions();
+  const colonnes = useLayoutFormat() !== "mobile" && width >= 900;
   const groupes = groupesDocuments(editeur);
   const brouillons = list.filter((r) => r.status === "brouillon");
   const finalises = list.filter((r) => r.status === "finalise");
@@ -880,6 +891,12 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
           : duMois.filter((w) => dansLaVue(w.status, vue)),
     [duMois, etat, vue, q],
   );
+  // À côté de la liste : le premier bon est montré tant qu'aucun n'est choisi
+  const volet = use(BonChoisiContext);
+  const premier = visibles[0]?.id;
+  useEffect(() => {
+    if (volet && !volet.id && premier) volet.choisir(premier);
+  }, [volet, premier]);
 
   return (
     <>
@@ -976,24 +993,30 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
             infos={formatDateCourteFr(w.dateEmission)}
             statut={statutBon(w.status)}
             right={
-              <BoutonPdf
-                label="PDF du bon, afficher et partager"
-                onExport={() =>
-                  exportBon(w, {
-                    noms: w.assignedTo
-                      .map((u) => nomDe.get(u))
-                      .filter((n): n is string => !!n),
-                  })
-                }
-                size={34}
-                testID={`pdf-bt-${w.id}`}
-              />
+              // À côté de la fiche, le PDF est déjà à droite : la ligne garde sa place
+              volet ? undefined : (
+                <BoutonPdf
+                  label="PDF du bon, afficher et partager"
+                  onExport={() =>
+                    exportBon(w, {
+                      noms: w.assignedTo
+                        .map((u) => nomDe.get(u))
+                        .filter((n): n is string => !!n),
+                    })
+                  }
+                  size={34}
+                  testID={`pdf-bt-${w.id}`}
+                />
+              )
             }
             chevron={false}
             onPress={() =>
-              router.push({ pathname: "/bon/[id]", params: { id: w.id } })
+              volet
+                ? volet.choisir(w.id)
+                : router.push({ pathname: "/bon/[id]", params: { id: w.id } })
             }
             testID={`bt-${w.id}`}
+            choisie={volet?.id === w.id}
           />
         ))}
       </ListGroup>

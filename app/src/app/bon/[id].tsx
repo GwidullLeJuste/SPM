@@ -105,6 +105,19 @@ const TON: Record<WorkOrder["status"], BadgeTone> = {
 
 export default function BonScreen() {
   const { id, regul } = useLocalSearchParams<{ id: string; regul?: string }>();
+  return <FicheBon id={id} regul={regul} />;
+}
+
+/** La fiche d'un bon ; `volet` : affichée à côté de la liste (écrans larges), sans en-tête */
+export function FicheBon({
+  id,
+  regul,
+  volet,
+}: {
+  id: string;
+  regul?: string;
+  volet?: boolean;
+}) {
   const { colors, fondImage } = useDesign();
   const { role, user } = useAuth();
   const { data: wo, loading } = useWorkOrder(id);
@@ -153,7 +166,7 @@ export default function BonScreen() {
   if (!wo) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: "Bon de travaux" }} />
+        {volet ? null : <Stack.Screen options={{ title: "Bon de travaux" }} />}
         {loading ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
@@ -231,7 +244,7 @@ export default function BonScreen() {
 
   return (
     <Screen testID="fiche-bon">
-      <Stack.Screen options={{ title: titre }} />
+      {volet ? null : <Stack.Screen options={{ title: titre }} />}
 
       {/* 1. Le bon : bailleur et n° en grand, puis son état */}
       <View style={styles.tete} testID="carte-bon">

@@ -163,11 +163,18 @@ type SidebarProps = {
 /** Ordinateur : barre latérale à gauche, onglets en lignes (icône + libellé), actif en pilule accent. */
 export function Sidebar({ items, compact = false, footer }: SidebarProps) {
   const { colors } = useDesign();
+  const safe = useSafeAreaInsets();
   return (
     <View
       style={[
         styles.sideDock,
         { width: compact ? Layout.sidebarCompactWidth : Layout.sidebarWidth },
+        // iPhone, iPad : sous l'heure et l'encoche
+        (safe.top || safe.bottom || safe.left) > 0 && {
+          paddingTop: safe.top,
+          paddingBottom: safe.bottom,
+          marginLeft: safe.left,
+        },
       ]}
     >
       <GlassSurface variant="bar" radius={Radius.sheet} style={styles.side}>

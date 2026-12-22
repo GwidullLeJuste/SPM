@@ -157,16 +157,16 @@ export const Radius = {
 } as const;
 
 /**
- * Mise en page. Deux formats seulement (l'app est verrouillée en portrait sur téléphone / tablette) :
- * - « mobile » : bulle d'en-tête flottante en haut + barre d'onglets flottante en bas ;
- * - « desktop » (web, ordinateur, largeur ≥ 1024) : barre latérale à gauche, colonne centrée ;
- *   entre 700 et 1024 px sur le web : barre latérale réduite aux icônes (« desktop-compact »).
+ * Mise en page, selon la place disponible (voir `useLayoutFormat`) :
+ * - « mobile » : barre d'onglets flottante en bas ;
+ * - « desktop-compact » (600 à 1024 px) : barre latérale réduite aux icônes ;
+ * - « desktop » (1024 px et plus) : barre latérale complète.
  */
 export const Layout = {
-  /** Web : à partir de cette largeur, barre latérale complète */
+  /** À partir de cette largeur, barre latérale complète */
   desktopBreakpoint: 1024,
-  /** Web : à partir de cette largeur, barre latérale réduite aux icônes */
-  sidebarBreakpoint: 700,
+  /** À partir de cette largeur, barre latérale réduite aux icônes (iPhone Duo ouvert) */
+  sidebarBreakpoint: 600,
   sidebarWidth: 264,
   sidebarCompactWidth: 88,
   /** Largeur max de la colonne de contenu sur ordinateur */

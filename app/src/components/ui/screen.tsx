@@ -17,6 +17,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type RefreshControlProps,
   type ScrollViewInstance,
@@ -124,6 +125,7 @@ export function Screen({
   const desktop = useIsDesktop();
   const paysage = useIsPaysage();
   const safe = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const backgroundProvided = use(BackgroundProvidedContext);
   const pageRef = useRef<ScrollViewInstance | null>(null);
   const setRef = useCallback(
@@ -150,7 +152,12 @@ export function Screen({
     padded && styles.padded,
     desktop && {
       maxWidth: Layout.desktopMaxWidth,
-      paddingHorizontal: padded ? Spacing.four : 0,
+      // Fenêtre étroite (iPhone Duo ouvert) : marges serrées pour laisser la place aux volets
+      paddingHorizontal: padded
+        ? width < 900
+          ? Spacing.two
+          : Spacing.four
+        : 0,
     },
     {
       paddingTop: chrome.top + (padded ? Spacing.three : 0),

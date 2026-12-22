@@ -49,6 +49,16 @@
   changes » sur la branche si l'outil Workflow est disponible ; sinon, revue de sécurité du diff
   par un sous-agent indépendant (qui n'a pas écrit le code), puis corriger avant de commiter.
 
+## Refonte du 22/12 (faite)
+
+- Un seul style : verre sans couleur sur un fond d'écran (`DESIGN.md`). Fond choisi dans les Paramètres, gardé sur
+  l'appareil ; la photo ne quitte jamais l'appareil et s'efface avec le compte. Bouton SMS à côté d'« Appeler ».
+- Android (widgets, Wear OS `app/montre-wear/`, Android TV `app/tele-android/`) : style Android en verre. Apple
+  (iPhone, Watch, Apple TV `app/appletv/`) : Liquid Glass d'Apple (choix de Ludwig 22/12).
+- Télé du bureau : `functions/src/tv` (fonction sans compte, clé secrète de la télé, association par un administrateur) ;
+  tout nouveau champ affiché doit passer par `sansPrive`. Partie N du guide Ludwig.
+- Écrans larges (≥ 600 px) : barre latérale, liste des bons et fiche côte à côte (`components/bon-choisi.ts`).
+
 ## Failles de sécurité — suivi
 
 - Toutes les failles (trouvées, corrigées, à faire) sont dans `docs/securite/failles.md`, avec la
@@ -300,7 +310,7 @@
   Aucun réglage Firebase.
 - Comptes (16/12) : 5 comptes, adresse mail perso — Phillipe (patron), Samantha (admin,
   `afficheSecretaire` : affichée « Secrétaire », pas d'onglet « Ma journée »), Ludwig (admin,
-  `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Couleur de Ludwig : « Jaune » (#FEBD17, le jaune DeWalt, nommé juste « Jaune » ; aussi un thème de l'appli) ; la carte de « Ma journée » prend la couleur de la personne. Droits admin
+  `technicien` : affiché « Technicien »), Justine (secrétaire), Romain (technicien). Couleur de Ludwig : « Jaune » (#FEBD17, le jaune DeWalt, nommé juste « Jaune » ; aussi un thème de l'appli)  (la couleur de la personne ne sert plus à l'écran depuis la refonte du 22/12). Droits admin
   cachés partout ; **ne jamais écrire dans les guides ni la doc que Ludwig a les droits admin**
   (choix de Ludwig 17/12) ; Claude le règle lui-même (`updateUser` role admin + technicien) (`libelleCompte`, `app/src/lib/format.ts`). « Mon compte » (`app/mon-compte.tsx`) :
   photo (`users/{uid}/photo.jpg`, 256 px JPEG, champ `photo`, montrée dans `AvatarTech` à la place

@@ -69,7 +69,7 @@ d'heures du comptable rempli tel quel. Fonctionne hors ligne et sans service d'I
 - Nom : **SPM** (entreprise S.P.M.). Logos des bailleurs dans `app/assets/images/bailleurs/`.
 - Règle du gérant : **aucun emoji**, nulle part.
 - Pas de motif religieux, parchemin, dorures ni polices anciennes (voir DESIGN.md).
-- Chaque personne a sa couleur (Ludwig : « Jaune » #FEBD17).
+- La couleur de chaque personne reste enregistrée mais n’est plus affichée (refonte du 22/12).
 - « Retour » à gauche partout, pas de croix pour fermer.
 - Textes simples, sans jargon technique, écrits pour des gens de terrain.
 

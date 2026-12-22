@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 22 décembre 2026 (v32) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 22 décembre 2026 (v33) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -618,5 +618,23 @@ firebase deploy --only functions</div>
 <tr><td>Coût</td><td>Gratuit dans le quota GitHub (environ 5 à 10 minutes par mise à jour).</td></tr>
 </table>
 
+<h2 class="pb">Partie N · Montre Android, télé du bureau, écrans larges</h2>
+<p>Ajouté avec la refonte visuelle. Rien n'a encore été essayé sur de vrais appareils.</p>
+<h3>Montre Android (Wear OS)</h3>
+<ul>
+<li>Construction : <span class="mono">eas build --profile montre --platform android</span> (même compte Google Play, même signature que le téléphone, obligatoire pour la connexion de la montre).</li>
+<li>Google Play Console : ajouter le facteur de forme <b>Wear OS</b>, puis déposer le fichier sur la piste de test interne Wear OS.</li>
+<li>Sur la montre : installer depuis le Play Store de la montre, puis Paramètres › « Connecter la montre » sur le téléphone.</li>
+</ul>
+<h3>Télé du bureau (planning du jour par technicien)</h3>
+<ul>
+<li>La télé n'a <b>aucun compte</b> : elle affiche un code de 16 signes ; un administrateur le tape dans Paramètres › « Télé du bureau ». « Retirer toutes les télés » coupe l'accès.</li>
+<li>Elle n'affiche ni code d'accès, ni téléphone, ni nom de locataire, ni prix.</li>
+<li>Serveur : les fonctions <span class="mono">tvPlanning</span>, <span class="mono">tvAssocier</span>, <span class="mono">tvRetirer</span> sont publiées avec les autres. Rien à régler.</li>
+<li><b>Android TV</b> : <span class="mono">eas build --profile tele --platform android</span> (la variable <span class="mono">EXPO_PUBLIC_FIREBASE_PROJECT_ID</span> doit être dans EAS), puis facteur de forme <b>Android TV</b> dans Google Play, piste de test interne.</li>
+<li><b>Apple TV</b> : sur un Mac avec Xcode, dans <span class="mono">app/appletv</span> : <span class="mono">SPM_PROJET=&lt;identifiant Firebase&gt; xcodegen generate</span>, ouvrir le projet, choisir l'équipe de signature, envoyer sur la télé. Le bouton « Run workflow » de « Apple TV (compilation) » sur GitHub vérifie seulement que le code compile.</li>
+</ul>
+<h3>Écrans larges</h3>
+<p>iPhone Duo ouvert, iPad, Mac et Windows : barre sur le côté, liste des bons à gauche et fiche à droite. Rien à régler. À vérifier au premier essai sur le Duo (tailles estimées, pas mesurées).</p>
 </body>
 </html>

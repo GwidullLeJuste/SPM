@@ -1,21 +1,16 @@
 # SPM Bons — Système de design
 
-Style **iOS** (comme les applis Apple : couleurs système, listes groupées, titres larges), avec ou sans la couche **verre**.
-Interdits : textures parchemin, cadres ou bordures dorés, polices à empattement anciennes, vitraux, tout motif religieux, **tout emoji** (règle du gérant). Police : police système moderne uniquement. Icônes : icônes au trait via `app/src/components/ui/icon.tsx` (`<Icon name={Icons.xxx} />`).
+Un seul style depuis la refonte du 22/12 : **Liquid Glass sur un fond d'écran**, **sans couleur** (noir, blanc, gris ; les logos des bailleurs gardent les leurs ; rouge pour « en retard », urgent et l'heure actuelle). Détail et maquettes : `docs/refonte-design/INSTRUCTIONS.md`.
+Interdits : textures parchemin, cadres dorés, polices à empattement anciennes, tout motif religieux, **tout emoji** (règle du gérant). Police système. Icônes au trait via `app/src/components/ui/icon.tsx`.
 
-## 1. Règle des 4 versions
+## 1. Clair et sombre, fond d'écran
 
-Chaque écran et chaque composant doit être correct **avec et sans verre × clair et sombre** :
-
-| | Clair | Sombre |
-|---|---|---|
-| **iOS** (défaut) | cartes et champs pleins sans bordure, fond gris système ; barres et feuilles en verre | idem en sombre |
-| **iOS + verre** | cartes et champs translucides, fond dégradé doux | idem en sombre |
-
-- Réglages par défaut (19/12, critique Impeccable) : **iOS sans verre**, thème **Marine**, mode **sombre**. L'effet verre est un interrupteur de la feuille « Paramètres » (roue dentée dans l'en-tête de Ma journée / Suivi). Il est enregistré sur l'appareil (AsyncStorage, clé `spm-style-2` : `'ios'` ou `'verre'`, verre seulement si `'verre'` ; l'ancienne clé `spm-style` n'est plus relue) et sur le compte : `const { verre, setVerre } = useAppStyle()`. `useDesign()` donne `isIos` (toujours vrai) et `isGlass`.
-- Le schéma clair / sombre suit **le système**.
-- Les couleurs passent **uniquement par les jetons** : `const { colors, isGlass, elevation, scheme } = useDesign()` (ou `useTheme()` pour les couleurs seules). Aucune couleur en dur dans les écrans.
-- Ne dessinez pas vous-même de verre : utilisez `GlassSurface`, `Card`, `ListGroup` ou `useSurface()`.
+- Chaque écran est correct **en clair et en sombre** (le mode suit le téléphone par défaut).
+- Fond d'écran (Paramètres, gardé sur l'appareil, clé `spm-affichage-3`) : **coucher de soleil** (défaut ; « soir » en sombre), dégradé, uni, ou une **photo** (floutée au choix). La photo ne quitte jamais l'appareil et s'efface avec le compte.
+- Texte posé sur une image : `colors.surFond` + `OmbreSurFond` (`useDesign().fondImage`).
+- Les couleurs passent **uniquement par les jetons** (`useDesign()` / `useTheme()`), aucune en dur.
+- Pas de verre fait à la main : `GlassSurface`, `Card`, `ListGroup` ou `useSurface()`.
+- Android (widgets, Wear OS, Android TV) : même verre, formes Android (pilules, coins très ronds, grands chiffres). Apple (iPhone, Watch, Apple TV) : Liquid Glass d'Apple.
 
 ## 2. Jetons (`app/src/constants/theme.ts`)
 
@@ -24,70 +19,49 @@ Chaque écran et chaque composant doit être correct **avec et sans verre × cla
 | Jeton | Usage |
 |---|---|
 | `text`, `textSecondary` | texte principal / secondaire |
-| `background` | fond uni (sans verre, base du dégradé avec verre) |
-| `backgroundElement`, `backgroundSelected` | champs sans verre, survol / appui |
-| `card`, `border`, `separator` | cartes sans verre, bordure fine, traits de liste |
-| `primary`, `primaryPressed`, `onPrimary`, `primarySoft` | accent unique bleu SPM ; `primarySoft` = pilule active (onglet, filtre, segment) |
+| `background` | base sous le fond d’écran, fond « uni » |
+| `backgroundElement`, `backgroundSelected` | champs, survol / appui |
+| `card`, `border`, `separator` | cartes pleines, bordure fine, traits de liste |
+| `primary`, `primaryPressed`, `onPrimary`, `primarySoft` | noir en clair, blanc en sombre ; `primarySoft` = pilule active (onglet, filtre, segment) |
 | `danger`, `onDanger`, `dangerSoft` | **en retard**, erreurs, suppression |
 | `success`, `successSoft` | terminé, confirmé |
 | `warning`, `warningSoft` | à planifier, attention |
 | `glass`, `glassStrong`, `glassVeil`, `glassHi`, `glassEdge` | verre (cartes / barres / voile / liseré clair 1 px / bord) |
-| `bgTint1`, `bgTint2` | teintes du fond dégradé Verre |
+| `surFond` | texte posé sur le fond d’écran |
 | `scrim` | voile derrière une feuille modale |
 
 ### Autres jetons
 
-- `Elevation[scheme]` : `glass` (ombre douce des cartes), `bar` (bulle, barre d'onglets, feuilles), `accent` (halo du bouton principal). Utilisés seulement en Verre.
+- `Elevation[scheme]` : `glass` (ombre douce des cartes), `bar` (bulle, barre d'onglets, feuilles), `accent` (halo du bouton principal). 
 - `Type` : `caption 14` (badges uniquement), `small 15` (métadonnées seulement : date, numéro, aide courte), **`body 17` (minimum du texte courant, y compris une info secondaire utile comme l'adresse)**, `bodyLarge 18` (champs, boutons), `buttonXl 19` (gros bouton d'action principale), `section 20`, `header 22`, `title 28`, `largeTitle 30` (grand titre d'onglet, gras). Libellés de la barre d'onglets : 13 (12 au-delà de 8 lettres : « Ma journée », « Paramètres »).
 - `ChiffresAlignes` (`fontVariant: ['tabular-nums']`) : à ajouter au style des heures et des nombres (badges, tuiles, horaires) pour qu'ils restent alignés.
 - `Spacing` : 2, 4, 8, 16, 24, 32, 64.
-- `Radius` : `card 22` / `cardIos 12` (Verre) / `cardClassic 16` (sans verre), `control 16`, `bubble 22`, `tabBar 28`, `sheet 28`, `pill`.
+- `Radius` : `card 26` / `cardIos 20`, `control 16`, `bubble 22`, `tabBar 32`, `sheet 28`, `pill`.
 - `MinTouchSize = 52` : **toute zone tactile ≥ 52 px** (gants, chantier). Les boutons ronds font 44 px visibles avec une marge tactile (`hitSlop`) jusqu'à 52.
-- `Layout` : `desktopBreakpoint 1024`, `sidebarBreakpoint 700`, `sidebarWidth 264`, `sidebarCompactWidth 88`, `desktopMaxWidth 1100`, `chromeMargin 12`, `headerButton 44`, `tabBarHeight 66`.
+- `Layout` : `desktopBreakpoint 1024`, `sidebarBreakpoint 600`, `sidebarWidth 264`, `sidebarCompactWidth 88`, `desktopMaxWidth 1100`, `chromeMargin 12`, `headerButton 44`, `tabBarHeight 66`.
 - `Motion` : `bezier [.3,.7,.2,1]`, durées `fast 300` / `normal 380` / `slow 450`, `stagger 45`, `pressedScale 0.97`, `slide 12`.
 
-## 3. iOS, avec ou sans verre
+## 3. Les surfaces en verre
 
-**Base iOS (toujours)**
-- Couleurs système d'Apple (`IosColors`), seul l'accent vient du thème choisi.
-- En-tête en barre pleine largeur (titre large pour les onglets, « Retour » + titre centré ailleurs), icônes de liste en carrés de couleur, contrôle segmenté à pastille blanche, boutons en pilule (secondaire teinté sans bordure).
-
-**Sans verre (défaut)**
-- Style « Bleu SPM sobre » : fond uni `background` (#F2F3F6 en clair, gris très clair et net ; noir en sombre), cartes `card` blanches (#1C1C1E en sombre) et champs `backgroundElement` (#E6E8ED en clair) pleins, sans bordure ni ombre (angles 16 / 10 px). Texte secondaire `textSecondary` #55565C en clair.
-- Hiérarchie par la taille et le poids du texte, pas par des liserés de couleur : la couleur sert aux états (rouge en retard, vert fait, orange attention) et à l'action principale.
-- **Jamais de bande de couleur sur un côté** d'une carte, d'une tuile ou d'un bandeau (contour complet, fond teinté ou icône à la place). Seule exception : les blocs de rendez-vous de la grille de l'Agenda (comme le Calendrier d'iOS).
-- **Couleur de la personne** : la carte « maintenant » de Ma journée (pleine couleur, choix de Ludwig), la frise et les pastilles ; les autres cartes restent normales.
-- **Pas d'icône « magique »** (baguette, étoiles) : l'appli n'a pas d'IA. « Faire l'attestation » = feuille et crayon (`Icons.rediger`).
-- Barre d'onglets, en-tête et feuilles en verre (Liquid Glass sur iOS 26+).
-
-**Avec verre**
-- Fond d'écran coloré : taches radiales de la couleur d'accent (`AppBackground`, dessiné par `<Screen>`), pour que le verre ait quelque chose à flouter.
-- Couleurs `VerreColors` : surfaces nettement transparentes (`glass` 40 %), bord clair `glassEdge`, reflet `glassSheen`.
-- Toutes les surfaces (cartes, champs, barres, feuilles) :
-  - iOS 26+ : Liquid Glass natif (`expo-glass-effect`, `GlassView`, « clear » pour les cartes, « regular » pour les barres) ;
-  - autres iOS : `expo-blur` (`BlurView`) + voile `glassVeil` ;
-  - web : `backdrop-filter: blur() saturate(180%)` ;
-  - Android : translucide sans flou (plus fluide).
-- Liseré de lumière (ombres intérieures `glassHi` en haut, `glassVeil` en bas), reflet en dégradé en haut à gauche, ombre douce `Elevation.glass`.
-- Le bouton principal a un léger halo ; survol et appui restent translucides.
+- iOS 26+ : Liquid Glass natif (`GlassView`) ; autres iOS : `expo-blur` + voile ; web : `backdrop-filter` ; Android : translucide sans flou.
+- Liseré de lumière, reflet, ombre douce `Elevation.glass`. Survol et appui restent translucides.
+- Hiérarchie par la taille et le poids du texte. **Jamais de bande de couleur sur un côté** d'une carte (seule exception : les blocs de la grille de l'Agenda).
+- **Pas d'icône « magique »** (baguette, étoiles) : « Faire l'attestation » = feuille et crayon.
+- La couleur de la personne ne sert plus à l'écran (champ gardé en base).
 
 ## 4. Mises en page
 
-L'app est **verrouillée en portrait** sur téléphone et tablette. Il n'y a que deux formats (`useLayoutFormat()`) :
+La mise en page suit **la place disponible**, jamais le modèle d'appareil (`useLayoutFormat()`, sur téléphone comme sur le web ; iPhone Duo, iPad, Mac, Windows).
 
-### Mobile (`'mobile'` : iOS, Android, et web < 700 px)
-- **Bulle d'en-tête flottante** en haut (`AppHeader`, rayon 22, à 12 px des bords, sous la zone sûre) : titre de l'écran + boutons ronds 44 px (`IconButton`) à droite.
-- **Paramètres** : roue dentée (`BoutonParametres`, `app/src/components/bouton-parametres.tsx`) dans l'en-tête de Ma journée et du Suivi ; elle défile avec la page, jamais posée par-dessus les cartes.
-- **Onglets** (téléphone) : Ma journée / Suivi, (Ma journée du patron), Agenda, **Bons**, Documents (ancien Classeur). Il garde Attestations, Devis, Factures, Commandes, Annuaire.
-- **Barre d'onglets flottante** en bas (rayon 28, marges 12 px, ombre) : icône au-dessus d'un libellé court ; onglet actif = pilule `primarySoft`.
-- Le contenu défile **sous** la bulle et la barre : `<Screen>` réserve la place tout seul.
+### `'mobile'` : moins de 600 px de large, ou moins de 500 de haut
+- Grand titre, roue dentée des Paramètres sur Ma journée / Suivi.
+- **Onglets** : Ma journée / Suivi, (Ma journée du patron), Bons, Agenda, Documents (ancien Classeur). Barre flottante en bas ; le contenu défile dessous.
 
-### Ordinateur (web uniquement, souris + clavier, secrétaires)
-- `'desktop'` (≥ 1024 px) : **barre latérale** à gauche (en verre), logo « SPM », onglets en lignes (icône + libellé), actif en pilule accent, compte en bas.
-- `'desktop-compact'` (700–1024 px) : barre latérale réduite aux icônes.
-- Pas de barre en bas. La bulle du haut devient l'en-tête de page (titre 28 px), alignée sur une **colonne centrée de 1100 px max**.
-- Les listes peuvent passer sur 2 colonnes ou en lignes de type tableau (`useIsDesktop()`).
-- Toutes les surfaces pressables du kit (`PressableScale`) ont un **état survol**, un **curseur main** et un **anneau de focus** accent (2,5 px), visible seulement au clavier. L'ordre de tabulation suit l'ordre visuel. Échap ferme les feuilles.
+### `'desktop-compact'` (600–1024 px) et `'desktop'` (≥ 1024 px)
+- Barre latérale en verre, détachée du bord : réduite aux icônes, puis avec libellés. Pas de barre en bas.
+- **Bons** : liste à gauche, fiche à droite, sans changer de page. Documents en tableau à partir de 900 px.
+- **Agenda** : une colonne par technicien.
+- Survol, curseur main et anneau de focus au clavier ; Échap ferme les feuilles.
 
 ### Règles pour les écrans
 - Envelopper chaque écran dans `<Screen>` : fond, largeur max et place de l'en-tête et de la barre sont gérés.
@@ -124,11 +98,11 @@ Les props existantes n'ont pas changé. Les nouvelles props sont toutes facultat
 | `ListSeparator` | `inset?` (pour `ItemSeparatorComponent`) |
 | `SegmentedControl` | `options: {value,label,icon?}[]`, `value`, `onChange`, `accessibilityLabel?` |
 | `Sheet` | `visible`, `onClose`, `title?`, `children` (en bas sur mobile, centrée sur ordinateur) |
-| `SettingsSheet` | `visible`, `onClose`, `userName?`, `userEmail?`, `roleLabel?`, `onSignOut?` (contient l’interrupteur « Effet verre ») |
+| `SettingsSheet` | `visible`, `onClose`, `userName?`, `userEmail?`, `roleLabel?`, `onSignOut?` (contient le choix du fond d’écran) |
 | `TabBar`, `Sidebar` | utilisés par `app/src/app/(tabs)/_layout.tsx` uniquement |
 | `PressableScale` | props de `Pressable` ; `style` / `children` peuvent être des fonctions de `{ pressed, hovered, focused }` |
 | `Appear` / `appearAnimation(i)` | apparition en fondu + glissement, en cascade selon l'index |
-| `AppBackground` | fond (dégradé avec verre / uni sans) |
+| `AppBackground` | fond d’écran choisi |
 
 Hooks : `useAppStyle`, `useDesign`, `useTheme`, `useLayoutFormat`, `useIsDesktop`, `useChromeInsets`, `useReduceMotion`, `useKeyboardNavigation`.
 

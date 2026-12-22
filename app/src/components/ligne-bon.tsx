@@ -38,6 +38,8 @@ type Props = {
   chevron?: boolean;
   onPress: () => void;
   testID?: string;
+  /** Ligne dont la fiche est montrée à côté (écrans larges) */
+  choisie?: boolean;
 };
 
 export function LigneBon({ wo, left, testID, ...props }: Props) {
@@ -89,6 +91,7 @@ export function LigneCarte({
   chevron = true,
   onPress,
   testID,
+  choisie,
 }: Omit<Props, "wo"> & {
   numero: string;
   /** N° en rouge (urgence) au lieu de la couleur principale */
@@ -104,6 +107,7 @@ export function LigneCarte({
       onPress={onPress}
       pressedScale={0.985}
       accessibilityRole="button"
+      accessibilityState={{ selected: choisie }}
       accessibilityLabel={[
         avant,
         numero,
@@ -119,6 +123,7 @@ export function LigneCarte({
       style={({ pressed, hovered }) => [
         styles.row,
         right ? styles.sansDroite : null,
+        choisie && { backgroundColor: colors.backgroundSelected },
         (pressed || hovered) && {
           backgroundColor: isGlass
             ? colors.glassStrong

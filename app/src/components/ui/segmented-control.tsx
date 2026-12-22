@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 4,
   },
   label: { fontSize: Type.body - 1, fontWeight: "500" },
   bold: { fontWeight: "700" },
