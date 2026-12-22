@@ -29,6 +29,13 @@
       "extends": "production",
       "distribution": "internal"
     },
+    "tele": {
+      "extends": "production",
+      "android": {
+        "gradleCommand": ":tele:bundleRelease",
+        "applicationArchivePath": "android/tele/build/outputs/bundle/release/*.aab"
+      }
+    },
     "montre": {
       "extends": "production",
       "android": {

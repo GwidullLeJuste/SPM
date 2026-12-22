@@ -3,6 +3,18 @@
 package fr.spm.bons.wear
 
 import android.content.Context
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -51,7 +63,9 @@ import org.json.JSONObject
 private val SOIR = Brush.verticalGradient(
   listOf(Color(0xFFC77F68), Color(0xFF7D5A73), Color(0xFF2B3F5C), Color(0xFF121B2A))
 )
-private val VERRE = Color.White.copy(alpha = 0.14f)
+// Verre Android : dégradé clair vers le bas et liseré
+private val VERRE = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.11f)))
+private val LISERE = BorderStroke(1.dp, Color.White.copy(alpha = 0.34f))
 private val DOUX = Color.White.copy(alpha = 0.75f)
 private val ALERTE = Color(0xFFFF9A8F)
 
@@ -59,7 +73,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     Tournee.ouvrir(this)
-    setContent { MaterialTheme { Racine() } }
+    setContent { MaterialTheme { AppScaffold { Racine() } } }
   }
 
   override fun onResume() {
@@ -97,38 +111,42 @@ private fun Racine() {
 private fun Liste(contenu: ScalingLazyListScope.() -> Unit) {
   // Marge de côté proportionnelle : rien n'est rogné par le bord d'un écran rond
   val cote = (LocalConfiguration.current.screenWidthDp * 0.09f).dp
-  ScalingLazyColumn(
-    Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = cote, vertical = 32.dp),
-    content = contenu,
-  )
+  val etat = rememberScalingLazyListState(initialCenterItemIndex = 0)
+  ScreenScaffold(scrollState = etat) {
+    ScalingLazyColumn(
+      Modifier.fillMaxSize(),
+      state = etat,
+      contentPadding = PaddingValues(horizontal = cote, vertical = 32.dp),
+      content = contenu,
+    )
+  }
 }
 
 @Composable
 private fun Carte(onClick: (() -> Unit)? = null, contenu: @Composable () -> Unit) {
-  if (onClick != null)
-    Button(
-      onClick = onClick,
-      modifier = Modifier.fillMaxWidth(),
-      shape = RoundedCornerShape(20.dp),
-      colors = ButtonDefaults.buttonColors(containerColor = VERRE, contentColor = Color.White),
-    ) { Column(Modifier.fillMaxWidth()) { contenu() } }
-  else
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(VERRE).padding(12.dp)) { contenu() }
+  val forme = RoundedCornerShape(28.dp)
+  Column(
+    Modifier.fillMaxWidth().clip(forme).background(VERRE).border(LISERE, forme)
+      .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+      .padding(horizontal = 14.dp, vertical = 11.dp)
+  ) { contenu() }
 }
 
+/** Bouton pilule en verre (ou blanc plein), avec son icône */
 @Composable
-private fun Bouton(titre: String, plein: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), onClick: () -> Unit) {
-  Button(
-    onClick = onClick,
-    modifier = modifier,
-    // Marges réduites : « Appeler » tient sur une ligne même sur les petites montres
-    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-    colors = ButtonDefaults.buttonColors(
-      containerColor = if (plein) Color.White else VERRE,
-      contentColor = if (plein) Color.Black else Color.White,
-    ),
-  ) { Text(titre, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 14.sp) }
+private fun Bouton(titre: String, plein: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), icone: Int? = null, onClick: () -> Unit) {
+  val forme = RoundedCornerShape(50)
+  val couleur = if (plein) Color.Black else Color.White
+  val dessin: @Composable () -> Unit = {
+    if (icone != null) Icon(painterResource(icone), null, Modifier.size(18.dp), tint = couleur)
+    Text(titre, color = couleur, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+  }
+  Column(
+    modifier.clip(forme).background(if (plein) SolidColor(Color.White) else VERRE).border(LISERE, forme)
+      .clickable(onClick = onClick).defaultMinSize(minHeight = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+  ) { dessin() }
 }
 
 @Composable
@@ -160,15 +178,38 @@ private fun ListeTournee(ouvrir: (String) -> Unit, materiel: () -> Unit) {
   val c = LocalContext.current.applicationContext
   val portee = rememberCoroutineScope()
   val d = Tournee.donnees
-  val jours = d?.rdvs.orEmpty().filter { it.fin > System.currentTimeMillis() }.groupBy { titreJour(it.debut) }
+  val aVenir = d?.rdvs.orEmpty().filter { it.fin > System.currentTimeMillis() }
+  val prochaine = aVenir.firstOrNull()
+  val jours = aVenir.drop(1).groupBy { titreJour(it.debut) }
   Liste {
-    item { Ligne(d?.pour ?: "Tournée", taille = 16, gras = true) }
-    if (jours.isEmpty()) item { Ligne("Aucune intervention prévue", DOUX) }
+    if (prochaine == null) item { Ligne("Aucune intervention prévue", DOUX) }
+    else {
+      item {
+        Column(
+          Modifier.fillMaxWidth().clickable { ouvrir(prochaine.id) },
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Ligne(if (prochaine.enCours) "En cours" else titreJour(prochaine.debut), DOUX, 13)
+          Ligne(prochaine.heure, taille = 46, gras = true)
+          Ligne(prochaine.lieu.ifEmpty { prochaine.titre }, taille = 16)
+          Ligne(prochaine.qui, DOUX, 12)
+        }
+      }
+      if (prochaine.materiel.isNotEmpty()) item {
+        Carte { Ligne(prochaine.materiel, if (prochaine.ton == "danger") ALERTE else Color.White, 12, gras = true) }
+      }
+      if (prochaine.adresse.isNotEmpty()) item {
+        Bouton("Y aller", plein = true, icone = R.drawable.ic_nav) {
+          lancer(c, Intent.ACTION_VIEW, "geo:0,0?q=${Uri.encode(prochaine.adresse)}")
+        }
+      }
+      item { Bouton("Voir la fiche") { ouvrir(prochaine.id) } }
+    }
     for ((jour, rdvs) in jours) {
       item { Ligne(jour, DOUX, 12) }
       for (r in rdvs) item {
         Carte(onClick = { ouvrir(r.id) }) {
-          Ligne(if (r.enCours) "${r.heure} · En cours" else r.heure, taille = 16, gras = true)
+          Ligne(r.heure, taille = 18, gras = true)
           Ligne(r.qui.ifEmpty { r.titre })
           Ligne(r.lieu, DOUX, 12)
           if (d?.bureau == true) Ligne(r.techs, DOUX, 12)
@@ -176,7 +217,7 @@ private fun ListeTournee(ouvrir: (String) -> Unit, materiel: () -> Unit) {
         }
       }
     }
-    item { Bouton("Matériel (${d?.materiel?.size ?: 0})", onClick = materiel) }
+    item { Bouton("Matériel (${d?.materiel?.size ?: 0})", icone = R.drawable.ic_box, onClick = materiel) }
     item { Bouton("Actualiser") { portee.launch(Dispatchers.IO) { Tournee.rafraichir(c) } } }
     Tournee.erreur?.let { e -> item { Ligne(e, ALERTE, 12) } }
     item { Bouton("Déconnecter la montre") { portee.launch(Dispatchers.IO) { Tournee.deconnecter(c) } } }
@@ -212,12 +253,12 @@ private fun Fiche(r: Rdv) {
       }
     }
     if (r.adresse.isNotEmpty()) item {
-      Bouton("Y aller", plein = true) { ouvrir(Intent.ACTION_VIEW, "geo:0,0?q=${Uri.encode(r.adresse)}") }
+      Bouton("Y aller", plein = true, icone = R.drawable.ic_nav) { ouvrir(Intent.ACTION_VIEW, "geo:0,0?q=${Uri.encode(r.adresse)}") }
     }
     if (r.telephone.isNotEmpty()) item {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Bouton("Appeler", modifier = Modifier.weight(1f)) { ouvrir(Intent.ACTION_DIAL, "tel:${Uri.encode(r.telephone, "+")}") }
-        Bouton("SMS", modifier = Modifier.weight(1f)) { ouvrir(Intent.ACTION_SENDTO, "smsto:${Uri.encode(r.telephone, "+")}") }
+        Bouton("Appeler", modifier = Modifier.weight(1f), icone = R.drawable.ic_tel) { ouvrir(Intent.ACTION_DIAL, "tel:${Uri.encode(r.telephone, "+")}") }
+        Bouton("SMS", modifier = Modifier.weight(1f), icone = R.drawable.ic_sms) { ouvrir(Intent.ACTION_SENDTO, "smsto:${Uri.encode(r.telephone, "+")}") }
       }
     }
     if (r.codes.isNotEmpty() || r.notes.isNotEmpty()) item {
@@ -225,7 +266,7 @@ private fun Fiche(r: Rdv) {
         Ligne("Accès", taille = 12, gras = true)
         for (k in r.codes) {
           Ligne(k.label, DOUX, 11)
-          Ligne(k.code, taille = 20, gras = true)
+          Ligne(k.code, taille = 30, gras = true)
         }
         for (n in r.notes) Ligne(n, taille = 12)
       }

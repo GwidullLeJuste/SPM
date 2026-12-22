@@ -1,0 +1,42 @@
+// Appli Android TV de SPM : planning du jour du bureau, en lecture seule. Copiée dans le
+// projet Android par plugins/with-wear.js, comme module « tele ». Voir functions/src/tv.
+evaluationDependsOn(':app')
+
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+def telephone = project(':app').android
+
+android {
+  namespace 'fr.spm.bons.tele'
+  compileSdk rootProject.ext.compileSdkVersion
+
+  defaultConfig {
+    applicationId telephone.defaultConfig.applicationId
+    minSdk 26
+    targetSdk rootProject.ext.targetSdkVersion
+    versionCode 200000000 + (telephone.defaultConfig.versionCode ?: 1)
+    versionName telephone.defaultConfig.versionName
+  }
+  signingConfigs {
+    telephoneRelease { initWith(telephone.buildTypes.release.signingConfig ?: telephone.signingConfigs.debug) }
+  }
+  buildTypes {
+    debug { signingConfig telephone.signingConfigs.debug }
+    release { signingConfig signingConfigs.telephoneRelease }
+  }
+  buildFeatures { compose true }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+kotlin { jvmToolchain(17) }
+
+dependencies {
+  implementation 'androidx.activity:activity-compose:1.10.1'
+  implementation 'androidx.compose.foundation:foundation:1.8.2'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+}
