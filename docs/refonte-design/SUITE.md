@@ -28,6 +28,21 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 
 Rien côté code pour la refonte. Restent les essais sur appareils et la mise en service (ci-dessous).
 
+**Demandé par Ludwig le 22/12, pas commencé : utiliser l'appli depuis d'autres assistants.**
+
+**Objectif : tous les assistants IA du marché** (précisé par Ludwig le 22/12) :
+
+- **ChatGPT**, **Gemini**, **Siri / Apple Intelligence** (dans l'appli iPhone) : cités en premier.
+- Aussi : **Microsoft Copilot**, **Le Chat** (Mistral), **Perplexity**, **Grok**, **Meta AI**, **Alexa**,
+  **Bixby** (Samsung) ; liste à compléter au moment de le faire.
+- Pour chacun, vérifier dans sa documentation s'il accepte un connecteur extérieur ; dire à Ludwig ceux
+  qui ne le permettent pas.
+
+Départ : le connecteur Claude existe (`docs/connecteur-claude.md`, `functions/src/connecteur/`, serveur MCP + OAuth) ;
+voir si ChatGPT et Gemini peuvent l'utiliser tel quel (à vérifier dans leur documentation à jour). Siri passe par
+les App Intents d'Apple, pas par ce connecteur. Mêmes droits que `firestore.rules`, jamais de prix aux techniciens ;
+grosse étape : poser les questions à Ludwig avant (« grill me »), puis relecture de sécurité.
+
 ## Pas vérifié (Ludwig teste sur ses appareils)
 
 - iPhone réel (SMS, widgets), Apple Watch, Wear OS, Apple TV, Android TV : jamais essayés sur un appareil.
