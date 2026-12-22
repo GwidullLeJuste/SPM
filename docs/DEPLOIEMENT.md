@@ -128,7 +128,7 @@ piste **test interne** seulement (testeurs par adresse Gmail).
 ### Montre Android et télés
 
 - Wear OS : `eas build --profile montre --platform android` ; Android TV : `eas build --profile tele --platform android` (avec `EXPO_PUBLIC_FIREBASE_PROJECT_ID` dans EAS). Dans Google Play Console, activer les facteurs de forme Wear OS et Android TV, puis la piste de test interne de chacun.
-- Apple TV (`app/appletv/`, sur un Mac) : `SPM_PROJET=<projet> xcodegen generate`, puis Xcode. Workflow GitHub « Apple TV (compilation) » à la main pour vérifier que ça compile.
+- Apple TV (`app/appletv/`, sur un Mac) : `SPM_PROJET=<projet> xcodegen generate`, puis Xcode. Workflow GitHub « Apple TV et Watch (compilation) » à la main pour vérifier que ça compile.
 - Association d'une télé : Paramètres › « Télé du bureau » (administrateurs). Partie N du guide Ludwig.
 
 ## 9. Installation et essais sur appareils réels

@@ -632,7 +632,7 @@ firebase deploy --only functions</div>
 <li>Elle n'affiche ni code d'accès, ni téléphone, ni nom de locataire, ni prix.</li>
 <li>Serveur : les fonctions <span class="mono">tvPlanning</span>, <span class="mono">tvAssocier</span>, <span class="mono">tvRetirer</span> sont publiées avec les autres. Rien à régler.</li>
 <li><b>Android TV</b> : <span class="mono">eas build --profile tele --platform android</span> (la variable <span class="mono">EXPO_PUBLIC_FIREBASE_PROJECT_ID</span> doit être dans EAS), puis facteur de forme <b>Android TV</b> dans Google Play, piste de test interne.</li>
-<li><b>Apple TV</b> : sur un Mac avec Xcode, dans <span class="mono">app/appletv</span> : <span class="mono">SPM_PROJET=&lt;identifiant Firebase&gt; xcodegen generate</span>, ouvrir le projet, choisir l'équipe de signature, envoyer sur la télé. Le bouton « Run workflow » de « Apple TV (compilation) » sur GitHub vérifie seulement que le code compile.</li>
+<li><b>Apple TV</b> : sur un Mac avec Xcode, dans <span class="mono">app/appletv</span> : <span class="mono">SPM_PROJET=&lt;identifiant Firebase&gt; xcodegen generate</span>, ouvrir le projet, choisir l'équipe de signature, envoyer sur la télé. Le bouton « Run workflow » de « Apple TV et Watch (compilation) » sur GitHub vérifie seulement que le code compile.</li>
 </ul>
 <h3>Écrans larges</h3>
 <p>iPhone Duo ouvert, iPad, Mac et Windows : barre sur le côté, liste des bons à gauche et fiche à droite. Rien à régler. À vérifier au premier essai sur le Duo (tailles estimées, pas mesurées).</p>

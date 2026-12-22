@@ -1,4 +1,4 @@
-name: Apple TV (compilation)
+name: Apple TV et Watch (compilation)
 # À la main seulement : les minutes macOS coûtent dix fois plus cher que les autres
 on:
   workflow_dispatch:
@@ -17,3 +17,11 @@ jobs:
           xcodegen generate
           xcodebuild -project SPMTele.xcodeproj -scheme SPMTele -sdk appletvsimulator \
             -destination 'generic/platform=tvOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      # Apple Watch et son cadran : vérification des types Swift (le vrai build passe par EAS)
+      - working-directory: app/targets
+        run: |
+          sdk=$(xcrun --sdk watchsimulator --show-sdk-path)
+          for t in montre montre-cadran; do
+            xcrun swiftc -typecheck -parse-as-library -module-name "${t/-/_}" -sdk "$sdk" \
+              -target arm64-apple-watchos10.0-simulator "$t"/*.swift
+          done
