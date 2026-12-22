@@ -43,3 +43,4 @@ export { decompteHeures, decompteHeuresAbsence, decompteHeuresMotif } from "./he
 export { genererPdfDocument, refairePdfPhotoTardive } from "./pdf";
 export { completerPrix, separerPrixBpu } from "./prix";
 export { limiterUploads } from "./uploads";
+export { tvPlanning, tvAssocier, tvRetirer } from "./tv";

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
 import { PhotoRonde } from "@/components/avatar-tech";
 import { Pastille } from "@/components/ui/pastille";
 import { troisLettres } from "@/lib/technicien";
+import { TeleBureau } from "@/components/tele-bureau";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
@@ -220,6 +221,8 @@ export function SettingsSheet({
           testID="ouvrir-sauvegardes"
         />
       ) : null}
+
+      {onEquipe ? <TeleBureau /> : null}
 
       {montreDispo ? (
         <View style={styles.group}>

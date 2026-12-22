@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -93,7 +95,13 @@ private fun Racine() {
 
 @Composable
 private fun Liste(contenu: ScalingLazyListScope.() -> Unit) {
-  ScalingLazyColumn(Modifier.fillMaxSize(), content = contenu)
+  // Marge de côté proportionnelle : rien n'est rogné par le bord d'un écran rond
+  val cote = (LocalConfiguration.current.screenWidthDp * 0.09f).dp
+  ScalingLazyColumn(
+    Modifier.fillMaxSize(),
+    contentPadding = PaddingValues(horizontal = cote, vertical = 32.dp),
+    content = contenu,
+  )
 }
 
 @Composable
@@ -114,11 +122,13 @@ private fun Bouton(titre: String, plein: Boolean = false, modifier: Modifier = M
   Button(
     onClick = onClick,
     modifier = modifier,
+    // Marges réduites : « Appeler » tient sur une ligne même sur les petites montres
+    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
     colors = ButtonDefaults.buttonColors(
       containerColor = if (plein) Color.White else VERRE,
       contentColor = if (plein) Color.Black else Color.White,
     ),
-  ) { Text(titre, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+  ) { Text(titre, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 14.sp) }
 }
 
 @Composable
