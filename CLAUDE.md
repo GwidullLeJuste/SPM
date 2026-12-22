@@ -1,5 +1,10 @@
 # Consignes pour Claude (projet SPM)
 
+## RÈGLE : chercher et utiliser le bon skill, sans qu'on le demande (Ludwig, 22 déc. 2026)
+- Au début de **chaque** demande, regarder la liste des skills disponibles (ceux du dépôt dans `.claude/skills/`, puis ceux de la session) et lancer celui qui convient, sans attendre que Ludwig le dise.
+- Repères : changement visible à l'écran → un skill de design, puis revue sur les captures ; bug → `systematic-debugging` ; avant de dire « c'est fini » → `verification-before-completion` ; ressource extérieure → vérifier la licence ; reprise ou travail long → `suivi`.
+- Aucun ne convient : en chercher un (`find-skills`), sinon continuer sans. Les règles de ce fichier passent avant les conseils d'un skill. Dire en une phrase lequel est utilisé.
+
 ## EN PREMIER : failles de sécurité (règle de Ludwig, 21/12)
 
 - Au début de chaque session, **avant toute autre tâche** : lire `docs/securite/CLAUDE.md` et corriger
