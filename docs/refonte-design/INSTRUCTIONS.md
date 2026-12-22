@@ -270,6 +270,38 @@ l'écran de connexion (`splash-icon.png`) suit tout seul.
 
 ---
 
+## 3 quinquies. iPhone Duo : tous les formats (demande de Ludwig, 22/12)
+
+**Tous les écrans de la refonte doivent marcher sur tous les formats de l'iPhone Duo** (iPhone
+pliant) : fermé, ouvert en hauteur, ouvert en largeur, partiellement plié (« tente », « livre »),
+et fenêtre redimensionnée (recopie de l'iPhone sur Mac). Le passage de l'un à l'autre se fait
+appli ouverte, sans rien perdre (saisie en cours, page, position de défilement).
+
+Ce qu'Apple demande (https://developer.apple.com/iphone-duo/prepare/) :
+- **Mettre en page selon la place disponible** (`useWindowDimensions`), jamais selon le modèle,
+  l'orientation du téléphone, ni une taille en dur (ex. hauteur = 844). Pas de détection du pli :
+  Apple n'en donne pas sur cette page.
+- L'écran a toutes les combinaisons de largeur et de hauteur : une grande largeur ne veut pas
+  dire « iPad ».
+- La taille de l'appli change à chaque pliage et n'est pas toujours celle de l'écran.
+- Les images en plein cadre (fond d'écran, photos) ne doivent pas couper leur contenu utile.
+- Compiler avec le SDK iOS 27.1 pour occuper tout l'écran. Apple prévient qu'alors les barres
+  d'onglets passent à la verticale, sous la barre d'état à droite : vérifier les marges de sécurité
+  (`useSafeAreaInsets`) avec notre barre d'onglets.
+
+Tailles (à **vérifier dans le simulateur Xcode 27.1**, Apple ne les publie pas en points ; chiffres
+d'un site tiers) : fermé environ 466 × 678, ouvert environ 669 × 951 (écrans de 5,4 et 7,6 pouces).
+
+Disposition à appliquer (recommandation retenue) :
+- **Fermé** (largeur < 600) : la version téléphone. Attention, l'écran est plus court que nos
+  maquettes (678 au lieu de 844) : tout doit défiler, les boutons principaux restent visibles.
+- **Ouvert** (largeur ≥ 600) : la version large du §3 ter (liste à gauche, fiche à droite ; agenda
+  par technicien), avec la barre latérale réduite aux icônes. Le même seuil sert en hauteur et en
+  largeur. `useLayoutFormat` renvoie aujourd'hui toujours « mobile » hors du web : à corriger.
+- Widgets et activité en direct : vérifier les deux écrans.
+
+---
+
 ## 4. Règles du dépôt à respecter (rappel)
 
 - **Couleurs** : uniquement par les jetons (`useDesign()` / `useTheme()`), jamais en dur dans
@@ -320,6 +352,7 @@ l'écran de connexion (`splash-icon.png`) suit tout seul.
 6. Agenda : téléphone, bureau, ordinateur (et liste + fiche des bons sur ordinateur, §3 ter).
 7. Fiche d'un bon, Suivi, puis le reste des écrans.
 7 bis. Widgets (iPhone, Android, activité en direct), puis Apple Watch et widgets du cadran.
+7 ter. iPhone Duo : tous les formats (§3 quinquies).
 8. Documentation et guides.
 
 Après chaque étape : vérifications, revue de sécurité, captures en clair et en sombre, commit.

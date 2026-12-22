@@ -23,7 +23,7 @@
 
 - Application Expo dans `app/` (voir `app/AGENTS.md`).
 - Refonte visuelle à faire (choix de Ludwig 20/12 : Liquid Glass, fond coucher de soleil, sans
-  couleur, « Classeur » → « Documents », bouton SMS, widgets, Apple Watch, ordinateur et Mac, nouveau logo déjà posé) : consignes et maquettes dans
+  couleur, « Classeur » → « Documents », bouton SMS, widgets, Apple Watch, ordinateur et Mac, nouveau logo déjà posé, tous les formats de l'iPhone Duo) : consignes et maquettes dans
   `docs/refonte-design/INSTRUCTIONS.md`. Ne pas reproposer ces choix.
 - Avant de terminer : `npx tsc --noEmit` et `npx expo lint` dans `app/`.
 - Après **chaque modification** du code (appli, fonctions, règles), lancer le skill
