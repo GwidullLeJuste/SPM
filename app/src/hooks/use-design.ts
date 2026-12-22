@@ -5,7 +5,12 @@
  */
 import { useMemo } from "react";
 
-import { Colors, Elevation, type ColorScheme } from "@/constants/theme";
+import {
+  Colors,
+  Elevation,
+  OmbreSurFond,
+  type ColorScheme,
+} from "@/constants/theme";
 import { useAppStyle } from "@/hooks/use-app-style";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
@@ -41,4 +46,10 @@ export function useDesign(): Design {
     elevation: Elevation[scheme],
     fondImage,
   };
+}
+
+/** Style d'un texte posé directement sur le fond d'écran (lisible sur la photo ou le ciel) */
+export function useTexteSurFond() {
+  const { colors, fondImage } = useDesign();
+  return [{ color: colors.surFond }, fondImage && OmbreSurFond];
 }

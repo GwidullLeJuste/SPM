@@ -20,7 +20,7 @@ import { TextField } from "@/components/ui/text-field";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useUsers } from "@/hooks/use-collection";
-import { useDesign } from "@/hooks/use-design";
+import { useDesign, useTexteSurFond } from "@/hooks/use-design";
 import { askChoice } from "@/lib/choices";
 import { emailValide } from "@/lib/compte";
 import { libelleCompte } from "@/lib/format";
@@ -38,10 +38,14 @@ const ROLES_CREATION = [
 export default function EquipeScreen() {
   const { user, role } = useAuth();
   const { colors } = useDesign();
+  const texteFond = useTexteSurFond();
   const patron = role === "admin";
   const { data: users } = useUsers(patron);
   const [creer, setCreer] = useState(false);
-  const [temporaire, setTemporaire] = useState<{ nom: string; mdp: string } | null>(null);
+  const [temporaire, setTemporaire] = useState<{
+    nom: string;
+    mdp: string;
+  } | null>(null);
 
   if (!patron) {
     return (
@@ -52,7 +56,11 @@ export default function EquipeScreen() {
             Cet écran est réservé aux administrateurs.
           </Text>
         </Card>
-        <Button title="Retour" variant="secondary" onPress={() => router.back()} />
+        <Button
+          title="Retour"
+          variant="secondary"
+          onPress={() => router.back()}
+        />
       </Screen>
     );
   }
@@ -117,7 +125,8 @@ export default function EquipeScreen() {
                   {
                     label: "Renvoyer le mail d'invitation",
                     icon: Icons.mail,
-                    run: () => void lancer(resendInvite(u.uid), "Invitation renvoyée"),
+                    run: () =>
+                      void lancer(resendInvite(u.uid), "Invitation renvoyée"),
                   },
                 ]
               : []),
@@ -137,7 +146,7 @@ export default function EquipeScreen() {
   return (
     <Screen testID="equipe">
       <Stack.Screen options={{ title: "Équipe" }} />
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+      <Text style={[styles.intro, texteFond]}>
         Touchez une personne pour lui donner un mot de passe temporaire,
         renvoyer son invitation ou désactiver son compte.
       </Text>
@@ -145,7 +154,9 @@ export default function EquipeScreen() {
         {liste.map((u, i) => (
           <ListRow
             key={u.uid}
-            title={u.uid === user?.uid ? `${u.displayName} (vous)` : u.displayName}
+            title={
+              u.uid === user?.uid ? `${u.displayName} (vous)` : u.displayName
+            }
             subtitle={`${libelleCompte(u)}${u.active === false ? " · désactivé" : u.mdpTemporaire ? " · mot de passe temporaire" : ""}`}
             left={<AvatarTech assignedTo={[u.uid]} users={parUid} prefixe="" />}
             chevron
@@ -170,11 +181,14 @@ export default function EquipeScreen() {
         title="Mot de passe temporaire"
       >
         <Text style={[styles.intro, { color: colors.text }]}>
-          Donnez ce mot de passe à {temporaire?.nom}. Il ne sera plus affiché.
-          À sa connexion, l&apos;appli lui demandera d&apos;en choisir un.
+          Donnez ce mot de passe à {temporaire?.nom}. Il ne sera plus affiché. À
+          sa connexion, l&apos;appli lui demandera d&apos;en choisir un.
         </Text>
         <Text
-          style={[styles.mdp, { color: colors.text, borderColor: colors.border }]}
+          style={[
+            styles.mdp,
+            { color: colors.text, borderColor: colors.border },
+          ]}
           selectable
           testID="mdp-temporaire"
         >
@@ -197,7 +211,13 @@ export default function EquipeScreen() {
   );
 }
 
-function CreerCompte({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+function CreerCompte({
+  visible,
+  onClose,
+}: {
+  visible: boolean;
+  onClose: () => void;
+}) {
   const { colors } = useDesign();
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
@@ -227,7 +247,9 @@ function CreerCompte({ visible, onClose }: { visible: boolean; onClose: () => vo
         role,
         ...(tel.trim() ? { phone: tel.trim() } : {}),
       });
-      showToast(`Compte créé : ${nom.trim()} reçoit un mail pour choisir son mot de passe`);
+      showToast(
+        `Compte créé : ${nom.trim()} reçoit un mail pour choisir son mot de passe`,
+      );
       fermer();
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Réessayez.");
@@ -237,8 +259,17 @@ function CreerCompte({ visible, onClose }: { visible: boolean; onClose: () => vo
   };
 
   return (
-    <Sheet visible={visible} onClose={busy ? () => undefined : fermer} title="Créer un compte">
-      <TextField label="Prénom (affiché dans l'appli)" value={nom} onChangeText={setNom} testID="creer-nom" />
+    <Sheet
+      visible={visible}
+      onClose={busy ? () => undefined : fermer}
+      title="Créer un compte"
+    >
+      <TextField
+        label="Prénom (affiché dans l'appli)"
+        value={nom}
+        onChangeText={setNom}
+        testID="creer-nom"
+      />
       <TextField
         label="Adresse mail personnelle"
         value={email}
@@ -247,13 +278,32 @@ function CreerCompte({ visible, onClose }: { visible: boolean; onClose: () => vo
         autoCapitalize="none"
         testID="creer-email"
       />
-      <TextField label="Téléphone (facultatif)" value={tel} onChangeText={setTel} keyboardType="phone-pad" />
+      <TextField
+        label="Téléphone (facultatif)"
+        value={tel}
+        onChangeText={setTel}
+        keyboardType="phone-pad"
+      />
       <View style={styles.role}>
         <Text style={[styles.label, { color: colors.text }]}>Rôle</Text>
-        <SegmentedControl options={ROLES_CREATION} value={role} onChange={setRole} accessibilityLabel="Rôle" />
+        <SegmentedControl
+          options={ROLES_CREATION}
+          value={role}
+          onChange={setRole}
+          accessibilityLabel="Rôle"
+        />
       </View>
-      {erreur ? <Text style={[styles.erreur, { color: colors.danger }]}>{erreur}</Text> : null}
-      <Button title="Créer et envoyer le mail" icon={Icons.mail} fullWidth loading={busy} onPress={valider} testID="creer-valider" />
+      {erreur ? (
+        <Text style={[styles.erreur, { color: colors.danger }]}>{erreur}</Text>
+      ) : null}
+      <Button
+        title="Créer et envoyer le mail"
+        icon={Icons.mail}
+        fullWidth
+        loading={busy}
+        onPress={valider}
+        testID="creer-valider"
+      />
     </Sheet>
   );
 }

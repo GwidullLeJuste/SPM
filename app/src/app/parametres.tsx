@@ -21,7 +21,7 @@ import { NumerotationDevis } from "@/components/numerotation-devis";
 import { ENTREPRISE_DEFAUT, type Entreprise } from "@/constants/entreprise";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { useDesign } from "@/hooks/use-design";
+import { useDesign, useTexteSurFond } from "@/hooks/use-design";
 import {
   CHAMPS_ENTREPRISE,
   CHAMPS_SENSIBLES,
@@ -63,6 +63,7 @@ type Confirmation =
 export default function ParametresScreen() {
   const { user, role } = useAuth();
   const { colors } = useDesign();
+  const texteFond = useTexteSurFond();
   const patron = role === "admin";
   const [avant, setAvant] = useState<Entreprise | null>(null);
   const [f, setF] = useState<Entreprise>(ENTREPRISE_DEFAUT);
@@ -202,7 +203,7 @@ export default function ParametresScreen() {
   return (
     <Screen keyboardAvoiding testID="parametres">
       <Stack.Screen options={{ title: "Paramètres de l'entreprise" }} />
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+      <Text style={[styles.intro, texteFond]}>
         Ces informations sont imprimées sur les devis, attestations et bons.
         Vous seul pouvez les modifier ; chaque changement est noté au journal.
       </Text>

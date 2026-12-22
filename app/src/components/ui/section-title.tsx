@@ -9,7 +9,7 @@ import {
 
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { MinTouchSize, Spacing, Type } from "@/constants/theme";
-import { useDesign } from "@/hooks/use-design";
+import { useDesign, useTexteSurFond } from "@/hooks/use-design";
 
 type SectionTitleProps = {
   title: string;
@@ -21,6 +21,8 @@ type SectionTitleProps = {
   actionLabel?: string;
   onAction?: () => void;
   style?: StyleProp<ViewStyle>;
+  /** Posé directement sur le fond d'écran (hors d'une carte) */
+  surFond?: boolean;
 };
 
 /** Titre de section (20 px, gras) avec compteur et action facultatifs. */
@@ -31,14 +33,17 @@ export function SectionTitle({
   actionLabel,
   onAction,
   style,
+  surFond,
 }: SectionTitleProps) {
   const { colors } = useDesign();
+  const texteFond = useTexteSurFond();
   return (
     <View style={[styles.row, style]}>
       <Text
         style={[
           styles.title,
           { color: tone === "danger" ? colors.danger : colors.text },
+          surFond && texteFond,
         ]}
         accessibilityRole="header"
       >

@@ -23,7 +23,7 @@ import {
   useSemainesHeures,
   useUsers,
 } from "@/hooks/use-collection";
-import { useDesign } from "@/hooks/use-design";
+import { useDesign, useTexteSurFond } from "@/hooks/use-design";
 import { exporterExcelHeures, exporterPdfHeures } from "@/lib/export-heures";
 import {
   aujourdhuiIso,
@@ -82,6 +82,7 @@ async function donnees(
 
 export function HeuresBureau() {
   const { colors } = useDesign();
+  const texteFond = useTexteSurFond();
   const [{ annee, mois }, setMois] = useState(() => moisDe(aujourdhuiIso()));
   const lundis = useMemo(() => semainesDuMois(annee, mois), [annee, mois]);
   const debutSaison = lundiDe(`${debutExercice(annee, mois)}-10-01`);
@@ -165,7 +166,7 @@ export function HeuresBureau() {
           onPress={() => setMois(decalerMois(annee, mois, 1))}
         />
       </View>
-      <Text style={[styles.aide, sec]}>
+      <Text style={[styles.aide, texteFond]}>
         Les semaines à cheval sur deux mois comptent en entier.
       </Text>
 
@@ -229,7 +230,7 @@ export function HeuresBureau() {
         />
       ) : null}
 
-      <Text style={[styles.aide, sec]}>
+      <Text style={[styles.aide, texteFond]}>
         Le fichier Excel de chaque technicien (modèle du comptable,
         d&apos;octobre à septembre) est mis à jour tout seul dans la base à
         chaque changement, et sauvegardé avec les autres fichiers. Les

@@ -21,7 +21,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { Radius, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { useDesign } from "@/hooks/use-design";
+import { useDesign, useTexteSurFond } from "@/hooks/use-design";
 import { contexteAppareil } from "@/lib/contexte-appareil";
 import { reduirePhoto } from "@/lib/reduire-photo";
 import {
@@ -142,6 +142,7 @@ function LigneRetour({
 export default function RetoursScreen() {
   const { user, role } = useAuth();
   const { colors } = useDesign();
+  const texteFond = useTexteSurFond();
   const patron = role === "admin";
 
   const [type, setType] = useState<TypeRetour>("bug");
@@ -329,6 +330,7 @@ export default function RetoursScreen() {
       </Card>
 
       <SectionTitle
+        surFond
         title={patron ? "Messages reçus" : "Mes messages"}
         count={patron && aTraiter ? aTraiter : undefined}
         tone="primary"
@@ -355,7 +357,7 @@ export default function RetoursScreen() {
           />
         ))
       ) : (
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+        <Text style={[styles.meta, texteFond]}>
           {patron
             ? filtre === "ouverts"
               ? "Rien à regarder pour l'instant."

@@ -16,7 +16,7 @@ import { Screen } from "@/components/ui/screen";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { useDesign } from "@/hooks/use-design";
+import { useDesign, useTexteSurFond } from "@/hooks/use-design";
 import { getEtatSauvegardes } from "@/services/sauvegardes";
 import type {
   CouleurSauvegarde,
@@ -48,7 +48,11 @@ function Ligne({ l }: { l: LigneSauvegarde }) {
   const couleur = useCouleur();
   return (
     <View style={styles.ligne} testID={`sauvegarde-${l.cle}`}>
-      <Pastille couleur={couleur(l.couleur)} size={26} accessibilityLabel={l.couleur}>
+      <Pastille
+        couleur={couleur(l.couleur)}
+        size={26}
+        accessibilityLabel={l.couleur}
+      >
         {(fg) => (
           <Icon
             name={l.couleur === "vert" ? Icons.check : Icons.warning}
@@ -92,6 +96,7 @@ function Bandeau({ etat }: { etat: EtatSauvegardes }) {
 export default function SauvegardesScreen() {
   const { role } = useAuth();
   const { colors } = useDesign();
+  const texteFond = useTexteSurFond();
   const [etat, setEtat] = useState<EtatSauvegardes | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,7 +149,9 @@ export default function SauvegardesScreen() {
       {!etat && !erreur ? <LoadingView forme="roue" /> : null}
       {erreur ? (
         <Card accent="danger">
-          <Text style={{ color: colors.text, fontSize: Type.body }}>{erreur}</Text>
+          <Text style={{ color: colors.text, fontSize: Type.body }}>
+            {erreur}
+          </Text>
         </Card>
       ) : null}
       {erreur && !etat ? (
@@ -192,13 +199,12 @@ export default function SauvegardesScreen() {
 
       {etat ? (
         <>
-          <Text style={[styles.aide, { color: colors.textSecondary }]}>
+          <Text style={[styles.aide, texteFond]}>
             Les sauvegardes se font seules, chaque nuit. Si une ligne reste
-            orange ou rouge plus d&apos;un jour, prévenir la personne qui s&apos;occupe de l&apos;appli.
+            orange ou rouge plus d&apos;un jour, prévenir la personne qui
+            s&apos;occupe de l&apos;appli.
           </Text>
-          <Text style={[styles.aide, { color: colors.textSecondary }]}>
-            Vérifié le {verifie}
-          </Text>
+          <Text style={[styles.aide, texteFond]}>Vérifié le {verifie}</Text>
           <Button
             title="Actualiser"
             icon={Icons.retour}
