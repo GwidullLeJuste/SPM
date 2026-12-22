@@ -4,8 +4,9 @@
  */
 import { StyleSheet, Text, View } from "react-native";
 
+import { Card } from "@/components/ui/card";
 import { Icon, Icons } from "@/components/ui/icon";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import { Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 import { accesDuBon } from "@/lib/acces";
 import type { Contact, WorkOrder } from "@/types/models";
@@ -24,14 +25,8 @@ export function AccesBon({ wo, contacts }: Props) {
   const { codes, notes } = accesDuBon(wo, contacts);
   if (!codes.length && !notes.length) return null;
   return (
-    <View
-      style={[
-        styles.box,
-        {
-          backgroundColor: colors.warning + "1F",
-          borderColor: colors.warning + "66",
-        },
-      ]}
+    <Card
+      style={styles.box}
       accessibilityLabel={`Accès : ${[...codes.map((k) => `${k.label} ${k.code}`), ...notes].join(", ")}`}
       testID={`acces-${wo.id}`}
     >
@@ -58,17 +53,12 @@ export function AccesBon({ wo, contacts }: Props) {
           {n}
         </Text>
       ))}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    borderWidth: 1,
-    borderRadius: Radius.medium,
-    padding: Spacing.three,
-    gap: Spacing.two,
-  },
+  box: { padding: Spacing.three, gap: Spacing.two },
   tete: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   titre: { fontSize: Type.body, fontWeight: "800" },
   codes: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.three },

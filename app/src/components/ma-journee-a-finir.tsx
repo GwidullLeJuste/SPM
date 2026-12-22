@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, Icons, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import { Radius, OmbreSurFond, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 type ChoseAFinir = {
@@ -38,14 +38,18 @@ export function AFinir({
   vide?: string;
   testID?: string;
 }) {
-  const { colors } = useDesign();
+  const { colors, fondImage } = useDesign();
   const surface = useSurface({ variant: "card" });
   const visibles = choses.filter((c) => c.nombre > 0);
   if (!visibles.length && !vide) return null;
   return (
     <View style={styles.bloc} testID={testID}>
       <Text
-        style={[styles.titre, { color: colors.text }]}
+        style={[
+          styles.titre,
+          { color: colors.surFond },
+          fondImage && OmbreSurFond,
+        ]}
         accessibilityRole="header"
       >
         {titre}
@@ -56,56 +60,58 @@ export function AFinir({
         </Text>
       ) : null}
       {visibles.length ? (
-      <View style={[surface.style, styles.groupe]}>
-        {surface.layers}
-        {visibles.map((c, i) => (
-          <PressableScale
-            key={c.id}
-            onPress={c.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={`${c.titre} : ${c.nombre}. ${c.action}`}
-            pressedScale={0.99}
-            style={({ pressed, hovered }) => [
-              styles.ligne,
-              i > 0 && {
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: colors.separator,
-              },
-              (pressed || hovered) && {
-                backgroundColor: colors.backgroundSelected,
-              },
-            ]}
-            testID={c.testID ?? `a-finir-${c.id}`}
-          >
-            <Text
-              style={[
-                styles.nombre,
-                { color: c.urgent ? colors.danger : colors.text },
+        <View style={[surface.style, styles.groupe]}>
+          {surface.layers}
+          {visibles.map((c, i) => (
+            <PressableScale
+              key={c.id}
+              onPress={c.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={`${c.titre} : ${c.nombre}. ${c.action}`}
+              pressedScale={0.99}
+              style={({ pressed, hovered }) => [
+                styles.ligne,
+                i > 0 && {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: colors.separator,
+                },
+                (pressed || hovered) && {
+                  backgroundColor: colors.backgroundSelected,
+                },
               ]}
-              accessibilityElementsHidden
+              testID={c.testID ?? `a-finir-${c.id}`}
             >
-              {c.nombre}
-            </Text>
-            <View style={styles.textes}>
-              <Text style={[styles.libelle, { color: colors.text }]}>
-                {c.titre}
+              <Text
+                style={[
+                  styles.nombre,
+                  { color: c.urgent ? colors.danger : colors.text },
+                ]}
+                accessibilityElementsHidden
+              >
+                {c.nombre}
               </Text>
-              {c.detail ? (
-                <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                  {c.detail}
+              <View style={styles.textes}>
+                <Text style={[styles.libelle, { color: colors.text }]}>
+                  {c.titre}
                 </Text>
-              ) : null}
-            </View>
-            <View
-              style={[styles.pilule, { backgroundColor: colors.primarySoft }]}
-            >
-              <Text style={[styles.piluleTexte, { color: colors.primary }]}>
-                {c.action}
-              </Text>
-            </View>
-          </PressableScale>
-        ))}
-      </View>
+                {c.detail ? (
+                  <Text
+                    style={[styles.detail, { color: colors.textSecondary }]}
+                  >
+                    {c.detail}
+                  </Text>
+                ) : null}
+              </View>
+              <View
+                style={[styles.pilule, { backgroundColor: colors.primarySoft }]}
+              >
+                <Text style={[styles.piluleTexte, { color: colors.primary }]}>
+                  {c.action}
+                </Text>
+              </View>
+            </PressableScale>
+          ))}
+        </View>
       ) : null}
     </View>
   );

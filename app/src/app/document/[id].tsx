@@ -672,7 +672,7 @@ function Editor({
       .filter((u) => u.active && u.role !== "secretaire")
       .filter((u) => !permis || permis.has(u.uid))
       .sort((a, b) => a.displayName.localeCompare(b.displayName))
-      .map((u) => ({ value: u.uid, label: u.displayName, color: u.color }));
+      .map((u) => ({ value: u.uid, label: u.displayName }));
   }, [users, role, uid, intervenantActuel, bonDirect]);
   const choisirIntervenant = (v: string) => {
     const u = (users ?? []).find((x) => x.uid === v);

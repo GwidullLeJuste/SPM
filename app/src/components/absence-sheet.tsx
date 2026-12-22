@@ -411,7 +411,6 @@ export function AbsenceSheet({
                 options={personnes.map((u) => ({
                   value: u.uid,
                   label: u.displayName,
-                  color: u.color,
                 }))}
                 onChange={setQui}
                 required
@@ -468,7 +467,6 @@ export function AbsenceSheet({
                 ...remplacants.map((u) => ({
                   value: u.uid,
                   label: u.displayName,
-                  color: u.color,
                 })),
               ]}
               onChange={setRemplacant}

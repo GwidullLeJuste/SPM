@@ -255,7 +255,6 @@ export default function TabsLayout() {
           userEmail={user?.email}
           roleLabel={user ? libelleCompte(user) : undefined}
           photo={user?.photo}
-          couleur={user?.color}
           onMonCompte={() => {
             setAccountOpen(false);
             router.push("/mon-compte");

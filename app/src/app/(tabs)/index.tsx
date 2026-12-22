@@ -19,7 +19,7 @@ import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { LoadingView } from "@/components/ui/loading-view";
 import { Screen } from "@/components/ui/screen";
 import { Sheet } from "@/components/ui/sheet";
-import { Spacing, Type } from "@/constants/theme";
+import { OmbreSurFond, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import { canSeePrices } from "@/lib/permissions";
 import {
@@ -184,7 +184,9 @@ export type VueAccueil = "dashboard" | "journee";
 
 export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   const { user, role } = useAuth();
-  const { colors } = useDesign();
+  const { colors, fondImage } = useDesign();
+  // Titres posés directement sur la photo du fond
+  const surFond = [{ color: colors.surFond }, fondImage && OmbreSurFond];
   const desktop = useIsDesktop();
   const { data, loading, error } = useOpenWorkOrders();
   const { data: userList } = useUsers();
@@ -903,10 +905,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   const blocCommandes =
     editeur || recupereesNonPosees.length ? (
       <View style={styles.moment} testID="bloc-commandes">
-        <Text
-          style={[styles.momentTitre, { color: colors.text }]}
-          accessibilityRole="header"
-        >
+        <Text style={[styles.momentTitre, surFond]} accessibilityRole="header">
           {editeur ? "Matériel" : "Matériel récupéré"}
         </Text>
         <ListGroup>
@@ -1038,9 +1037,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                     icone: Icons.documents,
                     valeur: String(nAtt),
                     libelle:
-                      nAtt > 1
-                        ? "attestations à finir"
-                        : "attestation à finir",
+                      nAtt > 1 ? "attestations à finir" : "attestation à finir",
                     onPress: () => ouvrirListe("attTech"),
                   },
                 ]
@@ -1128,10 +1125,10 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
       <View style={[styles.hello, desktop && styles.helloDesktop]}>
         <View style={styles.helloLigne}>
           <View style={styles.flex}>
-            <Text style={[styles.helloTitle, { color: colors.text }]}>
+            <Text style={[styles.helloTitle, surFond]}>
               {firstName ? `Bonjour ${firstName}` : "Bonjour"}
             </Text>
-            <Text style={[styles.helloDate, { color: colors.textSecondary }]}>
+            <Text style={[styles.helloDate, surFond]}>
               {majusculeInitiale(formatDateLongFr(now))}
             </Text>
           </View>
@@ -1274,7 +1271,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
       {editeur && suivi.length ? (
         <View style={styles.moment} testID="suivi-techniciens">
           <Text
-            style={[styles.momentTitre, { color: colors.text }]}
+            style={[styles.momentTitre, surFond]}
             accessibilityRole="header"
           >
             Attestations des techniciens
@@ -1286,12 +1283,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                 <ListRow
                   key={u.uid}
                   left={
-                    <View
-                      style={[
-                        styles.momentPoint,
-                        { backgroundColor: u.color ?? colors.primary },
-                      ]}
-                    />
+                    <AvatarTech assignedTo={[u.uid]} users={equipe} size={28} />
                   }
                   title={u.displayName}
                   subtitleLines={3}
@@ -1299,9 +1291,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                     rien
                       ? "Tout est à jour"
                       : [
-                          sans.length
-                            ? `${sans.length} sans attestation`
-                            : "",
+                          sans.length ? `${sans.length} sans attestation` : "",
                           bAtt.length
                             ? `${bAtt.length} brouillon${bAtt.length > 1 ? "s" : ""} d'attestation`
                             : "",
@@ -1368,10 +1358,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
 
       {/* ---------- En ce moment : l'intervention de chaque technicien d'après le planning ---------- */}
       <View style={styles.moment} testID="en-ce-moment">
-        <Text
-          style={[styles.momentTitre, { color: colors.text }]}
-          accessibilityRole="header"
-        >
+        <Text style={[styles.momentTitre, surFond]} accessibilityRole="header">
           En ce moment
         </Text>
         {techsSuivis.length === 0 ? (
@@ -1379,7 +1366,6 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
         ) : (
           techsSuivis.map((t) => {
             const { actuel, prochain } = enCeMoment(mine, t.uid, now);
-            const couleur = t.color ?? colors.primary;
             return (
               <Card
                 key={t.uid}
@@ -1389,7 +1375,10 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
                 <View style={styles.momentTete}>
                   {technicien ? (
                     <View
-                      style={[styles.momentPoint, { backgroundColor: couleur }]}
+                      style={[
+                        styles.momentPoint,
+                        { backgroundColor: colors.primary },
+                      ]}
                     />
                   ) : (
                     // Bureau : pastille de la personne (photo ou 3 lettres)
@@ -1478,7 +1467,11 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1 },
   hello: { gap: Spacing.three },
-  helloLigne: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.two },
+  helloLigne: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.two,
+  },
   helloDesktop: { flexDirection: "row", alignItems: "center" },
   helloTitle: { fontSize: Type.title, fontWeight: "700" },
   helloDate: {

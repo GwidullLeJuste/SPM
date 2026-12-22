@@ -129,7 +129,6 @@ export function AssigneePicker({
       return {
         value: u.uid,
         label: u.displayName,
-        color: u.color,
         disabled: !!a,
         detail: a
           ? `${libelleAbsence(a)} ${periodeAbsence(a)}`

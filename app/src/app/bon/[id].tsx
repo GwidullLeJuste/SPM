@@ -44,7 +44,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { updateWorkOrder } from "@/services/workOrders";
 import { SectionRepliable } from "@/components/ui/section-repliable";
-import { Radius, Spacing, Type } from "@/constants/theme";
+import { OmbreSurFond, Radius, Spacing, Type } from "@/constants/theme";
 import {
   useCommandes,
   useContacts,
@@ -76,10 +76,11 @@ import { findGestionnaire } from "@/lib/gestionnaire";
 import { documentsDuBon } from "@/lib/liens";
 import { etapeFicheBon } from "@/lib/etape-fiche-bon";
 import { exportBon } from "@/lib/export-bon";
-import { couleurBon, techsDuBon } from "@/lib/technicien";
+import { techsDuBon } from "@/lib/technicien";
 import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
-import { PastillesBon } from "@/components/pastilles-bon";
+import { AvatarTech } from "@/components/avatar-tech";
+import { BulleBailleur } from "@/components/bulle-bailleur";
 import type { Commande, WorkOrder } from "@/types/models";
 
 /** Suite administrative d'un bon terminé (patron et secrétaires) */
@@ -104,7 +105,7 @@ const TON: Record<WorkOrder["status"], BadgeTone> = {
 
 export default function BonScreen() {
   const { id, regul } = useLocalSearchParams<{ id: string; regul?: string }>();
-  const { colors } = useDesign();
+  const { colors, fondImage } = useDesign();
   const { role, user } = useAuth();
   const { data: wo, loading } = useWorkOrder(id);
   const { data: reports } = useReports();
@@ -132,10 +133,7 @@ export default function BonScreen() {
     () => (commandes ?? []).filter((c) => bonDeCommande(c) === id),
     [commandes, id],
   );
-  const attestees = useMemo(
-    () => attestationsFaites(reports ?? []),
-    [reports],
-  );
+  const attestees = useMemo(() => attestationsFaites(reports ?? []), [reports]);
   const nomDe = (uid?: string | null) =>
     (users ?? []).find((u) => u.uid === uid)?.displayName ?? "";
 
@@ -218,6 +216,7 @@ export default function BonScreen() {
       params: { wo: wo.id, type, nouveau: "1" },
     });
 
+  const surFond = [{ color: colors.surFond }, fondImage && OmbreSurFond];
   const lieu = wo.residence || wo.adresse.ville;
   const adresse = formatAdresse(wo.adresse);
   const qui = quiOuOu(wo);
@@ -234,62 +233,79 @@ export default function BonScreen() {
     <Screen testID="fiche-bon">
       <Stack.Screen options={{ title: titre }} />
 
-      {/* 1. Sur place : où aller, qui, et l'état du bon */}
-      <Card
-        accentColor={couleurBon(wo.assignedTo, equipe) ?? undefined}
-        testID="carte-bon"
-      >
-        <View style={styles.badges}>
-          <Badge label={statusLabel(wo.status)} tone={TON[wo.status]} />
-          {wo.rdv ? (
-            <Badge
-              label={`${formatDateLongFr(wo.rdv.start)} · ${formatTime(wo.rdv.start)}`}
-              tone="primary"
-            />
+      {/* 1. Le bon : bailleur et n° en grand, puis son état */}
+      <View style={styles.tete} testID="carte-bon">
+        {wo.bailleur?.trim() ? (
+          <BulleBailleur bailleur={wo.bailleur} size={56} />
+        ) : null}
+        <View style={styles.flex}>
+          {wo.bailleur?.trim() ? (
+            <Text style={[styles.meta, surFond]}>{wo.bailleur}</Text>
           ) : null}
-          {isOverdue(wo) ? (
-            <Badge label={`${daysLate(wo)} j de retard`} tone="danger" />
-          ) : null}
+          <Text style={[styles.numero, surFond]} accessibilityRole="header">
+            {titre}
+          </Text>
         </View>
+        {wo.assignedTo.length ? (
+          <AvatarTech
+            assignedTo={wo.assignedTo}
+            users={equipeEtMoi}
+            size={40}
+            testID="pastilles-bon"
+          />
+        ) : null}
+      </View>
+      <View style={styles.badges}>
+        <Badge label={statusLabel(wo.status)} tone={TON[wo.status]} />
+        {wo.urgence ? <Badge label="Urgent" tone="danger" /> : null}
+        {wo.rdv ? (
+          <Badge
+            label={`${formatDateLongFr(wo.rdv.start)} · ${formatTime(wo.rdv.start)}`}
+            tone="primary"
+          />
+        ) : null}
+        {isOverdue(wo) ? (
+          <Badge label={`${daysLate(wo)} j de retard`} tone="danger" />
+        ) : null}
+      </View>
+
+      {/* 2. Sur place : qui, où aller, Y aller / Appeler / SMS */}
+      <Card>
         <PressableScale
           onPress={() => void openItinerary(wo.adresse)}
           onLongPress={() => copyAdresse(wo.adresse)}
           accessibilityRole="button"
-          accessibilityLabel={[lieu, adresse].filter(Boolean).join(", ")}
+          accessibilityLabel={[qui, lieu, adresse].filter(Boolean).join(", ")}
           accessibilityHint="Ouvre l'itinéraire. Appui long pour copier l'adresse"
           style={styles.ou}
           testID="adresse-bon"
         >
+          {qui ? (
+            <Text style={[styles.lieu, { color: colors.text }]}>{qui}</Text>
+          ) : null}
           {lieu ? (
-            <Text style={[styles.lieu, { color: colors.text }]}>{lieu}</Text>
+            <Text style={[styles.adresse, { color: colors.text }]}>{lieu}</Text>
           ) : null}
           {adresse ? (
-            <Text style={[styles.adresse, { color: colors.text }]} selectable>
+            <Text
+              style={[styles.qui, { color: colors.textSecondary }]}
+              selectable
+            >
               {adresse}
             </Text>
           ) : null}
-          {qui ? (
-            <Text style={[styles.qui, { color: colors.textSecondary }]}>
-              {qui}
-            </Text>
-          ) : null}
         </PressableScale>
-        <PastillesBon
-          bailleur={wo.bailleur}
-          assignedTo={wo.assignedTo}
-          users={equipeEtMoi}
-          texte={[titre, wo.bailleur].filter(Boolean).join(" · ")}
-          testID="pastilles-bon"
+        {/* puis le gros bouton de l'étape */}
+        <ActionsRdv
+          wo={wo}
+          yAllerSecondaire={
+            !!reports && !!etapeFicheBon(wo, reports, user?.uid)
+          }
         />
       </Card>
 
       <AccesBon wo={wo} contacts={contacts} />
 
-      {/* 2. Y aller / Appeler / Prévenir, puis le gros bouton de l'étape */}
-      <ActionsRdv
-        wo={wo}
-        yAllerSecondaire={!!reports && !!etapeFicheBon(wo, reports, user?.uid)}
-      />
       {/* Attend les documents : sinon « Faire l'attestation » en créerait une seconde */}
       {reports ? <BonEtape wo={wo} reports={reports} uid={user?.uid} /> : null}
       {urgenceBloc}
@@ -593,17 +609,8 @@ export default function BonScreen() {
               {techs.map((t) => (
                 <View
                   key={t.uid}
-                  style={[
-                    styles.puce,
-                    { borderColor: t.color ?? colors.primary },
-                  ]}
+                  style={[styles.puce, { borderColor: colors.separator }]}
                 >
-                  <View
-                    style={[
-                      styles.point,
-                      { backgroundColor: t.color ?? colors.primary },
-                    ]}
-                  />
                   <Text style={[styles.puceTexte, { color: colors.text }]}>
                     {t.displayName}
                   </Text>
@@ -770,7 +777,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     minHeight: 32,
   },
-  point: { width: 10, height: 10, borderRadius: 5 },
+  tete: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
+  flex: { flex: 1 },
+  numero: { fontSize: Type.largeTitle, fontWeight: "800" },
   puceTexte: { fontSize: Type.small, fontWeight: "600" },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.one },
   ou: { gap: Spacing.one, paddingVertical: Spacing.one },

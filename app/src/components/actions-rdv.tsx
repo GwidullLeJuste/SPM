@@ -1,9 +1,12 @@
 /**
  * Gros boutons sur un rendez-vous : « Y aller » (Plans, Waze, Google Maps…), « Appeler »
- * (numéro copié et appli Téléphone ouverte, prête à appeler) et « Prévenir » (SMS au
- * locataire ou au gardien, texte prérempli à relire avant l'envoi).
+ * (numéro copié et appli Téléphone ouverte, prête à appeler) et « SMS » (messages tout prêts
+ * au locataire ou au gardien, à relire avant l'envoi).
  */
-import { Platform, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+import { SmsSheet } from "@/components/sms-sheet";
 
 import { Icons, type IconName } from "@/components/ui/icon";
 import { Tuile } from "@/components/ui/tuile";
@@ -13,49 +16,24 @@ import { copyText, openItinerary } from "@/lib/contact-actions";
 import { formatAdresse, formatPhoneFr, telLink } from "@/lib/format";
 import {
   destinataireMessage,
-  messageRendezVous,
-  smsAvecTexte,
+  type messagesRapides,
 } from "@/lib/message-locataire";
 import { openUrl } from "@/lib/open-url";
-import { showToast } from "@/lib/toast";
-import { getEntreprise } from "@/services/entreprise";
 import type { WorkOrder } from "@/types/models";
 
 type Props = {
-  wo: Pick<
-    WorkOrder,
-    | "id"
-    | "adresse"
-    | "rdv"
-    | "objet"
-    | "bailleur"
-    | "locataire"
-    | "contactSurPlace"
-  >;
+  wo: Parameters<typeof messagesRapides>[0] &
+    Pick<WorkOrder, "id" | "adresse" | "locataire" | "contactSurPlace">;
   /** « Y aller » en tuile douce comme les autres (quand un autre gros bouton est l'action principale) */
   yAllerSecondaire?: boolean;
-  /** Sur une carte pleine couleur d'accent (carte « maintenant » de Ma journée) */
-  surAccent?: boolean;
-  /** Tuiles plus basses (bulles de Ma journée) */
-  compact?: boolean;
-  /** Couleur de la personne (bulles de Ma journée seulement) */
-  couleur?: string;
 };
 
-export function ActionsRdv({
-  wo,
-  yAllerSecondaire = false,
-  surAccent = false,
-  compact = false,
-  couleur,
-}: Props) {
+export function ActionsRdv({ wo, yAllerSecondaire = false }: Props) {
+  const [sms, setSms] = useState(false);
   const adresse = formatAdresse(wo.adresse);
   const dest = destinataireMessage(wo);
   const aAppeler = numerosRdv(wo);
   if (!adresse && !dest && !aAppeler.length) return null;
-
-  const appeler = () => appelerRdv(aAppeler);
-  const prevenir = () => prevenirRdv(wo, dest);
 
   const actions: {
     key: string;
@@ -76,15 +54,22 @@ export function ActionsRdv({
         ]
       : []),
     ...(aAppeler.length
-      ? [{ key: "appeler", title: "Appeler", icon: Icons.phone, run: appeler }]
+      ? [
+          {
+            key: "appeler",
+            title: "Appeler",
+            icon: Icons.phone,
+            run: () => appelerRdv(aAppeler),
+          },
+        ]
       : []),
     ...(dest
       ? [
           {
-            key: "prevenir",
-            title: "Prévenir",
+            key: "sms",
+            title: "SMS",
             icon: Icons.message,
-            run: () => void prevenir(),
+            run: () => setSms(true),
           },
         ]
       : []),
@@ -99,13 +84,11 @@ export function ActionsRdv({
           title={a.title}
           icon={a.icon}
           primary={a.primary}
-          surAccent={surAccent}
-          compact={compact}
-          couleur={couleur}
           run={a.run}
           testID={`${a.key}-${wo.id}`}
         />
       ))}
+      {sms ? <SmsSheet wo={wo} onClose={() => setSms(false)} /> : null}
     </View>
   );
 }
@@ -153,25 +136,6 @@ export function appelerRdv(aAppeler: readonly NumeroRdv[]): void {
       testID: `appeler-choix-${i}`,
     })),
   });
-}
-
-/** « Prévenir » : SMS prérempli (rendez-vous) au locataire ou au gardien, à relire avant l'envoi */
-async function prevenirRdv(
-  wo: Parameters<typeof messageRendezVous>[0],
-  dest: ReturnType<typeof destinataireMessage>,
-): Promise<void> {
-  if (!dest) return;
-  try {
-    const entreprise = await getEntreprise();
-    const url = smsAvecTexte(
-      dest.telephone,
-      messageRendezVous(wo, entreprise),
-      Platform.OS,
-    );
-    if (url) openUrl(url);
-  } catch {
-    showToast("Le message n'a pas pu être préparé.");
-  }
 }
 
 const styles = StyleSheet.create({
