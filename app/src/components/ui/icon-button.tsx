@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSurface } from "@/components/ui/glass-surface";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { PressableScale } from "@/components/ui/pressable-scale";
-import { Layout, MinTouchSize, teinteDouce } from "@/constants/theme";
+import { Layout, MinTouchSize } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
 
 type IconButtonVariant = "glass" | "tinted" | "filled" | "plain";
@@ -47,13 +47,12 @@ export function IconButton({
   style,
   testID,
 }: IconButtonProps) {
-  const { colors, isGlass, scheme } = useDesign();
+  const { colors } = useDesign();
   const surface = useSurface({ variant: "control", radius: size / 2 });
   const filled = variant === "filled" || active;
-  const verreTeinte = isGlass && filled;
   const fg =
     color ??
-    (filled && !verreTeinte
+    (filled
       ? colors.onPrimary
       : variant === "glass"
         ? colors.text
@@ -79,15 +78,11 @@ export function IconButton({
           variant === "tinted" && !filled
             ? { backgroundColor: colors.primarySoft }
             : null,
-          // Style verre : bouton plein en teinte douce de l'accent
-          verreTeinte ? teinteDouce(colors.primary, scheme, pressed) : null,
-          filled && !verreTeinte ? { backgroundColor: colors.primary } : null,
+          filled ? { backgroundColor: colors.primary } : null,
           pressed && !filled
             ? { backgroundColor: colors.backgroundSelected }
             : null,
-          pressed && filled && !verreTeinte
-            ? { backgroundColor: colors.primaryPressed }
-            : null,
+          pressed && filled ? { backgroundColor: colors.primaryPressed } : null,
           disabled && styles.disabled,
           style,
         ];

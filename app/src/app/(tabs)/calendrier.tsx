@@ -13,6 +13,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -33,11 +34,13 @@ import { Glisse } from "@/components/ui/glisse";
 import { Icon, Icons } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
-import { MultiSelect, Select } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
+import { Chip } from "@/components/ui/chip";
+import { AgendaListe } from "@/components/agenda-liste";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Screen } from "@/components/ui/screen";
 import { Sheet } from "@/components/ui/sheet";
-import { Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
+import { OmbreSurFond, Radius, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
 import {
   useAbsences,
@@ -98,15 +101,6 @@ import {
 import { bonRef, locataireLabel, objetCourt, quiOuOu } from "@/lib/bonLabels";
 import { LigneBon } from "@/components/ligne-bon";
 import { DayTimeline, type TimelineItem } from "@/components/day-timeline";
-import {
-  COULEUR_ATTESTATION,
-  COULEUR_BASE,
-  COULEUR_BROUILLON,
-  COULEUR_DEVIS,
-  COULEUR_MATERIEL,
-  COULEUR_NON_FAISABLE,
-  texteSur,
-} from "@/lib/technicien";
 import { EvenementSheet } from "@/components/evenement-sheet";
 import { AbsenceSheet } from "@/components/absence-sheet";
 import { jourFerie, jourSemaine } from "@/lib/heures";
@@ -176,12 +170,13 @@ function residenceVille(wo: WorkOrder): string {
 /** Valeur du filtre « Non assignés » */
 const NONE = "__non_assigne__";
 /** Valeur du filtre « Tout le monde » */
-const ALL = "__tous__";
 
 export default function AgendaScreen() {
   const { user, role } = useAuth();
-  const { colors, isGlass, scheme } = useDesign();
+  const { colors, fondImage } = useDesign();
   const desktop = useIsDesktop();
+  // Assez large (paysage, tablette, ordinateur) : grille des heures, une colonne par personne
+  const large = useWindowDimensions().width >= 600;
   const isOuvrier = role === "ouvrier";
 
   const [day, setDay] = useState(todayIso());
@@ -435,12 +430,6 @@ export default function AgendaScreen() {
     [aPlanifierFiltres, triAPlanifier, contactOf],
   );
 
-  const colorOf = (wo: WorkOrder) =>
-    isOuvrier
-      ? (user?.color ?? COULEUR_BASE)
-      : wo.assignedTo.length === 0
-        ? COULEUR_BASE
-        : (users.get(wo.assignedTo[0])?.color ?? COULEUR_BASE);
   /** Attestations et devis de chaque bon : terminés (hors brouillon) ou encore en brouillon */
   const docsDuBon = useMemo(() => {
     type Etat = { faits: Set<string>; brouillons: Set<string> };
@@ -456,71 +445,27 @@ export default function AgendaScreen() {
     }
     return m;
   }, [allReports]);
-  /**
-   * Couleur d'un bon dans l'agenda : celle de l'ouvrier, avec une moitié rose si
-   * l'attestation est faite, verte si le devis est fait, grise s'il est en brouillon, rouge foncé si non faisable, orange si du matériel est à
-   * récupérer. Une urgence a en plus un cadre rouge (voir DayTimeline).
-   */
+  /** État d'un bon dans l'agenda : document fait ou en brouillon, et intervention faite */
   const etatBon = (
     wo: WorkOrder,
-  ): {
-    couleur: string;
-    etiquette?: string;
-    icone?: TimelineItem["icone"];
-    garderVif?: boolean;
-    moitie?: string;
-  } => {
+  ): Pick<TimelineItem, "etiquette" | "icone" | "fait"> => {
     const docs = docsDuBon.get(wo.id);
+    const fait =
+      !!docs?.faits.has("attestation") ||
+      ["termine", "facture", "paye"].includes(wo.status);
     if (docs?.faits.has("attestation"))
-      return {
-        couleur: colorOf(wo),
-        etiquette: "Attestation faite",
-        icone: "fait",
-        garderVif: true,
-        moitie: COULEUR_ATTESTATION,
-      };
+      return { etiquette: "Attestation faite", icone: "fait", fait };
     if (docs?.faits.has("devis"))
-      return {
-        couleur: colorOf(wo),
-        etiquette: "Devis fait",
-        icone: "fait",
-        garderVif: true,
-        moitie: COULEUR_DEVIS,
-      };
+      return { etiquette: "Devis fait", icone: "fait", fait };
     if (docs?.brouillons.size)
       return {
-        couleur: colorOf(wo),
-        moitie: COULEUR_BROUILLON,
         etiquette: docs.brouillons.has("attestation")
           ? "Attestation en brouillon"
           : "Devis en brouillon",
         icone: "brouillon",
-        garderVif: true,
+        fait,
       };
-    if (materielDe("bon", wo.id)?.nonFaisable)
-      return {
-        couleur: colorOf(wo),
-        moitie: COULEUR_NON_FAISABLE,
-        garderVif: true,
-      };
-    if (materielDe("bon", wo.id)?.ton === "warning")
-      return { couleur: colorOf(wo), moitie: COULEUR_MATERIEL };
-    return { couleur: colorOf(wo) };
-  };
-  /** Événement : couleur du premier technicien assigné qui en a une, sinon bleu de base */
-  const couleurEv = (e: Evenement) =>
-    e.assignedTo
-      .map((id) => (id === user?.uid ? user.color : users.get(id)?.color))
-      .find(Boolean) ?? COULEUR_BASE;
-  /**
-   * État d'un événement (moitié de la bulle) : rouge foncé s'il manque du matériel, orange
-   * s'il y a du matériel à récupérer
-   */
-  const moitieEv = (e: Evenement) => {
-    const m = materielDe("evenement", e.id);
-    if (m?.nonFaisable) return COULEUR_NON_FAISABLE;
-    if (m?.ton === "warning") return COULEUR_MATERIEL;
-    return undefined;
+    return { fait };
   };
   const namesOf = (wo: WorkOrder) =>
     isOuvrier
@@ -787,9 +732,8 @@ export default function AgendaScreen() {
       id: wo.id,
       start: wo.rdv!.start,
       end: wo.rdv!.end,
-      ...(({ couleur, ...reste }) => ({ color: couleur, ...reste }))(
-        etatBon(wo),
-      ),
+      ...etatBon(wo),
+      qui: wo.assignedTo,
       // Ce qu'on lit en premier : le locataire (ou le lieu) ; le n° du bon ensuite
       title: wo.urgence ? `Urgence · ${quiOuOu(wo)}` : quiOuOu(wo),
       urgence: !!wo.urgence,
@@ -810,8 +754,7 @@ export default function AgendaScreen() {
       id: e.id,
       start: e.rdv.start,
       end: e.rdv.end,
-      color: couleurEv(e),
-      moitie: moitieEv(e),
+      qui: e.assignedTo,
       title: e.titre,
       sub: [e.lieu, e.notes].filter(Boolean).join(" · "),
       who: e.assignedTo.length ? nomsDe(e.assignedTo) : "Toute l'équipe",
@@ -831,14 +774,7 @@ export default function AgendaScreen() {
     if (!ferie && js < 6) return null;
     return (
       <View
-        style={[
-          styles.absence,
-          styles.repos,
-          {
-            backgroundColor: colors.textSecondary + "1F",
-            borderLeftColor: colors.textSecondary,
-          },
-        ]}
+        style={[styles.absence, styles.repos, { backgroundColor: colors.card }]}
         testID="jour-non-travaille"
         accessible
         accessibilityLabel={`${ferie ?? (js === 6 ? "Samedi" : "Dimanche")} : jour non travaillé`}
@@ -866,22 +802,13 @@ export default function AgendaScreen() {
     return (
       <View style={styles.absences} testID="absences-du-jour">
         {l.map((a) => {
-          const couleur =
-            (a.uid === user?.uid ? user?.color : users.get(a.uid)?.color) ??
-            colors.primary;
           return (
             <PressableScale
               key={a.id}
               onPress={() => setAbsOuverte(a)}
               accessibilityRole="button"
               accessibilityLabel={`${nomsDe([a.uid])} : ${libelleAbsence(a)} ${periodeAbsence(a)}`}
-              style={[
-                styles.absence,
-                {
-                  backgroundColor: colors.warning + "1A",
-                  borderLeftColor: couleur,
-                },
-              ]}
+              style={[styles.absence, { backgroundColor: colors.card }]}
               testID={`absence-${a.id}`}
             >
               <Icon
@@ -930,11 +857,10 @@ export default function AgendaScreen() {
         const n =
           (byDay.get(iso)?.length ?? 0) + (evByDay.get(iso)?.length ?? 0);
         const choisi = iso === day;
-        const auj = iso === today;
         const couleur = choisi
           ? colors.onPrimary
-          : auj
-            ? colors.primary
+          : jourFerie(iso) || i >= 5
+            ? colors.textSecondary
             : colors.text;
         return (
           <PressableScale
@@ -947,52 +873,101 @@ export default function AgendaScreen() {
             testID={`semaine-${iso}`}
             style={[
               styles.semaineJour,
-              !choisi &&
-                (jourFerie(iso) || i >= 5) && {
-                  backgroundColor: colors.textSecondary + "14",
-                },
               choisi && { backgroundColor: colors.primary },
+              !choisi &&
+                iso === today && {
+                  borderWidth: 1.5,
+                  borderColor: colors.primary,
+                },
             ]}
           >
-            <Text
-              style={[
-                styles.semaineLettre,
-                { color: choisi || auj ? couleur : colors.textSecondary },
-              ]}
-            >
+            <Text style={[styles.semaineLettre, { color: couleur }]}>
               {WEEKDAYS_SHORT[i]}
             </Text>
             <Text style={[styles.semaineNum, { color: couleur }]}>
               {Number(iso.slice(8))}
             </Text>
-            <Text
-              style={[
-                styles.semaineCompte,
-                { color: choisi ? colors.onPrimary : colors.textSecondary },
-              ]}
-            >
-              {/* Nombre de rendez-vous du jour ; rien s'il n'y en a pas */}
-              {n || " "}
-            </Text>
+            <View style={[styles.dot, n > 0 && { backgroundColor: couleur }]} />
           </PressableScale>
         );
       })}
     </Card>
   );
 
+  const items = itemsDuJour(day);
+  // Personnes prévues hors équipe (secrétaire, compte désactivé) : colonne « Autres »
+  const connus = new Set(equipe.map((u) => u.uid));
+  const autres = items.filter(
+    (it) => it.qui.length && !it.qui.some((u) => connus.has(u)),
+  );
+  /** Colonnes de la grille large : une par personne prévue ce jour, puis les non assignés */
+  const colonnes = [
+    ...(isOuvrier ? [] : equipe)
+      .filter((u) => items.some((it) => it.qui.includes(u.uid)))
+      .map((u) => ({
+        id: u.uid,
+        nom: u.displayName,
+        items: items.filter((it) => it.qui.includes(u.uid)),
+      })),
+    ...(!isOuvrier && autres.length
+      ? [{ id: "__autres__", nom: "Autres", items: autres }]
+      : []),
+    ...(!isOuvrier && items.some((it) => !it.qui.length)
+      ? [
+          {
+            id: NONE,
+            nom: "Non assignés",
+            items: items.filter((it) => !it.qui.length),
+          },
+        ]
+      : []),
+  ];
+  const grille = (
+    liste: TimelineItem[],
+    plage?: TimelineItem[],
+    cle?: string,
+  ) => (
+    <Card key={cle} style={styles.grilleCard}>
+      <DayTimeline
+        day={day}
+        isToday={day === today}
+        items={liste}
+        plage={plage}
+        onPressHour={(time) => addEvenement(time)}
+      />
+    </Card>
+  );
+  const surFond = [{ color: colors.surFond }, fondImage && OmbreSurFond];
+  const nbPersonnes = new Set(items.flatMap((it) => it.qui)).size;
+
   // Jour suivant / précédent : la journée arrive par le côté
-  const grilleJour = (
+  const vueJour = (
     <Glisse cle={day}>
       {bandeauRepos(day)}
       {bandeauAbsences(day)}
-      <Card style={styles.grilleCard}>
-        <DayTimeline
-          day={day}
-          isToday={day === today}
-          items={itemsDuJour(day)}
-          onPressHour={(time) => addEvenement(time)}
-        />
-      </Card>
+      {!large ? (
+        <AgendaListe items={items} isToday={day === today} users={avecMoi} />
+      ) : colonnes.length < 2 ? (
+        grille(items)
+      ) : (
+        <ScrollView horizontal contentContainerStyle={styles.colonnes}>
+          {colonnes.map((c) => (
+            <View key={c.id} style={styles.colonne} testID={`colonne-${c.id}`}>
+              <Text
+                style={[styles.nomColonne, surFond]}
+                accessibilityRole="header"
+              >
+                {c.nom}
+              </Text>
+              {/* le nom est en haut de la colonne : pas de pastille dans les bulles */}
+              {grille(
+                c.items.map((it) => ({ ...it, intervenant: undefined })),
+                items,
+              )}
+            </View>
+          ))}
+        </ScrollView>
+      )}
     </Glisse>
   );
 
@@ -1070,10 +1045,7 @@ export default function AgendaScreen() {
                     <View
                       style={[
                         styles.dayNum,
-                        isToday &&
-                          (isGlass
-                            ? teinteDouce(colors.primary, scheme)
-                            : { backgroundColor: colors.primary }),
+                        isToday && { backgroundColor: colors.primary },
                       ]}
                     >
                       <Text
@@ -1081,9 +1053,7 @@ export default function AgendaScreen() {
                           styles.dayText,
                           {
                             color: isToday
-                              ? isGlass
-                                ? colors.primary
-                                : "#fff"
+                              ? colors.onPrimary
                               : c.inMonth
                                 ? colors.text
                                 : colors.textSecondary,
@@ -1145,9 +1115,12 @@ export default function AgendaScreen() {
                             style={[
                               styles.cellEvent,
                               {
-                                backgroundColor: etatBon(wo).couleur,
-                                color: texteSur(etatBon(wo).couleur),
-                                borderLeftColor: etatBon(wo).couleur,
+                                backgroundColor: colors.primarySoft,
+                                color:
+                                  wo.urgence ||
+                                  materielDe("bon", wo.id)?.nonFaisable
+                                    ? colors.danger
+                                    : colors.text,
                               },
                             ]}
                           >
@@ -1180,7 +1153,7 @@ export default function AgendaScreen() {
                             key={wo.id}
                             style={[
                               styles.dot,
-                              { backgroundColor: etatBon(wo).couleur },
+                              { backgroundColor: colors.text },
                             ]}
                           />
                         ))}
@@ -1190,7 +1163,7 @@ export default function AgendaScreen() {
                             style={[
                               styles.dot,
                               styles.dotEv,
-                              { borderColor: couleurEv(e) },
+                              { borderColor: colors.text },
                             ]}
                           />
                         ))}
@@ -1210,73 +1183,93 @@ export default function AgendaScreen() {
     <Screen testID="agenda">
       {/* Un petit espace entre la barre d'outils, « Planning de », les bons à planifier et la grille */}
       <View style={styles.pile}>
-        {/* ---------- barre d'outils ---------- */}
-        <View style={[styles.toolbar, desktop && styles.toolbarDesktop]}>
-          <View style={styles.nav}>
-            <IconButton
-              icon={Icons.chevronLeft}
-              accessibilityLabel="Précédent"
-              onPress={() => setDay(shift(day, "jour", -1))}
-            />
-            <Glisse cle={day} distance={20} style={styles.titreGlisse}>
-              <Text
-                style={[styles.title, { color: colors.text }]}
-                numberOfLines={1}
-              >
-                {title}
-              </Text>
-            </Glisse>
-            <IconButton
-              icon={Icons.chevronRight}
-              accessibilityLabel="Suivant"
-              onPress={() => setDay(shift(day, "jour", 1))}
-            />
-            <IconButton
-              icon={Icons.calendar}
-              accessibilityLabel="Aller à une date"
-              onPress={() => setMoisVu(day)}
-              testID="agenda-mois"
-            />
+        <View style={styles.tete}>
+          <View style={styles.flex}>
+            <Text style={[styles.mois, surFond]}>
+              {majusculeInitiale(monthTitle(day))}
+            </Text>
+            <Text style={[styles.titre, surFond]} accessibilityRole="header">
+              Agenda
+            </Text>
           </View>
-          {/* Écran large : la semaine prend toute une ligne, sous les flèches et les boutons */}
-          {desktop ? null : bandeauSemaine}
-          <View style={styles.actions}>
-            <Button
-              title="Aujourd'hui"
-              variant="secondary"
-              size="medium"
-              onPress={() => setDay(today)}
-              style={!desktop && styles.actionBtn}
-            />
-            <Button
-              title="Ajouter un événement"
-              icon={Icons.add}
-              size="medium"
-              onPress={() => addEvenement()}
-              testID="agenda-ajouter"
-              style={!desktop && styles.actionBtn}
-            />
-          </View>
+          <IconButton
+            icon={Icons.calendar}
+            accessibilityLabel="Aller à une date"
+            onPress={() => setMoisVu(day)}
+            testID="agenda-mois"
+          />
+          <IconButton
+            icon={Icons.add}
+            variant="filled"
+            accessibilityLabel="Ajouter un événement"
+            onPress={() => addEvenement()}
+            testID="agenda-ajouter"
+          />
         </View>
 
-        {desktop ? bandeauSemaine : null}
+        {bandeauSemaine}
 
         {!isOuvrier && ouvriers.length > 0 ? (
-          <MultiSelect
-            label="Planning de"
-            values={filtres}
-            clearValue={ALL}
-            options={[
-              { value: ALL, label: "Tout le monde" },
-              { value: NONE, label: "Non assignés" },
-              ...ouvriers.map((u) => ({
-                value: u.uid,
-                label: u.displayName,
-                color: u.color,
-              })),
-            ]}
-            onChange={setFiltres}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filtresPersonnes}
             testID="filtre-personne"
+          >
+            <Chip
+              label="Tous"
+              selected={!filtres.length}
+              onPress={() => setFiltres([])}
+            />
+            {[
+              ...ouvriers.map((u) => ({ id: u.uid, nom: u.displayName })),
+              { id: NONE, nom: "Non assignés" },
+            ].map((p) => (
+              <Chip
+                key={p.id}
+                label={p.nom}
+                selected={filtres.includes(p.id)}
+                onPress={() =>
+                  setFiltres((f) =>
+                    f.includes(p.id)
+                      ? f.filter((x) => x !== p.id)
+                      : [...f, p.id],
+                  )
+                }
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+
+        <View style={styles.nav}>
+          <IconButton
+            icon={Icons.chevronLeft}
+            accessibilityLabel="Jour précédent"
+            onPress={() => setDay(shift(day, "jour", -1))}
+          />
+          <Glisse cle={day} distance={20} style={styles.titreGlisse}>
+            <Text style={[styles.title, surFond]} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text style={[styles.compte, surFond]}>
+              {items.length} rendez-vous
+              {!isOuvrier && nbPersonnes > 1
+                ? `, ${nbPersonnes} personnes`
+                : ""}
+            </Text>
+          </Glisse>
+          <IconButton
+            icon={Icons.chevronRight}
+            accessibilityLabel="Jour suivant"
+            onPress={() => setDay(shift(day, "jour", 1))}
+          />
+        </View>
+        {day !== today ? (
+          <Button
+            title="Aujourd'hui"
+            variant="secondary"
+            size="medium"
+            onPress={() => setDay(today)}
           />
         ) : null}
 
@@ -1302,7 +1295,7 @@ export default function AgendaScreen() {
           </Card>
         ) : null}
 
-        {grilleJour}
+        {vueJour}
 
         <Sheet
           visible={moisVu !== null}
@@ -1448,9 +1441,6 @@ export default function AgendaScreen() {
           visible={evOuvert !== null}
           onClose={() => setEvOuvert(null)}
           evenement={evOuvert === "nouveau" ? null : evOuvert}
-          couleurEtat={
-            evOuvert && evOuvert !== "nouveau" ? moitieEv(evOuvert) : undefined
-          }
           onCommander={(wo) => {
             setEvOuvert(null);
             setCommandeBon(wo);
@@ -2056,34 +2046,24 @@ const styles = StyleSheet.create({
   dotEv: { backgroundColor: "transparent", borderWidth: 2 },
   grilleCard: { paddingVertical: Spacing.three, paddingLeft: Spacing.two },
   pile: { gap: Spacing.two },
+  tete: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.two },
+  flex: { flex: 1 },
+  mois: { fontSize: Type.small, fontWeight: "700" },
+  titre: { fontSize: Type.largeTitle, fontWeight: "800" },
+  filtresPersonnes: { gap: Spacing.two },
   // Un double appui sur les flèches ne sélectionne pas le texte (fond gris sur le web)
-  toolbar: { gap: Spacing.two, userSelect: "none" },
-  toolbarDesktop: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: Spacing.three,
-  },
   nav: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.two,
-    flex: 1,
-    minWidth: 260,
+    userSelect: "none",
   },
   titreGlisse: { flex: 1 },
-  title: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: Type.section,
-    fontWeight: "700",
-  },
-  actions: {
-    flexDirection: "row",
-    gap: Spacing.two,
-    justifyContent: "flex-end",
-  },
-  actionBtn: { flex: 1, paddingHorizontal: Spacing.two },
+  title: { textAlign: "center", fontSize: Type.section, fontWeight: "800" },
+  compte: { textAlign: "center", fontSize: Type.small },
+  colonnes: { flexGrow: 1, gap: Spacing.two },
+  colonne: { flex: 1, minWidth: 240, gap: Spacing.one },
+  nomColonne: { fontSize: Type.body, fontWeight: "800", textAlign: "center" },
   banner: {
     flexDirection: "row",
     alignItems: "center",
@@ -2139,7 +2119,6 @@ const styles = StyleSheet.create({
   },
   semaineLettre: { fontSize: Type.caption, fontWeight: "700" },
   semaineNum: { fontSize: Type.body, fontWeight: "700" },
-  semaineCompte: { fontSize: Type.caption, fontWeight: "600" },
   dot: { width: 6, height: 6, borderRadius: 3 },
   cellEvents: { gap: 2 },
   cellEvent: {

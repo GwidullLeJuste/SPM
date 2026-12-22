@@ -1,10 +1,8 @@
 /**
- * Journée sur une grille horaire : une ligne par heure, chaque rendez-vous à son heure,
- * hauteur selon la durée, bulle pleine à la couleur donnée par l'agenda (intervenant, ou
- * état : rouge non faisable, gris brouillon, moitié rose / moitié verte quand l'attestation /
- * le devis est fait, bleu de base).
- * Texte jamais sous 15 px : un bloc court montre moins de choses (heure + locataire) au lieu de les couper ;
- * l'état est une pastille à icône (avec son libellé pour les lecteurs d'écran).
+ * Journée sur une grille horaire (écran large) : une ligne par heure, chaque rendez-vous à son
+ * heure, hauteur selon la durée, en verre sans couleur. Rouge : urgence et matériel manquant.
+ * Fait : pâli et barré. Texte jamais sous 15 px : un bloc court montre moins de choses
+ * (heure + locataire) au lieu de les couper.
  * Rendez-vous simultanés côte à côte, sans descendre sous une largeur lisible : au-delà, un bloc « +N » les liste.
  * Aujourd'hui : heure en cours surlignée, trait rouge avec l'heure exacte, rendez-vous en cours
  * encadrés, rendez-vous passés estompés ; un appui sur une heure libre propose d'y planifier un bon.
@@ -13,16 +11,13 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, Icons } from "@/components/ui/icon";
-import { MoitieBiais } from "@/components/ui/moitie-biais";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { PressableScale } from "@/components/ui/pressable-scale";
 import { Sheet } from "@/components/ui/sheet";
-import { MAX_BULLES_FLOUES, verreRdv } from "@/components/ui/verre-rdv";
 import { Motion, Radius, Spacing, teinteDouce, Type } from "@/constants/theme";
 import { BulleBailleur } from "@/components/bulle-bailleur";
 import { useDesign } from "@/hooks/use-design";
 import { formatTime } from "@/lib/format";
-import { COULEUR_URGENCE, texteSur } from "@/lib/technicien";
 import {
   limiterColonnes,
   placer,
@@ -43,7 +38,6 @@ export type TimelineItem = {
   id: string;
   start: number;
   end: number;
-  color: string;
   /** Ce qu'on lit en premier : locataire (ou lieu), titre d'un événement */
   title: string;
   sub: string;
@@ -54,6 +48,8 @@ export type TimelineItem = {
   bailleur?: string;
   /** Intervenant (photo ou initiale), juste à côté du logo du bailleur */
   intervenant?: ReactNode;
+  /** Personnes prévues (uid) */
+  qui: readonly string[];
   /** Matériel commandé pour ce rendez-vous : non faisable (rouge), à récupérer (surligné), prêt */
   materiel?: {
     ton: "danger" | "warning" | "success";
@@ -64,16 +60,16 @@ export type TimelineItem = {
   etiquette?: string;
   /** Icône de l'état : document fait ou en brouillon */
   icone?: "fait" | "brouillon";
-  /** Sa couleur dit déjà son état : ne pas l'estomper une fois passé */
-  garderVif?: boolean;
-  /** Attestation ou devis fait : couleur de l'état sur la moitié de la bulle (coupée en biais) */
-  moitie?: string;
-  /** Bon en urgence : cadre rouge et éclair, quelle que soit la couleur de la bulle */
+  /** Intervention faite : pâlie et barrée */
+  fait?: boolean;
+  /** Bon en urgence : cadre rouge et éclair */
   urgence?: boolean;
   onPress: () => void;
 };
 
 type DayTimelineProps = {
+  /** Créneaux qui fixent les heures montrées : les mêmes pour toutes les colonnes */
+  plage?: readonly { id: string; start: number; end: number }[];
   /** Jour affiché (aaaa-mm-jj) */
   day: string;
   isToday: boolean;
@@ -81,6 +77,14 @@ type DayTimelineProps = {
   /** Appui sur une heure libre (« 14:00 ») */
   onPressHour?: (time: string) => void;
 };
+
+/** Texte de l'état (« Attestation faite », « Matériel manquant »…) */
+export const texteEtat = (it: TimelineItem) =>
+  it.etiquette ?? it.materiel?.court;
+
+/** Rendez-vous à signaler en rouge : urgence ou matériel manquant */
+export const enAlerte = (it: TimelineItem) =>
+  !!(it.urgence || it.materiel?.nonFaisable);
 
 /** Icône de la pastille d'état d'un rendez-vous, et son libellé */
 function etatDe(it: TimelineItem) {
@@ -102,6 +106,7 @@ export function DayTimeline({
   isToday,
   items,
   onPressHour,
+  plage,
 }: DayTimelineProps) {
   const { colors, isGlass, scheme } = useDesign();
   const jour0 = useMemo(() => new Date(`${day}T00:00:00`).getTime(), [day]);
@@ -109,7 +114,7 @@ export function DayTimeline({
     () => items.map((it) => ({ id: it.id, start: it.start, end: it.end })),
     [items],
   );
-  const { debut, fin } = plageHeures(creneaux, jour0);
+  const { debut, fin } = plageHeures(plage ?? creneaux, jour0);
   const [largeur, setLargeur] = useState(0);
   // Avant la mesure : deux colonnes, comme sur un téléphone
   const maxColonnes = largeur
@@ -218,16 +223,8 @@ export function DayTimeline({
       >
         {places.map((p) => {
           const it = parId.get(p.id)!;
-          // Verre : teinte de la couleur, flou derrière (sauf journée trop chargée)
-          const verre = isGlass
-            ? verreRdv(it.color, {
-                scheme,
-                colors,
-                flou: places.length <= MAX_BULLES_FLOUES,
-              })
-            : null;
-          const fond = verre?.vu ?? it.color;
-          const texte = verre?.texte ?? texteSur(fond);
+          const texte = colors.text;
+          const alerte = enAlerte(it);
           const hauteur = Math.max(px(p.dureeMin) - 3, 30);
           // Lignes de texte qui tiennent dans le bloc
           const lignes = Math.max(1, Math.floor((hauteur - 10) / LIGNE));
@@ -237,10 +234,17 @@ export function DayTimeline({
           const etat = etatDe(it);
           const pastilleEtat = etat ? (
             <View
-              style={[styles.pastille, { backgroundColor: texte }]}
+              style={[
+                styles.pastille,
+                {
+                  backgroundColor: it.materiel?.nonFaisable
+                    ? colors.danger
+                    : colors.primary,
+                },
+              ]}
               testID={`rdv-etat-${it.id}`}
             >
-              <Icon name={etat.icone} size={13} color={fond} />
+              <Icon name={etat.icone} size={13} color={colors.onPrimary} />
             </View>
           ) : null;
           const pastille =
@@ -261,14 +265,14 @@ export function DayTimeline({
                   <View
                     style={[
                       styles.pastille,
-                      { backgroundColor: COULEUR_URGENCE },
+                      { backgroundColor: colors.danger },
                     ]}
                     testID={`rdv-urgence-${it.id}`}
                   >
                     <Icon
                       name={Icons.urgent}
                       size={13}
-                      color={texteSur(COULEUR_URGENCE)}
+                      color={colors.onDanger}
                     />
                   </View>
                 ) : null}
@@ -292,22 +296,20 @@ export function DayTimeline({
                   left: `${(p.colonne / p.colonnes) * 100}%`,
                   width: `${100 / p.colonnes}%`,
                 },
-                verre?.style ?? { backgroundColor: fond },
-                // Rendez-vous passé et fait : estompé
-                passe && !it.garderVif ? { opacity: 0.55 } : null,
-                it.urgence
-                  ? [styles.rdvUrgence, { borderColor: COULEUR_URGENCE }]
+                {
+                  backgroundColor: isGlass ? colors.glassStrong : colors.card,
+                  borderWidth: 1,
+                  borderColor: colors.glassEdge,
+                },
+                // Rendez-vous fait ou passé : estompé
+                it.fait || passe ? { opacity: 0.55 } : null,
+                alerte
+                  ? [styles.rdvUrgence, { borderColor: colors.danger }]
                   : enCours
                     ? [styles.rdvEnCours, { borderColor: colors.text }]
                     : null,
               ]}
             >
-              {verre?.calques}
-              {it.moitie ? (
-                <MoitieBiais
-                  couleur={verre ? verre.moitie(it.moitie) : it.moitie}
-                />
-              ) : null}
               {lignes <= 1 ? (
                 // Bloc court : l'heure et le locataire, rien d'autre
                 <View style={styles.ligne}>
@@ -337,7 +339,11 @@ export function DayTimeline({
                     {pastille}
                   </View>
                   <Text
-                    style={[styles.rdvTitre, { color: texte }]}
+                    style={[
+                      styles.rdvTitre,
+                      { color: texte },
+                      it.fait && styles.barre,
+                    ]}
                     numberOfLines={lignes >= 5 ? 2 : 1}
                   >
                     {it.title}
@@ -382,17 +388,13 @@ export function DayTimeline({
                   height: hauteur,
                   left: `${(pq.colonne / pq.colonnes) * 100}%`,
                   width: `${100 / pq.colonnes}%`,
-                  // Pas de gris plein : le gris veut dire « brouillon » dans l'agenda
-                  backgroundColor: isGlass
-                    ? teinteDouce(colors.textSecondary, scheme, false)
-                        .backgroundColor
-                    : colors.card,
+                  backgroundColor: colors.card,
                   borderColor: colors.textSecondary,
                 },
                 hovered ? { opacity: 0.85 } : null,
               ]}
             >
-              {/* Couleurs des rendez-vous regroupés */}
+              {/* Un point par rendez-vous regroupé */}
               <View style={styles.ligne}>
                 <Text style={[styles.plus, { color: colors.text }]}>
                   +{pq.ids.length}
@@ -401,7 +403,7 @@ export function DayTimeline({
                   {liste.slice(0, 4).map((it) => (
                     <View
                       key={it.id}
-                      style={[styles.point, { backgroundColor: it.color }]}
+                      style={[styles.point, { backgroundColor: colors.text }]}
                     />
                   ))}
                 </View>
@@ -470,7 +472,7 @@ export function DayTimeline({
                     <BulleBailleur bailleur={it.bailleur} size={28} />
                   ) : (
                     <View
-                      style={[styles.carre, { backgroundColor: it.color }]}
+                      style={[styles.carre, { backgroundColor: colors.text }]}
                     />
                   )
                 }
@@ -567,6 +569,7 @@ const styles = StyleSheet.create({
   },
   pointMaintenant: { width: 12, height: 12, borderRadius: 6 },
   traitMaintenant: { flex: 1, height: 3 },
+  barre: { textDecorationLine: "line-through" },
   rdvEnCours: { borderWidth: 2.5, zIndex: 1 },
   rdvUrgence: { borderWidth: 3, zIndex: 1 },
   pastilles: { flexDirection: "row", gap: 3 },

@@ -29,10 +29,8 @@ import { libelleBon } from "@/lib/commandes";
 import { toIsoDate } from "@/lib/dates";
 import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
-import { avecAlpha, Radius, Spacing, Type } from "@/constants/theme";
-import { useAuth } from "@/hooks/use-auth";
+import { Radius, Spacing, Type } from "@/constants/theme";
 import { useDesign } from "@/hooks/use-design";
-import { accentLisible, COULEUR_BASE } from "@/lib/technicien";
 import { useQuandChange } from "@/hooks/use-quand-change";
 import { DURATION_OPTIONS } from "@/lib/calendar";
 import { codesAvecNouveau, fichesPourCode } from "@/lib/acces";
@@ -76,8 +74,6 @@ type Props = {
   time?: string | null;
   /** Personnes proposées (vide pour un technicien) */
   ouvriers: AppUser[];
-  /** Couleur d'un état (non faisable…) : passe avant celle du technicien */
-  couleurEtat?: string;
   /** Nouveau : personnes cochées d'office */
   defaultAssigned: string[];
   canEdit: boolean;
@@ -148,12 +144,10 @@ export function EvenementSheet({
   onCommander,
   contacts,
   absences,
-  couleurEtat,
 }: Props) {
   // SAV : le bon du retour (adresse, téléphones, documents)
   const { data: bonSav } = useWorkOrder(evenement?.workOrderId);
-  const { colors: systeme, scheme } = useDesign();
-  const { user } = useAuth();
+  const { colors } = useDesign();
   /** Code d'accès : fiche de l'annuaire, libellé et code */
   const [ficheId, setFicheId] = useState<string | null>(null);
   const [rechFiche, setRechFiche] = useState("");
@@ -172,23 +166,6 @@ export function EvenementSheet({
     duration: "60",
     assignedTo: [],
   });
-  // Couleur de la fiche : l'état (non faisable…) d'abord, puis le premier technicien choisi
-  // qui a une couleur, sinon le bleu de l'agenda
-  const couleurEv =
-    couleurEtat ??
-    rdv.assignedTo
-      .map((id) =>
-        id === user?.uid
-          ? user.color
-          : ouvriers.find((o) => o.uid === id)?.color,
-      )
-      .find(Boolean) ??
-    COULEUR_BASE;
-  const colors = {
-    ...systeme,
-    primary: accentLisible(couleurEv, scheme),
-    primarySoft: avecAlpha(couleurEv, scheme === "dark" ? 0.26 : 0.16),
-  };
   const [saving, setSaving] = useState(false);
   const [essai, setEssai] = useState(false);
   const [photos, setPhotos] = useState<EvenementPhoto[]>([]);
