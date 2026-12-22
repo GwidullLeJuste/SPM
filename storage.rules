@@ -106,13 +106,17 @@ service firebase.storage {
 
     // ---------- PDF et photos des attestations / devis ----------
     match /reports/{allPaths=**} {
-      allow read: if hasRole();
       allow delete: if isEditor();
+    }
+    // PDF officiel : celui d'un devis (« Devis… ») porte les prix, bureau seul
+    match /reports/{reportId}/{fileName} {
+      allow read: if hasRole() && (isEditor() || !fileName.matches('(?i)devis.*'));
     }
     // L'appli n'envoie que des photos (le PDF officiel est écrit par le serveur). Le nom porte le
     // compte qui envoie : personne ne prend la place de la photo d'un collègue (F36). Plus remplacée
     // une fois le document validé.
     match /reports/{reportId}/photos/{fileName} {
+      allow read: if hasRole();
       function pasValide() {
         let d = /databases/(default)/documents/reports/$(reportId);
         return !firestore.exists(d) || firestore.get(d).data.get('status', 'brouillon') == 'brouillon';
@@ -127,6 +131,12 @@ service firebase.storage {
       allow read: if hasRole();
       allow create, update: if isEditor() && peutEcrire();
       allow delete: if isEditor();
+    }
+
+    // Documents de l'annuaire avec des prix (devis, BPU) : bureau seul
+    match /annuaire-bureau/{allPaths=**} {
+      allow read, delete: if isEditor();
+      allow create, update: if isEditor() && peutEcrire();
     }
 
     // ---------- Photos des événements de l'agenda (sans bon) ----------

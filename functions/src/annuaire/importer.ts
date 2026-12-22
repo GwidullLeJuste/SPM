@@ -133,9 +133,9 @@ export function basename(p: string): string {
   return (p ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
 }
 
-/** Chemin Storage d'un document importé. */
-function storagePathFor(contactId: string, file: string): string {
-  return `annuaire/${contactId}/${basename(file)}`;
+/** Chemin Storage d'un document importé ; devis et BPU (prix) dans un dossier lu par le bureau seul. */
+function storagePathFor(contactId: string, file: string, type: string): string {
+  return `${type === 'Devis' || type === 'BPU' ? 'annuaire-bureau' : 'annuaire'}/${contactId}/${basename(file)}`;
 }
 
 export interface PlannedUpload {
@@ -192,7 +192,7 @@ export function mapEntry(e: LegacyEntry): MappedEntry | { skipped: SkippedItem }
       skipped.push({ contact: nom, reason: 'document sans fichier', detail: numero });
       continue;
     }
-    const storagePath = storagePathFor(id, d.f);
+    const storagePath = storagePathFor(id, d.f, type);
     const doc: ContactDoc = { type, numero: numero || basename(d.f), storagePath };
     const date = frDateToIso(d.d);
     if (date) doc.date = date;

@@ -11,6 +11,7 @@ import {
   runTransaction,
   setDoc,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { getMetadata, ref, uploadBytes } from "firebase/storage";
 import { useSyncExternalStore } from "react";
@@ -22,7 +23,6 @@ import {
   libelles,
   resoudre,
   sansDependants,
-  totauxApres,
 } from "@/lib/conflits";
 import {
   adopterAnciennes,
@@ -46,9 +46,11 @@ import {
   stockageDisponible,
   supprimerFichier,
 } from "@/lib/hors-ligne/stockage";
+import { avecPrix, prixDesLignes, sansPrix } from "@/lib/prix";
 import { showToast } from "@/lib/toast";
 
 import { auth, db, storage } from "./firebase";
+import { PRIX, prixDuSnap, voitPrix } from "./prix";
 
 const CLE = "file-envoi";
 /** Modifications refusées par le serveur : gardées sur le téléphone pour ne rien perdre */
@@ -126,6 +128,9 @@ function echec(op: Op, fichierAbsent = false) {
   );
 }
 
+/** Attestation ou devis (« reports/abc ») : ses prix sont rangés à part (lib/prix) */
+const estDocument = (chemin: string) => /^reports\/[^/]+$/.test(chemin);
+
 /**
  * Mise à jour vérifiée sur le serveur (transaction) : les champs changés ailleurs depuis
  * que la personne a ouvert la fiche ne sont pas écrasés ; sa version de ces champs est
@@ -133,7 +138,11 @@ function echec(op: Op, fichierAbsent = false) {
  */
 async function executerAvecGarde(op: OpDoc): Promise<void> {
   const r = doc(db, op.chemin);
-  const garde = op.garde ?? {};
+  const document = estDocument(op.chemin);
+  const bureau = document && (await voitPrix());
+  // Technicien : aucun prix, ni comparé ni envoyé
+  const vue = (d: Donnees) => (document && !bureau ? sansPrix(d) : d);
+  const garde = vue(op.garde ?? {});
   const champs = Object.keys(garde);
   const conflits = await runTransaction(db, async (tx) => {
     const snap = await tx.get(r);
@@ -141,14 +150,17 @@ async function executerAvecGarde(op: OpDoc): Promise<void> {
       throw Object.assign(new Error("Document introuvable."), {
         code: "not-found",
       });
-    const serveur = snap.data() as Donnees;
+    const brut = snap.data() as Donnees;
+    const refPrix = bureau ? doc(db, PRIX, r.id) : null;
+    const prix = refPrix ? prixDuSnap(await tx.get(refPrix)) : null;
+    const serveur = bureau ? avecPrix(brut, prix) : vue(brut);
     // Suite d'une création : seulement si le document est bien celui créé ici
     if (
       op.condition &&
       !Object.entries(op.condition).every(([k, v]) => egal(serveur[k], v))
     )
       return [];
-    const data = op.data ?? {};
+    const data = vue(op.data ?? {});
     // Champs gardés mais pas modifiés ici : rien à écrire pour eux
     const ici = champsChanges(garde, choisir(data, champs));
     const { aEcrire, conflits } = resoudre(
@@ -161,9 +173,12 @@ async function executerAvecGarde(op: OpDoc): Promise<void> {
       Object.entries(data).filter(([k]) => !champs.includes(k)),
     );
     const ecrit = { ...sansDependants(reste, conflits), ...aEcrire };
-    // Totaux recalculés ici, à partir des lignes et du taux qui seront sur le serveur
-    if (op.totaux) Object.assign(ecrit, totauxApres(serveur, ecrit));
-    tx.update(r, ecrit);
+    tx.update(r, document ? sansPrix(ecrit) : ecrit);
+    if (refPrix && Array.isArray(ecrit.lignes))
+      tx.set(refPrix, {
+        prix: prixDesLignes(ecrit.lignes, { lignes: brut.lignes, prix }),
+        createdAt: brut.createdAt ?? 0,
+      });
     if (conflits.length && op.perdu) {
       const { id: _id, ...actuel } = serveur;
       void _id;
@@ -255,6 +270,18 @@ async function executerDoc(op: OpDoc): Promise<void> {
   }
   if (op.type === "update" && verifiee(op)) {
     await executerAvecGarde(op);
+    return;
+  }
+  if (op.type === "set" && estDocument(op.chemin)) {
+    const data = op.data ?? {};
+    const lot = writeBatch(db);
+    lot.set(r, sansPrix(data));
+    if (Array.isArray(data.lignes) && data.lignes.length && (await voitPrix()))
+      lot.set(doc(db, PRIX, r.id), {
+        prix: prixDesLignes(data.lignes),
+        createdAt: data.createdAt ?? 0,
+      });
+    await lot.commit();
     return;
   }
   if (op.type === "delete") await deleteDoc(r);
@@ -414,7 +441,7 @@ export async function ecrireDoc(o: {
   perdu?: OpDoc["perdu"];
   nouveau?: boolean;
   aussi?: OpDoc["aussi"];
-  totaux?: boolean;
+  prix?: boolean;
   condition?: Donnees;
   apres?: string;
   fusion?: string[];

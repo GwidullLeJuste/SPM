@@ -63,6 +63,17 @@ describe("htmlDuDocument", () => {
 });
 
 describe("photos bornées (N5)", () => {
+  it("photo absente ou trop lourde : dit dans le PDF, attestation et devis", async () => {
+    for (const type of ["attestation", "devis"] as const) {
+      const html = await htmlDuDocument(
+        "a1",
+        doc({ type, photos: [{ kind: "apres", path: "reports/a1/x.jpg" }] as never }),
+        { ...lecteur(), image: async () => null },
+      );
+      expect(html).toContain("Autres photos (1) disponibles sur demande");
+    }
+  });
+
   const avecPhotos = (chemins: string[]) => doc({ photos: chemins.map((path) => ({ kind: "apres", path })) as never });
 
   it("même photo citée cent fois : lue une seule fois", async () => {

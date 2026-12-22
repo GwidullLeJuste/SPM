@@ -141,6 +141,18 @@ describe("urgence", () => {
 });
 
 describe("attestation", () => {
+  it("technicien : garde le prix déjà posé par le bureau", async () => {
+    const { o, depot } = monter();
+    const l = { code: "SE1-4", designation: "x", quantite: 1, unite: "u", prixUnitaireHT: 7 };
+    await depot.majDocument("r1", { lignes: [l] });
+    const a = { id: "r1", lignes: [{ code: "SE1-4", quantite: 3 }, { code: "ME5-11", quantite: 1 }], confirmer: true };
+    const apercu = await o.modifier_attestation({ ...a, confirmer: false });
+    const version = Number(/version[^0-9]*(\d+)/i.exec(apercu.texte)?.[1]);
+    await o.modifier_attestation({ ...a, version });
+    const lignes = (await depot.document("r1"))?.lignes ?? [];
+    expect(lignes[0]).toMatchObject({ quantite: 3, prixUnitaireHT: 7 });
+    expect(lignes[1].prixUnitaireHT).toBeGreaterThan(0);
+  });
   it("complète le brouillon ouvert avec les prix du BPU", async () => {
     const { o, depot } = monter();
     const a = {
@@ -153,8 +165,13 @@ describe("attestation", () => {
       ],
     };
     const apercu = await o.rediger_attestation(a);
-    expect(apercu.texte).toContain("Total HT 155,00 €");
-    expect(apercu.texte).toContain("TTC 170,50 €");
+    // Technicien : jamais de prix ; bureau : prix du BPU
+    expect(apercu.texte).not.toContain("€");
+    expect((await o.chercher_codes_bpu({ bailleur: "Erilia" })).texte).not.toMatch(/€|%/);
+    const bureau = monter("secretaire", DEMO.bureau).o;
+    expect((await bureau.rediger_attestation(a)).texte).toContain("Total HT 155,00 €");
+    expect((await bureau.rediger_attestation(a)).texte).toContain("TTC 170,50 €");
+    expect((await bureau.chercher_codes_bpu({ bailleur: "Erilia" })).texte).toContain("€");
     await o.rediger_attestation({ ...a, confirmer: true });
     const r = await depot.document("r1");
     expect(r).toMatchObject({ totalHT: 155, totalTTC: 170.5, bpuId: "erilia-2027", status: "brouillon" });

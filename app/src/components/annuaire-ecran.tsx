@@ -53,6 +53,7 @@ import {
   openItinerary,
 } from "@/lib/contact-actions";
 import { openStoredFile } from "@/lib/open-file";
+import { canSeePrices } from "@/lib/permissions";
 import { NOMS_BAILLEURS } from "@/lib/bailleurs";
 import type { Contact, ContactCategory, ContactDoc } from "@/types/models";
 
@@ -93,11 +94,19 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
     return m;
   }, [users, user]);
 
-  const all = useMemo(() => data ?? [], [data]);
+  // Technicien : ni BPU ni devis (prix), refusés aussi par les règles du stockage
+  const voitPrix = canSeePrices(role);
+  const all = useMemo(
+    () => (data ?? []).filter((c) => voitPrix || c.cat !== "BPU"),
+    [data, voitPrix],
+  );
   // Fiche ouverte relue en direct : elle suit les mises à jour (saisies, collègues)
   const open = useMemo(
     () => (openId ? (all.find((c) => c.id === openId) ?? null) : null),
     [all, openId],
+  );
+  const docsVus = (open?.docs ?? []).filter(
+    (d) => voitPrix || (d.type !== "Devis" && d.type !== "BPU"),
   );
   const liees = useMemo(
     () =>
@@ -379,13 +388,13 @@ export function AnnuaireEcran({ entete }: { entete?: ReactNode }) {
               ) : null}
             </ListGroup>
 
-            {open.docs.length ? (
+            {docsVus.length ? (
               <>
                 <Text style={[styles.section, { color: colors.textSecondary }]}>
                   Documents
                 </Text>
                 <ListGroup>
-                  {open.docs.map((d, i) => (
+                  {docsVus.map((d, i) => (
                     <ListRow
                       key={i}
                       icon={Icons.pdf}

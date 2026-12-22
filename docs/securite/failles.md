@@ -67,6 +67,15 @@ les corrections partent en ligne au premier déploiement.
 - Annuaire (relecture F35, 22/12) : en ajoutant un faux document, un technicien peut retirer un n° de bon sans PDF ; il
   peut changer les codes un par un, et vider ceux des fiches locataires et des siennes (voulu, écran de la fiche). Accepté.
 
+Corrigés le 22/12 (demande de Ludwig) :
+
+- **Prix lisibles en base par les techniciens** : prix rangés dans `reportsPrix/{id}` et `bpuPrix/{id}` (bureau seul),
+  plus aucun prix dans `reports` ni `bpu` ; PDF « Devis… » et dossier `annuaire-bureau/` (devis, BPU) lus par le
+  bureau seul ; connecteur : aucun prix montré à un technicien. Tests : `lib/prix.test.ts`, `tests/rules`.
+  Reste possible : un montant écrit par le bailleur dans le PDF de son bon (le technicien a besoin du bon).
+- **Photos manquantes du PDF officiel** : trop lourdes, au-delà de 100 ou pas encore arrivées, elles sont
+  signalées sur le PDF ; une photo arrivée après le PDF le fait refaire (`refairePdfPhotoTardive`).
+
 Corrigés le 22/12 : session de la montre (`montreJeton` exige un mot de passe tapé depuis moins de 5 minutes,
 `motDePasseRecent`), photos trop lourdes signalées dans le PDF, PDF des heures (motif inconnu, plages absentes), aperçu sans script (`sandbox`), en-tête CSP du
 site, `statusLabel`, `formatRdv`, fiche vide de `motDePasseTemporaire`, `displayName` d'un autre type, message de
@@ -74,7 +83,6 @@ site, `statusLabel`, `formatRdv`, fiche vide de `motDePasseTemporaire`, `display
 
 ## Limites connues (choix, ne pas corriger sans Ludwig)
 
-- Prix visibles en base par les techniciens (cachés seulement à l'écran) : voir `CLAUDE.md`.
 - Un technicien peut s'ajouter à n'importe quel bon (voulu, choix de Ludwig 20/12) ; il ne touche alors qu'aux
   brouillons non signés (F5, F6 corrigées).
 

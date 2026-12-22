@@ -10,8 +10,6 @@
  * Un même champ changé des deux côtés, différemment, est un conflit : la personne choisit
  * (à l'écran), ou la version du serveur reste et l'autre est gardée dans l'historique.
  */
-import { computeTotals } from "./format";
-
 type Donnees = Record<string, unknown>;
 
 /** Listes fusionnées élément par élément (ajouts et retraits des deux côtés). */
@@ -134,24 +132,6 @@ export function sansDependants(data: Donnees, conflits: readonly string[]): Donn
       ([k]) => !(DEPENDANTS[k] ?? []).some((src) => conflits.includes(src)),
     ),
   );
-}
-
-/**
- * Totaux d'un document tels qu'ils seront sur le serveur après l'écriture (lignes et taux
- * fusionnés) : recalculés dans la transaction, jamais un total à l'ancien taux avec le
- * nouveau taux. Vide si le document n'a pas de lignes ou de taux lisibles.
- */
-export function totauxApres(
-  serveur: Donnees,
-  ecrit: Donnees,
-): { totalHT: number; totalTTC: number } | Record<string, never> {
-  const fin = { ...serveur, ...ecrit };
-  if (!Array.isArray(fin.lignes) || typeof fin.tauxTVA !== "number") return {};
-  const { totalHT, totalTTC } = computeTotals(
-    fin.lignes as { quantite: number; prixUnitaireHT: number }[],
-    fin.tauxTVA,
-  );
-  return { totalHT, totalTTC };
 }
 
 /** Noms des champs pour les messages. */

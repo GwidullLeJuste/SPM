@@ -129,6 +129,7 @@ import {
   MESSAGE_AJOUT_BUREAU,
   peutSAjouterAuBon,
 } from "@/lib/permissions";
+import { avecPrix, prixDesLignes } from "@/lib/prix";
 import { montrerCoche } from "@/lib/coche";
 import { showToast } from "@/lib/toast";
 import { champsChanges, choisir, rebaser } from "@/lib/conflits";
@@ -568,10 +569,20 @@ function Editor({
   // à jour en direct. Ce qui a été changé ici et pas encore envoyé est gardé ; si le même
   // champ a changé des deux côtés, la personne choisit la version à garder.
   const majDistante = useRef(report.updatedAt);
+  // Prix rangés à part : ils peuvent arriver après la ligne (ajoutée par un technicien), sans
+  // que updatedAt change ; repris sans message
+  const prixServeur = report.lignes.map((l) => l.prixUnitaireHT).join("|");
+  const prixVus = useRef(prixServeur);
   useEffect(() => {
-    if (report.updatedAt === majDistante.current) return;
+    const prixSeuls = report.updatedAt === majDistante.current;
+    if (prixSeuls && prixServeur === prixVus.current) return;
     majDistante.current = report.updatedAt;
-    if (!report.updatedBy || report.updatedBy === uid) return;
+    prixVus.current = prixServeur;
+    if (
+      !report.updatedBy ||
+      (report.updatedBy === uid && (!prixSeuls || nonEnvoye.current))
+    )
+      return;
     const serveur = formFrom(report);
     const ici = fRef.current;
     const { fiche, conflits } = rebaser(baseRef.current, ici, serveur);
@@ -587,11 +598,12 @@ function Editor({
       setConflit({ qui: qui ?? null, champs: conflits, ici, serveur });
       return;
     }
+    if (prixSeuls) return;
     showToast(
       qui ? `Mis à jour par ${qui}` : "Mis à jour depuis un autre appareil",
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [report.updatedAt]);
+  }, [report.updatedAt, prixServeur]);
 
   const bailleurBpus = useMemo(
     () =>
@@ -2523,12 +2535,16 @@ function Editor({
             onClose={() => setHistoryOpen(false)}
             versions={versions ?? []}
             actuelle={verrouille ? (report.revision?.n ?? 1) : null}
-            onPdf={(v) =>
-              void exportAttestation({ ...v.data, id: report.id } as Report, {
+            onPdf={(v) => {
+              // Version gardée par un technicien : sans prix, ceux d'aujourd'hui sont repris
+              const data = v.data.lignes?.some((l) => l.prixUnitaireHT)
+                ? v.data
+                : avecPrix(v.data, prixDesLignes(report.lignes));
+              void exportAttestation({ ...data, id: report.id } as Report, {
                 etabliPar: user?.displayName,
                 sansPrix: !voitPrix,
-              }).catch(() => showToast("Le PDF n'a pas pu être créé."))
-            }
+              }).catch(() => showToast("Le PDF n'a pas pu être créé."));
+            }}
           />
         ) : null}
       </Screen>

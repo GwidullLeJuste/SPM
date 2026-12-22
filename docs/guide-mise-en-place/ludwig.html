@@ -50,7 +50,7 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 
 <h1>Mise en place de l'application SPM</h1>
 <div class="sub">Guide de Ludwig : la partie technique, ce que Claude peut faire pour lui, et ce qu'il doit recevoir de la secrétaire. La secrétaire a son propre guide (« Mise en place de l'application SPM · Secrétaire »).</div>
-<div class="meta">Version du 22 décembre 2026 (v31) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
+<div class="meta">Version du 22 décembre 2026 (v32) · Prix vérifiés sur les pages officielles Google le 15/12/2026 · Ce document ne contient aucun mot de passe ni aucune clé.</div>
 
 <h2>En bref</h2>
 <p>Firebase, c'est le « serveur » de l'appli : les comptes, la base des bons, les photos et PDF, les heures de travail et leur fichier Excel, les notifications, les mails d'invitation et le rappel de 18 h. Tout est chez Google, en <b>Belgique (Europe)</b>.</p>
@@ -206,6 +206,7 @@ firebase deploy --only functions</div>
 <li><b>Claude</b> crée le premier compte administrateur (celui du patron) avec le script prévu <span class="mono">functions/scripts/bootstrap-admin.ts</span>. Le script affiche un lien (valable 1 h) pour choisir le mot de passe : il est remis au patron.</li>
 <li>Depuis l'appli (Paramètres → <b>Équipe</b> → « Créer un compte »), un administrateur crée les autres comptes avec leur <b>adresse mail personnelle</b> : chacun reçoit un mail pour choisir son mot de passe. Les 5 comptes : <b>Phillipe</b> (patron), <b>Samantha</b> (droits admin cachés, affichée « Secrétaire »), <b>Ludwig</b> (technicien), <b>Justine</b> (secrétaire), <b>Romain</b> (technicien). Claude règle ensuite l'affichage de Samantha (voir partie L).</li>
 <li>Dans l'appli : paramètres de l'entreprise, cachet, BPU, et <b>prochain n° de devis</b> (sans lui, les devis n'ont pas de numéro).</li>
+<li>Les techniciens ne voient aucun prix, ni dans l'appli ni dans la base. Dans Google Drive, <b>ne pas leur partager</b> le dossier des devis : les PDF y sont avec les prix.</li>
 <li><b>Claude</b> importe l'Annuaire SPM depuis la copie privée sur l'ordinateur (jamais par le dépôt), d'abord en essai à blanc.</li>
 </ul>
 </div></div>

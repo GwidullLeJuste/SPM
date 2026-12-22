@@ -496,7 +496,7 @@ service cloud.firestore {
     match /reports/{reportId} {
       // Champs Drive et chemin du PDF officiel : écrits uniquement par les Cloud Functions
       function serverFields() {
-        return ['driveFileId', 'driveFileUrl', 'drivePdfMd5', 'pdfPath'];
+        return ['driveFileId', 'driveFileUrl', 'drivePdfMd5', 'pdfPath', 'photosArriveesLe'];
       }
 
       allow read: if hasRole();
@@ -722,6 +722,17 @@ service cloud.firestore {
     match /bpu/{bpuId} {
       allow read: if hasRole();
       allow write: if isAdmin();
+    }
+
+    // Prix, rangés à part (22/12) : les techniciens ne les lisent pas, même hors de l'appli.
+    // Prix manquants ajoutés et prix d'un document supprimé retirés par le serveur (functions/src/prix)
+    match /bpuPrix/{bpuId} {
+      allow read: if isEditor();
+      allow write: if isAdmin();
+    }
+    match /reportsPrix/{reportId} {
+      allow read, create, update: if isEditor();
+      allow delete: if false;
     }
 
     // Comptes-rendus corrigés par le patron ou les secrétaires, par bailleur + codes BPU :

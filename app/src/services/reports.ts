@@ -31,6 +31,7 @@ import type {
 
 import { db } from "./firebase";
 import { ecrireDoc } from "./file-envoi";
+import { completerPrix, completerPrixListe, suivreAvecPrix } from "./prix";
 import { type ErrorCallback, requireUid, stripUndefined } from "./workOrders";
 
 const REPORTS = "reports";
@@ -79,15 +80,21 @@ export function subscribeReports(
     constraints.push(where("createdAt", ">=", debutEnDirect()));
   }
   constraints.push(orderBy("createdAt", "desc"));
-  return onSnapshot(
-    query(collection(db, REPORTS), ...constraints),
-    (snap) => {
-      let list = snap.docs.map(reportFromSnapshot);
-      if (filter.workOrderId && filter.type)
-        list = list.filter((r) => r.type === filter.type);
-      cb(list);
-    },
-    (e: FirestoreError) => onError?.(e),
+  return suivreAvecPrix(
+    (recevoir) =>
+      onSnapshot(
+        query(collection(db, REPORTS), ...constraints),
+        (snap) => {
+          let list = snap.docs.map(reportFromSnapshot);
+          if (filter.workOrderId && filter.type)
+            list = list.filter((r) => r.type === filter.type);
+          recevoir(list);
+        },
+        (e: FirestoreError) => onError?.(e),
+      ),
+    cb,
+    onError,
+    !filter.workOrderId,
   );
 }
 
@@ -95,12 +102,10 @@ export function subscribeReports(
 export async function getArchivesReports(type?: ReportType): Promise<Report[]> {
   const c: QueryConstraint[] = [];
   if (type) c.push(where("type", "==", type));
-  c.push(
-    where("createdAt", "<", debutEnDirect()),
-    orderBy("createdAt", "desc"),
-  );
+  const anciens = where("createdAt", "<", debutEnDirect());
+  c.push(anciens, orderBy("createdAt", "desc"));
   const snap = await getDocs(query(collection(db, REPORTS), ...c));
-  return snap.docs.map(reportFromSnapshot);
+  return completerPrixListe(snap.docs.map(reportFromSnapshot), anciens);
 }
 
 /** Un document en temps réel ; `null` s'il n'existe pas. */
@@ -109,16 +114,22 @@ export function subscribeReport(
   cb: (report: Report | null) => void,
   onError?: ErrorCallback,
 ): Unsubscribe {
-  return onSnapshot(
-    doc(db, REPORTS, id),
-    (snap) => cb(snap.exists() ? reportFromSnapshot(snap) : null),
-    (e: FirestoreError) => onError?.(e),
+  return suivreAvecPrix(
+    (recevoir) =>
+      onSnapshot(
+        doc(db, REPORTS, id),
+        (snap) => recevoir(snap.exists() ? [reportFromSnapshot(snap)] : []),
+        (e: FirestoreError) => onError?.(e),
+      ),
+    (l) => cb(l[0] ?? null),
+    onError,
+    false,
   );
 }
 
 async function getReport(id: string): Promise<Report | null> {
   const snap = await getDoc(doc(db, REPORTS, id));
-  return snap.exists() ? reportFromSnapshot(snap) : null;
+  return snap.exists() ? completerPrix(reportFromSnapshot(snap)) : null;
 }
 
 /** Crée un document ; totaux recalculés depuis les lignes. Retourne l'id. */
@@ -180,9 +191,8 @@ export async function updateReport(
       lignes ??= current?.lignes;
       taux ??= current?.tauxTVA;
     }
-    // Totaux provisoires (affichés tout de suite) ; sans le document (pas de réseau),
-    // aucun taux par défaut : le serveur les calcule. Dans tous les cas, ils sont
-    // recalculés à l'envoi (transaction) avec les lignes et le taux enregistrés.
+    // Totaux provisoires, affichés tout de suite (jamais enregistrés : recalculés à la lecture) ;
+    // sans le document (pas de réseau), aucun taux par défaut.
     if (lignes !== undefined && typeof taux === "number") {
       const { totalHT, totalTTC } = computeTotals(lignes, taux);
       data.totalHT = totalHT;
@@ -193,7 +203,7 @@ export async function updateReport(
     type: "update",
     chemin: `${REPORTS}/${id}`,
     data: stripUndefined(data),
-    ...(avecTotaux ? { totaux: true } : {}),
+    ...(avecTotaux ? { prix: true } : {}),
     ...(verif
       ? {
           garde: { ...verif.garde } as Record<string, unknown>,

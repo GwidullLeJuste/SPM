@@ -123,6 +123,17 @@ await t('photo d’un brouillon renvoyée (nouvel essai)', up(ouv, 'reports/r-br
 await t('photo NON remplacée après validation', up(ouv, 'reports/r-valide/photos/avant-O-9.jpg', 'image/jpeg', 'O'), false);
 await t('F35 : technicien NE dépose PAS dans les documents de l’annuaire', up(ouv, 'annuaire/x/faux.pdf', 'application/pdf', 'O'), false);
 await t('F35 : secrétaire dépose dans l’annuaire', up(sec, 'annuaire/x/devis.pdf', 'application/pdf', 'S'), true);
+// PDF avec des prix (devis, BPU) : bureau seul
+await env.withSecurityRulesDisabled(async (c) => {
+  for (const p of ['reports/r1/Devis_Parc_Dupont.pdf', 'annuaire-bureau/x/bpu.pdf', 'annuaire/x/BT-1.pdf'])
+    await uploadBytes(ref(c.storage(), p), data, { contentType: 'application/pdf' });
+});
+await t('technicien NE lit PAS le PDF d’un devis', getBytes(ref(ouv, 'reports/r1/Devis_Parc_Dupont.pdf')), false);
+await t('secrétaire lit le PDF d’un devis', getBytes(ref(sec, 'reports/r1/Devis_Parc_Dupont.pdf')), true);
+await t('technicien lit les photos d’un document', getBytes(ref(ouv2, 'reports/r2/photos/avant-O-1.jpg')), true);
+await t('technicien NE lit PAS le BPU de l’annuaire', getBytes(ref(ouv, 'annuaire-bureau/x/bpu.pdf')), false);
+await t('secrétaire lit le BPU de l’annuaire', getBytes(ref(sec, 'annuaire-bureau/x/bpu.pdf')), true);
+await t('technicien lit un BT de l’annuaire', getBytes(ref(ouv, 'annuaire/x/BT-1.pdf')), true);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

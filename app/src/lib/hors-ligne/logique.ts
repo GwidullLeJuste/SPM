@@ -24,8 +24,8 @@ export type OpDoc = {
   aussi?: { chemin: string; si: Donnees }[];
   /** En cas de conflit, la version perdue est gardée dans `<chemin>/versions` */
   perdu?: { uid: string; nom: string };
-  /** Totaux HT / TTC recalculés sur le serveur (transaction) à partir des lignes et du taux */
-  totaux?: boolean;
+  /** Lignes d'un document changées : en transaction, avec leurs prix rangés à part (lib/prix) */
+  prix?: boolean;
   /**
    * Écrite seulement si le document a encore ces valeurs sur le serveur (ex. créé par ce
    * téléphone) ; sinon rien n'est écrit.
@@ -195,7 +195,7 @@ export function verifiee(o: Op): boolean {
     o.type !== "fichier" &&
     !!(
       o.nouveau ||
-      o.totaux ||
+      o.prix ||
       o.condition ||
       (o.garde && Object.keys(o.garde).length)
     )

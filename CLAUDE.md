@@ -143,7 +143,8 @@
   bureau, créateur ou technicien prévu (nom `<uid>-…`) ; `annuaire/` : bureau seul. Tout nouvel envoi doit suivre ces noms.
   Session de l'Apple Watch : jamais « récente » (RIB, cachet : mot de passe retapé sur le téléphone) ; associer la montre
   demande un mot de passe tapé depuis moins de 5 min. `uploads/` : 1 Go par compte et par jour (`limiterUploads`, compteur
-  `uploadsVolume/{uid}`, collection fermée). Photos au-delà de 60 Mo : note dans le PDF officiel. Aucun réglage.
+  `uploadsVolume/{uid}`, collection fermée). Photos au-delà de 60 Mo, trop lourdes ou pas encore
+  arrivées : note dans le PDF officiel, refait quand la photo arrive (`refairePdfPhotoTardive`, champ `photosArriveesLe`). Aucun réglage.
 - Copie Drive (17/12) : fonction Storage `onReportFileFinalized` (PDF / photo `reports/{id}/…`
   arrivé après le document → copié à son arrivée ; le PDF est écrit par l'appli téléphone à
   l'export, `pdfPath`). Création des dossiers Drive réservée dans `driveVerrous/{empreinte}`
@@ -290,8 +291,14 @@
   Partie L du guide. Inscription libre coupée dans la console (Authentication → Paramètres, partie B) ;
   `bootstrap-admin.ts` refuse un compte existant sans fiche ni rôle (à supprimer d'abord). Photo de profil :
   seulement `…/o/users%2F<uid>%2Fphoto.jpg` du stockage de l'appli ; couleur `#RRGGBB`, téléphone ≤ 30 (règles).
-  Limite connue (choix du 20/12) : prix cachés aux techniciens à l'écran seulement (`canSeePrices`) ; lisibles
-  dans la base (BPU, lignes des documents). Les cacher vraiment = collection de prix séparée.
+- Prix cachés aux techniciens jusque dans la base (22/12, demande de Ludwig) : aucun prix dans `reports` ni `bpu` ; ils
+  sont dans `reportsPrix/{id}` et `bpuPrix/{id}` (`{ prix: { "<code>#<n>": prix HT } }`, `reportsPrix.createdAt` = celui du
+  document), lus par le bureau seul. Calcul et séparation : `app/src/lib/prix.ts` (copié dans `partage`) ; totaux
+  recalculés à la lecture, jamais enregistrés. **Tout nouveau code qui écrit un document ou un BPU passe par `sansPrix` /
+  `separerBpu`**, tout code serveur qui lit des prix par `documentAvecPrix`. Fonctions `completerPrix` (ligne d'un
+  technicien → prix du devis ou du BPU) et `separerPrixBpu` (BPU enregistré avec ses prix → séparé). Reprise / import :
+  mettre les prix dans `reportsPrix`. PDF « Devis… » et `annuaire-bureau/` (devis, BPU importés) : bureau seul. Ne pas
+  partager aux techniciens le dossier Drive des devis. Aucun réglage Firebase.
 - Logos des bailleurs (17/12) : `app/assets/images/bailleurs/` (Erilia, CDC Habitat, Batigère, Fac-Habitat,
   Crous, Régie Parcs d'Azur, Enedis, Métropole), montrés dans `BulleBailleur` (bons, agenda, Ma journée) ;
   liste des bailleurs proposés : `app/src/lib/bailleurs.ts` (Côte d'Azur Habitat retiré, choix de Ludwig).

@@ -551,6 +551,21 @@ await t('Ludwig NE change PAS la date d’effacement', updateDoc(doc(ludwig, 'pl
 await t('Ludwig efface un plantage', deleteDoc(doc(ludwig, 'plantages/pl1b')), true);
 await t('personne NE lit les avis de plantage', getDoc(doc(ludwig, 'plantagesAvis/0123456789abcdef')), false);
 await t('personne N’écrit les avis de plantage', setDoc(doc(admin, 'plantagesAvis/0123456789abcdef'), { n: 1 }), false);
+// Prix : bureau seul (documents et BPU lus par tous n'en contiennent pas)
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'reportsPrix/d-ouv'), { createdAt: 5, prix: { 'A#0': 10 } });
+  await setDoc(doc(c.firestore(), 'bpuPrix/erilia'), { prix: { 'A#0': 10 } });
+});
+await t('technicien NE lit PAS les prix de son devis', getDoc(doc(ouv, 'reportsPrix/d-ouv')), false);
+await t('technicien NE liste PAS les prix', getDocs(collection(ouv, 'reportsPrix')), false);
+await t('technicien NE lit PAS les prix du BPU', getDoc(doc(ouv, 'bpuPrix/erilia')), false);
+await t('technicien N’écrit PAS de prix', setDoc(doc(ouv, 'reportsPrix/d-ouv'), { createdAt: 5, prix: { 'A#0': 1 } }), false);
+await t('secrétaire lit les prix d’un devis', getDoc(doc(sec, 'reportsPrix/d-ouv')), true);
+await t('secrétaire liste les prix de l’année', getDocs(query(collection(sec, 'reportsPrix'), where('createdAt', '>=', 1))), true);
+await t('secrétaire change un prix', setDoc(doc(sec, 'reportsPrix/d-ouv'), { createdAt: 5, prix: { 'A#0': 12 } }), true);
+await t('technicien avec droits de secrétaire lit les prix', getDoc(doc(techBureau, 'reportsPrix/d-ouv')), true);
+await t('secrétaire lit les prix du BPU', getDoc(doc(sec, 'bpuPrix/erilia')), true);
+await t('secrétaire NE change PAS le BPU', setDoc(doc(sec, 'bpuPrix/erilia'), { prix: {} }), false);
 console.log(r.map((x) => x.join(' · ')).join('\n'));
 await env.cleanup();
 process.exit(r.some((x) => x[0] !== 'OK') ? 1 : 0);

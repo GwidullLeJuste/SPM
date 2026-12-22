@@ -17,6 +17,7 @@ import type {
   WorkOrder,
   WorkOrderStatus,
 } from "../partage/models";
+import { avecPrix, prixDesLignes } from "../partage/prix";
 import { cheminDuDocument, cheminSous } from "../shared/chemins";
 import type { RoleMontre } from "../montre/regles";
 import {
@@ -196,7 +197,16 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
     return { bpu, lignes };
   }
 
+  /** Technicien : un prix déjà posé par le bureau sur la même ligne est gardé (il ne le voit pas) */
+  const garderPrix = (lignes: ReportLine[], r: Report | null): ReportLine[] =>
+    estEditeur(moi) || !r
+      ? lignes
+      : avecPrix({ lignes }, prixDesLignes(r.lignes), prixDesLignes(lignes)).lignes;
+
   const lignesLisibles = (lignes: ReportLine[], taux: number) => {
+    // Prix : bureau seul, comme dans l'appli
+    if (!estEditeur(moi))
+      return lignes.map((l) => `  - ${l.code ?? ""} ${l.designation} : ${l.quantite} ${l.unite ?? ""}`).join("\n");
     const t = totaux(lignes, taux);
     return [
       ...lignes.map((l) => `  - ${l.code ?? ""} ${l.designation} : ${l.quantite} ${l.unite ?? ""} × ${euros(l.prixUnitaireHT)} = ${euros(l.quantite * l.prixUnitaireHT)}`),
@@ -374,7 +384,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       return {
         texte: [
           `${bpu.nom}${bpu.aVerifier ? " (lu automatiquement : à vérifier)" : ""} :`,
-          ...montres.map((x) => `- ${x.code} · ${x.designation} · ${x.unite} · ${x.prixHT == null ? `${x.pourcent ?? "?"} %` : euros(x.prixHT)}`),
+          ...montres.map((x) => `- ${x.code} · ${x.designation} · ${x.unite}${estEditeur(moi) ? ` · ${x.prixHT == null ? `${x.pourcent ?? "?"} %` : euros(x.prixHT)}` : ""}`),
           l.length > montres.length ? `… ${l.length - montres.length} autres lignes : ajoute des mots.` : "",
           l.length ? "" : "Aucune ligne ne correspond.",
         ]
@@ -557,7 +567,8 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       else if (!estEditeur(moi) && !(w.assignedTo ?? []).includes(moi.uid) && w.createdBy !== moi.uid)
         throw new Refus(`Tu n'es pas prévu sur ce bon : ajoute-toi au bon ${w.numeroBon} dans l'appli, puis recommence.`);
       if (a.date_intervention && debutJour(a.date_intervention) == null) throw new Refus("Date d'intervention invalide (format 2026-12-16).");
-      const { bpu, lignes } = await lignesBpu(w.bailleur, a.lignes);
+      const { bpu, lignes: duBpu } = await lignesBpu(w.bailleur, a.lignes);
+      const lignes = garderPrix(duBpu, existant);
       const taux = existant?.tauxTVA ?? TVA_DEFAUT;
       // Intervenant : celui donné, sinon soi-même si technicien, sinon le premier du RDV
       let intervenant = existant?.intervenant ?? null;
@@ -659,7 +670,8 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
         patch.resteAFaire = a.a_reprendre ?? "";
       }
       if (a.lignes) {
-        const { bpu, lignes } = await lignesBpu(r.bailleur, a.lignes);
+        const { bpu, lignes: duBpu } = await lignesBpu(r.bailleur, a.lignes);
+        const lignes = garderPrix(duBpu, r);
         Object.assign(patch, { lignes, bpuId: bpu.id, ...totaux(lignes, r.tauxTVA) });
       }
       if (!Object.keys(patch).length) throw new Refus("Rien à changer : dis ce qu'il faut modifier.");

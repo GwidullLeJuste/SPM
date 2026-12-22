@@ -24,7 +24,7 @@ export type DepsPdf = {
   rendre(html: string): Promise<Buffer>;
   ecrirePdf(chemin: string, pdf: Buffer): Promise<void>;
   poserChemin(id: string, chemin: string): Promise<void>;
-  poserMarqueur(id: string, m: { empreinte: string; chemin: string; le: number }): Promise<void>;
+  poserMarqueur(id: string, m: { empreinte: string; chemin: string; le: number; debut: number }): Promise<void>;
   log: { info(m: string, d?: object): void; warn(m: string, d?: object): void };
 };
 
@@ -42,7 +42,8 @@ export async function traiterDocument(
   if (!estFinal(apres)) return "rien";
   // Écriture du serveur (pdfPath, champs Drive…) sans effet sur le PDF : rien. Sinon elle rendrait
   // une modification plus récente d'une personne aux frais du serveur (limite par personne contournée)
-  if (compte === "serveur" && estFinal(avant) && empreintePdf(avant) === empreintePdf(apres)) return "rien";
+  // (updatedAt pareil : une modification faite par le connecteur, elle, le change, même pour un prix seul)
+  if (compte === "serveur" && estFinal(avant) && avant.updatedAt === apres.updatedAt && empreintePdf(avant) === empreintePdf(apres)) return "rien";
   // Relit le document : c'est toujours la dernière version qui est rendue
   const doc = await deps.lireDoc(id);
   if (!estFinal(doc)) return "rien";
@@ -51,6 +52,7 @@ export async function traiterDocument(
     deps.log.warn("genererPdfDocument : nom de fichier refusé", { id });
     return "nom-refuse";
   }
+  const debut = Date.now();
   const r = await deps.transaction(id, deps.jour, compte, (m, faits, fc) => reserver(avant, doc, m, deps.jour, faits, fc));
   if (!r.faire) {
     if (r.plein) {
@@ -63,7 +65,7 @@ export async function traiterDocument(
   await deps.ecrirePdf(chemin, pdf);
   // Même nom : le fichier remplacé suffit à la copie Drive (onReportFileFinalized)
   if (doc.pdfPath !== chemin) await deps.poserChemin(id, chemin);
-  await deps.poserMarqueur(id, { empreinte: r.empreinte, chemin, le: Date.now() });
+  await deps.poserMarqueur(id, { empreinte: r.empreinte, chemin, le: Date.now(), debut });
   deps.log.info("PDF officiel fait", { id, chemin, octets: pdf.length });
   return "fait";
 }

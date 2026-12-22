@@ -123,25 +123,3 @@ describe("idDuBon", () => {
     expect(idDuBon("Erilia", "123")).not.toBe(idDuBon("CDC Habitat", "123"));
   });
 });
-
-describe("totauxApres", () => {
-  it("recalcule avec les lignes et le taux du serveur après fusion", () => {
-    const { totauxApres } = jest.requireActual("./conflits");
-    const lignes = [{ quantite: 2, prixUnitaireHT: 50 }];
-    // Le taux a changé ailleurs (20 %) ; ici seules les lignes changent
-    expect(totauxApres({ lignes: [], tauxTVA: 20 }, { lignes })).toEqual({
-      totalHT: 100,
-      totalTTC: 120,
-    });
-    // Ici le taux change, les lignes viennent du serveur
-    expect(totauxApres({ lignes, tauxTVA: 10 }, { tauxTVA: 5.5 })).toEqual({
-      totalHT: 100,
-      totalTTC: 105.5,
-    });
-    // Totaux calculés sur le téléphone à l'ancien taux : remplacés
-    expect(
-      totauxApres({ lignes, tauxTVA: 20 }, { lignes, totalHT: 100, totalTTC: 110 }),
-    ).toEqual({ totalHT: 100, totalTTC: 120 });
-    expect(totauxApres({}, { constat: "x" })).toEqual({});
-  });
-});

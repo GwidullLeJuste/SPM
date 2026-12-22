@@ -147,7 +147,7 @@ export function devisHtml(
     })
     .join("");
 
-  const photosHtml = photos.length
+  const photosHtml = photos.length || opts.photosManquantes
     ? `<div class="pagephotos"><h2>Photos</h2><div class="photos">${photos
         .map(
           (p) =>

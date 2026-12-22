@@ -40,5 +40,6 @@ export { montreJeton, montreTournee, montreAction } from "./montre";
 export { etatSauvegardes, exportComptes } from "./sauvegardes";
 export { connecteur, connecteurCouper } from "./connecteur";
 export { decompteHeures, decompteHeuresAbsence, decompteHeuresMotif } from "./heures";
-export { genererPdfDocument } from "./pdf";
+export { genererPdfDocument, refairePdfPhotoTardive } from "./pdf";
+export { completerPrix, separerPrixBpu } from "./prix";
 export { limiterUploads } from "./uploads";

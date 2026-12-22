@@ -51,6 +51,16 @@ const valide: DocPdf = {
 const brouillon = { ...valide, status: "brouillon" };
 
 describe("traiterDocument", () => {
+  it("prix seul changé par le connecteur : PDF refait", async () => {
+    const { etat, deps } = monde({ ...valide, updatedAt: 1 });
+    await traiterDocument(deps, "a", brouillon, valide);
+    const ligne = { code: "A", designation: "x", quantite: 1 };
+    etat.doc = { ...etat.doc, updatedAt: 2, lignes: [{ ...ligne, prixUnitaireHT: 9 }] };
+    // L'événement ne porte aucun prix : avant et après s'y ressemblent
+    const vu = { ...valide, lignes: [ligne] } as unknown as DocPdf;
+    expect(await traiterDocument(deps, "a", { ...vu, updatedAt: 1 }, { ...vu, updatedAt: 2 }, "serveur")).toBe("fait");
+  });
+
   it("brouillon : rien, sans lecture ni rendu", async () => {
     const { etat, deps } = monde(brouillon);
     expect(await traiterDocument(deps, "a", null, brouillon)).toBe("rien");

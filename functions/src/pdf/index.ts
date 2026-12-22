@@ -14,10 +14,12 @@ import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { logger } from "firebase-functions/v2";
 import { onDocumentWrittenWithAuthContext } from "firebase-functions/v2/firestore";
+import { onObjectFinalized } from "firebase-functions/v2/storage";
 
 import { isTransientError, todayIso } from "../drive/naming";
 import { htmlDuDocument, IMAGE_MAX, versDataUri, type LecteurFichiers } from "./contenu";
-import { estFinal, type DocPdf, type Marqueur } from "./decision";
+import { documentAvecPrix } from "../prix";
+import { estFinal, photoTardive, type DocPdf, type Marqueur } from "./decision";
 import { htmlVersPdf } from "./rendu";
 import { traiterDocument, type DepsPdf } from "./traitement";
 
@@ -62,7 +64,7 @@ function dependances(): DepsPdf {
     jour: todayIso(),
     async lireDoc(id) {
       const s = await db.collection("reports").doc(id).get();
-      return s.exists ? (s.data() as DocPdf) : null;
+      return s.exists ? documentAvecPrix(id, s.data() as DocPdf) : null;
     },
     transaction: (id, jour, compte, decider) =>
       db.runTransaction(async (tx) => {
@@ -73,7 +75,7 @@ function dependances(): DepsPdf {
         const faits = jourSnap.get("faits") as number | undefined;
         const faitsDuCompte = jourSnap.get(new FieldPath("comptes", compte)) as number | undefined;
         const r = decider(marqueur, faits, faitsDuCompte);
-        if (r.faire) tx.set(refMarqueur, { essai: r.essai }, { merge: true });
+        if (r.faire) tx.set(refMarqueur, { essai: r.essai, debut: Date.now() }, { merge: true });
         if (r.faire && r.compter)
           tx.set(
             refJour,
@@ -125,7 +127,9 @@ export const genererPdfDocument = onDocumentWrittenWithAuthContext(
     try {
       // Compte de l'appli qui a écrit (contexte du serveur, jamais un champ du document)
       const compte = String(event.authType) === "app_user" && event.authId ? event.authId : "serveur";
-      await traiterDocument(dependances(), id, avant, apres, compte);
+      // Photo arrivée en retard : sur le compte de l'auteur, pas sur la part commune du serveur
+      const tardive = avant && avant.photosArriveesLe !== apres.photosArriveesLe && apres.authorId;
+      await traiterDocument(dependances(), id, avant, apres, tardive || compte);
     } catch (err) {
       const info = { id, error: err instanceof Error ? err.message : String(err) };
       if (isTransientError(err)) {
@@ -136,3 +140,21 @@ export const genererPdfDocument = onDocumentWrittenWithAuthContext(
     }
   },
 );
+
+/**
+ * Photo arrivée après le PDF officiel : `photosArriveesLe` change l'empreinte du document, ce qui
+ * relance genererPdfDocument (une seule fois si plusieurs photos arrivent ensemble).
+ */
+export const refairePdfPhotoTardive = onObjectFinalized({ memory: "256MiB", retry: true }, async (event) => {
+  const chemin = event.data.name ?? "";
+  const id = /^reports\/([^/]+)\/photos\//.exec(chemin)?.[1];
+  if (!id) return;
+  const db = getFirestore();
+  const ref = db.collection("reports").doc(id);
+  const arriveeLe = Date.parse(String(event.data.timeCreated ?? event.time));
+  await db.runTransaction(async (tx) => {
+    const d = (await tx.get(ref)).data() as DocPdf | undefined;
+    const m = (await tx.get(db.collection(MARQUEURS).doc(id))).data() as Marqueur | undefined;
+    if (photoTardive(d ?? null, m ?? null, chemin, arriveeLe)) tx.update(ref, { photosArriveesLe: arriveeLe });
+  });
+});

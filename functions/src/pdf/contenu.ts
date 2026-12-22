@@ -43,25 +43,24 @@ export async function htmlDuDocument(id: string, r: Report, lire: LecteurFichier
   const aLire = [
     ...new Map(
       (Array.isArray(r.photos) ? r.photos : [])
-        .slice(0, PHOTOS_MAX)
         .filter((p) => p && cheminDuDocument(p.path, id))
         .map((p) => [p.path, p]),
     ).values(),
   ];
   let octets = 0;
-  let photosManquantes = 0;
   // Une à la fois : jamais cent photos en mémoire avant de savoir leur poids
-  for (const [i, p] of aLire.entries()) {
+  for (const p of aLire.slice(0, PHOTOS_MAX)) {
     const src = await lire.image(p.path).catch(() => null);
     if (!src) continue;
     octets += (src.length * 3) / 4;
     if (octets > PHOTOS_OCTETS_MAX) {
-      photosManquantes = aLire.length - i;
       lire.avertir?.("photos trop lourdes : les dernières ne sont pas dans le PDF");
       break;
     }
     photos.push({ kind: p.kind, src, ...(p.legende ? { legende: p.legende } : {}) } as PdfPhoto);
   }
+  // Trop lourdes, trop nombreuses ou pas encore arrivées : dit sur le document
+  const photosManquantes = aLire.length - photos.length;
   const entreprise: Entreprise = {
     ...ENTREPRISE_DEFAUT,
     ...((await lire.entreprise().catch(() => null)) ?? {}),

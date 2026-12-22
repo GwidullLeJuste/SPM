@@ -54,7 +54,7 @@ export const CHAMPS_PDF = [
   "travauxRealises",
 ] as const;
 
-export type DocPdf = Omit<Partial<Report>, "status" | "type"> & { status?: string; type?: string; pdfPath?: string };
+export type DocPdf = Omit<Partial<Report>, "status" | "type"> & { status?: string; type?: string; pdfPath?: string; photosArriveesLe?: number };
 
 /** JSON aux clés triées (même empreinte quel que soit l'ordre des champs) */
 function stable(v: unknown): string {
@@ -72,6 +72,8 @@ function stable(v: unknown): string {
 export function empreintePdf(d: DocPdf): string {
   const champs: Record<string, unknown> = {};
   for (const k of CHAMPS_PDF) champs[k] = (d as Record<string, unknown>)[k] ?? null;
+  // Photo arrivée après le PDF (posé par le serveur) : à refaire
+  if (d.photosArriveesLe) champs.photosArriveesLe = d.photosArriveesLe;
   return createHash("sha256").update(stable(champs)).digest("hex");
 }
 
@@ -91,7 +93,21 @@ export function cheminPdf(id: string, d: DocPdf): string | null {
 /** Dernière place prise pour un document : quel contenu, quel jour, combien de nouveaux essais */
 export type Essai = { empreinte: string; jour: string; nombre: number };
 
-export type Marqueur = { empreinte?: string; chemin?: string; essai?: Essai } | null;
+export type Marqueur = { empreinte?: string; chemin?: string; essai?: Essai; debut?: number } | null;
+
+/**
+ * Photo du document arrivée au serveur après le début du dernier rendu (réseau lent, sous-sol) : elle
+ * manque dans le PDF. 5 s de marge entre les horloges : au pire un PDF refait pour rien.
+ */
+export function photoTardive(d: DocPdf | null, marqueur: Marqueur, chemin: string, arriveeLe: number): boolean {
+  return (
+    estFinal(d) &&
+    typeof marqueur?.debut === "number" &&
+    arriveeLe > marqueur.debut - 5000 &&
+    Array.isArray(d.photos) &&
+    d.photos.some((p) => p?.path === chemin)
+  );
+}
 
 /**
  * Faut-il faire le PDF ?

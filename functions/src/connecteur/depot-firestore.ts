@@ -1,5 +1,5 @@
 /** Accès Firestore / Storage du connecteur (Admin SDK : les droits sont vérifiés dans outils.ts). */
-import { getFirestore, type Query } from "firebase-admin/firestore";
+import { getFirestore, type DocumentSnapshot, type Query, type Transaction } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 
 import type {
@@ -10,6 +10,8 @@ import type {
   Report,
   WorkOrder,
 } from "../partage/models";
+import { bpuAvecPrix, prixDesLignes, sansPrix, type Prix } from "../partage/prix";
+import { documentAvecPrix } from "../prix";
 import { cheminSous, docDe } from "../shared/chemins";
 import { ModifieEntreTemps, type Depot, type Plage, type Signalement } from "./depot";
 
@@ -43,17 +45,21 @@ async function lireDoc<T>(collection: string, id: string): Promise<T | null> {
  * updatedAt lu), rien n'est écrit (deux personnes en même temps : la personne revoit
  * l'aperçu).
  */
-async function majVerifiee(collection: string, id: string, patch: object, version?: number): Promise<void> {
+async function majVerifiee(
+  collection: string,
+  id: string,
+  patch: object,
+  version?: number,
+  /** Autres écritures de la même transaction (prix) */
+  aussi?: (t: Transaction, s: DocumentSnapshot) => void,
+): Promise<void> {
   const db = getFirestore();
   const ref = db.doc(chemin(collection, id));
-  if (version === undefined) {
-    await ref.update(patch as Record<string, unknown>);
-    return;
-  }
   await db.runTransaction(async (t) => {
     const s = await t.get(ref);
-    if ((s.get("updatedAt") ?? 0) !== version) throw new ModifieEntreTemps();
+    if (version !== undefined && (s.get("updatedAt") ?? 0) !== version) throw new ModifieEntreTemps();
     t.update(ref, patch as Record<string, unknown>);
+    aussi?.(t, s);
   });
 }
 
@@ -111,22 +117,39 @@ export function depotFirestore(): Depot {
       await ref.set(sansUndefined(data));
       return ref.id;
     },
-    bpus() {
-      return lire<Bpu>(db.collection("bpu"));
+    // Prix rangés à part (bpuPrix, reportsPrix) : outils.ts ne les montre qu'au bureau
+    async bpus() {
+      const [bpus, prix] = await Promise.all([
+        lire<Bpu>(db.collection("bpu")),
+        lire<{ id: string; prix?: Prix }>(db.collection("bpuPrix")),
+      ]);
+      const parId = new Map(prix.map((p) => [p.id, p.prix]));
+      return bpus.map((b) => bpuAvecPrix(b, parId.get(b.id)));
     },
-    documentsDuBon(workOrderId) {
-      return lire<Report>(db.collection("reports").where("workOrderId", "==", workOrderId));
+    async documentsDuBon(workOrderId) {
+      const l = await lire<Report>(db.collection("reports").where("workOrderId", "==", workOrderId));
+      return Promise.all(l.map((r) => documentAvecPrix(r.id, r)));
     },
-    document(id) {
-      return lireDoc<Report>("reports", id);
+    async document(id) {
+      const r = await lireDoc<Report>("reports", id);
+      return r && documentAvecPrix(r.id, r);
     },
     async creerDocument(data) {
       const ref = db.collection("reports").doc();
-      await ref.set(sansUndefined(data));
+      const lot = db.batch();
+      lot.set(ref, sansPrix(sansUndefined(data)));
+      lot.set(db.collection("reportsPrix").doc(ref.id), { prix: prixDesLignes(data.lignes), createdAt: data.createdAt });
+      await lot.commit();
       return ref.id;
     },
     majDocument(id, patch, version) {
-      return majVerifiee("reports", id, sansUndefined(patch), version);
+      return majVerifiee("reports", id, sansPrix(sansUndefined(patch)), version, (t, s) => {
+        if (patch.lignes)
+          t.set(db.collection("reportsPrix").doc(id), {
+            prix: prixDesLignes(patch.lignes),
+            createdAt: s.get("createdAt") ?? 0,
+          });
+      });
     },
     signalements(limite) {
       return lire<Signalement>(db.collection("retours").orderBy("createdAt", "desc").limit(limite));

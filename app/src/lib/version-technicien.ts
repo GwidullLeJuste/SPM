@@ -22,6 +22,7 @@ const CHAMPS_SUIVI = new Set<string>([
   "driveFileId",
   "driveFileUrl",
   "drivePdfMd5",
+  "photosArriveesLe",
   "suiteDevis",
   "suiteDevisLe",
 ]);

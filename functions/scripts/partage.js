@@ -18,6 +18,8 @@ const POINT_DE_DEPART = [
   "lib/bonLabels.ts",
   "lib/attestation-pdf.ts",
   "lib/devis-pdf.ts",
+  "lib/prix.ts",
+  "lib/attestation-prefill.ts",
 ];
 const ENTETE =
   "// Copie générée depuis app/src par functions/scripts/partage.js : ne pas modifier ici.\n";
