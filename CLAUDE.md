@@ -107,6 +107,11 @@
   `/mnt/project-files/guides/mise-en-place-application-spm-ludwig.pdf` et
   `…-secretaire.pdf`.
 
+- Pages à envoyer (22/12, demande de Ludwig) : `docs/lancement/` → `lancement-spm-ludwig.html`, `lancement-spm-secretaire.html`
+  (étapes à cocher, tirées des deux guides) et `comment-fonctionne-l-appli-spm.html` (toute l'appli, captures de la démo).
+  Contenu dans `ludwig.js`, `secretaire.js`, `fonctionnement.js` ; rendu : `node docs/lancement/construire.js`.
+  Les mettre à jour en même temps que les guides.
+
 ## Firebase (serveur)
 
 - Mise à jour automatique (17/12) : `.github/workflows/firebase-deploy.yml`, à chaque push sur `main`
