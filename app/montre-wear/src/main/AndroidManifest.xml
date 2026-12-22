@@ -1,0 +1,64 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:name="android.hardware.type.watch" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+  <application
+      android:allowBackup="false"
+      android:icon="@drawable/ic_launcher"
+      android:label="SPM"
+      android:theme="@android:style/Theme.DeviceDefault">
+    <uses-library android:name="com.google.android.wearable" android:required="true" />
+    <!-- La montre fonctionne seule une fois connectée -->
+    <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <!-- Connexion / déconnexion envoyées par le téléphone, même appli fermée. Google Play
+         services ne livre ici que les messages de l'appli de même nom et de même signature. -->
+    <service android:name=".Reception" android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+        <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+        <data android:scheme="wear" android:host="*" android:pathPrefix="/spm" />
+      </intent-filter>
+    </service>
+
+    <service
+        android:name=".MiseAJour"
+        android:exported="false"
+        android:permission="android.permission.BIND_JOB_SERVICE" />
+
+    <!-- Cadran : heure et lieu seulement, jamais de code, de nom ni de téléphone -->
+    <service
+        android:name=".CadranProchain"
+        android:exported="true"
+        android:label="Prochaine intervention"
+        android:icon="@drawable/ic_launcher"
+        android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
+      <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="600" />
+    </service>
+    <service
+        android:name=".CadranMateriel"
+        android:exported="true"
+        android:label="Matériel"
+        android:icon="@drawable/ic_launcher"
+        android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+      <intent-filter>
+        <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+      </intent-filter>
+      <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
+      <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="1800" />
+    </service>
+  </application>
+</manifest>

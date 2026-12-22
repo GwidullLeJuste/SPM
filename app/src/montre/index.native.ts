@@ -1,6 +1,6 @@
 /**
- * Apple Watch (module natif SpmMontre, modules/spm-montre) : transmet à la montre le
- * jeton de connexion, ou lui demande de se déconnecter.
+ * Montre, Apple Watch ou Wear OS (module natif SpmMontre, modules/spm-montre) : lui
+ * transmet le jeton de connexion, ou lui demande de se déconnecter.
  */
 import {
   requireOptionalNativeModule,
@@ -35,13 +35,13 @@ export const montre = {
     projet: string;
     region: string;
   }): Promise<void> => {
-    if (!natif) throw new Error("Apple Watch indisponible.");
+    if (!natif) throw new Error("Montre indisponible.");
     await natif.connecter(c.jeton, c.apiKey, c.projet, c.region);
   },
   deconnecter: async (): Promise<void> => {
     await natif?.deconnecter().catch(() => undefined);
   },
-  /** La montre demande à être connectée (ouverte sans session, iPhone à portée) */
+  /** La montre demande à être connectée (ouverte sans session, téléphone à portée) */
   surDemande: (f: () => void): (() => void) => {
     const s = natif?.addListener("onDemandeConnexion", f);
     return () => s?.remove();

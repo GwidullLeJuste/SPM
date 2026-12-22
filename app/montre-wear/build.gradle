@@ -1,0 +1,50 @@
+// Appli de montre Wear OS de SPM (voir docs/refonte-design/INSTRUCTIONS.md). Copiée dans le
+// projet Android par plugins/with-wear.js, comme module « wear » à côté de l'appli du téléphone.
+// Même identifiant et même signature que le téléphone : c'est ce qui les autorise à se parler.
+evaluationDependsOn(':app')
+
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+def telephone = project(':app').android
+
+android {
+  namespace 'fr.spm.bons.wear'
+  compileSdk rootProject.ext.compileSdkVersion
+
+  defaultConfig {
+    applicationId telephone.defaultConfig.applicationId
+    minSdk 30 // Wear OS 3
+    targetSdk rootProject.ext.targetSdkVersion
+    // Google Play refuse deux fichiers d'une même appli avec le même numéro
+    versionCode 100000000 + (telephone.defaultConfig.versionCode ?: 1)
+    versionName telephone.defaultConfig.versionName
+  }
+  signingConfigs {
+    telephoneRelease {
+      def s = telephone.buildTypes.release.signingConfig ?: telephone.signingConfigs.debug
+      initWith s
+    }
+  }
+  buildTypes {
+    debug { signingConfig telephone.signingConfigs.debug }
+    release { signingConfig signingConfigs.telephoneRelease }
+  }
+  buildFeatures { compose true }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+kotlin { jvmToolchain(17) }
+
+dependencies {
+  implementation 'androidx.activity:activity-compose:1.10.1'
+  implementation 'androidx.wear.compose:compose-material3:1.5.0'
+  implementation 'androidx.wear.compose:compose-foundation:1.5.0'
+  implementation 'androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1'
+  implementation 'com.google.android.gms:play-services-wearable:19.0.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+}

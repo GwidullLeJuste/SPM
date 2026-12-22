@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
 
 import { PhotoRonde } from "@/components/avatar-tech";
 import { Pastille } from "@/components/ui/pastille";
@@ -108,11 +108,7 @@ export function SettingsSheet({
   };
 
   return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title="Paramètres"
-    >
+    <Sheet visible={visible} onClose={onClose} title="Paramètres">
       {userName || userEmail ? (
         <Pressable
           style={styles.compte}
@@ -228,7 +224,7 @@ export function SettingsSheet({
       {montreDispo ? (
         <View style={styles.group}>
           <Text style={[styles.label, { color: colors.text }]}>
-            Apple Watch
+            {Platform.OS === "ios" ? "Apple Watch" : "Montre"}
           </Text>
           {mdp !== null ? (
             <TextField
@@ -255,7 +251,7 @@ export function SettingsSheet({
           />
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
             La montre se connecte à votre compte, puis fonctionne seule en Wi-Fi
-            ou en cellulaire, même sans l&apos;iPhone.
+            ou en cellulaire, même sans le téléphone.
           </Text>
         </View>
       ) : null}

@@ -32,6 +32,9 @@
 
 - **22/12, demande de Ludwig :** faire aussi l'appli pour les montres **Android (Wear OS)**, comme
   l'Apple Watch (maquette 18), l'ajouter au projet et mettre à jour les consignes et les guides.
+- **22/12, demande de Ludwig :** écrire aussi l'appli pour **Apple TV et Android TV** (télé du
+  bureau : planning du jour par technicien). Elle n'affiche ni code d'accès, ni téléphone, ni nom
+  de locataire, ni prix.
 
 ## Projet
 

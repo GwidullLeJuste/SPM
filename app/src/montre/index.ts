@@ -1,4 +1,4 @@
-/** Apple Watch : seulement sur iPhone (voir index.ios.ts). */
+/** Montre : seulement sur iPhone et Android (voir index.native.ts). */
 export const montre = {
   disponible: (): boolean => false,
   connecter: async (_c: {

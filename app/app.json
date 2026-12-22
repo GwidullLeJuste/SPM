@@ -173,6 +173,7 @@
           ]
         }
       ],
+      "./plugins/with-wear",
       [
         "./plugins/with-carplay",
         {

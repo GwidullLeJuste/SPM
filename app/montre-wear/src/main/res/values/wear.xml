@@ -1,0 +1,6 @@
+<resources>
+  <!-- Permet au téléphone de reconnaître une montre où SPM est installée -->
+  <string-array name="android_wear_capabilities" translatable="false">
+    <item>spm_montre</item>
+  </string-array>
+</resources>

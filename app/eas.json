@@ -28,6 +28,13 @@
     "equipe": {
       "extends": "production",
       "distribution": "internal"
+    },
+    "montre": {
+      "extends": "production",
+      "android": {
+        "gradleCommand": ":wear:bundleRelease",
+        "applicationArchivePath": "android/wear/build/outputs/bundle/release/*.aab"
+      }
     }
   },
   "submit": {
