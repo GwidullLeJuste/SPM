@@ -40,7 +40,9 @@
 - Dire à Ludwig chaque faille trouvée, en mots simples.
 - Skills de méthode copiés dans `.claude/skills/` (superpowers, MIT, 20/12) : `systematic-debugging`,
   `test-driven-development`, `verification-before-completion` — pour les sessions sans le plugin.
-  Aussi `find-skills` (chercher un skill ; jamais installer sans l'accord de Ludwig).
+  Aussi `find-skills` (chercher un skill).
+  Depuis le 22/12, Ludwig autorise à installer tout ce dont une tâche a besoin, sans redemander :
+  lire son contenu avant de l'installer, et dire ce qui a été ajouté.
   Aussi (21/12, skills utilisés dans les sessions de correction) : `ponytail` (MIT, la plus petite
   modification complète), `ponytail-audit`, `failles-en-premier`. `claude-security` (Anthropic, tous droits
   réservés, lié à ses agents) ne peut pas être copié : l'utiliser par le plugin quand il est installé.
@@ -52,7 +54,7 @@
   Tailwind), guide Figma de ux-writing, doublon `design-critique`. Les règles visuelles de ce fichier
   (variantes avec captures, choix recommandé appliqué) passent avant ces skills.
 - Avant une tâche : utiliser le skill qui convient parmi ceux disponibles. Si aucun ne convient et qu'un
-  skill aiderait vraiment, chercher avec `find-skills` et **proposer** à Ludwig (jamais installer sans son accord).
+  skill aiderait vraiment, chercher avec `find-skills`, le lire puis l'installer, et le dire à Ludwig.
 
 ## Guides de mise en place — règle de Ludwig
 

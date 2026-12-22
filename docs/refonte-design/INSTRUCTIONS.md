@@ -256,14 +256,13 @@ Apple) suivent les mêmes règles. La seule différence est la mise en page des 
 
 ---
 
-## 3 quater. Logo (maquettes 23, déjà fait le 20/12)
+## 3 quater. Logo (maquette 24, déjà fait le 22/12)
 
-Le nouveau logo est **déjà en place** dans le dépôt : clé et « SPM » en blanc sur un fond coucher de
-soleil (variante A). Il remplace la clé dorée sur fond bleu marine. Fichiers modifiés :
-- l'icône iPhone : `app/assets/expo.icon` (couches blanches et fond en dégradé) ;
+Le logo est **déjà en place** dans le dépôt : le **porte-clés** : une boucle avec, pendues côte à côte et droites, une étiquette blanche
+« SPM » en bleu nuit et une clé blanche, sur un fond coucher de soleil (choix de Ludwig 22/12, variante A). Fichiers :
+- l'icône iPhone, Mac et montre : `app/assets/expo.icon` (couches `etiquette` et `marque`) ;
 - les autres icônes : `app/assets/images/icon.png`, `splash-icon.png`, `android-icon-*`, `favicon.png` ;
-- l'icône Windows et Mac : `bureau/src-tauri/icons/*` ;
-- la couleur de l'écran de démarrage, `#2B3F5C` dans `app.json`.
+- l'icône Windows et Mac : `bureau/src-tauri/icons/*`.
 
 Les dessins sont refaits par `maquettes-html/logo-gen.py`. **Il n'y a rien à refaire.** Le logo de
 l'écran de connexion (`splash-icon.png`) suit tout seul.
