@@ -25,8 +25,8 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - Pages HTML à envoyer (`docs/lancement/`) : lancement Ludwig, lancement secrétaire, fonctionnement de l'appli.
   Les trois pages sont aussi des artefacts privés du compte de Ludwig (22/12) : à remettre à jour après chaque changement.
   Page de la secrétaire (22/12, demande de Ludwig) : coches et identifiant du projet gardés dans la base de l'artefact (lisible par Ludwig et les
-  personnes invitées en « Éditeur » seulement) ; tâche programmée « SPM : coches de la secrétaire » (chaque heure, 8 h à 20 h, du lundi au vendredi) : prévient Ludwig et prépare
-  la suite sur une branche, jamais sur `main`. Pas vérifié : une vraie coche faite depuis le compte de la secrétaire.
+  personnes invitées en « Éditeur » seulement) ; pas de surveillance automatique (tâche programmée
+  essayée puis retirée le 22/12, choix de Ludwig) : il regarde l'avancement en ouvrant la page. Pas vérifié : une vraie coche faite depuis le compte de la secrétaire.
 - Guides PDF, `DEPLOIEMENT.md`, `DESIGN.md`, `PRODUCT.md`.
 - CI `.github/workflows/apple-tv.yml` : compile l'Apple TV et vérifie le Swift de la montre à chaque
   modification du code Apple. Apple TV : compile. Montre : première vérification en échec
