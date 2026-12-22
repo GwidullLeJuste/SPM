@@ -16,12 +16,11 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - Guides PDF, `DEPLOIEMENT.md`, `DESIGN.md`, `PRODUCT.md`.
 - CI `.github/workflows/apple-tv.yml` : compile l'Apple TV et vérifie le Swift de la montre à chaque
   modification du code Apple. Apple TV : compile. Montre : première vérification en échec
-  (`Session.swift`), corrigée dans `e8e00af`.
+  (`Session.swift`), corrigée ; vérification verte le 22/12.
 
 ## À faire
 
-1. Vérifier que le dernier passage de « Apple TV et Watch (compilation) » est vert ; sinon corriger.
-2. S'il ne l'est pas encore sur `main` : avancer `main` sur la branche.
+Rien côté code pour la refonte. Restent les essais sur appareils et la mise en service (ci-dessous).
 
 ## Pas vérifié (Ludwig teste sur ses appareils)
 
