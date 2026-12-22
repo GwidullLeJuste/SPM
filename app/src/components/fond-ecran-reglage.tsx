@@ -36,6 +36,8 @@ export function FondEcranReglage() {
     useAppStyle();
 
   const choisirPhoto = async () => {
+    // copies du sélecteur et de la réduction : effacées même si une étape échoue
+    const copies: string[] = [];
     try {
       const r = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
@@ -43,6 +45,7 @@ export function FondEcranReglage() {
       });
       const a = r.assets?.[0];
       if (r.canceled || !a) return;
+      copies.push(a.uri);
       const ctx = ImageManipulator.manipulate(a.uri);
       if (Math.max(a.width, a.height) > COTE_MAX)
         ctx.resize(
@@ -53,14 +56,15 @@ export function FondEcranReglage() {
         compress: 0.8,
         format: SaveFormat.JPEG,
       });
+      copies.push(jpeg.uri);
       const uri = await garderFondPhoto(jpeg.uri);
-      // copies du sélecteur et de la réduction : rien d'autre ne doit rester
-      for (const copie of [a.uri, jpeg.uri]) supprimerFichier(copie);
       if (!uri) return;
       setPhoto(uri);
       changer({ fondEcran: "photo" });
     } catch {
       showToast("La photo n'a pas pu être utilisée.");
+    } finally {
+      copies.forEach(supprimerFichier);
     }
   };
 

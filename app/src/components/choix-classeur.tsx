@@ -1,5 +1,5 @@
 /**
- * Haut de l'onglet « Classeur » : 5 gros boutons (icône + nom entier) pour choisir
+ * Haut de l'onglet « Documents » : 5 gros boutons (icône + nom entier) pour choisir
  * Attestations, Devis, Factures, Commandes ou Annuaire (les bons ont leur propre onglet).
  * 3 par ligne sur téléphone, tous sur une ligne sur grand écran.
  */
@@ -45,7 +45,7 @@ export function ChoixClasseurGrille({
     <View
       style={styles.grille}
       accessibilityRole="radiogroup"
-      accessibilityLabel="Rubrique du classeur"
+      accessibilityLabel="Rubrique des documents"
       testID="choix-classeur"
     >
       {lignes.map((ligne) => (

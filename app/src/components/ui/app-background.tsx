@@ -43,6 +43,8 @@ export function AppBackground({ style }: AppBackgroundProps) {
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           blurRadius={fondEcran === "photo" && flouPhoto ? 30 : 0}
+          // la photo n'est pas recopiée dans le cache disque d'expo-image (effacée avec le compte)
+          cachePolicy={fondEcran === "photo" ? "memory" : "disk"}
           accessibilityElementsHidden
         />
       ) : null}
