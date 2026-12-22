@@ -58,7 +58,8 @@ export interface Depot {
   documentsDuBon(workOrderId: string): Promise<Report[]>;
   document(id: string): Promise<Report | null>;
   creerDocument(data: Omit<Report, "id">): Promise<string>;
-  majDocument(id: string, patch: Partial<Report>, version?: number): Promise<void>;
+  /** `garderPrix` (technicien) : un prix déjà posé sur la même ligne n'est pas remplacé */
+  majDocument(id: string, patch: Partial<Report>, version?: number, garderPrix?: boolean): Promise<void>;
   /** Signalements (bug, modification) envoyés depuis l'appli, les plus récents d'abord */
   signalements(limite: number): Promise<Signalement[]>;
   signalement(id: string): Promise<Signalement | null>;

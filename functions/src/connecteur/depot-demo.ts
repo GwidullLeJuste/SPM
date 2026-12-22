@@ -10,6 +10,7 @@ import type {
   Report,
   WorkOrder,
 } from "../partage/models";
+import { avecPrix, prixDesLignes } from "../partage/prix";
 import { jourIso, parisVersMs, plusJours } from "./dates";
 import { ModifieEntreTemps, type Depot, type Signalement } from "./depot";
 
@@ -276,10 +277,13 @@ export function depotDemo(now = Date.now()): Depot {
       reports.push({ ...copie(data), id: i });
       return i;
     },
-    async majDocument(i, patch, version) {
+    async majDocument(i, patch, version, garderPrix) {
       const r = reports.find((x) => x.id === i);
       if (r && version !== undefined && (r.updatedAt ?? 0) !== version) throw new ModifieEntreTemps();
-      if (r) Object.assign(r, copie(patch));
+      const lignes = patch.lignes && garderPrix && r
+        ? avecPrix({ lignes: patch.lignes }, prixDesLignes(r.lignes), prixDesLignes(patch.lignes)).lignes
+        : patch.lignes;
+      if (r) Object.assign(r, copie(lignes ? { ...patch, lignes } : patch));
     },
     async signalements(limite) {
       return copie([...signalements].sort((a, b) => b.createdAt - a.createdAt).slice(0, limite));

@@ -292,7 +292,7 @@
   `bootstrap-admin.ts` refuse un compte existant sans fiche ni rôle (à supprimer d'abord). Photo de profil :
   seulement `…/o/users%2F<uid>%2Fphoto.jpg` du stockage de l'appli ; couleur `#RRGGBB`, téléphone ≤ 30 (règles).
 - Prix cachés aux techniciens jusque dans la base (22/12, demande de Ludwig) : aucun prix dans `reports` ni `bpu` ; ils
-  sont dans `reportsPrix/{id}` et `bpuPrix/{id}` (`{ prix: { "<code>#<n>": prix HT } }`, `reportsPrix.createdAt` = celui du
+  sont dans `reportsPrix/{id}` et `bpuPrix/{id}` (`{ prix: { "<code>#<n>": prix HT } }`, majoration du BPU : `%<code>#<n>`, `reportsPrix.createdAt` = celui du
   document), lus par le bureau seul. Calcul et séparation : `app/src/lib/prix.ts` (copié dans `partage`) ; totaux
   recalculés à la lecture, jamais enregistrés. **Tout nouveau code qui écrit un document ou un BPU passe par `sansPrix` /
   `separerBpu`**, tout code serveur qui lit des prix par `documentAvecPrix`. Fonctions `completerPrix` (ligne d'un

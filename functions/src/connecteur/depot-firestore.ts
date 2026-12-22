@@ -51,15 +51,16 @@ async function majVerifiee(
   patch: object,
   version?: number,
   /** Autres écritures de la même transaction (prix) */
-  aussi?: (t: Transaction, s: DocumentSnapshot) => void,
+  aussi?: (t: Transaction, s: DocumentSnapshot) => Promise<void>,
 ): Promise<void> {
   const db = getFirestore();
   const ref = db.doc(chemin(collection, id));
   await db.runTransaction(async (t) => {
     const s = await t.get(ref);
     if (version !== undefined && (s.get("updatedAt") ?? 0) !== version) throw new ModifieEntreTemps();
+    // D'abord : une transaction lit tout avant d'écrire
+    await aussi?.(t, s);
     t.update(ref, patch as Record<string, unknown>);
-    aussi?.(t, s);
   });
 }
 
@@ -142,13 +143,16 @@ export function depotFirestore(): Depot {
       await lot.commit();
       return ref.id;
     },
-    majDocument(id, patch, version) {
-      return majVerifiee("reports", id, sansPrix(sansUndefined(patch)), version, (t, s) => {
-        if (patch.lignes)
-          t.set(db.collection("reportsPrix").doc(id), {
-            prix: prixDesLignes(patch.lignes),
-            createdAt: s.get("createdAt") ?? 0,
-          });
+    majDocument(id, patch, version, garderPrix) {
+      return majVerifiee("reports", id, sansPrix(sansUndefined(patch)), version, async (t, s) => {
+        if (!patch.lignes) return;
+        const ref = db.collection("reportsPrix").doc(id);
+        let prix = prixDesLignes(patch.lignes);
+        if (garderPrix) {
+          const poses = (await t.get(ref)).get("prix") as Prix | undefined;
+          prix = { ...prix, ...poses };
+        }
+        t.set(ref, { prix, createdAt: s.get("createdAt") ?? 0 });
       });
     },
     signalements(limite) {

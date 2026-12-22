@@ -113,9 +113,14 @@ export function prixManquants(
   return Object.keys(out).length ? out : null;
 }
 
-type LigneBpu = { code?: string; designation?: string; prixHT?: number | null };
+type LigneBpu = {
+  code?: string;
+  designation?: string;
+  prixHT?: number | null;
+  pourcent?: number;
+};
 
-/** BPU séparé : lignes sans prix, et prix à part */
+/** BPU séparé : lignes sans prix ni majoration, et prix à part (majoration en % : clé « %… ») */
 export function separerBpu<T extends { lignes?: LigneBpu[] }>(
   bpu: T,
 ): { bpu: T; prix: Prix } {
@@ -124,12 +129,14 @@ export function separerBpu<T extends { lignes?: LigneBpu[] }>(
   const prix: Prix = {};
   lignes.forEach((l, i) => {
     if (typeof l.prixHT === "number") prix[cles[i]] = l.prixHT;
+    if (typeof l.pourcent === "number") prix[`%${cles[i]}`] = l.pourcent;
   });
   return {
     bpu: {
       ...bpu,
-      lignes: lignes.map(({ prixHT: _p, ...l }) => {
+      lignes: lignes.map(({ prixHT: _p, pourcent: _m, ...l }) => {
         void _p;
+        void _m;
         return l;
       }),
     },
@@ -146,6 +153,13 @@ export function bpuAvecPrix<T extends { lignes?: LigneBpu[] }>(
   const cles = clesPrix(lignes);
   return {
     ...bpu,
-    lignes: lignes.map((l, i) => ({ ...l, prixHT: prix?.[cles[i]] ?? null })),
+    lignes: lignes.map((l, i) => {
+      const pourcent = prix?.[`%${cles[i]}`];
+      return {
+        ...l,
+        prixHT: prix?.[cles[i]] ?? null,
+        ...(pourcent === undefined ? {} : { pourcent }),
+      };
+    }),
   };
 }

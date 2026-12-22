@@ -17,7 +17,6 @@ import type {
   WorkOrder,
   WorkOrderStatus,
 } from "../partage/models";
-import { avecPrix, prixDesLignes } from "../partage/prix";
 import { cheminDuDocument, cheminSous } from "../shared/chemins";
 import type { RoleMontre } from "../montre/regles";
 import {
@@ -196,12 +195,6 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
     });
     return { bpu, lignes };
   }
-
-  /** Technicien : un prix déjà posé par le bureau sur la même ligne est gardé (il ne le voit pas) */
-  const garderPrix = (lignes: ReportLine[], r: Report | null): ReportLine[] =>
-    estEditeur(moi) || !r
-      ? lignes
-      : avecPrix({ lignes }, prixDesLignes(r.lignes), prixDesLignes(lignes)).lignes;
 
   const lignesLisibles = (lignes: ReportLine[], taux: number) => {
     // Prix : bureau seul, comme dans l'appli
@@ -567,8 +560,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       else if (!estEditeur(moi) && !(w.assignedTo ?? []).includes(moi.uid) && w.createdBy !== moi.uid)
         throw new Refus(`Tu n'es pas prévu sur ce bon : ajoute-toi au bon ${w.numeroBon} dans l'appli, puis recommence.`);
       if (a.date_intervention && debutJour(a.date_intervention) == null) throw new Refus("Date d'intervention invalide (format 2026-12-16).");
-      const { bpu, lignes: duBpu } = await lignesBpu(w.bailleur, a.lignes);
-      const lignes = garderPrix(duBpu, existant);
+      const { bpu, lignes } = await lignesBpu(w.bailleur, a.lignes);
       const taux = existant?.tauxTVA ?? TVA_DEFAUT;
       // Intervenant : celui donné, sinon soi-même si technicien, sinon le premier du RDV
       let intervenant = existant?.intervenant ?? null;
@@ -611,7 +603,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
       if (!a.confirmer)
         return { texte: `${APERCU}\n${apercu}${existant ? `\n${ligneVersion(existant)}` : ""}` };
       if (existant) {
-        await depot.majDocument(existant.id, champs, verifierVersion(existant, a.version));
+        await depot.majDocument(existant.id, champs, verifierVersion(existant, a.version), !estEditeur(moi));
       } else {
         const doc: Omit<Report, "id"> = {
           type: "attestation",
@@ -670,8 +662,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
         patch.resteAFaire = a.a_reprendre ?? "";
       }
       if (a.lignes) {
-        const { bpu, lignes: duBpu } = await lignesBpu(r.bailleur, a.lignes);
-        const lignes = garderPrix(duBpu, r);
+        const { bpu, lignes } = await lignesBpu(r.bailleur, a.lignes);
         Object.assign(patch, { lignes, bpuId: bpu.id, ...totaux(lignes, r.tauxTVA) });
       }
       if (!Object.keys(patch).length) throw new Refus("Rien à changer : dis ce qu'il faut modifier.");
@@ -682,6 +673,7 @@ export function creerOutils(depot: Depot, moi: Moi, maintenant: () => number = D
         r.id,
         { ...patch, updatedAt: maintenant(), updatedBy: moi.uid },
         verifierVersion(r, a.version),
+        !estEditeur(moi),
       );
       return { texte: `C'est fait.\n${texte}` };
     },

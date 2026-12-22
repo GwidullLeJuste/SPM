@@ -76,9 +76,9 @@ export const separerPrixBpu = onDocumentWritten({ document: "bpu/{id}", retry: t
     if (!s.exists) return;
     const brut = s.data() as Bpu;
     // Déjà séparé (ou écriture de cette fonction) : rien
-    if (!Array.isArray(brut.lignes) || !brut.lignes.some((l) => "prixHT" in l)) return;
+    if (!Array.isArray(brut.lignes) || !brut.lignes.some((l) => "prixHT" in l || "pourcent" in l)) return;
     const { bpu, prix } = separerBpu(brut);
     tx.set(ref, bpu);
-    tx.set(db.collection("bpuPrix").doc(ref.id), { prix });
+    tx.set(db.collection("bpuPrix").doc(ref.id), { prix }, { merge: true }); // une seule ligne retouchée : les autres prix restent
   });
 });

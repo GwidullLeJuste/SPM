@@ -49,7 +49,7 @@ describe("prix rangés à part", () => {
   it("BPU : lignes sans prix, puis réunies pour le bureau", () => {
     const bpu = { id: "e", lignes: [{ code: "A", prixHT: 12 }, { code: "M", prixHT: null, pourcent: 5 }] };
     const s = separerBpu(bpu);
-    expect(JSON.stringify(s.bpu)).not.toContain("prixHT");
+    expect(JSON.stringify(s.bpu)).not.toMatch(/prixHT|pourcent/);
     expect(bpuAvecPrix(s.bpu, s.prix)).toEqual(bpu);
     expect(bpuAvecPrix(s.bpu, null).lignes[0].prixHT).toBeNull();
   });

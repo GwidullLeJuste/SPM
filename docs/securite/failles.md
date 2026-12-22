@@ -72,6 +72,7 @@ Corrigés le 22/12 (demande de Ludwig) :
 - **Prix lisibles en base par les techniciens** : prix rangés dans `reportsPrix/{id}` et `bpuPrix/{id}` (bureau seul),
   plus aucun prix dans `reports` ni `bpu` ; PDF « Devis… » et dossier `annuaire-bureau/` (devis, BPU) lus par le
   bureau seul ; connecteur : aucun prix montré à un technicien. Tests : `lib/prix.test.ts`, `tests/rules`.
+  Majorations en % du BPU cachées aussi ; par le connecteur, un technicien ne remplace pas un prix déjà posé.
   Reste possible : un montant écrit par le bailleur dans le PDF de son bon (le technicien a besoin du bon).
 - **Photos manquantes du PDF officiel** : trop lourdes, au-delà de 100 ou pas encore arrivées, elles sont
   signalées sur le PDF ; une photo arrivée après le PDF le fait refaire (`refairePdfPhotoTardive`).
