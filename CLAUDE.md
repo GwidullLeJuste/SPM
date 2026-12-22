@@ -19,6 +19,9 @@
   `.github/workflows/demo-pages.yml` à chaque mise à jour de `main`. L'ancien artefact
   « SPM Bons – démo » est supprimé : ne plus créer ni publier d'artefact de démo.
 
+- **Règle de Ludwig (22/12) : relecture de sécurité après chaque modification et avant chaque envoi
+  (push), même pour les corrections issues d'une relecture.**
+
 ## Projet
 
 - Application Expo dans `app/` (voir `app/AGENTS.md`).
@@ -53,6 +56,8 @@
   `.claude/CONNECTORS.md`), impeccable. Laissés de côté : `design-elevation` (se déclenche sur tout et impose
   Tailwind), guide Figma de ux-writing, doublon `design-critique`. Les règles visuelles de ce fichier
   (variantes avec captures, choix recommandé appliqué) passent avant ces skills.
+- `grill-me` et `grilling` (Matt Pocock, MIT, 22/12, demande de Ludwig : « grill me » dans tout le
+  projet) : avant une grosse étape, poser les questions avec la réponse recommandée et attendre.
 - Avant une tâche : utiliser le skill qui convient parmi ceux disponibles. Si aucun ne convient et qu'un
   skill aiderait vraiment, chercher avec `find-skills`, le lire puis l'installer, et le dire à Ludwig.
 
