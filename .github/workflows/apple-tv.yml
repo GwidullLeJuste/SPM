@@ -1,7 +1,12 @@
 name: Apple TV et Watch (compilation)
-# À la main seulement : les minutes macOS coûtent dix fois plus cher que les autres
+# Quand le code Apple change (dépôt public : minutes macOS gratuites), ou à la main
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "app/appletv/**"
+      - "app/targets/**"
+      - ".github/workflows/apple-tv.yml"
 permissions:
   contents: read
 jobs:
