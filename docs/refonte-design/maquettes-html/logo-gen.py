@@ -14,7 +14,7 @@ def lettres(cx, cy, w):
     s = w / 660
     return f'<path transform="translate({cx-512*s} {cy-700*s}) scale({s})" d="{L}"/>'
 # variante : (couleur de la clé, angle de la clé, angle de l'ensemble)
-V = {'A': ('#CDD1DC', -42, 0), 'B': ('#F6C445', -42, 0), 'C': ('#CDD1DC', -62, 0)}
+V = {'A': ('#CDD1DC', -34, 0), 'B': ('#F6C445', -34, 0), 'C': ('#CDD1DC', -62, 0)}
 def parties(v):
     teinte, angle, penche = V[v]
     tourne = lambda c: f'<g transform="rotate({penche} 512 512)">{c}</g>'
@@ -36,7 +36,7 @@ def blanc():
 def marque(v):
     return f'<g fill="{NUIT}">{DESSIN[v]}</g>'
 def echelle(corps, s):  # recentre le dessin puis le redimensionne
-    return f'<g transform="translate(512 512) scale({s}) translate(-590 -480)">{corps}</g>'
+    return f'<g transform="translate(512 512) scale({s}) translate(-512 -480)">{corps}</g>'
 def fichiers(v):
     objets, marque = parties(v)
     ombre = '<filter id="o" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="20" stdDeviation="24" flood-opacity=".28"/></filter>'
@@ -46,11 +46,11 @@ def fichiers(v):
     blanc = blanc.replace(' filter="url(#d)"', '')
     troue = f'<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>{lettres_trouees}</mask><g mask="url(#m)">{blanc}</g>'
     return {
-        f'icone-{v}': svg(FOND + ombre + echelle(dessin, 1.05)),
-        f'ronde-{v}': svg(f'<clipPath id="c"><rect width="1024" height="1024" rx="230"/></clipPath><g clip-path="url(#c)">{FOND}{ombre}{echelle(dessin, 1.05)}</g>'),
-        f'android-{v}': svg(echelle(objets + marque, .76)),
-        f'mono-{v}': svg(echelle(troue, .76)),
-        f'splash-{v}': svg(echelle(objets + marque, 1.04)),
+        f'icone-{v}': svg(FOND + ombre + echelle(dessin, .98)),
+        f'ronde-{v}': svg(f'<clipPath id="c"><rect width="1024" height="1024" rx="230"/></clipPath><g clip-path="url(#c)">{FOND}{ombre}{echelle(dessin, .98)}</g>'),
+        f'android-{v}': svg(echelle(objets + marque, .66)),
+        f'mono-{v}': svg(echelle(troue, .66)),
+        f'splash-{v}': svg(echelle(objets + marque, .98)),
         'fond': svg(FOND),
     }
 if __name__ == '__main__':
@@ -60,5 +60,5 @@ if __name__ == '__main__':
             open(n + '.svg', 'w').write(s)
     # couches Icon Composer (iPhone, Mac, montre) : mêmes proportions que l'icône
     objets, marque = parties(v)
-    open(ICONE + 'etiquette.svg', 'w').write(svg(echelle(objets, 1.04)))
-    open(ICONE + 'marque.svg', 'w').write(svg(echelle(marque, 1.04)))
+    open(ICONE + 'etiquette.svg', 'w').write(svg(echelle(objets, .98)))
+    open(ICONE + 'marque.svg', 'w').write(svg(echelle(marque, .98)))
