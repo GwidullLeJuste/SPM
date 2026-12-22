@@ -71,8 +71,7 @@ const Prochaine = createWidget<PropsRdv>(
         deux(d.getMonth() + 1)
       );
     };
-    const couleur = (ton: string) =>
-      ton === "danger" ? "#DC2626" : ton === "warning" ? "#D97706" : "#16A34A";
+    const couleur = (ton: string) => (ton === "danger" ? "#DC2626" : "#8E8E93");
     const rdvs = (p.rdvs || []).filter((r) => r.fin > t);
     const r = rdvs[0];
     const f = env.widgetFamily;
@@ -155,7 +154,7 @@ const Prochaine = createWidget<PropsRdv>(
         <Text
           modifiers={[
             font({ textStyle: "caption", weight: "bold" }),
-            foregroundStyle("#1E3A8A"),
+            foregroundStyle({ type: "hierarchical", style: "primary" }),
           ]}
         >
           {quand.toUpperCase()}
@@ -223,7 +222,7 @@ const Prochaine = createWidget<PropsRdv>(
               destination={r.gps}
               modifiers={[
                 font({ textStyle: "footnote", weight: "bold" }),
-                foregroundStyle("#1E3A8A"),
+                foregroundStyle({ type: "hierarchical", style: "primary" }),
               ]}
             />
           ) : null}
@@ -240,8 +239,7 @@ const Journee = createWidget<PropsRdv>(
     const t = env.date && env.date.getTime ? env.date.getTime() : Date.now();
     const finJour = new Date(t);
     finJour.setHours(23, 59, 59, 999);
-    const couleur = (ton: string) =>
-      ton === "danger" ? "#DC2626" : ton === "warning" ? "#D97706" : "#16A34A";
+    const couleur = (ton: string) => (ton === "danger" ? "#DC2626" : "#8E8E93");
     const max = env.widgetFamily === "systemLarge" ? 7 : 3;
     const duJour = (p.rdvs || []).filter(
       (r) => r.fin > t && r.debut <= finJour.getTime(),
@@ -309,7 +307,7 @@ const Journee = createWidget<PropsRdv>(
           <Text
             modifiers={[
               font({ textStyle: "caption", weight: "bold" }),
-              foregroundStyle("#1E3A8A"),
+              foregroundStyle({ type: "hierarchical", style: "primary" }),
             ]}
           >
             {p.bureau ? "AUJOURD'HUI · ÉQUIPE" : "MA JOURNÉE"}
@@ -437,7 +435,7 @@ const Materiel = createWidget<PropsMateriel>(
         <Text
           modifiers={[
             font({ textStyle: "caption", weight: "bold" }),
-            foregroundStyle("#D97706"),
+            foregroundStyle({ type: "hierarchical", style: "secondary" }),
           ]}
         >
           {"À RÉCUPÉRER" +
@@ -498,10 +496,10 @@ const Compteurs = createWidget<PropsCompteurs>(
     "widget";
     const c = p.compteurs;
     const lignes = [
-      [c.interventions, c.libelles[0], "#1E3A8A"],
-      [c.attestations, c.libelles[1], "#D97706"],
-      [c.devis, c.libelles[2], "#D97706"],
-      [c.commandes, c.libelles[3], "#DC2626"],
+      [c.interventions, c.libelles[0], ""],
+      [c.attestations, c.libelles[1], ""],
+      [c.devis, c.libelles[2], ""],
+      [c.commandes, c.libelles[3], ""],
     ] as [number, string, string][];
     if (env.widgetFamily === "accessoryInline")
       return (
@@ -553,7 +551,7 @@ const Compteurs = createWidget<PropsCompteurs>(
         <Text
           modifiers={[
             font({ textStyle: "caption", weight: "bold" }),
-            foregroundStyle("#1E3A8A"),
+            foregroundStyle({ type: "hierarchical", style: "primary" }),
           ]}
         >
           {p.pour ? p.pour.toUpperCase() : "SPM BONS"}
@@ -563,7 +561,11 @@ const Compteurs = createWidget<PropsCompteurs>(
             <Text
               modifiers={[
                 font({ size: 20, weight: "bold", design: "rounded" }),
-                foregroundStyle(l[0] ? l[2] : "#9CA3AF"),
+                foregroundStyle(
+                  l[0]
+                    ? { type: "hierarchical", style: "primary" }
+                    : { type: "hierarchical", style: "secondary" },
+                ),
                 frame({ width: 30, alignment: "trailing" }),
               ]}
             >
@@ -589,14 +591,8 @@ const EnCours = createLiveActivity<PropsEnCours>(
   (p: PropsEnCours, env: LiveActivityEnvironment) => {
     "widget";
     const e = p.e;
-    const sombre = env.colorScheme === "dark";
-    const bleu = sombre ? "#93C5FD" : "#1E3A8A";
-    const couleur =
-      e.ton === "danger"
-        ? "#DC2626"
-        : e.ton === "warning"
-          ? "#D97706"
-          : "#16A34A";
+    const blanc = "#FFFFFF";
+    const couleur = e.ton === "danger" ? "#FF5A52" : blanc;
     const depuis = new Date(e.depuis);
     const fin = new Date(Math.max(e.finPrevue, e.depuis + 60000));
     const chrono = (taille: number) => (
@@ -616,16 +612,17 @@ const EnCours = createLiveActivity<PropsEnCours>(
           spacing={4}
           modifiers={[
             padding({ all: 14 }),
-            activityBackgroundTint(sombre ? "#111827" : "#FFFFFF"),
+            activityBackgroundTint("#000000B3"),
+            foregroundStyle(blanc),
             widgetURL(e.lien),
           ]}
         >
           <HStack spacing={6}>
-            <Image systemName="hammer.fill" size={13} color={bleu} />
+            <Image systemName="hammer.fill" size={13} color={blanc} />
             <Text
               modifiers={[
                 font({ textStyle: "caption", weight: "bold" }),
-                foregroundStyle(bleu),
+                foregroundStyle(blanc),
               ]}
             >
               {"EN COURS · DEPUIS " + e.heureDebut}
@@ -642,13 +639,13 @@ const EnCours = createLiveActivity<PropsEnCours>(
           <ProgressView
             timerInterval={{ lower: depuis, upper: fin }}
             countsDown={false}
-            modifiers={[tint(bleu)]}
+            modifiers={[tint(blanc)]}
           />
           <HStack>
             <Text
               modifiers={[
                 font({ textStyle: "caption", weight: "semibold" }),
-                foregroundStyle(e.materiel ? couleur : "#6B7280"),
+                foregroundStyle(e.materiel ? couleur : "#D1D1D6"),
                 lineLimit(1),
               ]}
             >
@@ -658,7 +655,7 @@ const EnCours = createLiveActivity<PropsEnCours>(
             <Text
               modifiers={[
                 font({ textStyle: "caption" }),
-                foregroundStyle({ type: "hierarchical", style: "secondary" }),
+                foregroundStyle("#D1D1D6"),
                 lineLimit(1),
               ]}
             >
@@ -667,12 +664,14 @@ const EnCours = createLiveActivity<PropsEnCours>(
           </HStack>
         </VStack>
       ),
-      compactLeading: <Image systemName="hammer.fill" size={14} color={bleu} />,
+      compactLeading: (
+        <Image systemName="hammer.fill" size={14} color={blanc} />
+      ),
       compactTrailing: chrono(14),
-      minimal: <Image systemName="hammer.fill" size={13} color={bleu} />,
+      minimal: <Image systemName="hammer.fill" size={13} color={blanc} />,
       expandedLeading: (
         <VStack alignment="leading" spacing={0}>
-          <Image systemName="hammer.fill" size={16} color={bleu} />
+          <Image systemName="hammer.fill" size={16} color={blanc} />
           <Text modifiers={[font({ textStyle: "caption2" })]}>
             {"Depuis " + e.heureDebut}
           </Text>
@@ -692,7 +691,7 @@ const EnCours = createLiveActivity<PropsEnCours>(
           <Text
             modifiers={[
               font({ textStyle: "caption", weight: "semibold" }),
-              foregroundStyle(e.materiel ? couleur : "#9CA3AF"),
+              foregroundStyle(e.materiel ? couleur : "#D1D1D6"),
               lineLimit(1),
             ]}
           >

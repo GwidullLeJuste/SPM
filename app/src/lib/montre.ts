@@ -4,7 +4,8 @@
  * Reprend les données des widgets et ajoute, pour la fiche ouverte dans l'appli de la
  * montre seulement : les codes et notes d'accès (choix du patron), l'état du bon et les
  * actions permises (« Je commence », « Terminé », « Matériel récupéré »).
- * Jamais de téléphone. La complication du cadran n'affiche ni code ni locataire.
+ * Un seul téléphone par rendez-vous (locataire, sinon gardien du bon) pour « Appeler » et
+ * « SMS ». La complication du cadran n'affiche ni code, ni locataire, ni téléphone.
  *
  * Une action reçue de la montre est revérifiée ici (`actionPermise`) avant d'être
  * enregistrée : la montre n'est jamais crue sur parole.
@@ -12,11 +13,14 @@
 import type { Commande, Contact, WorkOrder } from "@/types/models";
 
 import { accesDuBon } from "./acces";
+import { telLink } from "./format";
 import { donneesWidgets, type EntreesWidgets, type RdvWidget } from "./widgets";
 
 type RdvMontre = Omit<RdvWidget, "lien" | "gps" | "jour"> & {
   /** « a_faire » ou « en_cours » (les bons finis ne sont pas envoyés) */
   statut: "a_faire" | "en_cours";
+  /** Chiffres et « + » seulement ; vide = pas de boutons sur la montre */
+  telephone: string;
   codes: { label: string; code: string }[];
   notes: string[];
   peutCommencer: boolean;
@@ -96,6 +100,10 @@ export function donneesMontre(e: EntreesMontre): MontreDonnees {
     return {
       ...reste,
       statut: bon?.status === "en_cours" ? "en_cours" : "a_faire",
+      telephone: telLink(
+        bon?.locataire?.telephone?.trim() ||
+          bon?.contactSurPlace?.telephone?.trim(),
+      ).slice("tel:".length),
       codes: acces.codes.map((k) => ({ label: k.label, code: k.code })),
       notes: acces.notes,
       peutCommencer: !!bon && peutCommencer(bon, e.uid),

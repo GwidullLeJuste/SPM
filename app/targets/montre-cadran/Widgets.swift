@@ -81,7 +81,7 @@ struct ProchainVue: View {
         } currentValueLabel: {
           EmptyView()
         }
-        .tint(.green)
+        .tint(.white)
       } else if !r.lieu.isEmpty {
         Text(r.lieu).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
       }
@@ -168,7 +168,7 @@ struct JourneeVue: View {
           }
           ForEach(Array(l.prefix(2).enumerated()), id: \.offset) { _, r in
             HStack(spacing: 4) {
-              Text(r.heure).font(.caption.bold()).foregroundStyle(r.enCours ? Color.green : Color.primary)
+              Text(r.heure).font(.caption.bold()).fontWeight(r.enCours ? .heavy : .bold)
               Text(r.ou).font(.caption).lineLimit(1)
             }
           }

@@ -25,6 +25,8 @@ struct RdvMontre: Codable, Hashable, Identifiable {
   let notes: [String]
   let peutCommencer: Bool
   let peutTerminer: Bool
+  /// Absent des anciennes tournées gardées sur la montre
+  let telephone: String?
 
   var id: String { bonId.isEmpty ? "\(titre)-\(debut)" : bonId }
   var dateDebut: Date { Date(timeIntervalSince1970: debut / 1000) }

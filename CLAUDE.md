@@ -30,6 +30,9 @@
 - **22/12, pour la refonte en cours :** Ludwig demande de tout faire en automatique, sans demander
   son avis, et de tout pousser à la fin (branche puis `main`, relecture de sécurité avant).
 
+- **22/12, demande de Ludwig :** faire aussi l'appli pour les montres **Android (Wear OS)**, comme
+  l'Apple Watch (maquette 18), l'ajouter au projet et mettre à jour les consignes et les guides.
+
 ## Projet
 
 - Application Expo dans `app/` (voir `app/AGENTS.md`).

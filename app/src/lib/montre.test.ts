@@ -19,7 +19,7 @@ const bon = (id: string, p: Partial<WorkOrder> = {}): WorkOrder =>
     residence: "Résidence Test",
     adresse: { rue: "1 rue de l'Exemple", codePostal: "06000", ville: "Nice" },
     lieuType: "logement_occupe",
-    locataire: { nom: "M. Test Alpha", telephone: "06 00 00 00 01" },
+    locataire: { nom: "M. Test Alpha", telephone: "+33 (0)6 00 00 00 01" },
     objet: "Volet bloqué",
     status: "planifie",
     assignedTo: ["T1"],
@@ -76,7 +76,7 @@ const entrees = (p: Partial<EntreesMontre> = {}): EntreesMontre => ({
 });
 
 describe("donneesMontre", () => {
-  it("ajoute les codes d'accès, l'état et les actions, jamais de téléphone", () => {
+  it("ajoute les codes d'accès, l'état, les actions et le seul téléphone du bon", () => {
     const d = donneesMontre(
       entrees({
         bons: [
@@ -102,7 +102,10 @@ describe("donneesMontre", () => {
       peutCommencer: false,
       peutTerminer: true,
     });
+    // Le numéro du locataire du bon, rien de l'annuaire (le gardien finit par 02)
+    expect(d.rdvs[1].telephone).toBe("+33600000001");
     const texte = JSON.stringify(d);
+    expect(texte).not.toContain("0600000002");
     expect(texte).not.toContain("06 00 00 00");
     expect(texte).not.toContain("spmbons:");
   });

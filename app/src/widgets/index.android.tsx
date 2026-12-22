@@ -42,10 +42,10 @@ const Prochaine = createWidget<PropsRdv>(
   (p: PropsRdv, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#1F2937" : "#FFFFFF";
-    const texte = sombre ? "#F9FAFB" : "#111827";
+    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const texte = sombre ? "#FFFFFF" : "#000000";
     const gris = sombre ? "#9CA3AF" : "#6B7280";
-    const bleu = sombre ? "#93C5FD" : "#1E3A8A";
+    const bleu = sombre ? "#FFFFFF" : "#000000";
     const t = env.date && env.date.getTime ? env.date.getTime() : Date.now();
     const deux = (n: number) => (n < 10 ? "0" : "") + n;
     const jour = (ms: number) => {
@@ -66,7 +66,7 @@ const Prochaine = createWidget<PropsRdv>(
       );
     };
     const couleur = (ton: string) =>
-      ton === "danger" ? "#DC2626" : ton === "warning" ? "#D97706" : "#16A34A";
+      ton === "danger" ? "#DC2626" : sombre ? "#FFFFFF" : "#000000";
     const r = (p.rdvs || []).filter((x) => x.fin > t)[0];
     const cadre = [
       fillMaxSize(),
@@ -125,10 +125,10 @@ const Prochaine = createWidget<PropsRdv>(
         {r.gps ? (
           <Row modifiers={[padding(0, 6, 0, 0)]}>
             <Text
-              color="#FFFFFF"
+              color={sombre ? "#000000" : "#FFFFFF"}
               style={{ fontSize: 13, fontWeight: "bold" }}
               modifiers={[
-                background("#1E3A8A"),
+                background(texte),
                 cornerRadius(14),
                 padding(14, 6, 14, 6),
                 openURL("geo:0,0?q=" + encodeURIComponent(r.adresse)),
@@ -148,15 +148,15 @@ const Journee = createWidget<PropsRdv>(
   (p: PropsRdv, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#1F2937" : "#FFFFFF";
-    const texte = sombre ? "#F9FAFB" : "#111827";
+    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const texte = sombre ? "#FFFFFF" : "#000000";
     const gris = sombre ? "#9CA3AF" : "#6B7280";
-    const bleu = sombre ? "#93C5FD" : "#1E3A8A";
+    const bleu = sombre ? "#FFFFFF" : "#000000";
     const t = env.date && env.date.getTime ? env.date.getTime() : Date.now();
     const finJour = new Date(t);
     finJour.setHours(23, 59, 59, 999);
     const couleur = (ton: string) =>
-      ton === "danger" ? "#DC2626" : ton === "warning" ? "#D97706" : "#16A34A";
+      ton === "danger" ? "#DC2626" : sombre ? "#FFFFFF" : "#000000";
     const duJour = (p.rdvs || []).filter(
       (r) => r.fin > t && r.debut <= finJour.getTime(),
     );
@@ -225,8 +225,8 @@ const Materiel = createWidget<PropsMateriel>(
   (p: PropsMateriel, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#1F2937" : "#FFFFFF";
-    const texte = sombre ? "#F9FAFB" : "#111827";
+    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const texte = sombre ? "#FFFFFF" : "#000000";
     const gris = sombre ? "#9CA3AF" : "#6B7280";
     const l = (p.materiel || []).slice(0, 4);
     const reste = (p.materiel || []).length - l.length;
@@ -240,7 +240,7 @@ const Materiel = createWidget<PropsMateriel>(
           openURL("spmbons:///commandes"),
         ]}
       >
-        <Text color="#D97706" style={{ fontSize: 12, fontWeight: "bold" }}>
+        <Text color={texte} style={{ fontSize: 12, fontWeight: "bold" }}>
           {"À RÉCUPÉRER" +
             ((p.materiel || []).length ? " (" + p.materiel.length + ")" : "")}
         </Text>
@@ -287,15 +287,15 @@ const Compteurs = createWidget<PropsCompteurs>(
   (p: PropsCompteurs, env: WidgetEnvironment) => {
     "widget";
     const sombre = env.colorScheme === "dark";
-    const fond = sombre ? "#1F2937" : "#FFFFFF";
-    const texte = sombre ? "#F9FAFB" : "#111827";
-    const bleu = sombre ? "#93C5FD" : "#1E3A8A";
+    const fond = sombre ? "#000000E6" : "#FFFFFFE6";
+    const texte = sombre ? "#FFFFFF" : "#000000";
+    const bleu = sombre ? "#FFFFFF" : "#000000";
     const c = p.compteurs;
     const lignes = [
       [c.interventions, c.libelles[0], bleu],
-      [c.attestations, c.libelles[1], "#D97706"],
-      [c.devis, c.libelles[2], "#D97706"],
-      [c.commandes, c.libelles[3], "#DC2626"],
+      [c.attestations, c.libelles[1], texte],
+      [c.devis, c.libelles[2], texte],
+      [c.commandes, c.libelles[3], texte],
     ];
     return (
       <Column
@@ -339,15 +339,11 @@ const EnCours = createCustomNotification<PropsEnCours>(
     "widget";
     const e = p.e;
     const sombre = env.colorScheme === "dark";
-    const texte = sombre ? "#F9FAFB" : "#111827";
+    const texte = sombre ? "#FFFFFF" : "#000000";
     const gris = sombre ? "#9CA3AF" : "#6B7280";
-    const bleu = sombre ? "#93C5FD" : "#1E3A8A";
+    const bleu = sombre ? "#FFFFFF" : "#000000";
     const couleur =
-      e.ton === "danger"
-        ? "#DC2626"
-        : e.ton === "warning"
-          ? "#D97706"
-          : "#16A34A";
+      e.ton === "danger" ? "#DC2626" : sombre ? "#FFFFFF" : "#000000";
     return {
       collapsed: (
         <Column modifiers={[fillMaxWidth()]}>
@@ -426,7 +422,7 @@ function suivreEnCours(e: EnCoursWidget | null): void {
       title: "En cours · " + e.qui,
       text: e.lieu + " · depuis " + e.heureDebut,
       url: e.lien,
-      color: "#1E3A8A",
+      color: "#000000",
     },
   ).catch(() => {
     // Notifications refusées : on réessaiera au prochain changement

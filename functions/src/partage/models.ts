@@ -57,17 +57,7 @@ export interface AppUser {
    * (Ludwig, posé par functions/scripts/voit-plantages.ts), seul à voir les plantages.
    */
   voitPlantages?: boolean;
-  /** Apparence choisie par la personne, la même sur téléphone et ordinateur */
-  affichage?: AffichageCompte;
 }
-
-/** Apparence de l'appli liée au compte : style verre et couleur de fond */
-export type AffichageCompte = {
-  verre: boolean;
-  fond: string;
-  /** Mode clair ou sombre (absent sur les comptes enregistrés avant ce choix) */
-  apparence?: "sombre" | "clair";
-};
 
 /** Type de lieu d'intervention : sans locataire si logement vide ou parties communes */
 export type LieuType = "logement_occupe" | "logement_vide" | "parties_communes";

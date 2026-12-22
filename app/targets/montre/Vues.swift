@@ -3,6 +3,7 @@
 import CoreLocation
 import MapKit
 import SwiftUI
+import WatchKit
 
 struct RacineVue: View {
   @EnvironmentObject var tournee: Tournee
@@ -13,12 +14,12 @@ struct RacineVue: View {
     Group {
       if tournee.connecte {
         TabView(selection: $onglet) {
-          NavigationStack(path: $chemin) { TourneeVue() }.tag(0)
-          NavigationStack { MaterielVue() }.tag(1)
+          NavigationStack(path: $chemin) { TourneeVue().fondSoir() }.tag(0)
+          NavigationStack { MaterielVue().fondSoir() }.tag(1)
         }
         .tabViewStyle(.verticalPage)
       } else {
-        ConnexionVue()
+        ConnexionVue().fondSoir()
       }
     }
     .onOpenURL(perform: ouvrir)
@@ -108,13 +109,14 @@ struct TourneeVue: View {
         Section(jour) {
           ForEach(rdvs) { r in
             NavigationLink(value: r) { LigneRdv(r: r, bureau: tournee.donnees?.bureau ?? false) }
+              .listRowBackground(FondCarte())
           }
         }
       }
       PiedDePage()
     }
     .navigationTitle(tournee.donnees?.pour ?? "Tournée")
-    .navigationDestination(for: RdvMontre.self) { FicheVue(r: $0) }
+    .navigationDestination(for: RdvMontre.self) { FicheVue(r: $0).fondSoir() }
     .refreshable { await tournee.rafraichir() }
   }
 }
@@ -128,7 +130,7 @@ struct LigneRdv: View {
       HStack {
         Text(r.heure).font(.headline)
         if r.enCours {
-          Text("En cours").font(.caption2.bold()).foregroundStyle(.green)
+          Text("En cours").font(.caption2.bold())
         }
       }
       Text(r.qui.isEmpty ? r.titre : r.qui).font(.body).lineLimit(2)
@@ -141,6 +143,14 @@ struct LigneRdv: View {
       if !r.materiel.isEmpty {
         Text(r.materiel).font(.caption2).foregroundStyle(Couleurs.ton(r.ton)).lineLimit(2)
       }
+      if r.enCours {
+        ProgressView(timerInterval: r.dateDebut...max(r.dateFin, r.dateDebut), countsDown: false) {
+          EmptyView()
+        } currentValueLabel: {
+          EmptyView()
+        }
+        .tint(.white)
+      }
     }
     .padding(.vertical, 2)
   }
@@ -152,7 +162,7 @@ struct PiedDePage: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       if let e = tournee.erreur {
-        Text(e).font(.footnote).foregroundStyle(.orange)
+        Text(e).font(.footnote).foregroundStyle(.white)
       }
       if let d = tournee.donnees {
         Text("Mis à jour à \(Date(timeIntervalSince1970: d.majA / 1000).formatted(date: .omitted, time: .shortened))")
@@ -168,14 +178,41 @@ struct PiedDePage: View {
   }
 }
 
+// MARK: Aspect (noir et blanc sur fond coucher de soleil, rouge pour l'alerte seulement)
+
 enum Couleurs {
   static func ton(_ t: String) -> Color {
-    switch t {
-    case "danger": return .red
-    case "warning": return .orange
-    case "success": return .green
-    default: return .secondary
-    }
+    t == "danger" ? Color(red: 1, green: 0.6, blue: 0.56) : .white.opacity(0.75)
+  }
+}
+
+struct FondSoir: View {
+  var body: some View {
+    LinearGradient(
+      colors: [hexa(0xC77F68), hexa(0x7D5A73), hexa(0x2B3F5C), hexa(0x121B2A)],
+      startPoint: .top, endPoint: .bottom
+    )
+    .ignoresSafeArea()
+  }
+
+  private func hexa(_ v: UInt32) -> Color {
+    Color(
+      red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255,
+      blue: Double(v & 0xFF) / 255
+    )
+  }
+}
+
+/// Carte en verre clair
+struct FondCarte: View {
+  var body: some View {
+    RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.14))
+  }
+}
+
+extension View {
+  func fondSoir() -> some View {
+    scrollContentBackground(.hidden).background(FondSoir())
   }
 }
 
@@ -192,6 +229,19 @@ struct FicheVue: View {
   /// Version à jour de ce rendez-vous (après une action)
   private var rdv: RdvMontre {
     tournee.donnees?.rdvs.first { $0.id == r.id } ?? r
+  }
+
+  /// Ouvre Téléphone ou Messages de la montre : rien ne part sans un appui là-bas
+  private func boutonLien(_ lien: String, _ titre: String, _ image: String) -> some View {
+    Button {
+      if let url = URL(string: lien) { WKApplication.shared().openSystemURL(url) }
+    } label: {
+      VStack(spacing: 2) {
+        Image(systemName: image)
+        Text(titre).font(.caption2)
+      }
+      .frame(maxWidth: .infinity)
+    }
   }
 
   var body: some View {
@@ -216,6 +266,23 @@ struct FicheVue: View {
             .foregroundStyle(Couleurs.ton(rdv.ton))
         }
 
+        if !rdv.adresse.isEmpty {
+          Button {
+            Task { await Itineraire.ouvrir(rdv.adresse) }
+          } label: {
+            Label("Y aller", systemImage: "location.fill").frame(maxWidth: .infinity)
+          }
+          .buttonStyle(.borderedProminent)
+          .tint(.white)
+          .foregroundStyle(.black)
+        }
+        if let tel = rdv.telephone, !tel.isEmpty {
+          HStack(spacing: 6) {
+            boutonLien("tel:\(tel)", "Appeler", "phone.fill")
+            boutonLien("sms:\(tel)", "SMS", "message.fill")
+          }
+        }
+
         if !rdv.codes.isEmpty || !rdv.notes.isEmpty {
           VStack(alignment: .leading, spacing: 4) {
             Label("Accès", systemImage: "key").font(.footnote.bold())
@@ -231,23 +298,15 @@ struct FicheVue: View {
           }
           .padding(8)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+          .background(FondCarte())
         }
 
-        if !rdv.adresse.isEmpty {
-          Button {
-            Task { await Itineraire.ouvrir(rdv.adresse) }
-          } label: {
-            Label("Itinéraire", systemImage: "car.fill")
-          }
-        }
         if rdv.peutCommencer {
           Button {
             confirmer = "commencer"
           } label: {
             Label("Je commence", systemImage: "play.fill")
           }
-          .tint(.green)
         }
         if rdv.peutTerminer {
           Button {
@@ -255,11 +314,10 @@ struct FicheVue: View {
           } label: {
             Label("Terminé", systemImage: "checkmark")
           }
-          .tint(.blue)
         }
         if envoi { ProgressView() }
         if let m = message {
-          Text(m).font(.footnote).foregroundStyle(.orange)
+          Text(m).font(.footnote).foregroundStyle(.white)
         }
       }
     }
@@ -315,13 +373,12 @@ struct MaterielVue: View {
           }
           if m.peutRecuperer {
             Button("Récupéré") { aConfirmer = m }
-              .tint(.green)
-          }
+            }
         }
         .padding(.vertical, 2)
       }
       if let message {
-        Text(message).font(.footnote).foregroundStyle(.orange)
+        Text(message).font(.footnote).foregroundStyle(.white)
       }
     }
     .navigationTitle("Matériel")

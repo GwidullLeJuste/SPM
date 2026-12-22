@@ -224,6 +224,11 @@ dans `app.json` → `expo-widgets`) : Prochaine intervention, Ma journée, Maté
   on garde le texte blanc et la barre de temps.
 - La variante sur fond noir (maquette 19) n'a pas été retenue.
 
+**Montres Android (Wear OS)** (demande de Ludwig du 22/12) : la même chose que l'Apple Watch
+(tournée, fiche avec Y aller / Appeler / SMS, accès, matériel, « Je commence » / « Terminé »),
+même aspect (dégradé coucher de soleil, cartes en verre, noir et blanc), mêmes données
+(`montreTournee` / `montreAction`), rien de plus sur la montre que sur l'Apple Watch.
+
 **CarPlay** (`plugins/with-carplay.js`) : les écrans CarPlay sont dessinés par le système. Rien à
 changer.
 

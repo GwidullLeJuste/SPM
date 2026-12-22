@@ -51,7 +51,8 @@ const lire = <T>(q: Query) =>
   q.get().then((s) => s.docs.map((d) => ({ ...(d.data() as object), id: d.id }) as T));
 
 // Annuaire gardé 10 minutes en mémoire (il change peu et il est gros). Les téléphones ne
-// servent qu'à retrouver la fiche du locataire : ils ne sont jamais envoyés à la montre.
+// servent qu'à retrouver la fiche du locataire : ceux de l'annuaire ne sont jamais envoyés à la
+// montre (seul le numéro écrit sur le bon l'est).
 let annuaire: { at: number; contacts: Contact[] } | null = null;
 async function contacts(): Promise<Contact[]> {
   if (annuaire && Date.now() - annuaire.at < 10 * 60_000) return annuaire.contacts;
