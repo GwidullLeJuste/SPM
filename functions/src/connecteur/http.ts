@@ -2,7 +2,7 @@
  * Aiguillage des adresses du connecteur (une seule Cloud Function, derrière Firebase Hosting) :
  *   /.well-known/…   découverte OAuth
  *   /oauth/…         connexion du compte SPM
- *   /mcp             les outils, pour Claude (jeton obligatoire)
+ *   /mcp             les outils, pour Claude ou ChatGPT (jeton obligatoire)
  */
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -10,7 +10,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RoleMontre } from "../montre/regles";
 import type { Depot } from "./depot";
 import { serveurMcp } from "./mcp";
-import { metadonneesRessource, metadonneesServeur, type OAuth } from "./oauth";
+import { assistantDe, metadonneesRessource, metadonneesServeur, type OAuth } from "./oauth";
 import { pageConnexion, pageErreur, type Variante } from "./page";
 
 /** Ce qu'il faut d'une requête (Express, Firebase onRequest) */
@@ -39,7 +39,7 @@ type Dependances = {
 
 const CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; " +
-  "form-action 'self' https://claude.ai https://claude.com http://localhost:* http://127.0.0.1:*";
+  "form-action 'self' https://claude.ai https://claude.com https://chatgpt.com http://localhost:* http://127.0.0.1:*";
 
 function baseDe(req: Requete, fixe?: string): string {
   if (fixe) return fixe.replace(/\/+$/, "");
@@ -91,9 +91,9 @@ export function creerAiguillage(deps: Dependances) {
         if ("redirection" in r) return res.redirect(302, r.redirection);
         if ("demande" in r) {
           const champs = Object.fromEntries(Object.entries(r.demande).filter(([, v]) => v)) as Record<string, string>;
-          return page(200, pageConnexion({ champs, variante: deps.variante }));
+          return page(200, pageConnexion({ champs, assistant: assistantDe(champs.redirect_uri), variante: deps.variante }));
         }
-        return page(200, pageConnexion({ ...r.page, variante: deps.variante }));
+        return page(200, pageConnexion({ ...r.page, assistant: assistantDe(r.page.champs.redirect_uri), variante: deps.variante }));
       }
       if (req.method === "POST" && chemin === "/oauth/token") {
         const r = await oauth.jeton(objet(req.body));
