@@ -7,7 +7,7 @@ it("classe par technicien sans rien de privé", () => {
   const bon = {
     id: "b",
     status: "planifie",
-    residence: "Résidence Test",
+    residence: "Les Oliviers",
     adresse: { rue: "1 rue Secrète", ville: "Nice" },
     bailleur: "Erilia",
     objet: "Appeler M. Test au 06 00 00 00 01",
@@ -20,7 +20,7 @@ it("classe par technicien sans rien de privé", () => {
   const c = planningTv([bon], [evt], new Map([["T1", "Romain Durand"]]));
   expect(c.map((x) => x.nom)).toEqual(["Non attribué", "Romain"]);
   expect(c[1].rdvs[0]).toEqual({
-    heure: "09:00", fin: "10:00", titre: "Résidence Test · Nice", detail: "Erilia", urgent: true, etat: "",
+    heure: "09:00", fin: "10:00", titre: "Les Oliviers · Nice", detail: "Erilia", urgent: true, etat: "",
   });
   const texte = JSON.stringify(c);
   for (const prive of ["M. Test", "0600000001", "06 00", "Secrète", "Médecin", "Durand"]) expect(texte).not.toContain(prive);
