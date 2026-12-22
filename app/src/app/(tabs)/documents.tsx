@@ -84,7 +84,7 @@ import {
   patchEnvoi,
   type IdGroupe,
 } from "@/lib/documents-envoi";
-import { Spacing, Type } from "@/constants/theme";
+import { OmbreSurFond, Spacing, Type } from "@/constants/theme";
 import { ETATS_BON, statutBon, statutFactureVisuel } from "@/lib/statut-visuel";
 import { exportBon } from "@/lib/export-bon";
 import { SectionTitle } from "@/components/ui/section-title";
@@ -123,7 +123,22 @@ export default function Documents() {
     setVouluVu(voulu);
     if (voulu) setChoix(voulu as ChoixClasseur);
   }
-  const entete = <ChoixClasseurGrille value={choix} onChange={setChoix} />;
+  const { colors, fondImage } = useDesign();
+  const entete = (
+    <>
+      <Text
+        style={[
+          styles.titre,
+          { color: colors.surFond },
+          fondImage && OmbreSurFond,
+        ]}
+        accessibilityRole="header"
+      >
+        Documents
+      </Text>
+      <ChoixClasseurGrille value={choix} onChange={setChoix} />
+    </>
+  );
   return choix === "annuaire" ? (
     <AnnuaireEcran entete={entete} />
   ) : (
@@ -475,6 +490,7 @@ function confirmer(titre: string, message: string, ok: () => void) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  titre: { fontSize: Type.largeTitle, fontWeight: "800" },
   outils: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   filtres: { flexDirection: "row", gap: Spacing.two },
 });
@@ -930,7 +946,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
               label="État"
               value={etat}
               options={[
-                { value: TOUTES, label: `Tous (${duMois.length})` },
+                { value: TOUTES, label: "Tous les états" },
                 ...parEtat.map((e) => ({
                   value: e.value,
                   label: `${e.label} (${e.count})`,
@@ -957,9 +973,7 @@ function Bons({ q, setQ }: { q: string; setQ: (v: string) => void }) {
                 testID={`tech-${w.id}`}
               />
             }
-            infos={[formatDateCourteFr(w.dateEmission), w.bailleur]
-              .filter(Boolean)
-              .join(" · ")}
+            infos={formatDateCourteFr(w.dateEmission)}
             statut={statutBon(w.status)}
             right={
               <BoutonPdf
