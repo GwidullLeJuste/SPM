@@ -5,7 +5,6 @@
 import type { Unsubscribe } from "firebase/firestore";
 
 import type {
-  AffichageCompte,
   AppUser,
   InviteRequest,
   UpdateUserRequest,
@@ -93,16 +92,6 @@ export async function updateUser(
     };
   });
   return { ok: true };
-}
-
-export async function setMonAffichage(
-  uid: string,
-  affichage: AffichageCompte,
-): Promise<void> {
-  await mutate((s) => {
-    const cur = s.users[uid];
-    if (cur) s.users[uid] = { ...cur, affichage };
-  });
 }
 
 /** Démo : aucun e-mail n'est envoyé. */

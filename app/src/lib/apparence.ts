@@ -1,19 +1,24 @@
 /**
- * Mode clair ou sombre de l'appli, choisi dans les Paramètres (défaut : sombre).
- * Ne suit plus le réglage du téléphone. Sur iPhone et Android, l'appli entière
- * (claviers, alertes, sélecteurs de date) passe dans le mode choisi.
+ * Mode clair ou sombre : suit le téléphone par défaut ; « clair » ou « sombre » peut être
+ * imposé dans les Paramètres (claviers, alertes et sélecteurs de date compris).
  */
 import { Appearance, Platform } from "react-native";
 
-export type Apparence = "sombre" | "clair";
+export type Apparence = "auto" | "sombre" | "clair";
 
-let courante: Apparence = "sombre";
+let courante: Apparence = "auto";
 const ecouteurs = new Set<() => void>();
 
 export function appliquerApparence(apparence: Apparence) {
   courante = apparence;
   if (Platform.OS !== "web") {
-    Appearance.setColorScheme(apparence === "sombre" ? "dark" : "light");
+    Appearance.setColorScheme(
+      apparence === "auto"
+        ? "unspecified"
+        : apparence === "sombre"
+          ? "dark"
+          : "light",
+    );
   }
   ecouteurs.forEach((ecouteur) => ecouteur());
 }
@@ -28,6 +33,3 @@ export function ecouterApparence(ecouteur: () => void) {
     ecouteurs.delete(ecouteur);
   };
 }
-
-// Dès le démarrage : sombre, en attendant le choix mémorisé sur l'appareil
-appliquerApparence("sombre");

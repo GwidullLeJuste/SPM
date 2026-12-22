@@ -1,17 +1,15 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PhotoRonde } from "@/components/avatar-tech";
-import { MaCouleur } from "@/components/couleurs-equipe";
 import { Pastille } from "@/components/ui/pastille";
 import { troisLettres } from "@/lib/technicien";
-import { Deroulant } from "@/components/ui/deroulant";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icon";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
-import { FONDS, FOND_IDS, Spacing, Type } from "@/constants/theme";
-import { useAppStyle } from "@/hooks/use-app-style";
+import { Spacing, Type } from "@/constants/theme";
+import { FondEcranReglage } from "@/components/fond-ecran-reglage";
 import { useDesign } from "@/hooks/use-design";
 import { useQuandChange } from "@/hooks/use-quand-change";
 import { connecterMontre } from "@/lib/montre-connexion";
@@ -28,8 +26,6 @@ type SettingsSheetProps = {
   roleLabel?: string;
   /** Affiche « Se déconnecter » si fourni */
   onSignOut?: () => void;
-  /** Choix de sa propre couleur (chacun choisit seul la sienne) */
-  maCouleur?: boolean;
   /** Patron : bouton « Paramètres de l'entreprise » */
   onParametres?: () => void;
   /** Patron : bouton « Sauvegardes » (état des copies des données) */
@@ -63,7 +59,6 @@ export function SettingsSheet({
   roleLabel,
   onSignOut,
   onCalendar,
-  maCouleur,
   onParametres,
   onSauvegardes,
   onPlantages,
@@ -76,9 +71,7 @@ export function SettingsSheet({
   onMonCompte,
   onEquipe,
 }: SettingsSheetProps) {
-  const { colors, scheme } = useDesign();
-  const { verre, setVerre, fond, setFond, apparence, setApparence } =
-    useAppStyle();
+  const { colors } = useDesign();
   const [connexion, setConnexion] = useState(false);
   const montreDispo = visible && montre.disponible();
   // Mot de passe demandé pour connecter la montre (null : pas encore demandé)
@@ -186,137 +179,7 @@ export function SettingsSheet({
         />
       ) : null}
 
-      <View style={styles.group}>
-        <View style={styles.ligne}>
-          <Text
-            style={[styles.label, styles.ligneTexte, { color: colors.text }]}
-          >
-            Mode sombre
-          </Text>
-          <Switch
-            testID="sombre-switch"
-            accessibilityLabel="Mode sombre"
-            value={apparence === "sombre"}
-            onValueChange={(sombre) =>
-              setApparence(sombre ? "sombre" : "clair")
-            }
-            trackColor={{
-              true: colors.success,
-              false: colors.backgroundSelected,
-            }}
-            thumbColor="#FFFFFF"
-            {...({
-              activeThumbColor: "#FFFFFF",
-              activeTrackColor: colors.success,
-            } as object)}
-          />
-        </View>
-        <View style={styles.ligne}>
-          <Text
-            style={[styles.label, styles.ligneTexte, { color: colors.text }]}
-          >
-            Effet verre
-          </Text>
-          <Switch
-            testID="verre-switch"
-            accessibilityLabel="Effet verre"
-            value={verre}
-            onValueChange={setVerre}
-            trackColor={{
-              true: colors.success,
-              false: colors.backgroundSelected,
-            }}
-            thumbColor="#FFFFFF"
-            // Web : pastille blanche comme sur iPhone (propriétés de react-native-web)
-            {...({
-              activeThumbColor: "#FFFFFF",
-              activeTrackColor: colors.success,
-            } as object)}
-          />
-        </View>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          L&apos;appli garde le style iOS. L&apos;effet verre rend les cartes et
-          les champs translucides. Désactivez le mode sombre pour passer
-          l&apos;appli en clair.
-        </Text>
-      </View>
-
-      <Deroulant
-        label="Couleurs de l'application"
-        valeur={FONDS[fond].label}
-        apercu={
-          <View
-            style={[
-              styles.mini,
-              {
-                backgroundColor: FONDS[fond][scheme].background,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.miniCoeur,
-                { backgroundColor: FONDS[fond][scheme].primary },
-              ]}
-            />
-          </View>
-        }
-        testID="deroulant-couleurs"
-      >
-        <View
-          style={styles.fonds}
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Couleurs"
-        >
-          {FOND_IDS.map((id) => {
-            const f = FONDS[id];
-            const actif = fond === id;
-            return (
-              <Pressable
-                key={id}
-                testID={`fond-${id}`}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: actif }}
-                accessibilityLabel={f.label}
-                onPress={() => setFond(id)}
-                style={styles.fond}
-              >
-                <View
-                  style={[
-                    styles.pastille,
-                    {
-                      backgroundColor: f[scheme].background,
-                      borderColor: actif ? colors.primary : colors.border,
-                      borderWidth: actif ? 3 : 1,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.pastilleCoeur,
-                      { backgroundColor: f[scheme].primary },
-                    ]}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.fondLabel,
-                    {
-                      color: actif ? colors.primary : colors.textSecondary,
-                      fontWeight: actif ? "700" : "500",
-                    },
-                  ]}
-                >
-                  {f.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Deroulant>
-
-      {maCouleur ? <MaCouleur /> : null}
+      <FondEcranReglage />
 
       {onRefusees && refusees > 0 ? (
         <Button
@@ -443,15 +306,6 @@ export function SettingsSheet({
 }
 
 const styles = StyleSheet.create({
-  mini: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  miniCoeur: { width: 10, height: 10, borderRadius: 5 },
   user: { gap: 2 },
   compte: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
   lettres: { fontSize: 15, fontWeight: "800" },
@@ -459,17 +313,5 @@ const styles = StyleSheet.create({
   meta: { fontSize: Type.small, lineHeight: 20 },
   group: { gap: Spacing.two },
   label: { fontSize: Type.body, fontWeight: "600" },
-  ligne: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   ligneTexte: { flex: 1 },
-  fonds: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
-  fond: { alignItems: "center", gap: Spacing.one, minWidth: 52 },
-  pastille: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pastilleCoeur: { width: 22, height: 22, borderRadius: 11 },
-  fondLabel: { fontSize: Type.caption },
 });

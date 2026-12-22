@@ -31,7 +31,7 @@ import type { EtatMateriel } from "@/lib/commandes";
 import { TextField } from "@/components/ui/text-field";
 import { avecAlpha, Radius, Spacing, Type } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { CouleurLocale, useDesign } from "@/hooks/use-design";
+import { useDesign } from "@/hooks/use-design";
 import { accentLisible, COULEUR_BASE } from "@/lib/technicien";
 import { useQuandChange } from "@/hooks/use-quand-change";
 import { DURATION_OPTIONS } from "@/lib/calendar";
@@ -375,7 +375,7 @@ export function EvenementSheet({
     : "Nouvel événement";
 
   return (
-    <CouleurLocale couleur={couleurEv}>
+    <>
       <Sheet visible={visible} onClose={onClose} title={titreSheet}>
         <ScrollView
           style={styles.scroll}
@@ -712,7 +712,7 @@ export function EvenementSheet({
           )}
         </ScrollView>
       </Sheet>
-    </CouleurLocale>
+    </>
   );
 }
 

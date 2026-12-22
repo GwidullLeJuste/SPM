@@ -1,8 +1,6 @@
 /**
- * Surface de base de l'interface (style iOS) :
- * - sans verre : cartes et champs pleins, sans bordure ni ombre ; barres et feuilles en verre ;
- * - avec verre : tout transparent et flouté (Liquid Glass natif sur iOS 26, flou ailleurs,
- *   translucide sans flou sur Android), liseré de lumière, reflet et ombre douce.
+ * Surface de base de l'interface : en verre (Liquid Glass natif sur iOS 26, flou ailleurs,
+ * translucide sans flou sur Android), liseré de lumière, reflet sous le contenu, ombre douce.
  *
  * Sur iOS 26+, les barres et feuilles utilisent le « Liquid Glass » natif (expo-glass-effect) ;
  * sinon expo-blur (iOS, web). Android : translucide sans flou (plus fluide).
@@ -42,7 +40,7 @@ try {
   liquidGlass = false;
 }
 
-function defaultRadius(variant: GlassVariant, glass: boolean, ios = false) {
+function defaultRadius(variant: GlassVariant) {
   switch (variant) {
     case "bubble":
       return Radius.bubble;
@@ -51,11 +49,9 @@ function defaultRadius(variant: GlassVariant, glass: boolean, ios = false) {
     case "sheet":
       return Radius.sheet;
     case "control":
-      return ios ? Radius.controlIos : glass ? Radius.control : Radius.medium;
+      return Radius.control;
     default:
-      // Sans verre : cartes plus arrondies (16) ; verre : listes groupées iOS (12)
-      if (!glass) return Radius.cardClassic;
-      return ios ? Radius.cardIos : Radius.card;
+      return Radius.cardIos;
   }
 }
 
@@ -83,26 +79,10 @@ export function useSurface({
   layers: ReactNode;
   radius: number;
 } {
-  const { isGlass, isIos, colors, elevation, scheme } = useDesign();
-  const r = radius ?? defaultRadius(variant, isGlass, isIos);
+  const { colors, elevation, scheme } = useDesign();
+  const r = radius ?? defaultRadius(variant);
   const floating =
     variant === "bubble" || variant === "bar" || variant === "sheet";
-
-  // Sans verre : cartes et champs pleins, sans bordure ni ombre (listes groupées iOS).
-  // Barre d'onglets, en-tête et feuilles restent en verre (Liquid Glass sur iOS 26).
-  if (!isGlass && !floating) {
-    return {
-      radius: r,
-      style: {
-        borderRadius: r,
-        // Pas de cadre visible (un champ actif ou en erreur colore le sien)
-        borderColor: "transparent",
-        backgroundColor:
-          variant === "control" ? colors.backgroundElement : colors.card,
-      },
-      layers: null,
-    };
-  }
 
   const shadow =
     flat || variant === "control"
@@ -140,7 +120,7 @@ export function useSurface({
         {native ? (
           <GlassView
             style={StyleSheet.absoluteFill}
-            glassEffectStyle={floating || teinte ? "regular" : "clear"}
+            glassEffectStyle="regular"
             colorScheme={scheme}
             tintColor={teinte ?? colors.glassVeil}
           />
@@ -151,7 +131,10 @@ export function useSurface({
               StyleSheet.absoluteFill,
               {
                 backgroundColor: fill,
-                backdropFilter: `blur(${floating ? 30 : 22}px) saturate(180%)`,
+                backdropFilter:
+                  scheme === "dark"
+                    ? "blur(34px) saturate(160%) brightness(0.8)"
+                    : "blur(30px) saturate(160%)",
               } as ViewStyle,
             ]}
           />
@@ -174,8 +157,21 @@ export function useSurface({
             />
           </>
         ) : (
-          // Android : translucide sans flou (plus fluide)
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
+          // Android : translucide sans flou (plus fluide), un peu plus opaque pour rester
+          // lisible sur le coucher de soleil
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: teinte
+                  ? fill
+                  : avecAlpha(
+                      scheme === "dark" ? "#16161A" : "#FFFFFF",
+                      0.75,
+                    ),
+              },
+            ]}
+          />
         )}
         {native ? null : (
           // Reflet : lumière en haut à gauche qui s'efface vers le centre
@@ -193,7 +189,7 @@ export function useSurface({
   };
 }
 
-/** Conteneur « surface » : plein ou en verre selon le réglage. */
+/** Conteneur « surface » en verre. */
 export function GlassSurface({
   variant = "card",
   radius,

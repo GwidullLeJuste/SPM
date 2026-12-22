@@ -7,7 +7,12 @@ import { Directory, File, Paths } from "expo-file-system";
 
 import { showToast } from "@/lib/toast";
 
-import { cleAutreCompte, fichierAEffacer, prefixeFichiersCompte } from "./compte";
+import {
+  cleAutreCompte,
+  cleDuCompte,
+  fichierAEffacer,
+  prefixeFichiersCompte,
+} from "./compte";
 import { ecrireSur, lireSur, type FsSimple } from "./fichier-sur";
 import { candidatsFichier, cheminRelatif } from "./logique";
 
@@ -126,6 +131,7 @@ export function ecrire(cle: string, valeur: unknown): Promise<void> {
  * pas encore faits d'un autre compte : ils ne sont pas à effacer sans lui).
  */
 export function effacerTout(garder: readonly string[] = []): void {
+  supprimerFonds();
   try {
     const d = new Directory(Paths.document, "hors-ligne");
     if (!d.exists) return;
@@ -174,4 +180,50 @@ export function supprimerFichier(local: string): void {
   } catch {
     // déjà supprimé
   }
+}
+
+// Photo de fond d'écran : dans le cache, que ni iCloud ni Google ne sauvegardent (elle ne
+// quitte jamais l'appareil). shortcut: le système peut vider le cache, la rechoisir alors.
+const dossierFond = () => new Directory(Paths.cache, "fond-ecran");
+
+/** Efface toutes les photos de fond (déconnexion, même imposée) */
+export function supprimerFonds(): void {
+  try {
+    const d = dossierFond();
+    if (d.exists) d.delete();
+  } catch (e) {
+    console.warn("[fond] effacement impossible", e);
+  }
+}
+
+/** Photo du compte connecté ; celles d'un autre compte sont effacées au passage. */
+export function lireFondPhoto(): string | null {
+  const cle = cleDuCompte("fond-");
+  const d = dossierFond();
+  if (!cle || !d.exists) return null;
+  const debut = nomFichier(cle).replace(/\.json$/, "");
+  let uri: string | null = null;
+  for (const x of d.list()) {
+    if (x.name.startsWith(debut)) uri = x.uri;
+    else x.delete();
+  }
+  return uri;
+}
+
+/** Garde la photo sur l'appareil seulement (jamais envoyée) et renvoie son adresse. */
+export async function garderFondPhoto(source: string): Promise<string | null> {
+  const cle = cleDuCompte("fond-");
+  if (!cle) return null;
+  const d = dossierFond();
+  if (!d.exists) d.create({ intermediates: true, idempotent: true });
+  const anciennes = d.list();
+  // Nom daté : l'image affichée n'est pas reprise du cache de l'ancienne
+  const dest = new File(
+    d,
+    `${nomFichier(cle).replace(/\.json$/, "")}${Date.now()}.jpg`,
+  );
+  await new File(source).copy(dest);
+  // l'ancienne n'est effacée qu'une fois la nouvelle en place
+  for (const x of anciennes) x.delete();
+  return dest.uri;
 }

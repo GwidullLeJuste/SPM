@@ -1,40 +1,52 @@
+import { Image } from "expo-image";
 import { createContext } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { avecAlpha as alpha } from "@/constants/theme";
+import { useAppStyle } from "@/hooks/use-app-style";
 import { useDesign } from "@/hooks/use-design";
 
 type AppBackgroundProps = { style?: StyleProp<ViewStyle> };
 
-/**
- * Fond d'écran : uni sans verre ; avec l'effet verre, taches de couleur de l'accent
- * que le verre floute
- * (pas de texture, pas d'image). Placé en arrière-plan par <Screen>.
- */
+const SOLEIL = {
+  light: require("../../../assets/images/fonds/fond-jour.jpg"),
+  dark: require("../../../assets/images/fonds/fond-soir.jpg"),
+};
+
+const DEGRADE = {
+  light: "linear-gradient(180deg, #FAFAFB 0%, #ECECEF 55%, #DEDEE3 100%)",
+  dark: "linear-gradient(180deg, #2C2C31 0%, #151518 55%, #060607 100%)",
+};
+
+/** Fond d'écran choisi dans les Paramètres, placé en arrière-plan par <Screen>. */
 export function AppBackground({ style }: AppBackgroundProps) {
-  const { isGlass, colors, scheme } = useDesign();
-  // Taches plus marquées en bas et à droite (sous les cartes) qu'en haut à gauche
-  // (sous le titre et la date, qui doivent rester lisibles)
-  const [haut, moyen, fort] =
-    scheme === "dark" ? [0.3, 0.22, 0.38] : [0.2, 0.32, 0.45];
+  const { colors, scheme } = useDesign();
+  const { fondEcran, photo, flouPhoto } = useAppStyle();
+  const image =
+    fondEcran === "photo" && photo
+      ? { uri: photo }
+      : fondEcran === "soleil"
+        ? SOLEIL[scheme]
+        : null;
   return (
     <View
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
         { backgroundColor: colors.background },
-        isGlass && {
-          // Fond d'écran coloré : sans lui, le verre n'aurait rien à flouter
-          backgroundImage:
-            `radial-gradient(circle at 0% 0%, ${alpha(colors.bgGlow, haut)} 0%, transparent 52%), ` +
-            `radial-gradient(circle at 100% 30%, ${alpha(colors.bgGlow, moyen)} 0%, transparent 46%), ` +
-            `radial-gradient(circle at 15% 70%, ${colors.bgTint2} 0%, transparent 42%), ` +
-            `radial-gradient(circle at 90% 100%, ${alpha(colors.bgGlow, fort)} 0%, transparent 50%), ` +
-            `linear-gradient(180deg, ${colors.bgTint1} 0%, transparent 60%)`,
-        },
+        fondEcran === "degrade" && { backgroundImage: DEGRADE[scheme] },
         style,
       ]}
-    />
+    >
+      {image ? (
+        <Image
+          source={image}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          blurRadius={fondEcran === "photo" && flouPhoto ? 30 : 0}
+          accessibilityElementsHidden
+        />
+      ) : null}
+    </View>
   );
 }
 

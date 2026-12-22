@@ -66,7 +66,7 @@ import {
 } from "@/lib/commandes";
 import { CommandeFlux } from "@/components/commande-flux";
 import { documentsDuBon } from "@/lib/liens";
-import { CouleurLocale, useDesign } from "@/hooks/use-design";
+import { useDesign } from "@/hooks/use-design";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import {
   WEEKDAYS,
@@ -512,11 +512,9 @@ export default function AgendaScreen() {
     e.assignedTo
       .map((id) => (id === user?.uid ? user.color : users.get(id)?.color))
       .find(Boolean) ?? COULEUR_BASE;
-  /** Couleur d'une fiche de rendez-vous : celle de l'état (attestation, devis…) d'abord, sinon du technicien */
-  const couleurFiche = (wo: WorkOrder) => etatBon(wo).moitie ?? colorOf(wo);
   /**
-   * État d'un événement, prioritaire sur la couleur du technicien (moitié de la bulle et fiche) :
-   * rouge foncé s'il manque du matériel, orange s'il y a du matériel à récupérer
+   * État d'un événement (moitié de la bulle) : rouge foncé s'il manque du matériel, orange
+   * s'il y a du matériel à récupérer
    */
   const moitieEv = (e: Evenement) => {
     const m = materielDe("evenement", e.id);
@@ -1576,8 +1574,7 @@ export default function AgendaScreen() {
         />
 
         {/* ---------- fiche d'un rendez-vous ---------- */}
-        {/* Couleur de l'état (attestation faite, devis fait, brouillon…), sinon du technicien */}
-        <CouleurLocale couleur={details ? couleurFiche(details) : undefined}>
+        <>
           <Sheet
             visible={details !== null}
             onClose={() => setDetails(null)}
@@ -1844,7 +1841,7 @@ export default function AgendaScreen() {
               </View>
             ) : null}
           </Sheet>
-        </CouleurLocale>
+        </>
 
         {/* ---------- assigner / désassigner ---------- */}
         <Sheet

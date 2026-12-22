@@ -253,7 +253,6 @@ export default function TabsLayout() {
           onClose={() => setAccountOpen(false)}
           userName={user?.displayName}
           userEmail={user?.email}
-          maCouleur={user?.role !== "secretaire"}
           roleLabel={user ? libelleCompte(user) : undefined}
           photo={user?.photo}
           couleur={user?.color}

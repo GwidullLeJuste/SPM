@@ -433,3 +433,11 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 - **Impact :** Un faux document (attestation ou devis) rangé dans le dossier Drive d'un bon dont la personne n'est pas chargée.
 - **Scénario :** Un technicien crée une attestation avec `workOrderId` = le bon d'un collègue (qu'il n'a pas dans `assignedTo`), puis la valide. Le PDF officiel est fait par le serveur et copié dans le dossier Drive de ce bon.
 - **Correction conseillée :** À la création (et si `workOrderId` change), exiger `workOrderId` vide, ou un bon existant dont la personne est dans `assignedTo`, ou patron / secrétaire (comme `ouvrierDuBon`). Vérifier d'abord que l'appli écrit l'ajout au bon (« C'est moi qui interviens ») avant le document, y compris hors ligne.
+
+## Refonte : photo de fond d'écran (22/12, trouvées à la relecture, avant tout envoi)
+
+### R1 · LOW · La photo de fond pouvait partir dans iCloud et rester sur le téléphone
+
+- **État :** CORRIGÉE (22/12) : photo dans le cache (jamais sauvegardé), copies du sélecteur effacées, toutes les photos effacées à la déconnexion (même imposée) et celles d'un autre compte à la connexion.
+- **Où :** `app/src/lib/hors-ligne/stockage.ts`, `components/fond-du-compte.tsx`, `components/fond-ecran-reglage.tsx`
+- **Scénario :** photo rangée dans Documents (sauvegardé par iCloud), copies laissées dans le cache, photo gardée après un compte désactivé.

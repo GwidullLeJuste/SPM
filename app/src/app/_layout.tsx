@@ -22,14 +22,10 @@ import { ToastHost } from "@/components/toast";
 import { PrintPreviewHost } from "@/components/print-preview";
 import { AppHeader } from "@/components/ui/app-header";
 import { LoadingView } from "@/components/ui/loading-view";
-import { Colors, FONDS, type FondId } from "@/constants/theme";
-import { useEffect, type ReactNode } from "react";
-import {
-  AffichageDuCompte,
-  AppStyleProvider,
-  useAppStyle,
-} from "@/hooks/use-app-style";
-import { setMonAffichage } from "@/services/users";
+import { Colors } from "@/constants/theme";
+import { useEffect } from "react";
+import { AppStyleProvider } from "@/hooks/use-app-style";
+import { FondDuCompte } from "@/components/fond-du-compte";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useDesign } from "@/hooks/use-design";
@@ -50,12 +46,9 @@ installerToucherWeb();
 // Erreurs non rattrapées : envoyées au patron comme « plantage » (sans service extérieur)
 installerSuiviPlantages();
 
-function navigationTheme(dark: boolean, fond: FondId) {
+function navigationTheme(dark: boolean) {
   const base = dark ? DarkTheme : DefaultTheme;
-  const c = {
-    ...(dark ? Colors.dark : Colors.light),
-    ...(fond === "bleu" ? {} : FONDS[fond][dark ? "dark" : "light"]),
-  };
+  const c = dark ? Colors.dark : Colors.light;
   return {
     ...base,
     colors: {
@@ -68,16 +61,6 @@ function navigationTheme(dark: boolean, fond: FondId) {
       notification: c.danger,
     },
   };
-}
-
-/** Thème de navigation qui suit la couleur de fond choisie. */
-function ThemeFond({ dark, children }: { dark: boolean; children: ReactNode }) {
-  const { fond } = useAppStyle();
-  return (
-    <ThemeProvider value={navigationTheme(dark, fond)}>
-      {children}
-    </ThemeProvider>
-  );
 }
 
 /**
@@ -144,12 +127,7 @@ function RootNavigator() {
 
   return (
     <>
-      {/* Apparence (verre, fond) liée au compte : la même sur téléphone et ordinateur */}
-      <AffichageDuCompte
-        uid={uid ?? null}
-        affichage={user?.affichage}
-        enregistrer={setMonAffichage}
-      />
+      <FondDuCompte uid={uid ?? null} />
       <Stack
         screenOptions={{
           headerBackButtonDisplayMode: "minimal",
@@ -226,7 +204,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AppStyleProvider>
-        <ThemeFond dark={dark}>
+        <ThemeProvider value={navigationTheme(dark)}>
           <AuthProvider>
             <RootNavigator />
             <FileViewerHost />
@@ -236,7 +214,7 @@ export default function RootLayout() {
             <PrintPreviewHost />
             <StatusBar style={dark ? "light" : "dark"} />
           </AuthProvider>
-        </ThemeFond>
+        </ThemeProvider>
       </AppStyleProvider>
     </GestureHandlerRootView>
   );

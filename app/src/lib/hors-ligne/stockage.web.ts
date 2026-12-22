@@ -19,3 +19,10 @@ export function fichierLocal(local: string): string | null {
   return local;
 }
 export function supprimerFichier(_uri: string): void {}
+export function lireFondPhoto(): string | null {
+  return null;
+}
+export function supprimerFonds(): void {}
+export async function garderFondPhoto(_uri: string): Promise<string | null> {
+  return null;
+}
