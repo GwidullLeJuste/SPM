@@ -258,8 +258,9 @@ Apple) suivent les mêmes règles. La seule différence est la mise en page des 
 
 ## 3 quater. Logo (maquette 24, déjà fait le 22/12)
 
-Le logo est **déjà en place** dans le dépôt : le **porte-clés** : une boucle avec, pendues côte à côte et droites, une étiquette blanche
-« SPM » en bleu nuit et une clé blanche, sur un fond coucher de soleil (choix de Ludwig 22/12, variante A). Fichiers :
+Le logo est **déjà en place** dans le dépôt : le **porte-clés**, grande étiquette blanche droite avec
+« SPM » en bleu nuit, et une clé argentée sur la même boucle, devant et écartée sur le côté, sur un
+fond coucher de soleil (variante C, à confirmer par Ludwig). Fichiers :
 - l'icône iPhone, Mac et montre : `app/assets/expo.icon` (couches `etiquette` et `marque`) ;
 - les autres icônes : `app/assets/images/icon.png`, `splash-icon.png`, `android-icon-*`, `favicon.png` ;
 - l'icône Windows et Mac : `bureau/src-tauri/icons/*`.
