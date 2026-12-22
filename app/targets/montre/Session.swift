@@ -99,8 +99,7 @@ actor Session {
       let (data, reponse) = try await Session.envoyer(req)
       guard let http = reponse as? HTTPURLResponse else { throw ErreurSession.reseau }
       if http.statusCode == 200 {
-        struct Reponse: Decodable { let result: T }
-        return try JSONDecoder().decode(Reponse.self, from: data).result
+        return try JSONDecoder().decode(Enveloppe<T>.self, from: data).result
       }
       let rep = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
       let erreur = rep["error"] as? [String: Any]
@@ -152,4 +151,9 @@ actor Session {
       "Le jeton de connexion a expiré. Recommencez depuis l'iPhone."
     }
   }
+}
+
+/// Réponse d'une fonction du serveur (Swift interdit ce type à l'intérieur d'une fonction générique)
+private struct Enveloppe<T: Decodable>: Decodable {
+  let result: T
 }
