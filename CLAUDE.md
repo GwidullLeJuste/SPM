@@ -22,6 +22,11 @@
 - **Règle de Ludwig (22/12) : relecture de sécurité après chaque modification et avant chaque envoi
   (push), même pour les corrections issues d'une relecture.**
 
+- **Choix de Ludwig (22/12, « grill me ») :** des questions avant chaque **grosse étape** seulement,
+  les petits choix appliqués directement (règle du 17/12) ; la refonte va sur `main` **une seule fois**,
+  finie et captures validées ; widgets, montre et iPhone Duo sont testés par Ludwig sur ses appareils
+  (noter ce qui n'a pas été vérifié) ; ensuite, la mise en service réelle passe avant toute nouvelle fonction.
+
 ## Projet
 
 - Application Expo dans `app/` (voir `app/AGENTS.md`).

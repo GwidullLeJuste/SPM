@@ -3,6 +3,7 @@ import {
   heureParlee,
   jourParle,
   messageRendezVous,
+  messagesRapides,
   smsAvecTexte,
 } from "./message-locataire";
 
@@ -65,6 +66,43 @@ describe("message au locataire", () => {
     );
     expect(smsAvecTexte("06 00 00 11 22", "a b", "android")).toBe(
       "sms:0600001122?body=a%20b",
+    );
+  });
+});
+
+describe("messages rapides", () => {
+  const e = { sigle: "S.P.M." };
+
+  it("quatre messages, signés, au nom du destinataire", () => {
+    const m = messagesRapides(wo, e, new Date(2026, 11, 14, 9, 35).getTime());
+    expect(m.map((x) => x.titre)).toEqual([
+      "J'arrive dans 25 minutes",
+      "Je suis en bas de l'immeuble",
+      "J'ai du retard, j'arrive vers 10 h 30",
+      "Rappel du rendez-vous",
+    ]);
+    for (const x of m) {
+      expect(x.texte).toContain("Bonjour Mme Exemple,");
+      expect(x.texte).toMatch(/Cordialement, SPM$/);
+    }
+    expect(m[0].texte).toContain("j'arrive dans 25 minutes");
+  });
+
+  it("heure passée, lointaine ou absente : 15 minutes ; retard compté d'après maintenant", () => {
+    const apres = new Date(2026, 11, 14, 10, 12).getTime();
+    expect(messagesRapides(wo, e, apres)[0].titre).toBe(
+      "J'arrive dans 15 minutes",
+    );
+    expect(messagesRapides(wo, e, apres)[2].titre).toBe(
+      "J'ai du retard, j'arrive vers 10 h 45",
+    );
+    expect(messagesRapides({ ...wo, rdv: null }, e, now)[0].titre).toBe(
+      "J'arrive dans 15 minutes",
+    );
+    // rendez-vous de demain : le retard se compte d'après maintenant
+    const demain = { start: rdv.start + 86_400_000, end: rdv.end + 86_400_000 };
+    expect(messagesRapides({ ...wo, rdv: demain }, e, now)[2].titre).toBe(
+      "J'ai du retard, j'arrive vers 8 h 30",
     );
   });
 });

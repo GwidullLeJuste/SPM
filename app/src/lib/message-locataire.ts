@@ -79,3 +79,57 @@ export function smsAvecTexte(
   if (!num) return "";
   return `sms:${num}${os === "ios" ? "&" : "?"}body=${encodeURIComponent(texte)}`;
 }
+
+const MINUTE = 60_000;
+
+/** Messages tout prêts de la feuille « SMS » ; le technicien relit et envoie lui-même. */
+export function messagesRapides(
+  wo: Parameters<typeof messageRendezVous>[0],
+  entreprise: Parameters<typeof messageRendezVous>[1],
+  now: number = Date.now(),
+): { id: string; titre: string; texte: string }[] {
+  const dest = destinataireMessage(wo);
+  const sigle = entreprise.sigle.replace(/\./g, "").trim() || "SPM";
+  const bonjour = dest?.nom ? `Bonjour ${dest.nom},` : "Bonjour,";
+  const texte = (phrase: string) =>
+    `${bonjour}\n${phrase}\nCordialement, ${sigle}`;
+  const debut = wo.rdv?.start;
+  // « dans N minutes » : le temps qui reste avant le rendez-vous s'il est proche, sinon 15
+  const reste = debut ? Math.round((debut - now) / MINUTE) : 0;
+  const dans = reste > 0 && reste <= 90 ? Math.max(5, reste) : 15;
+  // En retard : une demi-heure après l'heure prévue (ou maintenant), au quart d'heure près
+  const quart = 15 * MINUTE;
+  // (un rendez-vous d'un autre jour ne compte pas : le retard se dit pour aujourd'hui)
+  const base = debut && isSameDay(debut, now) ? Math.max(now, debut) : now;
+  const vers = heureParlee(
+    Math.ceil((base + 30 * MINUTE) / quart) * quart,
+  );
+  return [
+    {
+      id: "arrive",
+      titre: `J'arrive dans ${dans} minutes`,
+      texte: texte(
+        `je suis le technicien de la société ${sigle}, j'arrive dans ${dans} minutes.`,
+      ),
+    },
+    {
+      id: "en-bas",
+      titre: "Je suis en bas de l'immeuble",
+      texte: texte(
+        `je suis le technicien de la société ${sigle}, je suis en bas de l'immeuble.`,
+      ),
+    },
+    {
+      id: "retard",
+      titre: `J'ai du retard, j'arrive vers ${vers}`,
+      texte: texte(
+        `je suis le technicien de la société ${sigle}. J'ai du retard, j'arrive vers ${vers}. Merci de votre patience.`,
+      ),
+    },
+    {
+      id: "rappel",
+      titre: "Rappel du rendez-vous",
+      texte: messageRendezVous(wo, entreprise, now),
+    },
+  ];
+}
