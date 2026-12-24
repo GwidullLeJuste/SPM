@@ -29,6 +29,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - 24/12 (demande de Ludwig) : plus de roue dentée « Paramètres » en haut de Ma journée et Suivi ; un appui sur la
   photo (ou les 3 lettres) de la personne ouvre les Paramètres (`components/bouton-parametres.tsx`). Ordinateur inchangé
   (Paramètres dans la barre latérale). Vu dans la démo web à 390 px ; pas essayé sur un vrai téléphone.
+- 24/12 (demande de Ludwig) : « attestations à faire » (tuile de Ma journée, widget, « Attestations des techniciens »
+  du Suivi) compte aussi les interventions d'hier ou d'avant restées au planning sans attestation (« Terminé » oublié),
+  pas seulement les bons terminés (`interventionsSansAttestation`, `lib/accueil.ts`, testé). Pas vu sur un vrai téléphone.
 
 ## À faire
 
