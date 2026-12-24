@@ -79,3 +79,29 @@ const MESSAGES: Record<string, string> = {
 export function messageGopro(code: string): string {
   return MESSAGES[code] ?? "La connexion à la GoPro n'a pas marché. Réessayez.";
 }
+
+/** Photos prises depuis la montre pour ce document et pas encore copiées ici */
+export type PhotoAttendue = { chemin: string; path: string; takenAt?: number };
+
+/**
+ * La photo de ce nom sur la carte est-elle bien celle prise depuis la montre ? Une carte effacée
+ * ou une autre GoPro reprend les mêmes noms. L'heure de la caméra est locale : un jour d'écart admis.
+ */
+export function memePhoto(photo: PhotoGopro, takenAt?: number): boolean {
+  return !!takenAt && Math.abs(photo.prise * 1000 - takenAt) < 24 * 3600 * 1000;
+}
+
+/**
+ * Parmi les photos réservées par la montre, celles à copier : nom valable sur la carte et
+ * fichier absent du serveur (`presents`).
+ */
+export function photosACopier(
+  photos: readonly { path: string; gopro?: string; takenAt?: number }[],
+  presents: ReadonlySet<string>,
+): PhotoAttendue[] {
+  return photos.flatMap((p) =>
+    p.gopro && CHEMIN.test(p.gopro) && !presents.has(p.path)
+      ? [{ chemin: p.gopro, path: p.path, takenAt: p.takenAt }]
+      : [],
+  );
+}

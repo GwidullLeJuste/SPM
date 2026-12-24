@@ -42,6 +42,7 @@ final class Tournee: ObservableObject {
     connecte = false
     donnees = nil
     Tournee.effacerFichiers()
+    PhotosEnAttente.effacer()
     WidgetCenter.shared.reloadAllTimelines()
   }
 

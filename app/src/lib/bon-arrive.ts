@@ -3,6 +3,7 @@
  * le PDF du bon est joint, et ses attestations / devis passent au n° du bon
  * (l'ancienne version reste dans leur historique).
  */
+import { ancienneAGarder, devientAuteur } from "@/lib/historique-attestation";
 import { patchBonArrive, type BonRecu } from "@/lib/urgence-bon";
 import {
   addReportVersion,
@@ -62,11 +63,12 @@ export async function enregistrerBonArrive(
   let aRenvoyer = 0;
   for (const r of docs) {
     if (r.numeroBon === patch.numeroBon) continue;
-    if (r.status !== "brouillon")
+    if (r.status !== "brouillon" && ancienneAGarder(r, qui.uid))
       await addReportVersion(r, "avant_modification", qui);
     const envoye = r.status === "envoye";
     await updateReport(r.id, {
       numeroBon: patch.numeroBon,
+      ...devientAuteur(r, qui.uid),
       // déjà envoyé avec le n° de l'urgence : à renvoyer au bailleur avec le n° du bon
       ...(envoye
         ? {

@@ -139,6 +139,13 @@ describe("file d'envoi", () => {
     expect(doitAttendre([set, garde], garde)).toBe(true);
     // deux écritures simples : Firestore garde l'ordre, pas besoin d'attendre
     expect(doitAttendre([set, simple], simple)).toBe(false);
+    const valide = op({
+      type: "update",
+      chemin: "reports/r1",
+      data: {},
+      validation: { uid: "u", nom: "U", le: 1, nouvelle: "v" },
+    }) as OpDoc;
+    expect(doitAttendre([set, valide], valide)).toBe(true);
     const totaux = op({ type: "update", chemin: "reports/r1", data: {}, prix: true }) as OpDoc;
     expect(doitAttendre([set, totaux], totaux)).toBe(true);
   });

@@ -1,0 +1,165 @@
+/** Lecture et écriture de l'attestation de la montre (décisions et droits : attestation.ts). */
+import { randomBytes } from "node:crypto";
+
+import {
+  getFirestore,
+  type DocumentData,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Query,
+  type Transaction,
+} from "firebase-admin/firestore";
+
+import { cleModeleCR } from "../partage/compte-rendu-auto";
+import type { Bpu, Contact, ModeleCompteRendu, Report, ReportLine, WorkOrder } from "../partage/models";
+import { sansPrix } from "../partage/prix";
+import { docDe } from "../shared/chemins";
+import {
+  ancienneAGarder,
+  autoDe,
+  codesTrouves,
+  courante,
+  devientAuteur,
+  modifier,
+  nouvelle,
+  Perimee,
+  peutCreer,
+  peutModifier,
+  Refus,
+  statutDuBon,
+  suivreCodes,
+  validation,
+  versMontre,
+  type AttestationMontre,
+  type Moi,
+  type Recu,
+} from "./attestation";
+
+type Reponse = AttestationMontre | { codes: ReturnType<typeof codesTrouves> };
+
+const donnees = <T>(d: { id: string; data(): DocumentData | undefined }) => ({ ...d.data(), id: d.id }) as T;
+const lire = async <T>(q: Query) => (await q.get()).docs.map((d) => donnees<T>(d));
+/** Firestore refuse `undefined` ; aucun prix dans `reports` (lu par toute l'équipe) */
+const propre = (o: object) => JSON.parse(JSON.stringify(sansPrix(o))) as DocumentData;
+
+export async function traiter({ bonId, id, version, demande }: Recu, moi: Moi): Promise<Reponse> {
+  const db = getFirestore();
+  const chemin = docDe("workOrders", bonId);
+  if (!chemin) throw new Refus("Bon introuvable.");
+  const refBon = db.doc(chemin);
+  const refDocs = db.collection("reports").where("workOrderId", "==", bonId);
+
+  const bonDe = (s: { exists: boolean; id: string; data(): DocumentData | undefined }) => {
+    const w = s.exists ? donnees<WorkOrder>(s) : null;
+    if (!w || !peutCreer(w, moi)) throw new Refus("Vous n'êtes pas prévu sur ce bon.");
+    return w;
+  };
+  const bpus = () => lire<Bpu>(db.collection("bpu"));
+  const vierge = async (w: WorkOrder, docs: Report[], now: number) => {
+    const [contacts, tarifs] = await Promise.all([
+      lire<Contact>(db.collection("contacts").where("cat", "in", ["Résidences", "Locataires", "Gestionnaires"])),
+      bpus(),
+    ]);
+    const r = nouvelle(w, docs, contacts, tarifs, moi, now);
+    // Codes repris du devis : le compte-rendu est déjà prêt
+    return { ...r, travauxRealises: autoDe(r, await modeleCR((d) => d.get(), r.bailleur, r.lignes)) };
+  };
+  const bpuDe = async (r: Pick<Report, "bpuId">) => {
+    const c = docDe("bpu", r.bpuId);
+    const s = c ? await db.doc(c).get() : null;
+    return s?.exists ? donnees<Bpu>(s) : null;
+  };
+
+  // Lecture seule
+  const w = bonDe(await refBon.get());
+  const docs = await lire<Report>(refDocs);
+  const now = Date.now();
+  const la = courante(docs, w, moi, now, id);
+  const depart = la ?? (await vierge(w, docs, now));
+  if (demande.type === "ouvrir") return versMontre(depart, la?.id ?? "");
+  if (demande.type === "chercher") return { codes: codesTrouves(await bpuDe(depart), demande.mots) };
+
+  // Écriture : tout est relu et revérifié dans la transaction
+  if ((la?.id ?? "") !== id) throw new Perimee();
+  const bpu = demande.type === "code" ? await bpuDe(depart) : null;
+  const hasard = randomBytes(4).toString("hex");
+  return db.runTransaction(async (t) => {
+    const bon = bonDe(await t.get(refBon));
+    const actuels = (await t.get(refDocs)).docs.map((d) => donnees<Report>(d));
+    const courant = courante(actuels, bon, moi, now, id);
+    if ((courant?.id ?? "") !== id || (courant && courant.updatedAt !== version)) throw new Perimee();
+    if (courant && !peutModifier(courant, bon, moi))
+      throw new Refus("Déjà validée. Pour la modifier, ouvrez-la dans SPM sur l'iPhone.");
+    const ref = courant ? db.collection("reports").doc(courant.id) : db.collection("reports").doc();
+    const avant: Report = courant ?? { ...depart, id: ref.id };
+    const quand = Math.max(now, avant.updatedAt + 1);
+    const signe = { updatedAt: quand, updatedBy: moi.uid };
+
+    if (demande.type === "valider") {
+      const versions = ref.collection("versions");
+      const patch = { ...validation(avant, moi, quand, versions.doc().id), ...signe };
+      const { id: _id, ...data } = { ...avant, ...patch };
+      void _id;
+      garderVersion(t, versions.doc(String(patch.versionValidee)), ref.id, data, "validation", moi, quand);
+      if (courant) t.update(ref, propre(patch));
+      else t.set(ref, propre(data));
+      const statut = statutDuBon(bon, avant);
+      if (statut) t.update(refBon, { status: statut, updatedAt: quand, updatedBy: moi.uid });
+      return versMontre({ ...avant, ...patch }, ref.id);
+    }
+
+    let patch = modifier(avant, ref.id, demande, bpu, moi, quand, hasard);
+    if (patch.lignes || patch.etatIntervention || patch.resteAFaire !== undefined) {
+      const modele = (l: ReportLine[]) => modeleCR((d) => t.get(d), avant.bailleur, l);
+      patch = suivreCodes(avant, patch, {
+        avant: await modele(avant.lignes),
+        apres: await modele(patch.lignes ?? avant.lignes),
+      });
+    }
+    // Brouillon d'une autre personne : gardé avant la première modification d'ici
+    if (courant && ancienneAGarder(courant, moi.uid)) {
+      const { id: _id, ...data } = courant;
+      void _id;
+      garderVersion(t, ref.collection("versions").doc(), ref.id, data, "avant_modification", moi, quand);
+    }
+    if (courant) patch = { ...patch, ...devientAuteur(courant, moi.uid) };
+    const apres: Report = { ...avant, ...patch, ...signe };
+    if (courant) t.update(ref, propre({ ...patch, ...signe }));
+    else {
+      const { id: _id, ...data } = apres;
+      void _id;
+      t.set(ref, propre(data));
+    }
+    return versMontre(apres, ref.id);
+  });
+}
+
+async function modeleCR(
+  lireDoc: (d: DocumentReference) => Promise<DocumentSnapshot>,
+  bailleur: string,
+  lignes: ReportLine[],
+): Promise<ModeleCompteRendu | null> {
+  const c = docDe("modelesCompteRendu", cleModeleCR(bailleur, lignes)?.id);
+  const s = c ? await lireDoc(getFirestore().doc(c)) : null;
+  return s?.exists ? donnees<ModeleCompteRendu>(s) : null;
+}
+
+/** Historique du document (reports/{id}/versions), comme addReportVersion de l'appli */
+function garderVersion(
+  t: Transaction,
+  ref: DocumentReference,
+  reportId: string,
+  data: Omit<Report, "id">,
+  motif: "validation" | "avant_modification",
+  moi: Moi,
+  savedAt: number,
+) {
+  t.set(ref, {
+    reportId,
+    data: propre(data),
+    motif,
+    savedAt,
+    savedBy: moi.uid,
+    savedByNom: moi.nom,
+  });
+}

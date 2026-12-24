@@ -1,6 +1,7 @@
 /**
  * MODE DÉMO — remplace services/reports.ts (mêmes exports, données en mémoire).
  */
+import { suiteValidation, type Validation } from "@/lib/historique-attestation";
 import type { Unsubscribe } from "firebase/firestore";
 
 import { toIsoDate, todayIso } from "@/lib/dates";
@@ -105,6 +106,9 @@ export async function deleteReport(id: string): Promise<void> {
   });
 }
 
+/** Démo : un seul appareil */
+export const ecriteIci = (_updatedAt: number): boolean => true;
+
 export async function updateReport(
   id: string,
   patch: ReportPatch,
@@ -113,6 +117,8 @@ export async function updateReport(
     garde: Partial<Record<keyof ReportPatch, unknown>>;
     by: { uid: string; nom: string };
   },
+  _apres?: string,
+  validation?: Validation,
 ): Promise<void> {
   await mutate((s) => {
     const cur = s.reports[id];
@@ -120,6 +126,7 @@ export async function updateReport(
     const next = {
       ...cur,
       ...stripUndefined(clone(patch)),
+      ...(validation ? suiteValidation(cur, validation) : {}),
       updatedAt: Date.now(),
       updatedBy: s.sessionUid ?? undefined,
     } as Report;
@@ -130,6 +137,21 @@ export async function updateReport(
     next.totalHT = totalHT;
     next.totalTTC = totalTTC;
     s.reports[id] = next;
+    if (validation) {
+      const { id: _id, ...data } = clone(next);
+      void _id;
+      const vid = String(next.versionValidee);
+      s.reportVersions ??= {};
+      s.reportVersions[vid] = {
+        id: vid,
+        reportId: id,
+        data,
+        motif: "validation",
+        savedAt: validation.le,
+        savedBy: validation.uid,
+        savedByNom: validation.nom,
+      };
+    }
   });
 }
 
@@ -164,13 +186,15 @@ export function reportFromWorkOrder(
   };
 }
 
+export const nouvelleVersionId = (_reportId: string): string => newId("ver");
+
 export async function addReportVersion(
   report: Report,
   motif: ReportVersion["motif"],
   by: { uid: string; nom: string },
 ): Promise<void> {
   const { id: reportId, ...data } = clone(report);
-  const id = newId("ver");
+  const id = nouvelleVersionId(reportId);
   await mutate((s) => {
     s.reportVersions ??= {};
     s.reportVersions[id] = {

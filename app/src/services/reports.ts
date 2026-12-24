@@ -1,6 +1,7 @@
 /**
  * Accès Firestore aux attestations / devis (collection reports).
  */
+import type { Validation } from "@/lib/historique-attestation";
 import { normaliserDocument } from "@/lib/donnees-sures";
 import {
   collection,
@@ -158,6 +159,11 @@ export async function createReport(
   return ref.id;
 }
 
+/** Date des modifications parties d'ici : la même personne peut aussi écrire depuis sa montre */
+const ecritesIci = new Set<number>();
+export const ecriteIci = (updatedAt: number): boolean =>
+  ecritesIci.has(updatedAt);
+
 /**
  * Met à jour un document (+ updatedAt). Si `lignes` ou `tauxTVA` changent,
  * les totaux sont recalculés (lecture du document si l'un des deux manque).
@@ -175,6 +181,8 @@ export async function updateReport(
   },
   /** Chemin d'une écriture à attendre (ajout au bon, voir ajouterAuBon) */
   apres?: string,
+  /** Attestation validée : la version est écrite avec le document (suiteValidation) */
+  validation?: Validation,
 ): Promise<void> {
   // Qui a modifié : les autres appareils qui ont le document ouvert se mettent à jour
   const data: Record<string, unknown> = {
@@ -182,6 +190,7 @@ export async function updateReport(
     updatedAt: Date.now(),
     updatedBy: requireUid(),
   };
+  ecritesIci.add(data.updatedAt as number);
   const avecTotaux = patch.lignes !== undefined || patch.tauxTVA !== undefined;
   if (avecTotaux) {
     let lignes = patch.lignes;
@@ -211,6 +220,7 @@ export async function updateReport(
         }
       : {}),
     ...(apres ? { apres } : {}),
+    ...(validation ? { validation } : {}),
   });
 }
 
@@ -259,7 +269,11 @@ export function reportFromWorkOrder(
   };
 }
 
-/** Garde une version du document (sous-collection versions : jamais modifiée ni supprimée). */
+/** Id d'une version à venir */
+export const nouvelleVersionId = (reportId: string): string =>
+  doc(collection(db, REPORTS, reportId, "versions")).id;
+
+/** Garde une version du document (sous-collection versions). Attestation validée : updateReport. */
 export async function addReportVersion(
   report: Report,
   motif: ReportVersion["motif"],
@@ -274,10 +288,9 @@ export async function addReportVersion(
     savedBy: by.uid,
     savedByNom: by.nom,
   };
-  const vid = doc(collection(db, REPORTS, id, "versions")).id;
   await ecrireDoc({
     type: "set",
-    chemin: `${REPORTS}/${id}/versions/${vid}`,
+    chemin: `${REPORTS}/${id}/versions/${nouvelleVersionId(id)}`,
     data: stripUndefined(version),
   });
 }

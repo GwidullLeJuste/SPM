@@ -21,6 +21,10 @@ const POINT_DE_DEPART = [
   "lib/numero-devis.ts",
   "lib/prix.ts",
   "lib/attestation-prefill.ts",
+  "lib/compte-rendu-auto.ts",
+  "lib/batiment-logement.ts",
+  "lib/bpu.ts",
+  "lib/historique-attestation.ts",
 ];
 const ENTETE =
   "// Copie générée depuis app/src par functions/scripts/partage.js : ne pas modifier ici.\n";

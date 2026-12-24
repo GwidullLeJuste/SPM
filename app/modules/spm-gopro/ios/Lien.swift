@@ -70,7 +70,7 @@ final class Lien {
     if let s { Reseau.quitter(s) }
     let f = Task {
       await precedente?.value
-      await c?.fermer()
+      await c?.fermer(eteindreWifi: true)
       if r != nil { Reseau.effacerVignettes() }
     }
     fermeture = f

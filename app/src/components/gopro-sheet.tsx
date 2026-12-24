@@ -17,10 +17,12 @@ import { gopro } from "@/gopro";
 import type { PhotoCopiee } from "@/gopro/index";
 import { useDesign } from "@/hooks/use-design";
 import {
+  memePhoto,
   messageGopro,
   photosDeLaListe,
   TEXTE_ETAPE,
   type EtapeGopro,
+  type PhotoAttendue,
   type PhotoGopro,
 } from "@/lib/gopro";
 import { supprimerFichier } from "@/lib/hors-ligne/stockage";
@@ -30,12 +32,15 @@ import { showToast } from "@/lib/toast";
 const PAR_PAGE = 24;
 
 export function GoproSheet({
+  attendues,
   onClose,
   onPhotos,
 }: {
+  /** Photos prises depuis la montre : elles seules sont montrées, cochées si la date convient */
+  attendues?: PhotoAttendue[];
   onClose: () => void;
   /** Photos copiées sur l'iPhone ; à effacer après l'envoi */
-  onPhotos: (photos: PhotoCopiee[]) => void;
+  onPhotos: (photos: (PhotoCopiee & { chemin: string })[]) => void;
 }) {
   const { colors } = useDesign();
   const [essai, setEssai] = useState(0);
@@ -47,6 +52,7 @@ export function GoproSheet({
   const [choisies, setChoisies] = useState<string[]>([]);
   const [copie, setCopie] = useState<number | null>(null);
   const ouverte = useRef(true);
+  const aPrendre = useRef(attendues);
 
   useEffect(() => {
     ouverte.current = true;
@@ -62,7 +68,24 @@ export function GoproSheet({
       .then((r) => {
         if (!actif) return;
         if (r.erreur !== undefined) setErreur(r.erreur);
-        else setPhotos(photosDeLaListe(r.liste));
+        else {
+          const liste = photosDeLaListe(r.liste);
+          const voulues = aPrendre.current;
+          const retenues = voulues
+            ? liste.filter((p) => voulues.some((v) => v.chemin === p.chemin))
+            : liste;
+          setPhotos(retenues);
+          if (voulues)
+            setChoisies(
+              retenues
+                .filter((p) =>
+                  voulues.some(
+                    (v) => v.chemin === p.chemin && memePhoto(p, v.takenAt),
+                  ),
+                )
+                .map((p) => p.chemin),
+            );
+        }
       });
     return () => {
       actif = false;
@@ -106,12 +129,12 @@ export function GoproSheet({
     );
 
   const joindre = async () => {
-    const copiees: PhotoCopiee[] = [];
+    const copiees: (PhotoCopiee & { chemin: string })[] = [];
     let rate: string | null = null;
     for (const chemin of choisies) {
       setCopie(copiees.length);
       const r = await gopro.photo(chemin);
-      if (r.erreur === undefined) copiees.push(r);
+      if (r.erreur === undefined) copiees.push({ ...r, chemin });
       if (!ouverte.current) break;
       if (r.erreur === undefined) continue;
       // Une photo illisible n'empêche pas les autres ; une liaison coupée, si
@@ -195,7 +218,11 @@ export function GoproSheet({
         <EmptyState
           icon={Icons.image}
           title="Aucune photo"
-          message="La carte de la GoPro ne contient pas de photo."
+          message={
+            attendues
+              ? "Les photos prises depuis la montre ne sont pas sur cette GoPro."
+              : "La carte de la GoPro ne contient pas de photo."
+          }
         />
       ) : (
         <View style={styles.bloc}>

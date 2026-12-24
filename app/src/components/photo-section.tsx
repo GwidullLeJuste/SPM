@@ -30,6 +30,7 @@ import { supprimerFichier } from "@/lib/hors-ligne/stockage";
 import { openStoredFile } from "@/lib/open-file";
 import { reduirePhoto } from "@/lib/reduire-photo";
 import { showToast } from "@/lib/toast";
+import { useEnAttente } from "@/services/file-envoi";
 import { getDownloadUrl } from "@/services/uploads";
 import type { PhotoKind, ReportPhoto } from "@/types/models";
 
@@ -44,25 +45,31 @@ function Thumb({
 }) {
   const { colors } = useDesign();
   const [url, setUrl] = useState<string | null>(null);
+  // Prise depuis la montre et pas encore copiée : relue quand la file d'envoi change
+  const [absente, setAbsente] = useState(false);
+  const enAttente = useEnAttente();
+  const relire = photo.gopro ? enAttente : 0;
   useEffect(() => {
     let alive = true;
     getDownloadUrl(photo.path).then(
       (u) => alive && setUrl(u),
-      () => undefined,
+      () => alive && setAbsente(!!photo.gopro),
     );
     return () => {
       alive = false;
     };
-  }, [photo.path]);
+  }, [photo.path, photo.gopro, relire]);
   return (
     <View style={styles.thumbWrap}>
       <Pressable
         onPress={() =>
-          openStoredFile(photo.path).catch(() =>
-            showToast(
-              "La photo n'a pas pu être ouverte : vérifiez la connexion.",
-            ),
-          )
+          !url && absente
+            ? showToast("Photo encore sur la GoPro.")
+            : openStoredFile(photo.path).catch(() =>
+                showToast(
+                  "La photo n'a pas pu être ouverte : vérifiez la connexion.",
+                ),
+              )
         }
         accessibilityRole="imagebutton"
         accessibilityLabel="Agrandir la photo"
@@ -74,6 +81,8 @@ function Thumb({
             style={StyleSheet.absoluteFill}
             contentFit="cover"
           />
+        ) : absente ? (
+          <Icon name={Icons.gopro} size={28} color={colors.textSecondary} />
         ) : (
           <ActivityIndicator />
         )}

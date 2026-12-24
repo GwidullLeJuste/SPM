@@ -1,0 +1,422 @@
+/**
+ * Attestation faite sur l'Apple Watch (Ludwig seul) : tout ce qui se décide sans la base.
+ *
+ * La montre n'envoie qu'une petite demande (un texte, un code, un tracé). Le document est relu et
+ * refait ici, avec les textes, les contrôles et les droits de l'appli (firestore.rules : l'Admin SDK
+ * passe outre). Aucun prix ne va sur la montre : ils sont complétés par le serveur (src/prix).
+ */
+import { jourIso } from "../connecteur/dates";
+import {
+  attestationManques,
+  photoPathsOf,
+  SIGNATAIRE_LABELS,
+  signataireOptions,
+  signatairePrefill,
+  signatureSvg,
+  type Stroke,
+} from "../partage/attestation";
+import { constatPourRetour, lignesPourNouvelleAttestation } from "../partage/attestation-prefill";
+import { batLogtPour } from "../partage/batiment-logement";
+import { agenceOf, bpuPourBon, lineFromBpu, searchBpu } from "../partage/bpu";
+import { compteRenduAuto } from "../partage/compte-rendu-auto";
+import { ancienneAGarder, devientAuteur, suiteValidation } from "../partage/historique-attestation";
+import { findGestionnaire, findResidence } from "../partage/gestionnaire";
+import type {
+  Bpu,
+  Contact,
+  ModeleCompteRendu,
+  PhotoKind,
+  Report,
+  ReportLine,
+  Signataire,
+  WorkOrder,
+} from "../partage/models";
+import type { RoleMontre } from "./regles";
+
+export { ancienneAGarder, devientAuteur };
+
+export type Moi = { uid: string; role: RoleMontre; nom: string };
+
+/** Demande refusée : le message est montré tel quel sur la montre. */
+export class Refus extends Error {}
+/** Modifiée sur un autre appareil depuis l'affichage : la montre relit. */
+export class Perimee extends Error {
+  constructor() {
+    super("Modifiée sur un autre appareil. Relisez, puis recommencez.");
+  }
+}
+
+const TEXTES = ["constat", "travaux", "defauts", "reste"] as const;
+type Texte = (typeof TEXTES)[number];
+const TEXTE_MAX = 5000;
+
+export type Demande =
+  | { type: "ouvrir" }
+  | { type: "chercher"; mots: string }
+  | { type: "texte"; champ: Texte; texte: string }
+  | { type: "etat"; aReprendre: boolean }
+  | { type: "code"; code: string }
+  | { type: "quantite"; rang: number; quantite: number }
+  | { type: "photo"; categorie: PhotoKind; gopro: string }
+  | { type: "retirerPhoto"; chemin: string }
+  | { type: "avis"; note: number; texte: string }
+  | { type: "signer"; qui: "intervenant" | Signataire; nom: string; image: string }
+  | { type: "valider" };
+
+export type Recu = { bonId: string; id: string; version: number; demande: Demande };
+
+const chaine = (v: unknown, max: number): string | null =>
+  typeof v === "string" && v.length <= max ? v.trim() : null;
+const dans = <T extends string>(v: unknown, l: readonly T[]): T | null =>
+  l.includes(v as T) ? (v as T) : null;
+
+const CATEGORIES = ["defaut", "avant", "apres"] as const;
+const QUI = ["intervenant", "locataire", "gestionnaire", "autre"] as const;
+// Même contrôle que photosDeLaListe (app/src/lib/gopro.ts)
+const PHOTO_GOPRO = /^\w{1,32}\/\w{1,64}\.jpe?g$/i;
+
+/**
+ * Tracé de la montre → image. La montre envoie des points, jamais une image : le document ne peut
+ * pas recevoir un contenu choisi ailleurs (F30).
+ */
+function lireTrace(v: unknown): string | null {
+  const { traits, largeur, hauteur } = (v ?? {}) as Record<string, unknown>;
+  const taille = (n: unknown): n is number => typeof n === "number" && n >= 20 && n <= 2000;
+  if (!taille(largeur) || !taille(hauteur) || !Array.isArray(traits) || traits.length > 300) return null;
+  let points = 0;
+  const strokes: Stroke[] = [];
+  for (const t of traits as unknown[]) {
+    if (!Array.isArray(t) || !t.length || t.length % 2) return null;
+    points += t.length / 2;
+    if (points > 5000) return null;
+    const s: Stroke = [];
+    for (let i = 0; i < t.length; i += 2) {
+      const [x, y] = [t[i], t[i + 1]] as unknown[];
+      if (typeof x !== "number" || typeof y !== "number") return null;
+      if (!(Math.abs(x) <= 4000 && Math.abs(y) <= 4000)) return null;
+      s.push({ x, y });
+    }
+    strokes.push(s);
+  }
+  // Un simple appui n'est pas une signature
+  return points < 5 ? null : signatureSvg(strokes, largeur, hauteur);
+}
+
+function lireDemande(d: Record<string, unknown>): Demande | null {
+  switch (d.type) {
+    case "ouvrir":
+    case "valider":
+      return { type: d.type };
+    case "chercher": {
+      const mots = chaine(d.mots, 200);
+      return mots ? { type: "chercher", mots } : null;
+    }
+    case "texte": {
+      const champ = dans(d.champ, TEXTES);
+      const texte = chaine(d.texte, TEXTE_MAX);
+      return champ && texte !== null ? { type: "texte", champ, texte } : null;
+    }
+    case "etat":
+      return typeof d.aReprendre === "boolean" ? { type: "etat", aReprendre: d.aReprendre } : null;
+    case "code": {
+      const code = chaine(d.code, 60);
+      return code ? { type: "code", code } : null;
+    }
+    case "quantite": {
+      const { rang, quantite } = d;
+      return Number.isInteger(rang) && typeof quantite === "number" && quantite >= 0 && quantite <= 9999
+        ? { type: "quantite", rang: rang as number, quantite }
+        : null;
+    }
+    case "photo": {
+      const categorie = dans(d.categorie, CATEGORIES);
+      return categorie && typeof d.gopro === "string" && PHOTO_GOPRO.test(d.gopro)
+        ? { type: "photo", categorie, gopro: d.gopro }
+        : null;
+    }
+    case "retirerPhoto": {
+      const chemin = chaine(d.chemin, 500);
+      return chemin ? { type: "retirerPhoto", chemin } : null;
+    }
+    case "avis": {
+      const texte = chaine(d.texte, 500);
+      return Number.isInteger(d.note) && (d.note as number) >= 0 && (d.note as number) <= 5 && texte !== null
+        ? { type: "avis", note: d.note as number, texte }
+        : null;
+    }
+    case "signer": {
+      const qui = dans(d.qui, QUI);
+      const nom = chaine(d.nom, 120);
+      const image = lireTrace(d.trace);
+      return qui && nom !== null && image ? { type: "signer", qui, nom, image } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Ce qu'envoie la montre, vérifié champ par champ ; null si quelque chose n'est pas attendu. */
+export function lireRecu(v: unknown): Recu | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const demande = lireDemande(o);
+  const bonId = chaine(o.bonId, 200);
+  const id = chaine(o.id ?? "", 200);
+  const version = o.version ?? 0;
+  if (!demande || !bonId || id === null || typeof version !== "number") return null;
+  return { bonId, id, version, demande };
+}
+
+// ---------- Droits (firestore.rules, match /reports) ----------
+
+const editeur = (m: Moi) => m.role !== "ouvrier";
+const prevu = (w: WorkOrder, m: Moi) => (w.assignedTo ?? []).includes(m.uid);
+
+export const peutCreer = (w: WorkOrder, m: Moi) => editeur(m) || prevu(w, m) || w.createdBy === m.uid;
+
+/** Brouillon modifiable depuis la montre */
+export const peutModifier = (r: Report, w: WorkOrder, m: Moi) =>
+  r.type === "attestation" &&
+  r.status === "brouillon" &&
+  (editeur(m) || r.authorId === m.uid || r.intervenant?.uid === m.uid || (prevu(w, m) && !r.signature));
+
+// ---------- Document ----------
+
+/** Nouvelle attestation, remplie comme dans l'appli (app/document/nouveau.tsx) */
+export function nouvelle(
+  w: WorkOrder,
+  docs: Report[],
+  contacts: Contact[],
+  bpus: Bpu[],
+  moi: Moi,
+  now: number,
+): Omit<Report, "id"> {
+  const duDevis = lignesPourNouvelleAttestation(w.id, docs);
+  const base = {
+    type: "attestation" as const,
+    workOrderId: w.id,
+    numeroBon: w.numeroBon,
+    bailleur: w.bailleur,
+    residence: w.residence,
+    adresse: { ...w.adresse },
+    lieuType: w.lieuType,
+    locataire: w.locataire ? { ...w.locataire } : null,
+    gestionnaire: w.contactSurPlace ?? findGestionnaire(w, contacts),
+    objet: w.objet,
+    dateIntervention: jourIso(w.rdv?.start ?? now),
+    constat: constatPourRetour(w.id, docs) ?? w.objet,
+    travauxRealises: "",
+    lignes: duDevis?.lignes ?? [],
+    bpuId: duDevis?.bpuId ?? bpuPourBon(w.bailleur, agenceOf(findResidence(w, contacts)), bpus)?.id,
+    tauxTVA: 10,
+    totalHT: 0,
+    totalTTC: 0,
+    etatIntervention: "terminee" as const,
+    signature: null,
+    intervenant: { uid: moi.uid, nom: moi.nom, image: null, signedAt: null },
+    defautsConstates: "",
+    photos: [],
+    photoPaths: [],
+    mesures: [],
+    status: "brouillon" as const,
+    authorId: moi.uid,
+    createdAt: now,
+    updatedAt: now,
+    updatedBy: moi.uid,
+  };
+  return { ...base, ...batLogtPour(base, contacts, docs) };
+}
+
+/**
+ * L'attestation du bon à montrer : celle déjà ouverte sur la montre (`id`), sinon le brouillon en
+ * cours (celui du jour d'abord), sinon celle déjà validée ce jour-là
+ */
+export function courante(docs: Report[], w: WorkOrder, moi: Moi, now: number, id = ""): Report | null {
+  const jour = jourIso(w.rdv?.start ?? now);
+  const l = docs.filter((d) => d.type === "attestation").sort((a, b) => b.updatedAt - a.updatedAt);
+  const ouverte = id ? l.find((d) => d.id === id) : undefined;
+  if (ouverte && (ouverte.status !== "brouillon" || peutModifier(ouverte, w, moi))) return ouverte;
+  const brouillons = l.filter((d) => peutModifier(d, w, moi));
+  const brouillon = brouillons.find((d) => d.dateIntervention === jour) ?? brouillons[0];
+  if (brouillon) return brouillon;
+  if (l.some((d) => d.status === "brouillon"))
+    throw new Refus("Un collègue a déjà commencé cette attestation.");
+  return l.find((d) => d.dateIntervention === jour) ?? null;
+}
+
+/** Compte-rendu fait à partir des codes */
+export const autoDe = (r: Omit<Report, "id">, modele: ModeleCompteRendu | null) =>
+  r.lignes.length
+    ? compteRenduAuto(
+        { lignes: r.lignes, objet: r.objet, etatIntervention: r.etatIntervention, resteAFaire: r.resteAFaire },
+        modele,
+      )
+    : "";
+
+/** Le compte-rendu suit les codes choisis tant que personne n'a écrit le sien (comme dans l'appli) */
+export function suivreCodes(
+  avant: Omit<Report, "id">,
+  patch: Partial<Report>,
+  modeles: { avant: ModeleCompteRendu | null; apres: ModeleCompteRendu | null },
+): Partial<Report> {
+  if (patch.travauxRealises !== undefined) return patch;
+  const apres = { ...avant, ...patch };
+  const ecrit = avant.travauxRealises.trim();
+  if (ecrit && ecrit !== autoDe(avant, modeles.avant).trim()) return patch;
+  const auto = autoDe(apres, modeles.apres);
+  return auto === avant.travauxRealises ? patch : { ...patch, travauxRealises: auto };
+}
+
+/** Ce que la demande change dans le brouillon */
+export function modifier(
+  r: Omit<Report, "id">,
+  id: string,
+  d: Demande,
+  bpu: Bpu | null,
+  moi: Moi,
+  now: number,
+  hasard: string,
+): Partial<Report> {
+  switch (d.type) {
+    case "texte": {
+      const champs = {
+        constat: "constat",
+        travaux: "travauxRealises",
+        defauts: "defautsConstates",
+        reste: "resteAFaire",
+      } as const;
+      return { [champs[d.champ]]: d.texte };
+    }
+    case "etat":
+      return d.aReprendre
+        ? { etatIntervention: "a_reprendre" }
+        : { etatIntervention: "terminee", resteAFaire: "" };
+    case "code": {
+      const l = bpu?.lignes.find((x) => x.code === d.code);
+      if (!bpu || !l) throw new Refus("Code absent du BPU de ce bailleur.");
+      if (r.lignes.length >= 60) throw new Refus("60 lignes au plus.");
+      const i = r.lignes.findIndex((x) => x.code === d.code);
+      const lignes: ReportLine[] =
+        i < 0
+          ? [...r.lignes, lineFromBpu(l)]
+          : r.lignes.map((x, j) => (j === i ? { ...x, quantite: x.quantite + 1 } : x));
+      return { lignes, bpuId: bpu.id };
+    }
+    case "quantite": {
+      if (!r.lignes[d.rang]) throw new Perimee();
+      return {
+        lignes: d.quantite
+          ? r.lignes.map((x, j) => (j === d.rang ? { ...x, quantite: d.quantite } : x))
+          : r.lignes.filter((_, j) => j !== d.rang),
+      };
+    }
+    case "photo": {
+      const avant = r.photos ?? [];
+      if (avant.some((p) => p.gopro === d.gopro)) return {};
+      if (avant.length >= 100) throw new Refus("100 photos au plus par document.");
+      // Le nom porte le compte qui enverra le fichier (storage.rules, maPhoto)
+      const path = `reports/${id}/photos/${d.categorie}-${moi.uid}-${now}-${hasard}.jpg`;
+      const photos = [...avant, { path, kind: d.categorie, takenAt: now, gopro: d.gopro }];
+      return { photos, photoPaths: photoPathsOf(photos) };
+    }
+    case "retirerPhoto": {
+      const photos = (r.photos ?? []).filter((p) => p.path !== d.chemin);
+      return { photos, photoPaths: photoPathsOf(photos) };
+    }
+    case "avis":
+      return {
+        avisLocataire: d.note || d.texte ? { note: d.note, ...(d.texte ? { texte: d.texte } : {}) } : null,
+      };
+    case "signer": {
+      if (d.qui === "intervenant") {
+        if (r.intervenant?.image && r.intervenant.uid !== moi.uid)
+          throw new Refus(`${r.intervenant.nom} a déjà signé comme intervenant.`);
+        return { intervenant: { uid: moi.uid, nom: moi.nom, image: d.image, signedAt: now } };
+      }
+      if (!signataireOptions(r).includes(d.qui)) throw new Refus("Ce signataire n'est pas sur le bon.");
+      const pre = signatairePrefill(d.qui, r);
+      const nom = d.nom || pre.nom;
+      if (!nom.trim()) throw new Refus("Dites d'abord le nom de la personne qui signe.");
+      return {
+        signature: { ...pre, signataire: d.qui, nom, image: d.image, signedAt: now },
+        // L'avis est celui du locataire : gardé seulement s'il signe
+        ...(d.qui === "locataire" ? {} : { avisLocataire: null }),
+      };
+    }
+    default:
+      return {};
+  }
+}
+
+export const manquesDe = (r: Omit<Report, "id">): string[] => [
+  ...attestationManques(r),
+  ...(r.intervenant?.image ? [] : ["votre signature"]),
+];
+
+/**
+ * Champs de la validation (comme `valider` de l'appli). `idVersion` : id d'une version nouvelle ;
+ * la même personne qui revalide remplace la sienne (partage/historique-attestation).
+ */
+export function validation(
+  r: Report,
+  moi: Moi,
+  now: number,
+  idVersion: string,
+): Partial<Report> {
+  const manques = manquesDe(r);
+  if (manques.length) throw new Refus(`Il manque ${manques.join(", ")}.`);
+  return {
+    status: "finalise",
+    valideLe: now,
+    ...suiteValidation(r, { uid: moi.uid, nom: moi.nom, le: now, nouvelle: idVersion }),
+  };
+}
+
+/** Un bon facturé, payé, annulé ou à régulariser garde son statut */
+export const statutDuBon = (w: WorkOrder, r: Report): WorkOrder["status"] | null =>
+  ["facture", "paye", "annule", "a_regulariser"].includes(w.status)
+    ? null
+    : r.etatIntervention === "a_reprendre"
+      ? "en_cours"
+      : "termine";
+
+// ---------- Réponses ----------
+
+export type AttestationMontre = ReturnType<typeof versMontre>;
+
+/** Ce que la montre affiche : ni prix, ni téléphone, ni image de signature */
+export function versMontre(r: Omit<Report, "id">, id: string) {
+  return {
+    id,
+    version: id ? r.updatedAt : 0,
+    date: r.dateIntervention,
+    validee: r.status !== "brouillon",
+    constat: r.constat,
+    travaux: r.travauxRealises,
+    defauts: r.defautsConstates ?? "",
+    aReprendre: r.etatIntervention === "a_reprendre",
+    reste: r.resteAFaire ?? "",
+    lignes: r.lignes.map((l) => ({
+      code: l.code ?? "",
+      designation: l.designation,
+      quantite: l.quantite,
+      unite: l.unite ?? "",
+    })),
+    photos: (r.photos ?? []).map((p) => ({ chemin: p.path, categorie: p.kind, aCopier: !!p.gopro })),
+    note: r.avisLocataire?.note ?? 0,
+    avis: r.avisLocataire?.texte ?? "",
+    signataires: signataireOptions(r).map((cle) => ({
+      cle,
+      libelle: SIGNATAIRE_LABELS[cle],
+      nom: signatairePrefill(cle, r).nom,
+    })),
+    signePar: r.signature?.image ? r.signature.nom : "",
+    jaiSigne: !!r.intervenant?.image,
+    manques: manquesDe(r),
+  };
+}
+
+export const codesTrouves = (bpu: Bpu | null, mots: string) =>
+  searchBpu(bpu?.lignes ?? [], mots, 15)
+    .filter((l) => l.code)
+    .map((l) => ({ code: l.code, designation: l.designation, unite: l.unite }));

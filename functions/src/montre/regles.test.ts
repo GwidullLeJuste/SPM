@@ -1,4 +1,4 @@
-import { aLHeureDeNice, fenetre, roleEffectif, sessionCoupee } from "./regles";
+import { aLHeureDeNice, fenetre, roleEffectif, sessionCoupee, voitGopro } from "./regles";
 import { MONTRE_VIDE } from "../partage/montre";
 
 describe("montre : règles serveur", () => {
@@ -27,6 +27,13 @@ describe("montre : règles serveur", () => {
     });
     expect(d.rdvs[0].heure).toBe("14:30");
   });
+});
+
+it("onglet GoPro : le compte de Ludwig seul, pas les autres patrons", () => {
+  expect(voitGopro({ role: "admin", voitPlantages: true })).toBe(true);
+  expect(voitGopro({ role: "admin" })).toBe(false);
+  expect(voitGopro({ voitPlantages: "true" })).toBe(false);
+  expect(voitGopro(undefined)).toBe(false);
 });
 
 describe("sessionCoupee", () => {

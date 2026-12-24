@@ -1,4 +1,10 @@
-import { goproPermise, messageGopro, photosDeLaListe } from "./gopro";
+import {
+  goproPermise,
+  memePhoto,
+  messageGopro,
+  photosACopier,
+  photosDeLaListe,
+} from "./gopro";
 
 const liste = (fs: unknown, d: unknown = "100GOPRO") =>
   JSON.stringify({ id: "1", media: [{ d, fs }] });
@@ -70,4 +76,33 @@ describe("photosDeLaListe", () => {
 it("code inconnu : un message quand même", () => {
   expect(messageGopro("introuvable")).toMatch(/introuvable/);
   expect(messageGopro("zzz")).toMatch(/Réessayez/);
+});
+
+describe("photosACopier", () => {
+  it("photos de la montre pas encore arrivées, jamais un nom inattendu", () => {
+    const photos = [
+      { path: "reports/r/photos/avant-u-1.jpg" },
+      {
+        path: "reports/r/photos/avant-u-2.jpg",
+        gopro: "100GOPRO/GOPR0002.JPG",
+      },
+      {
+        path: "reports/r/photos/apres-u-3.jpg",
+        gopro: "100GOPRO/GOPR0003.JPG",
+      },
+      { path: "reports/r/photos/apres-u-4.jpg", gopro: "../GOPR0004.JPG" },
+    ];
+    expect(photosACopier(photos, new Set([photos[1].path]))).toEqual([
+      { chemin: "100GOPRO/GOPR0003.JPG", path: photos[2].path },
+    ]);
+  });
+
+  it("même nom mais autre jour : pas la même photo", () => {
+    const pris = Date.UTC(2026, 11, 24, 9);
+    const le = (ms: number) => ({ chemin: "x", prise: ms / 1000 });
+    expect(memePhoto(le(pris + 3600_000), pris)).toBe(true);
+    expect(memePhoto(le(pris - 3 * 86400_000), pris)).toBe(false);
+    expect(memePhoto(le(0), pris)).toBe(false);
+    expect(memePhoto(le(pris))).toBe(false);
+  });
 });

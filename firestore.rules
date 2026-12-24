@@ -564,6 +564,8 @@ service cloud.firestore {
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
                     && avisOk(request.resource.data)
+                    && request.resource.data.get('versionValidee', null) == null
+                    && request.resource.data.get('contenuPar', request.auth.uid) == request.auth.uid
                     && !request.resource.data.keys().hasAny(serverFields())
                     && (request.resource.data.get('suiteDevis', null) == null
                         || request.resource.data.suiteDevis in ['accepte', 'refuse', 'travaux_faits']
@@ -592,10 +594,22 @@ service cloud.firestore {
                 && (!('texte' in a) || (a.texte is string && a.texte.size() <= 500)));
       }
 
+      // Historique d'une attestation : on ne se déclare auteur du contenu que soi-même, et la
+      // version validée est toujours nouvelle (jamais une ancienne, qui deviendrait modifiable)
+      function historiqueOk() {
+        let d = request.resource.data;
+        let v = d.get('versionValidee', null);
+        return (d.get('contenuPar', null) == resource.data.get('contenuPar', null)
+                || d.contenuPar == request.auth.uid)
+            && (v == null || v == resource.data.get('versionValidee', null)
+                || (v is string && d.get('contenuPar', '') == request.auth.uid
+                    && !exists(/databases/$(database)/documents/reports/$(reportId)/versions/$(v))));
+      }
+
       function brouillonNonSigne(r) {
         return r.status == 'brouillon' && r.get('signature', null) == null;
       }
-      allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data)
+      allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data) && historiqueOk()
                     && photosOk(request.resource.data) && signaturesOk(request.resource.data)
                     // Bon du document changé : seulement vers aucun bon ou un bon où l'on est prévu (N6)
                     && (doesNotChange(['workOrderId']) || lienBonOk(request.resource.data)) && (
@@ -629,7 +643,8 @@ service cloud.firestore {
     }
 
     // Anciennes versions des attestations / devis : gardées à chaque modification,
-    // jamais modifiées ni supprimées. Historique complet : patron et secrétaires seulement.
+    // jamais supprimées ni modifiées, sauf la version validée d'une attestation par la personne qui
+    // l'a faite, tant que personne d'autre n'a touché au contenu (choix de Ludwig 24/12). Historique complet : patron et secrétaires seulement.
     // Le technicien lit seulement les versions qu'il a validées lui-même : il revoit son
     // attestation telle qu'il l'a faite, jamais les modifications faites ensuite.
     match /reports/{reportId}/versions/{versionId} {
@@ -637,8 +652,11 @@ service cloud.firestore {
                   || (isOuvrier() && resource.data.savedBy == request.auth.uid
                       && resource.data.motif == 'validation');
       // Seul quelqu'un qui peut modifier le document en garde une version
+      function parent() {
+        return get(/databases/$(database)/documents/reports/$(reportId)).data;
+      }
       function peutModifierParent() {
-        let r = get(/databases/$(database)/documents/reports/$(reportId)).data;
+        let r = parent();
         return isEditor()
             || (isOuvrier() && (r.authorId == request.auth.uid
                                 || r.get('intervenant', {}).get('uid', '') == request.auth.uid))
@@ -647,7 +665,15 @@ service cloud.firestore {
       allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
                     && request.resource.data.get('motif', '') in ['avant_modification', 'validation', 'conflit']
                     && peutModifierParent();
-      allow update, delete: if false;
+      allow update: if hasRole() && peutModifierParent()
+                    && parent().type == 'attestation'
+                    && parent().get('versionValidee', '') == versionId
+                    && parent().get('contenuPar', '') == request.auth.uid
+                    && resource.data.savedBy == request.auth.uid
+                    && request.resource.data.savedBy == request.auth.uid
+                    && resource.data.motif == 'validation'
+                    && request.resource.data.motif == 'validation';
+      allow delete: if false;
     }
 
     // Compteur des n° de devis. Le patron règle le prochain numéro ; sinon il n'avance que de 1,

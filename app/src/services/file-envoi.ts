@@ -4,6 +4,7 @@
  * l'application a été fermée entre-temps. Les photos attendent dans le dossier privé de
  * l'application. Sur ordinateur, les modifications partent directement (rien n'est gardé).
  */
+import type { Report } from "@/types/models";
 import {
   collection,
   deleteDoc,
@@ -46,6 +47,7 @@ import {
   stockageDisponible,
   supprimerFichier,
 } from "@/lib/hors-ligne/stockage";
+import { suiteValidation } from "@/lib/historique-attestation";
 import { avecPrix, prixDesLignes, sansPrix } from "@/lib/prix";
 import { showToast } from "@/lib/toast";
 
@@ -172,13 +174,34 @@ async function executerAvecGarde(op: OpDoc): Promise<void> {
     const reste = Object.fromEntries(
       Object.entries(data).filter(([k]) => !champs.includes(k)),
     );
-    const ecrit = { ...sansDependants(reste, conflits), ...aEcrire };
+    const ecrit = {
+      ...sansDependants(reste, conflits),
+      ...aEcrire,
+      ...(op.validation
+        ? suiteValidation(brut as unknown as Report, op.validation)
+        : {}),
+    };
     tx.update(r, document ? sansPrix(ecrit) : ecrit);
     if (refPrix && Array.isArray(ecrit.lignes))
       tx.set(refPrix, {
         prix: prixDesLignes(ecrit.lignes, { lignes: brut.lignes, prix }),
         createdAt: brut.createdAt ?? 0,
       });
+    if (op.validation) {
+      const { id: _id, ...valide } = { ...serveur, ...ecrit };
+      void _id;
+      tx.set(
+        doc(db, op.chemin, "versions", String(ecrit.versionValidee)),
+        {
+          reportId: r.id,
+          data: valide,
+          motif: "validation",
+          savedAt: op.validation.le,
+          savedBy: op.validation.uid,
+          savedByNom: op.validation.nom,
+        },
+      );
+    }
     if (conflits.length && op.perdu) {
       const { id: _id, ...actuel } = serveur;
       void _id;
@@ -445,6 +468,7 @@ export async function ecrireDoc(o: {
   condition?: Donnees;
   apres?: string;
   fusion?: string[];
+  validation?: OpDoc["validation"];
 }): Promise<void> {
   if (!stockageDisponible) {
     await executerDoc({ ...o, id: "", cree: 0 });

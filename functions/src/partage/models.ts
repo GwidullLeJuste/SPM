@@ -456,6 +456,8 @@ export interface ReportPhoto {
   path: string; // chemin Storage reports/{id}/photos/…
   kind: PhotoKind;
   takenAt: number;
+  /** Prise depuis la montre : nom sur la carte de la GoPro (« 100GOPRO/GOPR0001.JPG »), copiée ensuite par l'iPhone */
+  gopro?: string;
 }
 
 /** Qui signe l'attestation */
@@ -567,6 +569,10 @@ export interface Report {
    * les précédentes restent dans l'historique (versions/).
    */
   revision?: { n: number; le: number; parNom: string } | null;
+  /** Attestation : dernière personne à en avoir changé le contenu (lib/historique-attestation) */
+  contenuPar?: string;
+  /** Attestation : sa version validée dans versions/, remplacée si la même personne revalide */
+  versionValidee?: string | null;
 }
 
 /**

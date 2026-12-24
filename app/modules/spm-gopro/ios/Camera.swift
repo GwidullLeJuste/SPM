@@ -1,4 +1,5 @@
-// Liaison Bluetooth avec la GoPro : la trouver, s'y associer, allumer et éteindre son Wi-Fi.
+// Liaison Bluetooth avec la GoPro : la trouver, s'y associer, prendre une photo, allumer son Wi-Fi.
+// Même fichier dans targets/montre (gopro-copies.test.ts vérifie que les deux sont identiques).
 // Tout se passe sur le fil principal (file choisie à la création du central).
 import CoreBluetooth
 import Foundation
@@ -8,6 +9,7 @@ final class Camera: NSObject {
   private static func gp(_ n: String) -> CBUUID { CBUUID(string: "B5F9\(n)-AA8D-11E3-9046-0002A5D5C51B") }
   private let commande = gp("0072"), commandeRep = gp("0073")
   private let reglage = gp("0074"), reglageRep = gp("0075")
+  private let question = gp("0076"), questionRep = gp("0077")
   private let reseau = gp("0091"), reseauRep = gp("0092")
   private let ssid = gp("0002"), motDePasse = gp("0003")
   /// GoPro déjà associées à cet iPhone : reprises avant toute autre caméra à portée
@@ -29,6 +31,8 @@ final class Camera: NSObject {
     super.init()
     central = CBCentralManager(delegate: self, queue: .main)
   }
+
+  var ouverte: Bool { !fermee }
 
   // MARK: Actions
 
@@ -71,17 +75,41 @@ final class Camera: NSObject {
     }
   }
 
+  /// Prend une photo et rend son nom sur la carte (« 100GOPRO/GOPR0001.JPG »), s'il est connu
+  func prendrePhoto() async throws -> String? {
+    try await ordre(GoPro.modePhoto)
+    try await attendreLibre()
+    // Sans le nom d'avant, on ne saurait pas si celui d'après est bien le nouveau
+    var avant: String?
+    var nomDonne = true
+    do { avant = try await dernierePhoto() } catch { nomDonne = false }
+    try await ordre(GoPro.declencher)
+    try await Task.sleep(for: .milliseconds(300))
+    try await attendreLibre()
+    // La photo est prise : une GoPro qui ne donne pas le nom n'est pas une erreur
+    for _ in 0..<8 where nomDonne && !fermee {
+      if let nom = try? await dernierePhoto(), nom != avant { return nom }
+      try? await Task.sleep(for: .milliseconds(300))
+    }
+    return nil
+  }
+
+  private func dernierePhoto() async throws -> String? {
+    GoPro.photoDe(
+      try await envoyer(GoPro.dernierFichier, sur: question, reponse: questionRep, delai: 2))
+  }
+
   func allumerWifi() async throws -> (nom: String, motDePasse: String) {
-    let r = try await envoyer(GoPro.wifiAllume, sur: commande, reponse: commandeRep, delai: 5)
-    guard r.count >= 2, r[0] == GoPro.wifiAllume[0], r[1] == 0 else { throw Souci("silence") }
+    try await ordre(GoPro.wifiAllume)
     let n = String(decoding: try await lire(ssid, delai: 5), as: UTF8.self)
     let m = String(decoding: try await lire(motDePasse, delai: 5), as: UTF8.self)
     return (n, m)
   }
 
-  /// Éteint le Wi-Fi de la GoPro (économise sa batterie) puis coupe la liaison.
-  func fermer() async {
-    if !fermee, canaux[commande] != nil {
+  /// Coupe la liaison. L'iPhone éteint aussi le Wi-Fi de la GoPro (économise sa batterie) ;
+  /// la montre n'y touche pas : l'iPhone est peut-être en train de copier.
+  func fermer(eteindreWifi: Bool) async {
+    if eteindreWifi, !fermee, canaux[commande] != nil {
       _ = try? await envoyer(GoPro.wifiEteint, sur: commande, reponse: commandeRep, delai: 2)
     }
     abandonner(Souci("annule"))
@@ -90,6 +118,19 @@ final class Camera: NSObject {
   // MARK: Messages
 
   private var demandeEnCours: Bool { CBCentralManager.authorization == .notDetermined }
+
+  private func ordre(_ charge: [UInt8]) async throws {
+    let r = try await envoyer(charge, sur: commande, reponse: commandeRep, delai: 5)
+    guard r.count >= 2, r[0] == charge[0], r[1] == 0 else { throw Souci("silence") }
+  }
+
+  private func attendreLibre() async throws {
+    for _ in 0..<60 {
+      if GoPro.libre(try await envoyer(GoPro.etat, sur: question, reponse: questionRep, delai: 5)) == true { return }
+      try await Task.sleep(for: .milliseconds(250))
+    }
+    throw Souci("occupee")
+  }
 
   private func ecrire(_ charge: [UInt8], sur canal: CBUUID) {
     guard let c = canaux[canal] else { return }
@@ -169,7 +210,12 @@ final class Camera: NSObject {
 }
 
 extension Camera: CBCentralManagerDelegate, CBPeripheralDelegate {
-  nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {}
+  /// Bluetooth coupé en cours de route : iOS n'annonce pas toujours la fin de la liaison
+  nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+    MainActor.assumeIsolated {
+      if central.state != .poweredOn, appareil != nil || liaison != nil { abandonner(Souci("bluetooth")) }
+    }
+  }
 
   nonisolated func centralManager(
     _ central: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber
@@ -200,7 +246,7 @@ extension Camera: CBCentralManagerDelegate, CBPeripheralDelegate {
     MainActor.assumeIsolated {
       for c in service.characteristics ?? [] {
         canaux[c.uuid] = c
-        if [commandeRep, reglageRep, reseauRep].contains(c.uuid) { p.setNotifyValue(true, for: c) }
+        if [commandeRep, reglageRep, questionRep, reseauRep].contains(c.uuid) { p.setNotifyValue(true, for: c) }
       }
       servicesRestants -= 1
       guard servicesRestants == 0 else { return }

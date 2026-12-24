@@ -48,6 +48,8 @@ struct MontreDonnees: Codable {
   let rdvs: [RdvMontre]
   let materiel: [MaterielMontre]
   let majA: Double
+  /// Onglet « GoPro » (Ludwig seul) ; absent pour les autres et des anciennes tournées gardées
+  let gopro: Bool?
 }
 
 /// Ce que les widgets du cadran affichent : jamais de code, de téléphone ni de nom

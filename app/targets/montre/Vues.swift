@@ -16,6 +16,9 @@ struct RacineVue: View {
         TabView(selection: $onglet) {
           NavigationStack(path: $chemin) { TourneeVue().fondSoir() }.tag(0)
           NavigationStack { MaterielVue().fondSoir() }.tag(1)
+          if tournee.donnees?.gopro == true {
+            NavigationStack { GoproVue(affichee: onglet == 2).fondSoir() }.tag(2)
+          }
         }
         .tabViewStyle(.verticalPage)
       } else {
@@ -225,6 +228,7 @@ struct FicheVue: View {
   @State private var confirmer: String?
   @State private var envoi = false
   @State private var message: String?
+  @State private var attestation = false
 
   /// Version à jour de ce rendez-vous (après une action)
   private var rdv: RdvMontre {
@@ -301,6 +305,14 @@ struct FicheVue: View {
           .background(FondCarte())
         }
 
+        // Ludwig seul, comme l'onglet GoPro ; le serveur revérifie (montreAttestation)
+        if tournee.donnees?.gopro == true && !rdv.bonId.isEmpty {
+          Button {
+            attestation = true
+          } label: {
+            Label("Attestation", systemImage: "doc.text").frame(maxWidth: .infinity)
+          }
+        }
         if rdv.peutCommencer {
           Button {
             confirmer = "commencer"
@@ -322,6 +334,7 @@ struct FicheVue: View {
       }
     }
     .navigationTitle(rdv.heure)
+    .fullScreenCover(isPresented: $attestation) { AttestationVue(bonId: rdv.bonId) }
     .confirmationDialog(
       confirmer == "terminer" ? "Intervention terminée ?" : "Commencer l'intervention ?",
       isPresented: Binding(get: { confirmer != nil }, set: { if !$0 { confirmer = nil } })
