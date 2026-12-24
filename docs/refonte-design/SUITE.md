@@ -70,3 +70,9 @@ Rien côté code pour la refonte. Restent les essais sur appareils et la mise en
 
 Agenda sur téléphone en portrait : une liste ; on ne touche plus une heure libre pour créer un
 rendez-vous (bouton « + »). Grille à une colonne par technicien en paysage et sur écran large.
+
+Ouverture de l'appli (24/12, demande de Ludwig) : le patron (et tout administrateur sans
+`afficheSecretaire`) arrive sur « Ma journée », placé tout à gauche de la barre, puis « Suivi ».
+Une fois par lancement et seulement depuis l'accueil (un lien de notification n'est pas détourné).
+Testé sur la démo web (Phillipe, Ludwig → Ma journée ; Samantha, Romain inchangés). Pas vérifié
+sur iPhone ni Android.
