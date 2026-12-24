@@ -75,6 +75,8 @@ const QUI = ["intervenant", "locataire", "gestionnaire", "autre"] as const;
 // Même contrôle que photosDeLaListe (app/src/lib/gopro.ts)
 const PHOTO_GOPRO = /^\w{1,32}\/\w{1,64}\.jpe?g$/i;
 
+const MARGE = 8;
+
 /**
  * Tracé de la montre → image. La montre envoie des points, jamais une image : le document ne peut
  * pas recevoir un contenu choisi ailleurs (F30).
@@ -99,7 +101,20 @@ function lireTrace(v: unknown): string | null {
     strokes.push(s);
   }
   // Un simple appui n'est pas une signature
-  return points < 5 ? null : signatureSvg(strokes, largeur, hauteur);
+  if (points < 5) return null;
+  // Signée sur tout l'écran, plus haut que large : image serrée sur le tracé, lisible dans le PDF
+  const axe = (k: "x" | "y") => {
+    const l = strokes.flatMap((s) => s.map((p) => p[k]));
+    const [min, max] = [Math.min(...l), Math.max(...l)];
+    const taille = Math.max(max - min, 60) + 2 * MARGE;
+    return { debut: (min + max - taille) / 2, taille };
+  };
+  const [x, y] = [axe("x"), axe("y")];
+  return signatureSvg(
+    strokes.map((s) => s.map((p) => ({ x: p.x - x.debut, y: p.y - y.debut }))),
+    x.taille,
+    y.taille,
+  );
 }
 
 function lireDemande(d: Record<string, unknown>): Demande | null {

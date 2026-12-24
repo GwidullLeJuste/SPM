@@ -115,6 +115,14 @@ describe("demande de la montre", () => {
     const r = lireRecu({ ...ok, type: "signer", qui: "autre", nom: "x", trace });
     expect(r?.demande).toMatchObject({ image: expect.stringMatching(/^data:image\/svg\+xml/) });
   });
+
+  it("serre l'image sur le tracé, même signé dans un coin de l'écran", () => {
+    const coin = { largeur: 400, hauteur: 480, traits: [[100, 300, 200, 310, 250, 340, 280, 300, 300, 320]] };
+    const r = lireRecu({ ...ok, type: "signer", qui: "autre", nom: "x", trace: coin });
+    const svg = decodeURIComponent((r?.demande as { image: string }).image);
+    expect(svg).toContain('viewBox="0 0 216 76"');
+    expect(svg).toContain("M8 18L108 28");
+  });
 });
 
 describe("droits", () => {

@@ -35,7 +35,7 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   gardée ; une autre personne fait une nouvelle version et l'ancienne reste. `lib/historique-attestation.ts`, règles
   `historiqueOk` et `versions/` (tests dans `tests/rules`), `functions/src/montre`. Devis inchangés.
 - Attestation de A à Z sur l'Apple Watch (demande du 24/12, Ludwig seul) : constat, travaux, codes BPU, photos GoPro, avis,
-  signatures, validation, sans l'iPhone. Les photos sont copiées ensuite par l'iPhone et le PDF se refait. Serveur testé ;
+  signatures, validation, sans l'iPhone.  Signature sur tout l'écran de la montre (demande du 24/12), image serrée sur le tracé par le serveur. Les photos sont copiées ensuite par l'iPhone et le PDF se refait. Serveur testé ;
   écrans vérifiés par la compilation seulement (`apple-tv.yml`). Sans réseau, seuls les noms des photos sont gardés si l'écran est fermé.
 
 ## À faire

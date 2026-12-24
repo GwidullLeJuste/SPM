@@ -700,6 +700,8 @@ struct SignatureVue: View {
   let signe: () -> Void
   @State private var traits: [[CGPoint]] = []
   @State private var enCours = false
+  /// Revient à faux même si watchOS interrompt le geste : les boutons réapparaissent toujours
+  @GestureState private var doigtPose = false
   @State private var taille = CGSize.zero
 
   /// Un simple appui n'est pas une signature (le serveur le refuse aussi)
@@ -707,47 +709,68 @@ struct SignatureVue: View {
 
   var body: some View {
     NavigationStack {
-      VStack(spacing: 4) {
-        GeometryReader { g in
-          Canvas { dessin, _ in
-            for t in traits {
-              var p = Path()
-              p.addLines(t)
-              dessin.stroke(p, with: .color(.black), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-            }
+      GeometryReader { g in
+        Canvas { dessin, _ in
+          for t in traits {
+            var p = Path()
+            p.addLines(t)
+            dessin.stroke(p, with: .color(.black), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
           }
-          .background(.white, in: RoundedRectangle(cornerRadius: 12))
-          .contentShape(Rectangle())
-          .gesture(
-            DragGesture(minimumDistance: 0)
-              .onChanged { v in
-                if enCours { traits[traits.count - 1].append(v.location) } else { traits.append([v.location]) }
-                enCours = true
-                taille = g.size
-              }
-              .onEnded { _ in enCours = false }
-          )
-          .accessibilityLabel("Zone de signature")
         }
-        Text(m.message ?? (nom.isEmpty ? "Signez dans le cadre" : nom)).font(.caption2).lineLimit(2)
+        .background(.white)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .updating($doigtPose) { _, pose, _ in pose = true }
+            .onChanged { v in
+              if enCours { traits[traits.count - 1].append(v.location) } else { traits.append([v.location]) }
+              enCours = true
+              taille = g.size
+            }
+        )
+        .onChange(of: doigtPose) { _, pose in if !pose { enCours = false } }
+        .accessibilityLabel("Zone de signature")
+      }
+      // Tout l'écran, bords compris. Ce qui est posé dessus s'efface pendant qu'on signe
+      .ignoresSafeArea()
+      .overlay {
+        if traits.isEmpty || m.message != nil {
+          Text(m.message ?? (nom.isEmpty ? "Signez ici" : "Signez ici\n\(nom)"))
+            .font(.footnote)
+            .foregroundStyle(.black.opacity(0.6))
+            .multilineTextAlignment(.center)
+            .opacity(enCours ? 0 : 1)
+            .allowsHitTesting(false)
+        }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        if assez {
+          Button {
+            Task { await envoyer() }
+          } label: {
+            Group {
+              if m.envoi { ProgressView().tint(.white) } else { Image(systemName: "checkmark").font(.title3.bold()) }
+            }
+            .foregroundStyle(.white)
+            .frame(width: 52, height: 52)
+            .background(.black, in: Circle())
+          }
+          .buttonStyle(.plain)
+          .disabled(m.envoi)
+          .opacity(enCours ? 0 : 1)
+          .accessibilityLabel("Enregistrer la signature")
+        }
       }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button {
             if traits.isEmpty { fermer() } else { traits = [] }
           } label: {
-            Image(systemName: traits.isEmpty ? "xmark" : "arrow.counterclockwise")
+            Image(systemName: traits.isEmpty ? "xmark" : "arrow.counterclockwise").foregroundStyle(.black)
           }
+          .disabled(m.envoi)
+          .opacity(enCours ? 0 : 1)
           .accessibilityLabel(traits.isEmpty ? "Fermer" : "Recommencer")
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button {
-            Task { await envoyer() }
-          } label: {
-            if m.envoi { ProgressView() } else { Image(systemName: "checkmark") }
-          }
-          .disabled(!assez || m.envoi)
-          .accessibilityLabel("Enregistrer la signature")
         }
       }
     }
