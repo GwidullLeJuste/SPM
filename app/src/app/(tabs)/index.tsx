@@ -1132,7 +1132,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
               {majusculeInitiale(formatDateLongFr(now))}
             </Text>
           </View>
-          <BoutonParametres />
+          <BoutonParametres seulementSiAction />
         </View>
         <Button
           title="Saisir un bon"

@@ -26,6 +26,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - CI `.github/workflows/apple-tv.yml` : compile l'Apple TV et vérifie le Swift de la montre à chaque
   modification du code Apple. Apple TV : compile. Montre : première vérification en échec
   (`Session.swift`), corrigée ; vérification verte le 22/12.
+- 24/12 (demande de Ludwig) : plus de roue dentée « Paramètres » en haut de Ma journée et Suivi ; un appui sur la
+  photo (ou les 3 lettres) de la personne ouvre les Paramètres (`components/bouton-parametres.tsx`). Ordinateur inchangé
+  (Paramètres dans la barre latérale). Vu dans la démo web à 390 px ; pas essayé sur un vrai téléphone.
 
 ## À faire
 
