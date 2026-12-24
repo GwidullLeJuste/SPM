@@ -8,7 +8,6 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { AvatarTech } from "@/components/avatar-tech";
 import { BulleBailleur } from "@/components/bulle-bailleur";
 import { CarteMaintenant } from "@/components/ma-journee-carte";
 import { Button } from "@/components/ui/button";
@@ -120,14 +119,6 @@ export function MaJournee({
           </Text>
         </View>
         <BoutonParametres />
-        {user ? (
-          <AvatarTech
-            assignedTo={[user.uid]}
-            users={new Map([[user.uid, user]])}
-            prefixe="Connecté :"
-            size={44}
-          />
-        ) : null}
       </View>
 
       {courante ? (
