@@ -27,15 +27,23 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   modification du code Apple. Apple TV : compile. Montre : première vérification en échec
   (`Session.swift`), corrigée ; vérification verte le 22/12.
 
+- Photos de la GoPro (demande du 24/12, Ludwig seul, iPhone) : bouton « GoPro » sous « Photographier » et « Galerie »,
+  fenêtre de choix. Variante écartée : trois boutons sur une ligne (« Photographier » est coupé à 390 px).
+  Essayé dans la démo web avec une fausse caméra ; compilation : `.github/workflows/gopro-ios.yml`.
+
 ## À faire
 
-Rien côté code pour la refonte. Restent les essais sur appareils et la mise en service (ci-dessous).
+- GoPro : déclencher la photo depuis la montre, pour Ludwig seul (plan dans le projet « GoPro Apple Watch »).
+
+Rien d'autre côté code pour la refonte. Restent les essais sur appareils et la mise en service (ci-dessous).
 
 **Autres assistants (demande de Ludwig du 22/12).** Fait : **Claude et ChatGPT** par le même connecteur
 (`docs/connecteur-claude.md`), avec les devis (`rediger_devis`, `modifier_devis`). Dernière précision de Ludwig :
 **ChatGPT seulement** en plus de Claude ; Gemini, Siri et les autres ne sont pas à faire sauf nouvelle demande.
 
 ## Pas vérifié (Ludwig teste sur ses appareils)
+
+- GoPro : jamais essayée avec une vraie caméra ni un vrai iPhone (association, Wi-Fi, vitesse de copie, demandes d'iOS).
 
 - Connecteur : jamais essayé avec le vrai Claude ni le vrai ChatGPT (il faut Firebase en service) ; essayé en local
   (connexion, outils, numérotation des devis dans l'émulateur Firestore).

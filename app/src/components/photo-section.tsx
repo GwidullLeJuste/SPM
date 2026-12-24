@@ -3,6 +3,7 @@
  * appareil photo du téléphone ou galerie, miniatures, agrandir, retirer.
  * Galerie : plusieurs photos d'un coup. Appareil photo : après chaque photo,
  * « Autre photo » relance l'appareil sans repasser par les boutons.
+ * GoPro : troisième bouton, sur l'iPhone de Ludwig seulement (lib/gopro).
  */
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -17,10 +18,15 @@ import {
   View,
 } from "react-native";
 
+import { GoproSheet } from "@/components/gopro-sheet";
 import { Button } from "@/components/ui/button";
 import { Icon, Icons } from "@/components/ui/icon";
 import { Radius, Spacing, Type } from "@/constants/theme";
+import { gopro } from "@/gopro";
+import { useAuth } from "@/hooks/use-auth";
 import { useDesign } from "@/hooks/use-design";
+import { goproPermise } from "@/lib/gopro";
+import { supprimerFichier } from "@/lib/hors-ligne/stockage";
 import { openStoredFile } from "@/lib/open-file";
 import { reduirePhoto } from "@/lib/reduire-photo";
 import { showToast } from "@/lib/toast";
@@ -53,7 +59,9 @@ function Thumb({
       <Pressable
         onPress={() =>
           openStoredFile(photo.path).catch(() =>
-            showToast("La photo n'a pas pu être ouverte : vérifiez la connexion."),
+            showToast(
+              "La photo n'a pas pu être ouverte : vérifiez la connexion.",
+            ),
           )
         }
         accessibilityRole="imagebutton"
@@ -105,10 +113,15 @@ export function PhotoSection({
   const { colors } = useDesign();
   // Photos en cours d'envoi (miniatures d'attente)
   const [enCours, setEnCours] = useState(0);
+  const { user } = useAuth();
+  const avecGopro = goproPermise(user) && gopro.disponible();
+  const [goproOuverte, setGoproOuverte] = useState(false);
   const mine = photos.filter((p) => p.kind === kind);
 
   /** Envoie les photos une par une (chacune garde sa file d'envoi hors ligne). */
-  async function envoyer(assets: ImagePicker.ImagePickerAsset[]) {
+  async function envoyer(
+    assets: { uri: string; mimeType?: string; width: number; height: number }[],
+  ) {
     setEnCours(assets.length);
     try {
       for (const [i, a] of assets.entries()) {
@@ -242,6 +255,29 @@ export function PhotoSection({
           />
         </View>
       )}
+      {avecGopro && !readOnly ? (
+        <Button
+          title="GoPro"
+          accessibilityHint="Choisir des photos prises avec la GoPro"
+          icon={Icons.gopro}
+          size="medium"
+          variant="secondary"
+          disabled={enCours > 0}
+          onPress={() => setGoproOuverte(true)}
+          fullWidth
+          testID={`gopro-${kind}`}
+        />
+      ) : null}
+      {goproOuverte ? (
+        <GoproSheet
+          onClose={() => setGoproOuverte(false)}
+          onPhotos={(copiees) =>
+            void envoyer(copiees)
+              .catch(() => showToast("Une photo n'a pas pu être ajoutée."))
+              .finally(() => copiees.forEach((p) => supprimerFichier(p.uri)))
+          }
+        />
+      ) : null}
     </View>
   );
 }

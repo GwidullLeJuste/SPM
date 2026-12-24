@@ -1,0 +1,43 @@
+name: GoPro sur iPhone (compilation)
+# Quand la liaison GoPro change (dépôt public : minutes macOS gratuites), ou à la main
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/modules/spm-gopro/**"
+      - ".github/workflows/gopro-ios.yml"
+permissions:
+  contents: read
+jobs:
+  messages:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - working-directory: app/modules/spm-gopro
+        run: swiftc -o /tmp/essais essais/main.swift ios/Protocole.swift && /tmp/essais
+      # Vérification rapide des types, sans le module Expo
+      - working-directory: app/modules/spm-gopro/ios
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -module-name SpmGopro -sdk "$sdk" \
+            -target arm64-apple-ios16.4 Protocole.swift Camera.swift Reseau.swift Lien.swift
+  # Le module dans le vrai projet Xcode (créé par Expo), avec ExpoModulesCore
+  module:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform ios --no-install
+      - run: |
+          grep -r "HotspotConfiguration" ios/*/*.entitlements
+          plutil -p ios/SPM/Info.plist | grep -A8 -E "NSAppTransport|NSBluetooth|NSLocalNetwork"
+      - run: pod install
+        working-directory: app/ios
+      - run: |
+          set -o pipefail
+          xcodebuild -project Pods/Pods.xcodeproj -target SpmGopro -sdk iphoneos -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*spm-gopro|BUILD|spm-gopro.*(warning|error)" | sort -u
+        working-directory: app/ios

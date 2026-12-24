@@ -138,6 +138,7 @@ export const Icons = {
   montre: { ios: "applewatch", android: "watch", web: "watch" },
   copy: { ios: "doc.on.doc", android: "content_copy", web: "content_copy" },
   image: { ios: "photo", android: "image", web: "image" },
+  gopro: { ios: "camera.aperture", android: "camera", web: "camera" },
   urgent: { ios: "bolt.fill", android: "bolt", web: "bolt" },
   brouillon: {
     ios: "square.and.pencil",

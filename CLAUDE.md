@@ -383,3 +383,9 @@
   fabriqué par `.github/workflows/logiciel-windows.yml` (artefact `logiciel-windows`,
   installateur NSIS sans droits admin), pas encore signé. Pas de notifications sur ordinateur.
   `docs/DEPLOIEMENT.md` 11, guide Ludwig partie B, guide secrétaire « Au quotidien ».
+- Photos de la GoPro (24/12, demande de Ludwig) : bouton « GoPro » de `PhotoSection`, **pour Ludwig seul** (jeton
+  `voitPlantages`, `goproPermise` de `app/src/lib/gopro.ts`) et sur iPhone seulement (module `app/modules/spm-gopro`,
+  fenêtre `components/gopro-sheet.tsx`). Bluetooth pour allumer le Wi-Fi de la caméra, Wi-Fi pour copier (GoPro ne donne
+  aucun fichier en Bluetooth), puis Wi-Fi quitté et éteint avant l'envoi. Mot de passe du Wi-Fi jamais gardé, journalisé
+  ni donné au JavaScript. Droit iOS « Hotspot » : nouveau build obligatoire. Guide Ludwig partie P. Étape suivante :
+  déclencher la GoPro depuis la montre (Ludwig seul aussi).
