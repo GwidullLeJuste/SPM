@@ -4,7 +4,7 @@ import {
   type BottomTabBarProps,
 } from "expo-router/js-tabs";
 import { noteSesHeures } from "@/lib/heures";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { opsEnAttente, useRefusees } from "@/services/file-envoi";
 import { use, useEffect, useState } from "react";
 import {
@@ -179,8 +179,22 @@ const sceneInterpolator = ({
   },
 });
 
+/** Compte pour lequel l'onglet d'ouverture a déjà été choisi (une fois par lancement). */
+let ouvertPour: string | null = null;
+
 export default function TabsLayout() {
   const { user, role, signOut } = useAuth();
+  const pathname = usePathname();
+  // Patron et techniciens : « Ma journée » d'abord (choix de Ludwig 24/12). Le technicien
+  // l'a déjà en premier onglet ; le patron arrive sur la sienne au lieu de « Suivi ».
+  // Seulement à l'ouverture, sur l'accueil (pas si une notification ouvre un bon).
+  const aMaJournee = role === "admin" && !user?.afficheSecretaire;
+  useEffect(() => {
+    // Juste après la connexion, l'adresse est encore /login : attendre l'accueil
+    if (!user || ouvertPour === user.uid || pathname === "/login") return;
+    ouvertPour = user.uid;
+    if (aMaJournee && pathname === "/") router.navigate("/ma-journee");
+  }, [user, aMaJournee, pathname]);
   // Annuaire reporté en continu depuis les bons et documents (patron, secrétaires)
   useAnnuaireAuto(role === "admin" || role === "secretaire");
   const format = useLayoutFormat();
@@ -190,6 +204,13 @@ export default function TabsLayout() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const desktop = format !== "mobile";
   const openAccount = () => setAccountOpen(true);
+  // Le patron part aussi sur les chantiers : il a en plus la « Ma journée » du technicien
+  const ecranMaJournee = (
+    <Tabs.Screen
+      name="ma-journee"
+      options={{ title: "Ma journée", href: aMaJournee ? undefined : null }}
+    />
+  );
 
   return (
     <BackgroundProvidedContext value={desktop}>
@@ -219,7 +240,10 @@ export default function TabsLayout() {
                 }),
           }}
         >
-          {/* Premier onglet, visible par tout le monde : « Ma journée » pour un technicien
+          {/* Patron (pas Samantha) : « Ma journée » tout à gauche, puis « Suivi »
+              (choix de Ludwig 24/12) ; masqué pour les autres rôles */}
+          {aMaJournee ? ecranMaJournee : null}
+          {/* Visible par tout le monde : « Ma journée » pour un technicien
               (ses interventions du jour), « Suivi » pour le patron et les secrétaires */}
           <Tabs.Screen
             name="index"
@@ -228,15 +252,7 @@ export default function TabsLayout() {
               href: undefined,
             }}
           />
-          {/* Le patron part aussi sur les chantiers : il a en plus la « Ma journée » du technicien */}
-          <Tabs.Screen
-            name="ma-journee"
-            options={{
-              title: "Ma journée",
-              href:
-                role === "admin" && !user?.afficheSecretaire ? undefined : null,
-            }}
-          />
+          {aMaJournee ? null : ecranMaJournee}
           <Tabs.Screen name="bons" options={{ title: "Bons" }} />
           <Tabs.Screen name="calendrier" options={{ title: "Agenda" }} />
           <Tabs.Screen
