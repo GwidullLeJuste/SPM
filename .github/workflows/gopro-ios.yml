@@ -16,9 +16,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - working-directory: app/modules/spm-gopro
         run: swiftc -o /tmp/essais essais/main.swift ios/Protocole.swift && /tmp/essais
-  # Vérification rapide des types, sans le module Expo
+  # Vérification rapide des types, sans le module Expo (macos-26 : aucun Mac libre le 24/12)
   types:
-    runs-on: macos-26
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - working-directory: app/targets/montre
@@ -33,12 +33,15 @@ jobs:
             -target arm64-apple-ios16.4 Protocole.swift Camera.swift Reseau.swift Lien.swift
   # Le module dans le vrai projet Xcode (créé par Expo), avec ExpoModulesCore
   module:
-    runs-on: macos-26
+    runs-on: macos-15
     defaults:
       run:
         working-directory: app
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Le Xcode le plus récent de la machine, demandé par Expo
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+        working-directory: /
       - run: npm ci --no-audit --no-fund
       - run: npx expo prebuild --platform ios --no-install
       - run: |
