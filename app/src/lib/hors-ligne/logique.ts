@@ -2,6 +2,8 @@
  * Logique du mode hors connexion, sans accès au téléphone (testée) : opérations en
  * attente d'envoi et leur effet sur les données gardées sur le téléphone.
  */
+
+import type { Validation } from "@/lib/historique-attestation";
 export type Donnees = Record<string, unknown>;
 
 export type OpDoc = {
@@ -24,6 +26,8 @@ export type OpDoc = {
   aussi?: { chemin: string; si: Donnees }[];
   /** En cas de conflit, la version perdue est gardée dans `<chemin>/versions` */
   perdu?: { uid: string; nom: string };
+  /** Attestation validée : suivi et version décidés dans la transaction (lib/historique-attestation) */
+  validation?: Validation;
   /** Lignes d'un document changées : en transaction, avec leurs prix rangés à part (lib/prix) */
   prix?: boolean;
   /**
@@ -197,6 +201,7 @@ export function verifiee(o: Op): boolean {
       o.nouveau ||
       o.prix ||
       o.condition ||
+      o.validation ||
       (o.garde && Object.keys(o.garde).length)
     )
   );

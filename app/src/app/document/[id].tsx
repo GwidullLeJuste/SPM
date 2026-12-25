@@ -97,6 +97,12 @@ import {
 import { useChromeInsets } from "@/hooks/use-chrome-insets";
 import { useIsDesktop } from "@/hooks/use-layout-format";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  ancienneAGarder,
+  devientAuteur,
+  suiteValidation,
+} from "@/lib/historique-attestation";
+import { GoproAttente, photosSurLaGopro } from "@/components/gopro-attente";
 import { DocumentsLies } from "@/components/documents-lies";
 import { ListGroup, ListRow } from "@/components/ui/list-row";
 import { bonDuDocument, documentsAssocies } from "@/lib/liens";
@@ -151,6 +157,8 @@ import { attribuerNumeroDevis, CompteurNonRegle } from "@/services/compteurs";
 import { majAnnuaire } from "@/lib/annuaire-update";
 import {
   addReportVersion,
+  ecriteIci,
+  nouvelleVersionId,
   deleteReport,
   updateReport,
   type ReportPatch,
@@ -523,21 +531,34 @@ function Editor({
   const nonEnvoye = useRef(false);
   /** Brouillon supprimé : plus rien n'est envoyé */
   const supprime = useRef(false);
+  /** Première modification d'ici : l'état d'avant reste dans l'historique s'il est d'un autre */
+  const garderAncienne = async () => {
+    const cur = latest.current;
+    if (!firstChange.current) return;
+    firstChange.current = false;
+    if (cur.updatedAt <= cur.createdAt && cur.status === "brouillon") return;
+    if (!ancienneAGarder(cur, by.uid)) return;
+    try {
+      await addReportVersion(cur, "avant_modification", by);
+    } catch (e) {
+      firstChange.current = true;
+      throw e;
+    }
+  };
   const sauver = async () => {
     // Lecture seule (version validée du technicien) : rien ne part jamais au serveur
     if (!editable || !nonEnvoye.current || supprime.current) return;
     nonEnvoye.current = false;
     try {
-      if (firstChange.current) {
-        firstChange.current = false;
-        const cur = latest.current;
-        if (cur.updatedAt > cur.createdAt || cur.status !== "brouillon")
-          await addReportVersion(cur, "avant_modification", by);
-      }
+      await garderAncienne();
       const envoye = fRef.current;
       const { patch, verif } = modifsIci(envoye);
       if (Object.keys(patch).length) {
-        await updateReport(report.id, patch, verif);
+        await updateReport(
+          report.id,
+          { ...patch, ...devientAuteur(latest.current, by.uid) },
+          verif,
+        );
         baseRef.current = envoye;
       }
       if (!nonEnvoye.current) setSaved("ok");
@@ -580,9 +601,13 @@ function Editor({
     prixVus.current = prixServeur;
     if (
       !report.updatedBy ||
-      (report.updatedBy === uid && (!prixSeuls || nonEnvoye.current))
+      (prixSeuls
+        ? report.updatedBy === uid && nonEnvoye.current
+        : report.updatedBy === uid && ecriteIci(report.updatedAt))
     )
       return;
+    // Sa version entre dans l'historique si elle est modifiée ici à son tour
+    if (report.updatedBy !== uid) firstChange.current = true;
     const serveur = formFrom(report);
     const ici = fRef.current;
     const { fiche, conflits } = rebaser(baseRef.current, ici, serveur);
@@ -600,7 +625,9 @@ function Editor({
     }
     if (prixSeuls) return;
     showToast(
-      qui ? `Mis à jour par ${qui}` : "Mis à jour depuis un autre appareil",
+      qui && report.updatedBy !== uid
+        ? `Mis à jour par ${qui}`
+        : "Mis à jour depuis un autre appareil",
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [report.updatedAt, prixServeur]);
@@ -926,15 +953,18 @@ function Editor({
     try {
       const apres =
         wo && ajouter && user ? await ajouterAuBon(wo, user.uid) : undefined;
+      await garderAncienne();
+      const auteur = devientAuteur(latest.current, by.uid);
       await updateReport(
         report.id,
         wo
           ? {
+              ...auteur,
               workOrderId: wo.id,
               numeroBon: wo.numeroBon,
               ...(f.objet.trim() ? {} : { objet: wo.objet }),
             }
-          : { workOrderId: null, numeroBon: "" },
+          : { ...auteur, workOrderId: null, numeroBon: "" },
         undefined,
         apres,
       );
@@ -975,29 +1005,16 @@ function Editor({
     setBusy("valider");
     try {
       const valideLe = Date.now();
-      // Déjà validé une fois : c'est une nouvelle version, mise en avant partout ;
-      // l'ancienne reste dans l'historique. Déjà envoyée : à renvoyer au bailleur.
       const avant = latest.current;
-      const dejaValide = !!(avant.valideLe || avant.revision);
-      const suite: Partial<Report> = dejaValide
-        ? {
-            revision: {
-              n: (avant.revision?.n ?? 1) + 1,
-              le: valideLe,
-              parNom: by.nom,
-            },
-            ...(avant.envoyeLe
-              ? {
-                  aRenvoyer: {
-                    motif: "Modifié après l'envoi.",
-                    le: valideLe,
-                    envoyeLe: avant.envoyeLe,
-                  },
-                }
-              : {}),
-          }
-        : {};
+      const validation = {
+        ...by,
+        le: valideLe,
+        nouvelle: nouvelleVersionId(report.id),
+      };
+      // Redécidé au serveur pour une attestation : elle a pu changer entre-temps
+      const suite = suiteValidation(avant, validation);
       const m = modifsIci(f);
+      if (!devis && Object.keys(m.patch).length) await garderAncienne();
       const fresh = {
         ...latest.current,
         ...patchFrom(f),
@@ -1005,12 +1022,15 @@ function Editor({
         status: "finalise" as const,
         valideLe,
       };
-      // Version gardée avant la validation : les règles l'acceptent encore tant que c'est un brouillon
-      await addReportVersion(fresh as Report, "validation", by);
+      // Devis : version gardée avant, les règles l'acceptent encore tant que c'est un brouillon.
+      // Attestation : version écrite avec le document.
+      if (devis) await addReportVersion(fresh as Report, "validation", by);
       await updateReport(
         report.id,
         { ...m.patch, ...suite, status: "finalise", valideLe },
         m.verif,
+        undefined,
+        devis ? undefined : validation,
       );
       baseRef.current = f;
       versAnnuaire(fresh as Report);
@@ -1041,7 +1061,12 @@ function Editor({
     try {
       const m = modifsIci(f);
       if (Object.keys(m.patch).length) {
-        await updateReport(report.id, m.patch, m.verif);
+        await garderAncienne();
+        await updateReport(
+          report.id,
+          { ...m.patch, ...devientAuteur(latest.current, by.uid) },
+          m.verif,
+        );
         baseRef.current = f;
       }
       versAnnuaire({ ...latest.current, ...patchFrom(f) } as Report);
@@ -1105,9 +1130,29 @@ function Editor({
   };
 
   const peutMarquer = role === "admin" || role === "secretaire";
+  /** Photos prises depuis la montre et pas encore copiées : le bailleur recevrait un PDF sans elles */
+  const photosPretes = async (): Promise<boolean> => {
+    const n = await photosSurLaGopro(report.photos ?? []);
+    if (!n) return true;
+    const titre = `${n} photo${n > 1 ? "s" : ""} encore sur la GoPro`;
+    const texte = "Le PDF ne les contient pas. Continuer quand même ?";
+    if (Platform.OS === "web") return window.confirm(`${titre}\n\n${texte}`);
+    return new Promise((ok) =>
+      Alert.alert(
+        titre,
+        texte,
+        [
+          { text: "Annuler", style: "cancel", onPress: () => ok(false) },
+          { text: "Continuer sans elles", onPress: () => ok(true) },
+        ],
+        { cancelable: true, onDismiss: () => ok(false) },
+      ),
+    );
+  };
   const marquerEnvoye = async (envoye: boolean) => {
     setBusy("envoye");
     try {
+      if (envoye && !(await photosPretes())) return;
       await updateReport(report.id, patchEnvoi(envoye));
       showToast(
         envoye
@@ -1155,6 +1200,7 @@ function Editor({
   const exporter = async () => {
     setBusy("pdf");
     try {
+      if (!(await photosPretes())) return;
       await exportAttestation(
         { ...latest.current, ...patchFrom(f) } as Report,
         { etabliPar: user?.displayName, sansPrix: !voitPrix },
@@ -1912,6 +1958,7 @@ function Editor({
         testID="attestation"
       >
         <Stack.Screen options={{ title: devis ? "Devis" : "Attestation" }} />
+        <GoproAttente photos={report.photos ?? []} />
         {verrouille ? (
           <Card testID="bloc-valide">
             <View style={styles.headRow}>

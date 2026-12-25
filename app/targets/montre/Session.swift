@@ -1,5 +1,5 @@
 // Session Firebase de la montre, sans SDK : API REST d'Authentication et fonctions
-// « callable » du serveur (montreTournee, montreAction). Fonctionne en Wi-Fi ou en
+// « callable » du serveur (montreTournee, montreAction, montreAttestation). Fonctionne en Wi-Fi ou en
 // cellulaire, sans l'iPhone.
 
 import Foundation
@@ -8,13 +8,15 @@ enum ErreurSession: LocalizedError {
   case nonConnecte
   case deconnecte(String)
   case serveur(String)
+  /// Modifié sur un autre appareil : à relire
+  case perimee(String)
   case reseau
 
   var errorDescription: String? {
     switch self {
     case .nonConnecte: return "Connectez la montre depuis l'iPhone."
     case .deconnecte(let m): return m
-    case .serveur(let m): return m
+    case .serveur(let m), .perimee(let m): return m
     case .reseau: return "Pas de connexion. Réessayez en Wi-Fi ou en cellulaire."
     }
   }
@@ -87,6 +89,11 @@ actor Session {
 
   /// Appelle une fonction du serveur et décode `result`
   func appeler<T: Decodable>(_ nom: String, _ donnees: [String: String] = [:], retour: T.Type) async throws -> T {
+    try await appeler(nom, corps: JSONSerialization.data(withJSONObject: ["data": donnees]), retour: retour)
+  }
+
+  /// `corps` : la demande déjà mise en JSON, sous la clé « data »
+  func appeler<T: Decodable>(_ nom: String, corps: Data, retour: T.Type) async throws -> T {
     guard let ids else { throw ErreurSession.nonConnecte }
     for essai in 0..<2 {
       let jeton = try await jetonValide()
@@ -95,7 +102,7 @@ actor Session {
       req.httpMethod = "POST"
       req.setValue("application/json", forHTTPHeaderField: "Content-Type")
       req.setValue("Bearer \(jeton)", forHTTPHeaderField: "Authorization")
-      req.httpBody = try JSONSerialization.data(withJSONObject: ["data": donnees])
+      req.httpBody = corps
       let (data, reponse) = try await Session.envoyer(req)
       guard let http = reponse as? HTTPURLResponse else { throw ErreurSession.reseau }
       if http.statusCode == 200 {
@@ -112,7 +119,8 @@ actor Session {
         deconnecter()
         throw ErreurSession.deconnecte(erreur?["message"] as? String ?? "Accès refusé.")
       }
-      throw ErreurSession.serveur(erreur?["message"] as? String ?? "Le serveur ne répond pas.")
+      let message = erreur?["message"] as? String ?? "Le serveur ne répond pas."
+      throw statut == "ABORTED" ? ErreurSession.perimee(message) : ErreurSession.serveur(message)
     }
     throw ErreurSession.serveur("Le serveur ne répond pas.")
   }

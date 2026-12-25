@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { BonChoisiContext } from "@/components/bon-choisi";
+import { photosSurLaGopro } from "@/components/gopro-attente";
 import { AnnuaireEcran } from "@/components/annuaire-ecran";
 import {
   ChoixClasseurGrille,
@@ -298,14 +299,25 @@ export function DocumentsEcran({
     );
     setSelection(null);
   };
-  const confirmerEnvoi = () => {
+  const confirmerEnvoi = async () => {
     const n = cochees.length;
     if (!n || envoiEnCours) return;
+    // Photos prises depuis la montre et pas encore copiées : absentes des PDF
+    const surGopro = (
+      await Promise.all(
+        aEnvoyer
+          .filter((r) => cochees.includes(r.id))
+          .map((r) => photosSurLaGopro(r.photos ?? [])),
+      )
+    ).filter(Boolean).length;
     confirmer(
       `Marquer ${nbDocuments(n)} comme envoyé${n > 1 ? "s" : ""} ?`,
-      n > 1
-        ? "Ils passeront dans « Envoyés », avec la date d'aujourd'hui."
-        : "Il passera dans « Envoyés », avec la date d'aujourd'hui.",
+      (surGopro
+        ? `Attention, des photos sont encore sur la GoPro (${nbDocuments(surGopro)}). `
+        : "") +
+        (n > 1
+          ? "Ils passeront dans « Envoyés », avec la date d'aujourd'hui."
+          : "Il passera dans « Envoyés », avec la date d'aujourd'hui."),
       () => void marquerEnvoyes(),
     );
   };

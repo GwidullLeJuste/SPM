@@ -20,7 +20,8 @@ fichier copié une fois, jamais écrasé) : elle n'a pas de règle d'effacement 
 supprimerait des copies de fichiers toujours utilisés. Le versionnage, qui permettrait de ne
 garder que 30 jours les anciennes versions, est impossible sur un bucket à rétention.
 
-En plus, chaque attestation et devis garde l'historique de ses versions (jamais effacé), et
+En plus, chaque attestation et devis garde l'historique de ses versions (jamais effacé ;
+une attestation revalidée par la personne qui l'a faite remplace seulement sa propre version), et
 les PDF sont copiés dans le Google Drive de l'entreprise.
 
 **Protection**

@@ -263,6 +263,14 @@
 - Brouillon d'attestation ou de devis (16/12) : le technicien peut le supprimer (bouton
   « Supprimer le brouillon ») s'il en est l'auteur ou l'intervenant et qu'il n'est pas validé.
   N° du devis supprimé jamais repris (trou accepté par Ludwig).
+- **Historique des attestations (24/12, choix de Ludwig)** : la personne qui a fait l'attestation la
+  corrige et la revalide (photos oubliées ou différentes, texte…) sans ancienne version : sa version
+  validée est **remplacée**, sans nouveau numéro. Une **autre** personne qui la modifie : nouvelle
+  version, l'ancienne reste. Devis : tout reste gardé. Logique : `lib/historique-attestation.ts`
+  (partagée avec la montre) ; champs `contenuPar` (dernier auteur du contenu, marquer envoyé ne
+  compte pas) et `versionValidee` ; toute nouvelle écriture du contenu d'une attestation passe par
+  `ancienneAGarder` et `devientAuteur` ; la validation est décidée au serveur (`suiteValidation`, même
+  transaction que le document). Déjà envoyée au bailleur : toujours « à renvoyer ».
 - Versions des documents (17/12, choix de Ludwig) : une attestation / un devis modifié (secrétaire,
   patron, régularisation…) reste **un seul document** ; partout (Documents, à traiter, Drive : même
   fichier remplacé) seule la dernière version se voit. Les anciennes sont seulement dans « Historique
@@ -383,3 +391,18 @@
   fabriqué par `.github/workflows/logiciel-windows.yml` (artefact `logiciel-windows`,
   installateur NSIS sans droits admin), pas encore signé. Pas de notifications sur ordinateur.
   `docs/DEPLOIEMENT.md` 11, guide Ludwig partie B, guide secrétaire « Au quotidien ».
+- Photos de la GoPro (24/12, demande de Ludwig) : bouton « GoPro » de `PhotoSection`, **pour Ludwig seul** (jeton
+  `voitPlantages`, `goproPermise` de `app/src/lib/gopro.ts`) et sur iPhone seulement (module `app/modules/spm-gopro`,
+  fenêtre `components/gopro-sheet.tsx`). Bluetooth pour allumer le Wi-Fi de la caméra, Wi-Fi pour copier (GoPro ne donne
+  aucun fichier en Bluetooth), puis Wi-Fi quitté et éteint avant l'envoi. Mot de passe du Wi-Fi jamais gardé, journalisé
+  ni donné au JavaScript. Droit iOS « Hotspot » : nouveau build obligatoire. Guide Ludwig partie P. Apple Watch :
+  onglet « GoPro » (`targets/montre/Gopro.swift`) qui déclenche la caméra sans l'iPhone, envoyé par `montreTournee`
+  (`voitGopro`) à Ludwig seul ; `Camera.swift` et `Protocole.swift` = copies du module (test `gopro-copies.test.ts`).
+  Aucune photo sur la montre. Pas sur Wear OS : Ludwig a une Apple Watch.
+- Attestation entière sur l'Apple Watch (24/12, demande de Ludwig, lui seul : `voitGopro`) : bouton « Attestation » d'un
+  rendez-vous (`targets/montre/Attestation.swift`), fonction `montreAttestation` (`functions/src/montre/attestation.ts` :
+  demandes, droits de `firestore.rules`, textes de l'appli ; `attestation-serveur.ts` : transaction, versions). Ni prix, ni
+  téléphone, ni image de signature sur la montre ; elle envoie les points de la signature, le serveur fait l'image. Photo
+  prise depuis la montre : place réservée dans `photos` (champ `gopro` = nom sur la carte), copiée ensuite par
+  l'iPhone (`components/gopro-attente.tsx`), même document validé (`refairePdfPhotoTardive` refait le PDF). Alerte avant
+  l'envoi au bailleur tant qu'elle manque. L'envoi au bailleur ne se fait jamais depuis la montre.

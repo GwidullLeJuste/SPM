@@ -26,6 +26,7 @@ import {
   saisieDe,
   type SaisieLigne,
 } from "@/lib/regularisation";
+import { ancienneAGarder, devientAuteur } from "@/lib/historique-attestation";
 import { showToast } from "@/lib/toast";
 import { addReportVersion, updateReport } from "@/services/reports";
 import {
@@ -145,15 +146,16 @@ export function RegularisationBon({
         const avant = r.lignes ?? [];
         const apres = lignesRegularisees(avant, saisies[r.id] ?? [], bpuDe(r));
         if (!lignesChangees(avant, apres)) continue;
-        await addReportVersion(r, "avant_modification", {
-          uid: user.uid,
-          nom: user.displayName,
-        });
+        if (ancienneAGarder(r, user.uid))
+          await addReportVersion(r, "avant_modification", {
+            uid: user.uid,
+            nom: user.displayName,
+          });
         // Vérifié au serveur : des lignes changées ailleurs entre-temps ne sont pas écrasées,
         // et les totaux sont recalculés avec le taux enregistré (jamais un taux par défaut)
         await updateReport(
           r.id,
-          { lignes: apres },
+          { lignes: apres, ...devientAuteur(r, user.uid) },
           {
             garde: { lignes: avant },
             by: { uid: user.uid, nom: user.displayName },

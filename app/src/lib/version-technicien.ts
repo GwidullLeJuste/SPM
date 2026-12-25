@@ -15,6 +15,8 @@ const CHAMPS_SUIVI = new Set<string>([
   "valideLe",
   "aRenvoyer",
   "revision",
+  "contenuPar",
+  "versionValidee",
   "createdAt",
   "updatedAt",
   "updatedBy",
@@ -60,6 +62,8 @@ export function versionDuTechnicien(
   if (!v) return null;
   // Il l'a rouverte lui-même et la reprend : il voit le document
   if (report.status === "brouillon" && report.updatedBy === uid) return null;
+  // Dernière modification faite par lui (sa montre, une revalidation) : le document est le sien
+  if (report.contenuPar === uid) return null;
   if (!contenuChange(v.data, report)) return null;
   const envoye = report.status === "envoye";
   return {

@@ -14,7 +14,21 @@
         "LSApplicationQueriesSchemes": [
           "comgooglemaps",
           "waze"
-        ]
+        ],
+        "NSBluetoothAlwaysUsageDescription": "Le Bluetooth sert à retrouver votre GoPro et à récupérer ses photos.",
+        "NSLocalNetworkUsageDescription": "SPM se connecte à votre GoPro pour copier les photos à joindre aux documents.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true,
+          "NSExceptionDomains": {
+            "10.5.5.9": {
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            }
+          }
+        }
+      },
+      "entitlements": {
+        "com.apple.developer.networking.HotspotConfiguration": true
       }
     },
     "android": {

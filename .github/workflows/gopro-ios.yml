@@ -1,0 +1,59 @@
+name: GoPro sur iPhone (compilation)
+# Quand la liaison GoPro change (dépôt public : minutes macOS gratuites), ou à la main
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/modules/spm-gopro/**"
+      - "app/targets/montre/**"
+      - ".github/workflows/gopro-ios.yml"
+permissions:
+  contents: read
+jobs:
+  messages:
+    runs-on: ubuntu-latest # Swift y est installé ; pas d'attente d'un Mac
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - working-directory: app/modules/spm-gopro
+        run: swiftc -o /tmp/essais essais/main.swift ios/Protocole.swift && /tmp/essais
+  # Types Swift de la montre et de l'iPhone, puis le module dans le vrai projet Xcode (créé par Expo).
+  # Un seul Mac pour tout, en macos-15 : aucun Mac macos-26 n'était libre le 24/12.
+  module:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - working-directory: app/targets/montre
+        run: |
+          sdk=$(xcrun --sdk watchsimulator --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -module-name montre -sdk "$sdk" \
+            -target arm64-apple-watchos10.0-simulator *.swift
+      - working-directory: app/modules/spm-gopro/ios
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun swiftc -typecheck -parse-as-library -module-name SpmGopro -sdk "$sdk" \
+            -target arm64-apple-ios16.4 Protocole.swift Camera.swift Reseau.swift Lien.swift
+      # Le Xcode le plus récent de la machine, demandé par Expo
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+        working-directory: /
+      - run: npm ci --no-audit --no-fund
+      # Expo 58 demande Xcode 26.4 ; macos-15 s'arrête à 26.3, qui refuse une ligne d'Expo (« sending 'slot' risks causing data races »).
+      # On passe l'adresse sous forme de nombre. Seulement ici : le vrai build EAS n'est pas modifié.
+      - run: |
+          f=node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift
+          sed -i '' -e 's/^    nonisolated(unsafe) let slot = buffer.baseAddress!$/&; let adresse = UInt(bitPattern: slot)/' \
+            -e 's/encode(JavaScriptValue.Slot(slot), runtime)/encode(JavaScriptValue.Slot(UnsafeMutablePointer(bitPattern: adresse)!), runtime)/' "$f"
+          test "$(grep -c adresse "$f")" = 2
+      - run: npx expo prebuild --platform ios --no-install
+      - run: |
+          grep -r "HotspotConfiguration" ios/*/*.entitlements
+          plutil -p ios/SPM/Info.plist | grep -A8 -E "NSAppTransport|NSBluetooth|NSLocalNetwork"
+      - run: pod install
+        working-directory: app/ios
+      - run: |
+          set -o pipefail
+          xcodebuild -project Pods/Pods.xcodeproj -target SpmGopro -sdk iphoneos -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*spm-gopro|BUILD|spm-gopro.*(warning|error)" | sort -u
+        working-directory: app/ios

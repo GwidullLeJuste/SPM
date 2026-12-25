@@ -11,6 +11,8 @@
  *                                            Un compte désactivé est refusé par chaque appel.
  *   montreTournee()        -> MontreDonnees  rendez-vous des 8 jours, matériel, codes d'accès
  *   montreAction(action)   -> { ok: true }   « Je commence », « Terminé », « Matériel récupéré »
+ *   montreAttestation(d)   -> attestation    toute l'attestation d'un bon, signatures et validation
+ *                                            comprises (Ludwig seul ; attestation.ts)
  *
  * Le calcul reprend le code de l'appli (src/partage). Chaque appel vérifie le rôle (jeton)
  * et que le compte est actif ; une action est revérifiée dans une transaction.
@@ -27,9 +29,11 @@ import {
   lireAction,
   type MontreDonnees,
 } from "../partage/montre";
-import { aLHeureDeNice, fenetre, motDePasseRecent, roleEffectif, sessionCoupee, type RoleMontre } from "./regles";
+import { lireRecu, Perimee, Refus } from "./attestation";
+import { traiter } from "./attestation-serveur";
+import { aLHeureDeNice, fenetre, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
 
-type Appelant = { uid: string; role: RoleMontre; prenom: string };
+type Appelant = { uid: string; role: RoleMontre; prenom: string; nom: string };
 
 async function appelant(req: CallableRequest<unknown>): Promise<Appelant> {
   if (!req.auth) throw new HttpsError("unauthenticated", "Connectez la montre depuis l'iPhone.");
@@ -44,7 +48,7 @@ async function appelant(req: CallableRequest<unknown>): Promise<Appelant> {
   if (!u.exists || u.get("active") === false)
     throw new HttpsError("permission-denied", "Compte désactivé.");
   const nom = String(u.get("displayName") ?? "").trim();
-  return { uid: req.auth.uid, role, prenom: nom.split(/\s+/)[0] || "SPM" };
+  return { uid: req.auth.uid, role, prenom: nom.split(/\s+/)[0] || "SPM", nom };
 }
 
 const lire = <T>(q: Query) =>
@@ -89,7 +93,7 @@ export const montreJeton = onCall(async (req): Promise<{ jeton: string }> => {
   return { jeton };
 });
 
-export const montreTournee = onCall(async (req): Promise<MontreDonnees> => {
+export const montreTournee = onCall(async (req): Promise<MontreDonnees & { gopro?: true }> => {
   const a = await appelant(req);
   const editeur = a.role !== "ouvrier";
   const now = Date.now();
@@ -110,7 +114,7 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees> => {
     db.collection("users").select("displayName").get(),
   ]);
   const noms = new Map(users.docs.map((d) => [d.id, String(d.get("displayName") ?? "")]));
-  return aLHeureDeNice(
+  const donnees = aLHeureDeNice(
     donneesMontre({
       uid: a.uid,
       role: a.role,
@@ -126,6 +130,7 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees> => {
       now,
     }),
   );
+  return voitGopro(req.auth?.token) ? { ...donnees, gopro: true } : donnees;
 });
 
 export const montreAction = onCall(async (req): Promise<{ ok: true }> => {
@@ -174,4 +179,19 @@ export const montreAction = onCall(async (req): Promise<{ ok: true }> => {
     });
   });
   return { ok: true };
+});
+
+export const montreAttestation = onCall({ memory: "512MiB" }, async (req) => {
+  const a = await appelant(req);
+  // « failed-precondition » : « permission-denied » déconnecterait la montre
+  if (!voitGopro(req.auth?.token)) throw new HttpsError("failed-precondition", "L'attestation se fait dans SPM sur l'iPhone.");
+  const recu = lireRecu(req.data);
+  if (!recu) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
+  try {
+    return await traiter(recu, a);
+  } catch (e) {
+    if (e instanceof Perimee) throw new HttpsError("aborted", e.message);
+    if (e instanceof Refus) throw new HttpsError("failed-precondition", e.message);
+    throw e;
+  }
 });

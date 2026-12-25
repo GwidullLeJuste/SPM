@@ -70,3 +70,11 @@ export function aLHeureDeNice(d: MontreDonnees): MontreDonnees {
     rdvs: d.rdvs.map((r) => ({ ...r, heure: formatHeure.format(r.debut) })),
   };
 }
+
+/**
+ * Onglet « GoPro » de la montre : Ludwig seul, par la marque « voitPlantages » de son compte
+ * (même règle que `goproPermise` de l'appli). Il ne donne accès à aucune donnée.
+ */
+export function voitGopro(token: object | undefined): boolean {
+  return (token as { voitPlantages?: unknown } | undefined)?.voitPlantages === true;
+}

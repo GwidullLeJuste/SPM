@@ -179,6 +179,44 @@ await t('ouvrier NE crée PAS de version sur le document d’un autre', addDoc(c
 await t('intervenant crée une version', addDoc(collection(ouv2, 'reports/r-inter/versions'), { savedBy: 'O2', motif: 'avant_modification' }), true);
 await t('secrétaire crée une version', addDoc(collection(sec, 'reports/r-ouv/versions'), { savedBy: 'S', motif: 'avant_modification' }), true);
 await t('version avec un motif inconnu refusée', addDoc(collection(sec, 'reports/r-ouv/versions'), { savedBy: 'S', motif: 'n_importe' }), false);
+// Historique des attestations (24/12) : la même personne remplace sa version validée, jamais une autre
+const hist = (d) => ({ type: 'attestation', authorId: 'O', constat: '', status: 'brouillon', ...d });
+await env.withSecurityRulesDisabled(async (c) => {
+  const f = c.firestore();
+  const v = (savedBy) => ({ savedBy, motif: 'validation', savedAt: 1, data: { constat: 'a' } });
+  await setDoc(doc(f, 'reports/h1'), hist({ contenuPar: 'O', versionValidee: 'v1' }));
+  await setDoc(doc(f, 'reports/h1/versions/v1'), v('O'));
+  await setDoc(doc(f, 'reports/h1/versions/v0'), v('O'));
+  await setDoc(doc(f, 'reports/h2'), hist({ contenuPar: 'S', versionValidee: null }));
+  await setDoc(doc(f, 'reports/h2/versions/v1'), v('O'));
+  await setDoc(doc(f, 'reports/h3'), hist({ type: 'devis', numeroDevis: '', contenuPar: 'O', versionValidee: 'v1' }));
+  await setDoc(doc(f, 'reports/h3/versions/v1'), v('O'));
+  await setDoc(doc(f, 'reports/h4'), hist({}));
+});
+const refaite = (savedBy = 'O', motif = 'validation') => ({ savedBy, motif, savedAt: 2, data: { constat: 'b' } });
+await t('historique : la même personne remplace sa version', setDoc(doc(ouv, 'reports/h1/versions/v1'), refaite()), true);
+await t('historique : pas une version plus ancienne', setDoc(doc(ouv, 'reports/h1/versions/v0'), refaite()), false);
+await t('historique : pas sous le nom d’un autre', setDoc(doc(ouv, 'reports/h1/versions/v1'), refaite('S')), false);
+await t('historique : pas sous un autre motif', setDoc(doc(ouv, 'reports/h1/versions/v1'), refaite('O', 'conflit')), false);
+await t('historique : le patron NE remplace PAS celle d’un autre', setDoc(doc(admin, 'reports/h1/versions/v1'), refaite('A')), false);
+await t('historique : jamais supprimée', deleteDoc(doc(ouv, 'reports/h1/versions/v1')), false);
+await t('historique : plus remplaçable après la modification d’un autre', setDoc(doc(ouv, 'reports/h2/versions/v1'), refaite()), false);
+await t('historique : on NE redésigne PAS une ancienne version', updateDoc(doc(ouv, 'reports/h2'), { contenuPar: 'O', versionValidee: 'v1' }), false);
+await t('historique : auteur du contenu = soi-même', updateDoc(doc(sec, 'reports/h2'), { contenuPar: 'O' }), false);
+await t('historique : devis jamais remplacé', setDoc(doc(ouv, 'reports/h3/versions/v1'), refaite()), false);
+await t('historique : validation, le document désigne la version à venir', updateDoc(doc(ouv, 'reports/h4'), { status: 'finalise', contenuPar: 'O', versionValidee: 'n1' }), true);
+await t('historique : puis la version est gardée', setDoc(doc(ouv, 'reports/h4/versions/n1'), refaite()), true);
+// Comme l'appli : document et version dans la même transaction
+const valide = (qui, uid, id, v) => runTransaction(qui, async (tx) => {
+  tx.update(doc(qui, `reports/${id}`), { status: 'finalise', contenuPar: uid, versionValidee: v });
+  tx.set(doc(qui, `reports/${id}/versions/${v}`), refaite(uid));
+});
+await t('historique : validation d’un seul coup, version nouvelle', valide(ouv, 'O', 'h2', 'n2'), true);
+await t('historique : revalidation d’un seul coup, version remplacée', valide(ouv, 'O', 'h2', 'n2'), true);
+await t('historique : un autre NE reprend PAS cette version', valide(sec, 'S', 'h2', 'n2'), false);
+await t('historique : un autre en fait une nouvelle', valide(sec, 'S', 'h2', 'n3'), true);
+await t('historique : une autre personne modifie', updateDoc(doc(sec, 'reports/h4'), { constat: 'x', contenuPar: 'S', versionValidee: null }), true);
+await t('historique : création avec une version désignée refusée', setDoc(doc(ouv, 'reports/h5'), hist({ versionValidee: 'v1' })), false);
 await t('personne NE modifie une version', updateDoc(doc(admin, 'reports/r-old/versions/v1'), { savedBy: 'X' }), false);
 // Annuaire
 await t('ouvrier lie un gestionnaire (mise à jour auto)', updateDoc(doc(ouv, 'contacts/c1'), { gestionnaireContactId: 'g', updatedAt: 1 }), true);

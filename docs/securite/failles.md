@@ -467,3 +467,13 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
 ### C3 · LOW · Un programme de l'ordinateur s'affiche « Claude » sur la page de connexion
 
 - **État :** limite connue : l'adresse `localhost` sert à Claude Code ; il faut déjà un programme malveillant sur l'ordinateur.
+
+## Photos de la GoPro (24/12, trouvée à la relecture, avant envoi)
+
+### G1 · LOW · Un faux appareil Bluetooth pouvait être retenu comme la GoPro
+
+- **État :** CORRIGÉE (24/12) : une caméra n'est retenue qu'après une liste de photos bien reçue. Limite connue : à la première
+  connexion, la première GoPro à portée est essayée ; iOS montre le nom de son réseau avant de le rejoindre, et rien n'est
+  joint sans être coché. L'appareil ne reçoit rien du compte ni du téléphone.
+- **Où :** `app/modules/spm-gopro/ios/Camera.swift` (`retenir`), `Lien.swift`.
+- **Scénario :** un appareil proche se fait passer pour une GoPro, est mémorisé, puis choisi avant la vraie.

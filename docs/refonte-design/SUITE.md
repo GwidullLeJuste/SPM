@@ -33,6 +33,17 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   du Suivi) compte aussi les interventions d'hier ou d'avant restées au planning sans attestation (« Terminé » oublié),
   pas seulement les bons terminés (`interventionsSansAttestation`, `lib/accueil.ts`, testé). Pas vu sur un vrai téléphone.
 
+- Photos de la GoPro (demande du 24/12, Ludwig seul, iPhone) : bouton « GoPro » sous « Photographier » et « Galerie »,
+  fenêtre de choix. Variante écartée : trois boutons sur une ligne (« Photographier » est coupé à 390 px).
+  Essayé dans la démo web avec une fausse caméra ; compilation : `.github/workflows/gopro-ios.yml`.
+  Apple Watch : onglet « GoPro » avec un grand bouton « Photo » (Ludwig seul, pas sur Wear OS), sans l'iPhone.
+- Historique des attestations (demande du 24/12) : la même personne qui corrige et revalide remplace sa version, sans ancienne
+  gardée ; une autre personne fait une nouvelle version et l'ancienne reste. `lib/historique-attestation.ts`, règles
+  `historiqueOk` et `versions/` (tests dans `tests/rules`), `functions/src/montre`. Devis inchangés.
+- Attestation de A à Z sur l'Apple Watch (demande du 24/12, Ludwig seul) : constat, travaux, codes BPU, photos GoPro, avis,
+  signatures, validation, sans l'iPhone.  Signature sur tout l'écran de la montre (demande du 24/12), image serrée sur le tracé par le serveur. Les photos sont copiées ensuite par l'iPhone et le PDF se refait. Serveur testé ;
+  écrans vérifiés par la compilation seulement (`apple-tv.yml`). Sans réseau, seuls les noms des photos sont gardés si l'écran est fermé.
+
 ## À faire
 
 Rien côté code pour la refonte. Restent les essais sur appareils et la mise en service (ci-dessous).
@@ -42,6 +53,8 @@ Rien côté code pour la refonte. Restent les essais sur appareils et la mise en
 **ChatGPT seulement** en plus de Claude ; Gemini, Siri et les autres ne sont pas à faire sauf nouvelle demande.
 
 ## Pas vérifié (Ludwig teste sur ses appareils)
+
+- GoPro : jamais essayée avec une vraie caméra, un vrai iPhone ni une vraie montre (association, Wi-Fi, vitesse de copie, demandes d'iOS).
 
 - Connecteur : jamais essayé avec le vrai Claude ni le vrai ChatGPT (il faut Firebase en service) ; essayé en local
   (connexion, outils, numérotation des devis dans l'émulateur Firestore).
