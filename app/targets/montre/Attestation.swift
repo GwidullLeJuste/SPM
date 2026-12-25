@@ -1,179 +1,9 @@
 // Toute l'attestation depuis la montre, sans l'iPhone (Ludwig seul) : textes dictés, codes, photos
-// GoPro, avis, signatures, validation. Le document reste sur le serveur (montreAttestation) : la
-// montre envoie une demande à la fois et reçoit l'attestation à jour, sans prix ni signature.
+// GoPro, avis, signatures, validation. Le document reste sur le serveur (montreAttestation), sans prix
+// ni image de signature ici. Sans réseau, les saisies attendent sur la montre : AttestationGardee.swift.
 
 import SwiftUI
 import WatchKit
-
-struct Attestation: Decodable {
-  struct Ligne: Decodable {
-    let code: String
-    let designation: String
-    let quantite: Double
-    let unite: String
-  }
-  struct Photo: Decodable {
-    let chemin: String
-    let categorie: String
-  }
-  struct Signataire: Decodable, Hashable {
-    let cle: String
-    let libelle: String
-    let nom: String
-  }
-
-  let id: String
-  let version: Double
-  let date: String
-  let validee: Bool
-  let constat: String
-  let travaux: String
-  let defauts: String
-  let aReprendre: Bool
-  let reste: String
-  let lignes: [Ligne]
-  let photos: [Photo]
-  let note: Int
-  let avis: String
-  let signataires: [Signataire]
-  let signePar: String
-  let jaiSigne: Bool
-  let manques: [String]
-}
-
-struct CodeBpu: Decodable, Hashable {
-  let code: String
-  let designation: String
-  let unite: String
-}
-
-/// Photo prise dont le nom n'est pas encore au serveur (pas de réseau)
-struct PhotoEnAttente: Codable {
-  let categorie: String
-  let nom: String
-  /// Attestation où elle a été prise ; id vide tant que le serveur ne l'a pas créée
-  let id: String
-  let date: String
-
-  func pour(_ a: Attestation?) -> Bool { id.isEmpty ? date == a?.date : id == a?.id }
-}
-
-/// Gardées sur la montre, par bon : rien n'est perdu si l'écran ou SPM se ferme
-enum PhotosEnAttente {
-  private static let cle = "spm.attestation.photos"
-
-  private static var toutes: [String: [PhotoEnAttente]] {
-    UserDefaults.standard.data(forKey: cle)
-      .flatMap { try? JSONDecoder().decode([String: [PhotoEnAttente]].self, from: $0) } ?? [:]
-  }
-
-  static func lire(_ bonId: String) -> [PhotoEnAttente] { toutes[bonId] ?? [] }
-
-  static func ecrire(_ bonId: String, _ photos: [PhotoEnAttente]) {
-    var t = toutes
-    t[bonId] = photos.isEmpty ? nil : photos
-    UserDefaults.standard.set(try? JSONEncoder().encode(t), forKey: cle)
-  }
-
-  static func effacer() { UserDefaults.standard.removeObject(forKey: cle) }
-}
-
-@MainActor
-final class AttestationModele: ObservableObject {
-  let bonId: String
-  @Published private(set) var a: Attestation?
-  @Published private(set) var envoi = false
-  @Published var message: String?
-  @Published private(set) var photosEnAttente: [PhotoEnAttente] {
-    didSet { PhotosEnAttente.ecrire(bonId, photosEnAttente) }
-  }
-
-  init(bonId: String) {
-    self.bonId = bonId
-    photosEnAttente = PhotosEnAttente.lire(bonId)
-  }
-
-  func ouvrir() async {
-    if await demander("ouvrir"), a?.validee == false { await envoyerPhotos() }
-  }
-
-  /// Vrai si le serveur a enregistré ; sinon `message` dit pourquoi et rien n'est perdu à l'écran
-  @discardableResult
-  func demander(_ type: String, _ champs: [String: Any] = [:]) async -> Bool {
-    guard let nouvelle = await appeler(type, champs, retour: Attestation.self) else { return false }
-    a = nouvelle
-    if type != "ouvrir" { WKInterfaceDevice.current().play(type == "valider" ? .success : .click) }
-    return true
-  }
-
-  func chercher(_ mots: String) async -> [CodeBpu]? {
-    struct Reponse: Decodable { let codes: [CodeBpu] }
-    return await appeler("chercher", ["mots": mots], retour: Reponse.self)?.codes
-  }
-
-  func photoPrise(_ categorie: String, _ nom: String?) async {
-    guard let nom else {
-      message = "Photo prise, mais cette GoPro ne donne pas son nom. Joignez-la depuis l'iPhone avant de valider."
-      return
-    }
-    photosEnAttente.append(PhotoEnAttente(categorie: categorie, nom: nom, id: a?.id ?? "", date: a?.date ?? ""))
-    await envoyerPhotos()
-  }
-
-  /// À envoyer dans cette attestation
-  var aEnvoyer: [PhotoEnAttente] { photosEnAttente.filter { $0.pour(a) } }
-  /// Restées d'une autre attestation du même bon : jamais ajoutées ici sans le demander
-  var autres: [PhotoEnAttente] { photosEnAttente.filter { !$0.pour(a) } }
-
-  func envoyerPhotos() async {
-    while let p = aEnvoyer.first {
-      guard await demander("photo", ["categorie": p.categorie, "gopro": p.nom]) else { return }
-      photosEnAttente.removeAll { $0.nom == p.nom && $0.id == p.id }
-    }
-  }
-
-  func ajouterAutres() async {
-    photosEnAttente = photosEnAttente.map {
-      PhotoEnAttente(categorie: $0.categorie, nom: $0.nom, id: a?.id ?? "", date: a?.date ?? "")
-    }
-    await envoyerPhotos()
-  }
-
-  func oublierAutres() { photosEnAttente = aEnvoyer }
-
-  private func appeler<T: Decodable>(_ type: String, _ champs: [String: Any], retour: T.Type) async -> T? {
-    guard !envoi else { return nil }
-    envoi = true
-    defer { envoi = false }
-    message = nil
-    var donnees = champs
-    donnees["type"] = type
-    donnees["bonId"] = bonId
-    donnees["id"] = a?.id ?? ""
-    donnees["version"] = a?.version ?? 0
-    do {
-      let corps = try JSONSerialization.data(withJSONObject: ["data": donnees])
-      return try await Session.shared.appeler("montreAttestation", corps: corps, retour: retour)
-    } catch ErreurSession.deconnecte(let m) {
-      await Tournee.shared.deconnecter()
-      Tournee.shared.erreur = m
-    } catch ErreurSession.perimee(let m) {
-      // Relue tout de suite : la personne voit ce qui a changé avant de recommencer
-      if let relue = try? await relire() { a = relue }
-      message = m
-      WKInterfaceDevice.current().play(.failure)
-    } catch {
-      message = error.localizedDescription
-      WKInterfaceDevice.current().play(.failure)
-    }
-    return nil
-  }
-
-  private func relire() async throws -> Attestation {
-    let corps = try JSONSerialization.data(withJSONObject: ["data": ["type": "ouvrir", "bonId": bonId, "id": a?.id ?? ""]])
-    return try await Session.shared.appeler("montreAttestation", corps: corps, retour: Attestation.self)
-  }
-}
 
 enum Etape: String, Identifiable, Hashable {
   case constat, etat, codes, travaux, defauts, photos, signature, maSignature
@@ -212,12 +42,12 @@ struct AttestationVue: View {
   @State private var etape: Etape?
   @State private var confirmer = false
 
-  init(bonId: String) { _m = StateObject(wrappedValue: AttestationModele(bonId: bonId)) }
+  init(rdv: RdvMontre) { _m = StateObject(wrappedValue: AttestationModele.de(rdv.bonId, rdv)) }
 
   var body: some View {
     NavigationStack {
       Group {
-        if let a = m.a {
+        if let a = m.a, !m.ouverture {
           if a.validee { fin(a) } else { sommaire(a) }
         } else {
           VStack(spacing: 10) {
@@ -237,7 +67,7 @@ struct AttestationVue: View {
         ecran(e).fondSoir()
       }
     }
-    .task { if m.a == nil { await m.ouvrir() } }
+    .task { await m.ouvrir() }
     // Déconnectée en cours de route : rien ne reste affiché
     .onChange(of: tournee.connecte) { _, c in if !c { fermer() } }
   }
@@ -262,9 +92,10 @@ struct AttestationVue: View {
       if let e = suivante {
         bouton(e.action, "arrow.right") { etape = e }
       } else if a.manques.isEmpty {
-        bouton(m.aEnvoyer.isEmpty ? "Valider" : "Envoyer les photos", "checkmark") {
-          if m.aEnvoyer.isEmpty { confirmer = true } else { Task { await m.envoyerPhotos() } }
+        bouton(m.enAttente == 0 ? "Valider" : "Tout envoyer", "checkmark") {
+          if m.enAttente == 0 { confirmer = true } else { Task { await m.toutEnvoyer() } }
         }
+        .disabled(m.pause != nil)
       } else {
         Text("Il manque \(a.manques.joined(separator: ", ")).").font(.footnote)
       }
@@ -274,6 +105,7 @@ struct AttestationVue: View {
       }
       .font(.footnote)
       .listRowBackground(Color.clear)
+      GardeVue(m: m)
       if !m.autres.isEmpty {
         Section {
           Text("\(m.autres.count) photo(s) d'une autre intervention sur ce bon, pas encore enregistrée(s).").font(.footnote)
@@ -297,7 +129,7 @@ struct AttestationVue: View {
       isPresented: $confirmer
     ) {
       Button(a.photos.isEmpty ? "Valider sans photo" : "Valider") {
-        Task { if await m.demander("valider") { await tournee.rafraichir() } }
+        Task { if await m.valider() { await tournee.rafraichir() } }
       }
       Button("Annuler", role: .cancel) {}
     }
@@ -347,6 +179,7 @@ struct AttestationVue: View {
         )
         .font(.footnote)
         .multilineTextAlignment(.center)
+        GardeVue(m: m)
         if !m.photosEnAttente.isEmpty {
           Text("\(m.photosEnAttente.count) photo(s) prise(s) sans réseau ne sont pas dans l'attestation. Joignez-les depuis l'iPhone.")
             .font(.footnote.bold())
@@ -354,6 +187,38 @@ struct AttestationVue: View {
         }
         Button("Fermer") { fermer() }
       }
+    }
+  }
+}
+
+/// Ce qui attend sur la montre, et ce que la personne doit décider
+struct GardeVue: View {
+  @ObservedObject var m: AttestationModele
+  @State private var effacer = false
+
+  var body: some View {
+    if let p = m.pause {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(p.ailleurs
+          ? "Modifiée sur un autre appareil. Ce que vous avez saisi ici est gardé."
+          : "\(p.titre) : \(p.message)")
+          .font(.footnote.bold())
+        Button(p.ailleurs ? "Envoyer ma saisie" : "Réessayer") { Task { await m.reprendre() } }
+        Button(p.ailleurs ? "Supprimer ma saisie" : "Supprimer", role: .destructive) { effacer = true }
+      }
+      // Deux boutons dans une ligne de liste : sans style, un appui toucherait les deux
+      .buttonStyle(.bordered)
+      .disabled(m.envoi)
+      .confirmationDialog(
+        p.ailleurs ? "Supprimer tout ce qui n'est pas envoyé, signatures comprises ?" : "Supprimer « \(p.titre) » ?",
+        isPresented: $effacer
+      ) {
+        Button("Supprimer", role: .destructive) { Task { await m.supprimer() } }
+        Button("Annuler", role: .cancel) {}
+      }
+    } else if m.enAttente > 0 && !m.envoi {
+      Text("Gardé sur la montre. L'envoi se fera au retour du réseau ; vous pourrez alors valider.")
+        .font(.footnote)
     }
   }
 }
@@ -483,13 +348,16 @@ struct CodesVue: View {
     List {
       TextField("Chercher un code", text: $mots)
         .onSubmit { chercher() }
+      if m.enAttente > 0 {
+        Text("La recherche d'un code demande du réseau.").font(.footnote).listRowBackground(Color.clear)
+      }
       if let e = m.message { Text(e).font(.footnote).listRowBackground(Color.clear) }
       if let trouves {
         if trouves.isEmpty { Text("Aucun code trouvé").font(.footnote) }
         ForEach(trouves, id: \.self) { c in
           Button {
             Task {
-              if await m.demander("code", ["code": c.code]) {
+              if await m.demander("code", ["code": c.code, "designation": c.designation, "unite": c.unite]) {
                 self.trouves = nil
                 mots = ""
               }
@@ -512,9 +380,9 @@ struct CodesVue: View {
           Text(l.code).font(.body.bold())
           Text(l.designation).font(.footnote).lineLimit(3)
           HStack {
-            quantite("minus", "Un de moins", rang, max(0, l.quantite - 1))
+            quantite("minus", "Un de moins", rang, l.code, max(0, l.quantite - 1))
             Text("\(l.quantite.formatted()) \(l.unite)").frame(maxWidth: .infinity)
-            quantite("plus", "Un de plus", rang, l.quantite + 1)
+            quantite("plus", "Un de plus", rang, l.code, l.quantite + 1)
           }
         }
         .listRowBackground(FondCarte())
@@ -525,9 +393,9 @@ struct CodesVue: View {
   }
 
   /// À zéro, la ligne est retirée
-  private func quantite(_ image: String, _ nom: String, _ rang: Int, _ q: Double) -> some View {
+  private func quantite(_ image: String, _ nom: String, _ rang: Int, _ code: String, _ q: Double) -> some View {
     Button {
-      Task { await m.demander("quantite", ["rang": rang, "quantite": q]) }
+      Task { await m.demander("quantite", ["rang": rang, "quantite": q, "code": code]) }
     } label: {
       Image(systemName: image).frame(width: 44, height: 44)
     }
@@ -571,8 +439,9 @@ struct PhotosVue: View {
         // La catégorie est celle du moment où l'on touche, même si on en change pendant la prise
         Declencheur(affiche: true, apres: { [categorie] nom in await m.photoPrise(categorie, nom) })
         if let e = m.message { Text(e).font(.footnote).multilineTextAlignment(.center) }
+        if m.pause != nil { GardeVue(m: m) }
         if !m.aEnvoyer.isEmpty {
-          Button("Envoyer \(m.aEnvoyer.count) photo(s)") { Task { await m.envoyerPhotos() } }
+          Button("Envoyer \(m.aEnvoyer.count) photo(s)") { Task { await m.toutEnvoyer() } }
             .disabled(m.envoi)
         }
         ForEach(Self.titres, id: \.0) { cle, titre in

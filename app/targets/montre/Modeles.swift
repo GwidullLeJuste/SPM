@@ -27,6 +27,8 @@ struct RdvMontre: Codable, Hashable, Identifiable {
   let peutTerminer: Bool
   /// Absent des anciennes tournées gardées sur la montre
   let telephone: String?
+  /// Qui peut signer (Ludwig seul) : l'attestation peut commencer sans réseau
+  let signataires: [Attestation.Signataire]?
 
   var id: String { bonId.isEmpty ? "\(titre)-\(debut)" : bonId }
   var dateDebut: Date { Date(timeIntervalSince1970: debut / 1000) }

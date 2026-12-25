@@ -19,7 +19,9 @@ import {
   autoDe,
   codesTrouves,
   courante,
+  dejaRecue,
   devientAuteur,
+  faitLe,
   modifier,
   nouvelle,
   Perimee,
@@ -42,7 +44,7 @@ const lire = async <T>(q: Query) => (await q.get()).docs.map((d) => donnees<T>(d
 /** Firestore refuse `undefined` ; aucun prix dans `reports` (lu par toute l'équipe) */
 const propre = (o: object) => JSON.parse(JSON.stringify(sansPrix(o))) as DocumentData;
 
-export async function traiter({ bonId, id, version, demande }: Recu, moi: Moi): Promise<Reponse> {
+export async function traiter({ bonId, id, version, demande, cle, le }: Recu, moi: Moi): Promise<Reponse> {
   const db = getFirestore();
   const chemin = docDe("workOrders", bonId);
   if (!chemin) throw new Refus("Bon introuvable.");
@@ -79,6 +81,8 @@ export async function traiter({ bonId, id, version, demande }: Recu, moi: Moi): 
   if (demande.type === "ouvrir") return versMontre(depart, la?.id ?? "");
   if (demande.type === "chercher") return { codes: codesTrouves(await bpuDe(depart), demande.mots) };
 
+  // Déjà enregistrée, mais la réponse s'était perdue en route : jamais deux fois
+  if (la && dejaRecue(la, cle, version)) return versMontre(la, la.id);
   // Écriture : tout est relu et revérifié dans la transaction
   if ((la?.id ?? "") !== id) throw new Perimee();
   const bpu = demande.type === "code" ? await bpuDe(depart) : null;
@@ -87,13 +91,14 @@ export async function traiter({ bonId, id, version, demande }: Recu, moi: Moi): 
     const bon = bonDe(await t.get(refBon));
     const actuels = (await t.get(refDocs)).docs.map((d) => donnees<Report>(d));
     const courant = courante(actuels, bon, moi, now, id);
+    if (courant && dejaRecue(courant, cle, version)) return versMontre(courant, courant.id);
     if ((courant?.id ?? "") !== id || (courant && courant.updatedAt !== version)) throw new Perimee();
     if (courant && !peutModifier(courant, bon, moi))
       throw new Refus("Déjà validée. Pour la modifier, ouvrez-la dans SPM sur l'iPhone.");
     const ref = courant ? db.collection("reports").doc(courant.id) : db.collection("reports").doc();
     const avant: Report = courant ?? { ...depart, id: ref.id };
     const quand = Math.max(now, avant.updatedAt + 1);
-    const signe = { updatedAt: quand, updatedBy: moi.uid };
+    const signe = { updatedAt: quand, updatedBy: moi.uid, ...(cle ? { montreCle: cle, montreLe: quand } : {}) };
 
     if (demande.type === "valider") {
       const versions = ref.collection("versions");
@@ -108,7 +113,7 @@ export async function traiter({ bonId, id, version, demande }: Recu, moi: Moi): 
       return versMontre({ ...avant, ...patch }, ref.id);
     }
 
-    let patch = modifier(avant, ref.id, demande, bpu, moi, quand, hasard);
+    let patch = modifier(avant, ref.id, demande, bpu, moi, quand, hasard, faitLe(le, quand));
     if (patch.lignes || patch.etatIntervention || patch.resteAFaire !== undefined) {
       const modele = (l: ReportLine[]) => modeleCR((d) => t.get(d), avant.bailleur, l);
       patch = suivreCodes(avant, patch, {

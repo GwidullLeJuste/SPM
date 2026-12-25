@@ -161,6 +161,7 @@ struct LigneRdv: View {
 
 struct PiedDePage: View {
   @EnvironmentObject var tournee: Tournee
+  @State private var confirmer = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -173,9 +174,16 @@ struct PiedDePage: View {
           .foregroundStyle(.secondary)
       }
       Button("Déconnecter la montre", role: .destructive) {
-        Task { await tournee.deconnecter() }
+        if Gardees.aPerdre { confirmer = true } else { Task { await tournee.deconnecter(effacer: true) } }
       }
       .font(.footnote)
+      .confirmationDialog(
+        "Une attestation n'est pas encore envoyée. Déconnecter effacera ce qui attend, signatures comprises.",
+        isPresented: $confirmer
+      ) {
+        Button("Déconnecter et effacer", role: .destructive) { Task { await tournee.deconnecter(effacer: true) } }
+        Button("Annuler", role: .cancel) {}
+      }
     }
     .listRowBackground(Color.clear)
   }
@@ -334,7 +342,7 @@ struct FicheVue: View {
       }
     }
     .navigationTitle(rdv.heure)
-    .fullScreenCover(isPresented: $attestation) { AttestationVue(bonId: rdv.bonId) }
+    .fullScreenCover(isPresented: $attestation) { AttestationVue(rdv: rdv) }
     .confirmationDialog(
       confirmer == "terminer" ? "Intervention terminée ?" : "Commencer l'intervention ?",
       isPresented: Binding(get: { confirmer != nil }, set: { if !$0 { confirmer = nil } })

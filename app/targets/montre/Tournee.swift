@@ -14,6 +14,8 @@ final class Tournee: ObservableObject {
   @Published private(set) var connecte = false
   @Published private(set) var chargement = false
   @Published var erreur: String?
+  /// Change à chaque connexion ou déconnexion : une réponse d'avant est ignorée
+  private var tour = 0
 
   private init() {
     donnees = Tournee.lireCache()
@@ -28,21 +30,30 @@ final class Tournee: ObservableObject {
   func connecter(jeton: String, apiKey: String, projet: String, region: String) async {
     do {
       try await Session.shared.connecter(jeton: jeton, apiKey: apiKey, projet: projet, region: region)
+      // La tournée d'un autre compte ne reste jamais ; les attestations : Session.connecter
+      tour += 1
+      donnees = nil
+      Tournee.effacerFichiers()
       connecte = true
       erreur = nil
+      chargement = false
       await rafraichir()
       planifier()
+      await AttestationModele.toutEnvoyer()
     } catch {
       erreur = error.localizedDescription
     }
   }
 
-  func deconnecter() async {
+  /// `effacer` : la personne accepte de perdre ce qui n'est pas envoyé
+  func deconnecter(effacer: Bool = false) async {
+    tour += 1
     await Session.shared.deconnecter()
     connecte = false
+    chargement = false
     donnees = nil
     Tournee.effacerFichiers()
-    PhotosEnAttente.effacer()
+    AttestationModele.toutOublier(effacer: effacer)
     WidgetCenter.shared.reloadAllTimelines()
   }
 
@@ -50,17 +61,22 @@ final class Tournee: ObservableObject {
 
   func rafraichir() async {
     guard connecte, !chargement else { return }
+    let ici = tour
     chargement = true
-    defer { chargement = false }
+    defer { if ici == tour { chargement = false } }
     do {
       let d = try await Session.shared.appeler("montreTournee", retour: MontreDonnees.self)
+      guard ici == tour else { return }
       donnees = d
       erreur = nil
       Tournee.ecrireCache(d)
+      if let uid = await Session.shared.uid { Gardees.noterCompte(uid) }
     } catch ErreurSession.deconnecte(let m) {
+      guard ici == tour else { return }
       await deconnecter()
       erreur = m
     } catch {
+      guard ici == tour else { return }
       erreur = error.localizedDescription
     }
   }
@@ -82,10 +98,11 @@ final class Tournee: ObservableObject {
     }
   }
 
-  /// Mise à jour en arrière-plan toutes les 30 minutes environ (complication à jour)
+  /// Mise à jour en arrière-plan toutes les 30 minutes environ (complication à jour), plus tôt si une
+  /// attestation attend le réseau
   func planifier() {
     WKApplication.shared().scheduleBackgroundRefresh(
-      withPreferredDate: Date().addingTimeInterval(30 * 60),
+      withPreferredDate: Date().addingTimeInterval(Gardees.enAttente ? 10 * 60 : 30 * 60),
       userInfo: "tournee" as NSString
     ) { _ in }
   }

@@ -42,7 +42,13 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   `historiqueOk` et `versions/` (tests dans `tests/rules`), `functions/src/montre`. Devis inchangés.
 - Attestation de A à Z sur l'Apple Watch (demande du 24/12, Ludwig seul) : constat, travaux, codes BPU, photos GoPro, avis,
   signatures, validation, sans l'iPhone.  Signature sur tout l'écran de la montre (demande du 24/12), image serrée sur le tracé par le serveur. Les photos sont copiées ensuite par l'iPhone et le PDF se refait. Serveur testé ;
-  écrans vérifiés par la compilation seulement (`apple-tv.yml`). Sans réseau, seuls les noms des photos sont gardés si l'écran est fermé.
+  écrans vérifiés par la compilation seulement (`apple-tv.yml`).
+- Attestation sur la montre sans réseau (demande du 25/12) : chaque saisie est gardée sur la montre (fichier protégé, effacé à la
+  déconnexion demandée ou au changement de compte ; session coupée : gardé 7 jours) puis envoyée dans l'ordre au retour du réseau (`AttestationGardee.swift`). `montreCle` évite un double
+  enregistrement ; l'heure de la signature est celle de la saisie. Réseau exigé pour chercher un code et pour valider.
+  Modifiée ailleurs entre-temps : la personne choisit. Pas essayé sur une vraie montre.
+- Montre autonome (demande du 25/12, « tout sauf l'onglet du bureau »), à faire dans cet ordre : « Je commence », « Terminé »,
+  « Récupéré » sans réseau ; bons et annuaire ; agenda et urgences ; commander ; devis ; documents ; première connexion.
 
 ## À faire
 

@@ -29,7 +29,7 @@ import {
   lireAction,
   type MontreDonnees,
 } from "../partage/montre";
-import { lireRecu, Perimee, Refus } from "./attestation";
+import { lireRecu, Perimee, Refus, signatairesDuBon } from "./attestation";
 import { traiter } from "./attestation-serveur";
 import { aLHeureDeNice, fenetre, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
 
@@ -130,7 +130,14 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees & { gopro
       now,
     }),
   );
-  return voitGopro(req.auth?.token) ? { ...donnees, gopro: true } : donnees;
+  if (!voitGopro(req.auth?.token)) return donnees;
+  // Attestation commencée sans réseau : qui peut signer
+  const parId = new Map(bons.map((b) => [b.id, b]));
+  const rdvs = donnees.rdvs.map((r) => {
+    const b = parId.get(r.bonId);
+    return b ? { ...r, signataires: signatairesDuBon(b) } : r;
+  });
+  return { ...donnees, rdvs, gopro: true };
 });
 
 export const montreAction = onCall(async (req): Promise<{ ok: true }> => {

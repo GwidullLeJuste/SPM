@@ -56,14 +56,18 @@ export type Demande =
   | { type: "texte"; champ: Texte; texte: string }
   | { type: "etat"; aReprendre: boolean }
   | { type: "code"; code: string }
-  | { type: "quantite"; rang: number; quantite: number }
+  | { type: "quantite"; rang: number; quantite: number; code?: string }
   | { type: "photo"; categorie: PhotoKind; gopro: string }
   | { type: "retirerPhoto"; chemin: string }
   | { type: "avis"; note: number; texte: string }
   | { type: "signer"; qui: "intervenant" | Signataire; nom: string; image: string }
   | { type: "valider" };
 
-export type Recu = { bonId: string; id: string; version: number; demande: Demande };
+/**
+ * `cle` : propre à chaque saisie ; la montre renvoie la même si la réponse s'est perdue.
+ * `le` : heure de la saisie, faite parfois sans réseau.
+ */
+export type Recu = { bonId: string; id: string; version: number; demande: Demande; cle?: string; le?: number };
 
 const chaine = (v: unknown, max: number): string | null =>
   typeof v === "string" && v.length <= max ? v.trim() : null;
@@ -74,6 +78,13 @@ const CATEGORIES = ["defaut", "avant", "apres"] as const;
 const QUI = ["intervenant", "locataire", "gestionnaire", "autre"] as const;
 // Même contrôle que photosDeLaListe (app/src/lib/gopro.ts)
 const PHOTO_GOPRO = /^\w{1,32}\/\w{1,64}\.jpe?g$/i;
+
+const CLE = /^[\w-]{16,64}$/;
+const GARDE_MAX = 7 * 86_400_000;
+
+/** Heure de la saisie si elle est plausible (7 jours au plus, jamais dans le futur), sinon maintenant */
+export const faitLe = (le: number | undefined, now: number) =>
+  le !== undefined && le <= now && le >= now - GARDE_MAX ? Math.round(le) : now;
 
 const MARGE = 8;
 
@@ -139,8 +150,9 @@ function lireDemande(d: Record<string, unknown>): Demande | null {
     }
     case "quantite": {
       const { rang, quantite } = d;
+      const code = chaine(d.code, 60);
       return Number.isInteger(rang) && typeof quantite === "number" && quantite >= 0 && quantite <= 9999
-        ? { type: "quantite", rang: rang as number, quantite }
+        ? { type: "quantite", rang: rang as number, quantite, ...(code ? { code } : {}) }
         : null;
     }
     case "photo": {
@@ -179,7 +191,10 @@ export function lireRecu(v: unknown): Recu | null {
   const id = chaine(o.id ?? "", 200);
   const version = o.version ?? 0;
   if (!demande || !bonId || id === null || typeof version !== "number") return null;
-  return { bonId, id, version, demande };
+  const { cle, le } = o;
+  if (cle !== undefined && !(typeof cle === "string" && CLE.test(cle))) return null;
+  if (le !== undefined && !(typeof le === "number" && Number.isFinite(le))) return null;
+  return { bonId, id, version, demande, ...(cle ? { cle } : {}), ...(le !== undefined ? { le } : {}) };
 }
 
 // ---------- Droits (firestore.rules, match /reports) ----------
@@ -259,6 +274,16 @@ export function courante(docs: Report[], w: WorkOrder, moi: Moi, now: number, id
   return l.find((d) => d.dateIntervention === jour) ?? null;
 }
 
+/**
+ * Saisie déjà enregistrée, dont la réponse s'était perdue. Modifiée ailleurs depuis, et pas encore relue
+ * par la montre : Perimee, pour que la personne le voie avant d'envoyer la suite.
+ */
+export function dejaRecue(r: Report, cle: string | undefined, version: number): boolean {
+  if (!cle || r.montreCle !== cle) return false;
+  if (r.updatedAt !== r.montreLe && r.updatedAt !== version) throw new Perimee();
+  return true;
+}
+
 /** Compte-rendu fait à partir des codes */
 export const autoDe = (r: Omit<Report, "id">, modele: ModeleCompteRendu | null) =>
   r.lignes.length
@@ -291,6 +316,8 @@ export function modifier(
   moi: Moi,
   now: number,
   hasard: string,
+  /** Heure de la saisie sur la montre (faitLe) */
+  fait = now,
 ): Partial<Report> {
   switch (d.type) {
     case "texte": {
@@ -318,11 +345,14 @@ export function modifier(
       return { lignes, bpuId: bpu.id };
     }
     case "quantite": {
-      if (!r.lignes[d.rang]) throw new Perimee();
+      // Saisie gardée sans réseau : les lignes ont pu bouger, le code dit laquelle
+      const rang = d.code && r.lignes[d.rang]?.code !== d.code ? r.lignes.findIndex((x) => x.code === d.code) : d.rang;
+      if (d.code && rang < 0) throw new Refus(`Le code ${d.code} n'est plus dans l'attestation.`);
+      if (!r.lignes[rang]) throw new Perimee();
       return {
         lignes: d.quantite
-          ? r.lignes.map((x, j) => (j === d.rang ? { ...x, quantite: d.quantite } : x))
-          : r.lignes.filter((_, j) => j !== d.rang),
+          ? r.lignes.map((x, j) => (j === rang ? { ...x, quantite: d.quantite } : x))
+          : r.lignes.filter((_, j) => j !== rang),
       };
     }
     case "photo": {
@@ -331,7 +361,7 @@ export function modifier(
       if (avant.length >= 100) throw new Refus("100 photos au plus par document.");
       // Le nom porte le compte qui enverra le fichier (storage.rules, maPhoto)
       const path = `reports/${id}/photos/${d.categorie}-${moi.uid}-${now}-${hasard}.jpg`;
-      const photos = [...avant, { path, kind: d.categorie, takenAt: now, gopro: d.gopro }];
+      const photos = [...avant, { path, kind: d.categorie, takenAt: fait, gopro: d.gopro }];
       return { photos, photoPaths: photoPathsOf(photos) };
     }
     case "retirerPhoto": {
@@ -346,14 +376,14 @@ export function modifier(
       if (d.qui === "intervenant") {
         if (r.intervenant?.image && r.intervenant.uid !== moi.uid)
           throw new Refus(`${r.intervenant.nom} a déjà signé comme intervenant.`);
-        return { intervenant: { uid: moi.uid, nom: moi.nom, image: d.image, signedAt: now } };
+        return { intervenant: { uid: moi.uid, nom: moi.nom, image: d.image, signedAt: fait } };
       }
       if (!signataireOptions(r).includes(d.qui)) throw new Refus("Ce signataire n'est pas sur le bon.");
       const pre = signatairePrefill(d.qui, r);
       const nom = d.nom || pre.nom;
       if (!nom.trim()) throw new Refus("Dites d'abord le nom de la personne qui signe.");
       return {
-        signature: { ...pre, signataire: d.qui, nom, image: d.image, signedAt: now },
+        signature: { ...pre, signataire: d.qui, nom, image: d.image, signedAt: fait },
         // L'avis est celui du locataire : gardé seulement s'il signe
         ...(d.qui === "locataire" ? {} : { avisLocataire: null }),
       };
@@ -429,6 +459,19 @@ export function versMontre(r: Omit<Report, "id">, id: string) {
     jaiSigne: !!r.intervenant?.image,
     manques: manquesDe(r),
   };
+}
+
+/**
+ * Signataires connus du bon, joints à la tournée : la montre peut commencer l'attestation sans réseau.
+ * Le gestionnaire de l'annuaire n'y est pas : l'attestation le propose une fois ouverte avec du réseau.
+ */
+export function signatairesDuBon(w: Pick<WorkOrder, "locataire" | "contactSurPlace">) {
+  const r = { locataire: w.locataire ?? null, gestionnaire: w.contactSurPlace ?? null };
+  return signataireOptions(r).map((cle) => ({
+    cle,
+    libelle: SIGNATAIRE_LABELS[cle],
+    nom: signatairePrefill(cle, r).nom,
+  }));
 }
 
 export const codesTrouves = (bpu: Bpu | null, mots: string) =>

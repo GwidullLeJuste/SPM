@@ -11,6 +11,8 @@ enum ErreurSession: LocalizedError {
   /// Modifié sur un autre appareil : à relire
   case perimee(String)
   case reseau
+  /// Le serveur n'a pas répondu : la demande peut être renvoyée telle quelle
+  case occupe
 
   var errorDescription: String? {
     switch self {
@@ -18,6 +20,7 @@ enum ErreurSession: LocalizedError {
     case .deconnecte(let m): return m
     case .serveur(let m), .perimee(let m): return m
     case .reseau: return "Pas de connexion. Réessayez en Wi-Fi ou en cellulaire."
+    case .occupe: return "Le serveur ne répond pas. Réessayez."
     }
   }
 }
@@ -28,8 +31,24 @@ actor Session {
   private var ids: Identifiants? = Trousseau.lire()
   private var idToken: String?
   private var expire = Date.distantPast
+  /// Change à chaque connexion ou déconnexion : une réponse demandée avant ne touche plus la session
+  private var tour = 0
 
   var estConnecte: Bool { ids != nil }
+
+  /// Compte de la session (« sub » du jeton)
+  var uid: String? { idToken.flatMap(Session.uidDe) }
+
+  private static func uidDe(_ jeton: String) -> String? {
+    let parties = jeton.split(separator: ".")
+    guard parties.count == 3 else { return nil }
+    var b64 = parties[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    while b64.count % 4 != 0 { b64 += "=" }
+    guard let data = Data(base64Encoded: b64),
+          let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { return nil }
+    return o["sub"] as? String
+  }
 
   /// Jeton à usage unique transmis par l'iPhone -> session propre à la montre
   func connecter(jeton: String, apiKey: String, projet: String, region: String) async throws {
@@ -39,6 +58,14 @@ actor Session {
       throw ErreurSession.serveur(Session.message(rep) ?? "La connexion a échoué.")
     }
     let nouveaux = Identifiants(apiKey: apiKey, projet: projet, region: region, refreshToken: refresh)
+    // Plus aucun envoi pour l'ancien compte, et rien de ce qu'il a laissé, avant d'ouvrir la session
+    deconnecter()
+    let uid = Session.uidDe(id) ?? ""
+    await MainActor.run {
+      AttestationModele.toutOublier(effacer: false)
+      Gardees.compte(uid)
+    }
+    tour += 1
     ids = nouveaux
     Trousseau.ecrire(nouveaux)
     idToken = id
@@ -46,6 +73,7 @@ actor Session {
   }
 
   func deconnecter() {
+    tour += 1
     ids = nil
     idToken = nil
     expire = .distantPast
@@ -55,6 +83,7 @@ actor Session {
   private func jetonValide() async throws -> String {
     if let t = idToken, expire > Date() { return t }
     guard let ids else { throw ErreurSession.nonConnecte }
+    let ici = tour
     let url = URL(string: "https://securetoken.googleapis.com/v1/token?key=\(ids.apiKey)")!
     var req = URLRequest(url: url)
     req.httpMethod = "POST"
@@ -66,6 +95,7 @@ actor Session {
     let corps = "grant_type=refresh_token&refresh_token=\(refresh)"
     req.httpBody = corps.data(using: .utf8)
     let (data, reponse) = try await Session.envoyer(req)
+    guard ici == tour else { throw ErreurSession.nonConnecte }
     let rep = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     guard let http = reponse as? HTTPURLResponse else { throw ErreurSession.reseau }
     if http.statusCode == 400 || http.statusCode == 401 || http.statusCode == 403 {
@@ -74,7 +104,7 @@ actor Session {
       throw ErreurSession.deconnecte("Session terminée. Reconnectez la montre depuis l'iPhone.")
     }
     guard http.statusCode == 200, let t = rep["id_token"] as? String else {
-      throw ErreurSession.serveur("Le serveur ne répond pas.")
+      throw ErreurSession.occupe
     }
     if let r = rep["refresh_token"] as? String, r != ids.refreshToken {
       var maj = ids
@@ -95,8 +125,10 @@ actor Session {
   /// `corps` : la demande déjà mise en JSON, sous la clé « data »
   func appeler<T: Decodable>(_ nom: String, corps: Data, retour: T.Type) async throws -> T {
     guard let ids else { throw ErreurSession.nonConnecte }
+    let ici = tour
     for essai in 0..<2 {
       let jeton = try await jetonValide()
+      guard ici == tour else { throw ErreurSession.nonConnecte }
       let url = URL(string: "https://\(ids.region)-\(ids.projet).cloudfunctions.net/\(nom)")!
       var req = URLRequest(url: url)
       req.httpMethod = "POST"
@@ -104,6 +136,7 @@ actor Session {
       req.setValue("Bearer \(jeton)", forHTTPHeaderField: "Authorization")
       req.httpBody = corps
       let (data, reponse) = try await Session.envoyer(req)
+      guard ici == tour else { throw ErreurSession.nonConnecte }
       guard let http = reponse as? HTTPURLResponse else { throw ErreurSession.reseau }
       if http.statusCode == 200 {
         return try JSONDecoder().decode(Enveloppe<T>.self, from: data).result
@@ -119,6 +152,7 @@ actor Session {
         deconnecter()
         throw ErreurSession.deconnecte(erreur?["message"] as? String ?? "Accès refusé.")
       }
+      if ["", "INTERNAL", "UNAVAILABLE", "DEADLINE_EXCEEDED", "RESOURCE_EXHAUSTED"].contains(statut) { throw ErreurSession.occupe }
       let message = erreur?["message"] as? String ?? "Le serveur ne répond pas."
       throw statut == "ABORTED" ? ErreurSession.perimee(message) : ErreurSession.serveur(message)
     }
@@ -146,7 +180,8 @@ actor Session {
 
   private static func envoyer(_ req: URLRequest) async throws -> (Data, URLResponse) {
     var r = req
-    r.timeoutInterval = 30
+    // Au-delà, la saisie est gardée sur la montre et repart plus tard
+    r.timeoutInterval = 20
     do {
       return try await URLSession.shared.data(for: r)
     } catch {

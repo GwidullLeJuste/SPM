@@ -10,6 +10,7 @@ struct SPMMontreApp: App {
 
   init() {
     Liaison.shared.activer()
+    RetourReseau.shared.suivre()
   }
 
   var body: some Scene {
@@ -17,10 +18,14 @@ struct SPMMontreApp: App {
       RacineVue()
         .environmentObject(tournee)
         .onChange(of: phase) { _, nouvelle in
-          if nouvelle == .active { Task { await tournee.rafraichir() } }
+          if nouvelle == .active {
+            Task { await AttestationModele.toutEnvoyer() }
+            Task { await tournee.rafraichir() }
+          }
         }
     }
     .backgroundTask(.appRefresh("tournee")) {
+      await AttestationModele.toutEnvoyer()
       await Tournee.shared.rafraichir()
       await Tournee.shared.planifier()
     }

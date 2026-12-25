@@ -13,7 +13,7 @@ module.exports = () => ({
   deploymentTarget: "10.0",
   icon: "../../assets/images/icon.png",
   colors: { $accent: { color: "#1F3A93", darkColor: "#7C93E0" } },
-  frameworks: ["SwiftUI", "WidgetKit", "WatchConnectivity", "MapKit", "CoreLocation", "CoreBluetooth"],
+  frameworks: ["SwiftUI", "WidgetKit", "WatchConnectivity", "MapKit", "CoreLocation", "CoreBluetooth", "Network"],
   entitlements: {
     // Partagé avec la complication du cadran (jamais de code d'accès dedans)
     "com.apple.security.application-groups": ["group.fr.spm.bons.montre"],

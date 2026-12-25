@@ -47,7 +47,7 @@ jest.mock("firebase-admin/firestore", () => ({
   }),
 }));
 
-import { lireRecu, Perimee, peutModifier, Refus, type AttestationMontre, type Moi } from "./attestation";
+import { lireRecu, Perimee, peutModifier, Refus, signatairesDuBon, type AttestationMontre, type Moi } from "./attestation";
 import { traiter } from "./attestation-serveur";
 
 const moi: Moi = { uid: "u1", role: "ouvrier", nom: "Ludwig P" };
@@ -122,6 +122,72 @@ describe("demande de la montre", () => {
     const svg = decodeURIComponent((r?.demande as { image: string }).image);
     expect(svg).toContain('viewBox="0 0 216 76"');
     expect(svg).toContain("M8 18L108 28");
+  });
+});
+
+describe("saisies gardées sans réseau", () => {
+  const cle = "6F9619FF-8B86-D011-B42D-00C04FC964FF";
+  const cle2 = "7F9619FF-8B86-D011-B42D-00C04FC964FF";
+
+  it("clé et heure contrôlées", () => {
+    const ok = { bonId: "b1", id: "", version: 0, type: "etat", aReprendre: true };
+    expect(lireRecu({ ...ok, cle, le: 5 })).toMatchObject({ cle, le: 5 });
+    for (const d of [{ cle: "x" }, { cle: 5 }, { cle: "a/".repeat(20) }, { le: "hier" }, { le: Infinity }])
+      expect(lireRecu({ ...ok, ...d })).toBeNull();
+  });
+
+  it("réponse perdue puis renvoi : enregistrée une seule fois, même à la création", async () => {
+    await faire({ type: "ouvrir" });
+    const avant = etat;
+    await faire({ type: "code", code: "ME5-12", cle });
+    const id = etat.id;
+    etat = avant; // la montre n'a rien reçu
+    await faire({ type: "code", code: "ME5-12", cle });
+    expect(etat).toMatchObject({ id, lignes: [{ quantite: 1 }] });
+    await faire({ type: "code", code: "ME5-12", cle: cle2 });
+    expect(etat.lignes[0].quantite).toBe(2);
+    expect([...base.keys()].filter((k) => k.startsWith("reports/"))).toHaveLength(1);
+  });
+
+  it("réponse perdue, puis modifiée ailleurs : signalé une fois, jamais enregistrée deux fois", async () => {
+    await faire({ type: "ouvrir" });
+    const avant = etat;
+    await faire({ type: "code", code: "ME5-12", cle });
+    base.set(`reports/${etat.id}`, { ...document(), constat: "ailleurs", updatedAt: etat.version + 5 });
+    etat = avant;
+    await expect(faire({ type: "code", code: "ME5-12", cle })).rejects.toThrow(Perimee);
+    await faire({ type: "ouvrir" });
+    await faire({ type: "code", code: "ME5-12", cle });
+    expect(etat).toMatchObject({ constat: "ailleurs", lignes: [{ quantite: 1 }] });
+  });
+
+  it("clé déjà vue : un compte sans droit sur le bon reste refusé", async () => {
+    await faire({ type: "code", code: "ME5-12", cle });
+    await expect(faire({ type: "code", code: "ME5-12", cle }, { uid: "u9", role: "ouvrier", nom: "X" })).rejects.toThrow(Refus);
+  });
+
+  it("signature : heure de la saisie, jamais future ni trop ancienne", async () => {
+    const h = Date.now() - 3_600_000;
+    await faire({ type: "signer", qui: "locataire", nom: "", trace, le: h });
+    expect(document().signature?.signedAt).toBe(h);
+    for (const le of [Date.now() + 9e6, 5]) {
+      await faire({ type: "signer", qui: "intervenant", nom: "", trace, le });
+      expect(Math.abs(document().intervenant!.signedAt! - Date.now())).toBeLessThan(5000);
+    }
+  });
+
+  it("quantité : suit le code si les lignes ont bougé, refusée s'il a disparu", async () => {
+    await faire({ type: "code", code: "ME5-12" });
+    await faire({ type: "code", code: "ME2-7" });
+    await faire({ type: "quantite", rang: 0, quantite: 4, code: "ME2-7" });
+    expect(etat.lignes.map((l) => l.quantite)).toEqual([1, 4]);
+    await expect(faire({ type: "quantite", rang: 0, quantite: 4, code: "ABSENT" })).rejects.toThrow(Refus);
+  });
+
+  it("signataires de la tournée : ceux du bon, sans téléphone", () => {
+    const l = signatairesDuBon(bon as unknown as WorkOrder);
+    expect(l.map((x) => [x.cle, x.nom])).toEqual([["locataire", "Mme Durand"], ["autre", ""]]);
+    expect(JSON.stringify(l)).not.toContain("0600000000");
   });
 });
 

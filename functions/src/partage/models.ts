@@ -573,6 +573,10 @@ export interface Report {
   contenuPar?: string;
   /** Attestation : sa version validée dans versions/, remplacée si la même personne revalide */
   versionValidee?: string | null;
+  /** Attestation : dernière saisie reçue de l'Apple Watch, pour ne jamais l'enregistrer deux fois */
+  montreCle?: string;
+  /** Valeur de updatedAt à ce moment-là */
+  montreLe?: number;
 }
 
 /**
