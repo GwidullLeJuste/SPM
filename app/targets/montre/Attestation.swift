@@ -96,7 +96,7 @@ struct AttestationVue: View {
   }
 
   private func sommaire(_ a: Attestation) -> some View {
-    let gopro = tournee.donnees?.gopro == true
+    let gopro = tournee.goproVisible
     // Photo prise sans réseau, pas encore envoyée : elle compte (envoyée avant la validation)
     let manques = m.aEnvoyer.isEmpty ? a.manques : a.manques.filter { $0 != "au moins une photo" }
     let suivante = manques.compactMap { Etape(manque: $0, gopro: gopro) }.first
