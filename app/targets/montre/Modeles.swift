@@ -31,10 +31,18 @@ struct RdvMontre: Codable, Hashable, Identifiable {
   let signataires: [Attestation.Signataire]?
   /// Bon trouvé par la recherche : son statut écrit (« Facturé ») ; absent dans la tournée
   let etat: String?
+  /// Événement de l'agenda, sans bon
+  let evenementId: String?
+  /// Rendez-vous modifiable par la personne (option « Apple Watch »)
+  let planifiable: Bool?
+  let assignes: [String]?
 
+  /// Début affiché, que le serveur compare au sien (0 : pas de rendez-vous)
+  /// Int64 : sur beaucoup de montres, Int n'a que 32 bits et ces millisecondes le feraient planter
+  var avant: Int64 { heure.isEmpty ? 0 : Int64(debut) }
   /// `heure` vide : bon sans rendez-vous
   var quand: String { heure.isEmpty ? "Pas de rendez-vous" : "\(Jours.titre(dateDebut)) à \(heure)" }
-  var id: String { bonId.isEmpty ? "\(titre)-\(debut)" : bonId }
+  var id: String { bonId.isEmpty ? evenementId ?? "\(titre)-\(debut)" : bonId }
   var dateDebut: Date { Date(timeIntervalSince1970: debut / 1000) }
   var dateFin: Date { Date(timeIntervalSince1970: fin / 1000) }
   var enCours: Bool { statut == "en_cours" }
@@ -84,6 +92,14 @@ struct MontreDonnees: Codable {
   let complete: Bool?
   /// Onglet « GoPro » (Ludwig seul) ; absent pour les autres et des anciennes tournées gardées
   let gopro: Bool?
+  /// Personnes à choisir pour un rendez-vous (bureau) ; vide pour un technicien
+  let equipe: [Personne]?
+}
+
+struct Personne: Codable, Hashable, Identifiable {
+  let uid: String
+  let nom: String
+  var id: String { uid }
 }
 
 /// Ce que les widgets du cadran affichent : jamais de code, de téléphone ni de nom

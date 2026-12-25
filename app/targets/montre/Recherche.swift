@@ -85,6 +85,7 @@ struct RechercheVue: View {
 
 struct ContactVue: View {
   let c: ContactMontre
+  @State private var urgence = false
 
   var body: some View {
     ScrollView {
@@ -100,6 +101,14 @@ struct ContactVue: View {
         if !c.adresse.isEmpty {
           Text(c.adresse).font(.footnote)
           BoutonYAller(adresse: c.adresse)
+        }
+        if c.cat == "Locataires" || c.cat == "Résidences" {
+          Button {
+            urgence = true
+          } label: {
+            Label("Urgence", systemImage: "exclamationmark.triangle").frame(maxWidth: .infinity)
+          }
+          .sheet(isPresented: $urgence) { UrgenceVue(contact: c) }
         }
         if !c.codes.isEmpty || !c.note.isEmpty {
           CarteAcces(codes: c.codes, notes: c.note.isEmpty ? [] : [c.note])

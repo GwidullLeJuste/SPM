@@ -101,6 +101,7 @@ struct ConnexionVue: View {
 
 struct TourneeVue: View {
   @EnvironmentObject var tournee: Tournee
+  @State private var nouveau = false
 
   private var jours: [(String, [RdvMontre])] {
     let rdvs = (tournee.donnees?.rdvs ?? []).filter { $0.dateFin > Date() }
@@ -131,6 +132,14 @@ struct TourneeVue: View {
       PiedDePage()
     }
     .navigationTitle(tournee.donnees?.pour ?? "Tournée")
+    .toolbar {
+      if tournee.donnees?.complete == true {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button { nouveau = true } label: { Label("Ajouter un événement", systemImage: "plus") }
+        }
+      }
+    }
+    .sheet(isPresented: $nouveau) { EvenementVue() }
     .navigationDestination(for: RdvMontre.self) { FicheVue(r: $0).fondSoir() }
     .refreshable { await tournee.rafraichir() }
   }
@@ -321,6 +330,9 @@ struct FicheVue: View {
           } label: {
             Label("Terminé", systemImage: "checkmark")
           }
+        }
+        if rdv.planifiable == true && tournee.donnees?.complete == true && attente == nil && fait == nil {
+          BoutonsAgenda(r: rdv) { fermer() }
         }
         if envoi { ProgressView() }
         if let m = message {

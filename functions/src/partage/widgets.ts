@@ -32,6 +32,8 @@ import { telLink } from "./format";
 export type RdvWidget = {
   /** Identifiant du bon (vide pour un événement de l'agenda) : pour la montre */
   bonId: string;
+  /** Identifiant de l'événement de l'agenda : pour la montre */
+  evenementId?: string;
   debut: number;
   fin: number;
   /** « 08:30 » */
@@ -284,6 +286,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
         const m = materielDe("evenement", v.id);
         return {
           bonId: "",
+          evenementId: v.id,
           debut: v.rdv.start,
           fin: v.rdv.end,
           heure: heureCourte(v.rdv.start),

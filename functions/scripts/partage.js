@@ -27,6 +27,7 @@ const POINT_DE_DEPART = [
   "lib/bpu.ts",
   "lib/historique-attestation.ts",
   "lib/version-technicien.ts",
+  "lib/urgence-annuaire.ts",
 ];
 const ENTETE =
   "// Copie générée depuis app/src par functions/scripts/partage.js : ne pas modifier ici.\n";

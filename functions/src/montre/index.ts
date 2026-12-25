@@ -14,6 +14,7 @@
  *   montreAttestation(d)   -> attestation    toute l'attestation d'un bon, signatures et validation
  *                                            comprises (option « Apple Watch » ; attestation.ts)
  *   montreRecherche({ q }) -> bons et fiches de l'annuaire trouvés (option « Apple Watch »)
+ *   montreAgenda(demande)  -> { alerte }     rendez-vous, événements, urgence (option ; agenda.ts)
  *
  * Le calcul reprend le code de l'appli (src/partage). Chaque appel vérifie le rôle (jeton)
  * et que le compte est actif ; une action est revérifiée dans une transaction.
@@ -33,6 +34,7 @@ import {
 } from "../partage/montre";
 import { bonMontre, lireRecherche, trouverBons, trouverContacts } from "../partage/montre-recherche";
 import { attestable, lireRecu, Perimee, Refus, signatairesDuBon } from "./attestation";
+import { evenementModifiable, lireAgenda, planifiable, traiterAgenda } from "./agenda";
 import { traiter } from "./attestation-serveur";
 import { aLHeureDeNice, dejaFait, fenetre, heureDeNice, montreComplete, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
 
@@ -67,7 +69,7 @@ async function contacts(): Promise<Contact[]> {
   const l = await lire<Contact>(
     getFirestore()
       .collection("contacts")
-      .select("cat", "nom", "sub", "residence", "bailleur", "adresse", "ville", "tels", "codes", "noteAcces", "mail", "searchText"),
+      .select("cat", "nom", "sub", "residence", "bailleur", "adresse", "ville", "tels", "codes", "noteAcces", "mail", "searchText", "residenceContactId", "gestionnaireContactId"),
     normaliserContact,
   );
   annuaire = { at: Date.now(), contacts: l };
@@ -113,7 +115,7 @@ export const montreJeton = onCall(async (req): Promise<{ jeton: string }> => {
   return { jeton };
 });
 
-export const montreTournee = onCall(async (req): Promise<MontreDonnees & { complete?: true; gopro?: true }> => {
+export const montreTournee = onCall(async (req): Promise<MontreDonnees & { complete?: true; gopro?: true; equipe?: { uid: string; nom: string }[] }> => {
   const a = await appelant(req);
   const editeur = a.role !== "ouvrier";
   const now = Date.now();
@@ -131,7 +133,7 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees & { compl
     plage<Evenement>("evenements", false),
     commandesDe(a, editeur),
     contacts(),
-    db.collection("users").select("displayName").get(),
+    db.collection("users").select("displayName", "active", "role").get(),
   ]);
   const noms = new Map(users.docs.map((d) => [d.id, String(d.get("displayName") ?? "")]));
   const donnees = aLHeureDeNice(
@@ -151,13 +153,23 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees & { compl
     }),
   );
   if (!a.complete) return donnees;
-  // Attestation commencée sans réseau : qui peut signer
   const parId = new Map(bons.map((b) => [b.id, b]));
+  const evtParId = new Map(evenements.map((e) => [e.id, e]));
   const rdvs = donnees.rdvs.map((r) => {
     const b = parId.get(r.bonId);
-    return b ? { ...r, signataires: signatairesDuBon(b) } : r;
+    const e = evtParId.get(r.evenementId ?? "");
+    // signataires : attestation commencée sans réseau, qui peut signer
+    if (b) return { ...r, signataires: signatairesDuBon(b), planifiable: planifiable(b), assignes: b.assignedTo };
+    return e ? { ...r, planifiable: evenementModifiable(e, a) } : r;
   });
-  return { ...donnees, rdvs, complete: true, ...(voitGopro(req.auth?.token) ? { gopro: true } : {}) };
+  // Le bureau choisit les personnes ; un technicien ne planifie que lui-même (comme l'agenda de l'appli)
+  const equipe = editeur
+    ? users.docs
+        .filter((d) => d.get("active") === true && d.get("role") !== "secretaire")
+        .map((d) => ({ uid: d.id, nom: noms.get(d.id) ?? "" }))
+        .sort((x, y) => x.nom.localeCompare(y.nom, "fr"))
+    : [];
+  return { ...donnees, rdvs, equipe, complete: true, ...(voitGopro(req.auth?.token) ? { gopro: true } : {}) };
 });
 
 export const montreRecherche = onCall({ memory: "512MiB" }, async (req) => {
@@ -186,6 +198,8 @@ export const montreRecherche = onCall({ memory: "512MiB" }, async (req) => {
       ...heureDeNice(bonMontre(w, ctx)),
       // Présent seulement si la personne peut faire l'attestation de ce bon
       ...(attestable(w, a) ? { signataires: signatairesDuBon(w) } : {}),
+      planifiable: planifiable(w),
+      assignes: w.assignedTo,
     }));
   return { bons, contacts: fiches.contacts, plus: trouves.plus || fiches.plus };
 });
@@ -248,11 +262,24 @@ export const montreAttestation = onCall({ memory: "512MiB" }, async (req) => {
   if (!recu) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
   if (recu.demande.type === "photo" && !voitGopro(req.auth?.token))
     throw new HttpsError("failed-precondition", "Joignez les photos depuis l'iPhone.");
+  return dire(() => traiter(recu, a));
+});
+
+/** Refus et « modifié ailleurs », dits à la montre */
+async function dire<T>(f: () => Promise<T>): Promise<T> {
   try {
-    return await traiter(recu, a);
+    return await f();
   } catch (e) {
     if (e instanceof Perimee) throw new HttpsError("aborted", e.message);
     if (e instanceof Refus) throw new HttpsError("failed-precondition", e.message);
     throw e;
   }
+}
+
+export const montreAgenda = onCall(async (req) => {
+  const a = await appelant(req);
+  if (!a.complete) throw new HttpsError("failed-precondition", "L'agenda se change dans SPM sur l'iPhone.");
+  const demande = lireAgenda(req.data);
+  if (!demande) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
+  return dire(() => traiterAgenda(demande, a, contacts));
 });

@@ -136,6 +136,31 @@ final class Tournee: ObservableObject {
     }
   }
 
+  /// Rendez-vous, événement ou urgence. `message` : le refus, ou l'avertissement d'une demande enregistrée
+  func agenda(_ demande: [String: Any]) async -> (ok: Bool, message: String?) {
+    struct Reponse: Decodable { let alerte: String }
+    let ici = tour
+    do {
+      let corps = try JSONSerialization.data(withJSONObject: ["data": demande])
+      let r = try await Session.shared.appeler("montreAgenda", corps: corps, retour: Reponse.self)
+      WKInterfaceDevice.current().play(.success)
+      await rafraichir()
+      return (true, r.alerte.isEmpty ? nil : r.alerte)
+    } catch ErreurSession.deconnecte(let m) {
+      if ici == tour {
+        await deconnecter()
+        erreur = m
+      }
+      return (false, m)
+    } catch ErreurSession.perimee {
+      await rafraichir()
+      return (false, "Ce rendez-vous a changé sur un autre appareil. Revenez en arrière et rouvrez-le.")
+    } catch {
+      WKInterfaceDevice.current().play(.failure)
+      return (false, error.localizedDescription)
+    }
+  }
+
   // MARK: Actions gardées sans réseau
 
   /// « Je commence », « Terminé », « Récupéré » faits sans réseau, dans l'ordre
