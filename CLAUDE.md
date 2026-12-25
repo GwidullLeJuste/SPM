@@ -407,6 +407,10 @@
   serrure (photo obligatoire) et mail au fournisseur : iPhone.
   Devis : même code que l'attestation (`montreAttestation`, `genre: "devis"`), sans prix affiché ; n° pris dans `compteurs/devis`
   par le serveur au premier enregistrement. Postes, légendes et deuxième devis d'un bon : iPhone.
+  Documents : `montreDocuments` (`functions/src/montre/documents.ts`, `Documents.swift`), relus sans prix ; le technicien revoit
+  sa version validée (`version-technicien`) ; « Marquer comme envoyé » pour le bureau seulement, textes de `documents-envoi.ts`.
+  Première connexion sans l'iPhone : adresse et mot de passe sur la montre (`ConnexionSeuleVue`), puis `montreJeton` comme l'iPhone ;
+  configuration Firebase publique écrite au build par `targets/montre/expo-target.config.js` (`firebase.json`, hors du dépôt).
   Sans réseau : attestation, « Je commence », « Terminé », « Récupéré ».
 - Attestation entière sur l'Apple Watch (24/12, demande de Ludwig ; option « Apple Watch ») : bouton « Attestation » d'un
   rendez-vous (`targets/montre/Attestation.swift`), fonction `montreAttestation` (`functions/src/montre/attestation.ts` :

@@ -66,6 +66,7 @@ struct RacineVue: View {
 struct ConnexionVue: View {
   @EnvironmentObject var tournee: Tournee
   @State private var demande = false
+  @State private var seule = false
 
   var body: some View {
     ScrollView {
@@ -87,6 +88,12 @@ struct ConnexionVue: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
+        if ConfigFirebase.lue != nil {
+          Button("Sans l'iPhone") {
+            tournee.erreur = nil
+            seule = true
+          }
+        }
         if let e = tournee.erreur {
           Text(e).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
         }
@@ -94,6 +101,50 @@ struct ConnexionVue: View {
       .padding(.horizontal, 4)
     }
     .onAppear { demande = Liaison.shared.demanderConnexion() }
+    .sheet(isPresented: $seule) { ConnexionSeuleVue() }
+  }
+}
+
+/// Première connexion sans l'iPhone : l'adresse et le mot de passe de SPM
+struct ConnexionSeuleVue: View {
+  @EnvironmentObject var tournee: Tournee
+  @State private var mail = ""
+  @State private var motDePasse = ""
+  @State private var envoi = false
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 8) {
+        TextField("Adresse e-mail", text: $mail)
+          .textContentType(.username)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+        SecureField("Mot de passe", text: $motDePasse)
+          .textContentType(.password)
+        Button {
+          Task { await connecter() }
+        } label: {
+          if envoi { ProgressView() } else { Text("Se connecter").frame(maxWidth: .infinity) }
+        }
+        .disabled(envoi || mail.isEmpty || motDePasse.isEmpty)
+        if let e = tournee.erreur { Text(e).font(.footnote).foregroundStyle(.red) }
+        Text("Les mêmes que dans SPM. La montre ne garde pas le mot de passe.")
+          .font(.caption2)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .navigationTitle("Connexion")
+  }
+
+  private func connecter() async {
+    guard !envoi else { return }
+    envoi = true
+    tournee.erreur = nil
+    // Une adresse dictée arrive souvent avec des espaces
+    await tournee.connecter(mail: mail.filter { !$0.isWhitespace }, motDePasse: motDePasse)
+    // Refus ou réseau coupé : il reste dans le champ, jamais ailleurs
+    if tournee.connecte { motDePasse = "" }
+    envoi = false
   }
 }
 

@@ -28,8 +28,17 @@ final class Tournee: ObservableObject {
   // MARK: Connexion
 
   func connecter(jeton: String, apiKey: String, projet: String, region: String) async {
+    await ouvrir { try await Session.shared.connecter(jeton: jeton, apiKey: apiKey, projet: projet, region: region) }
+  }
+
+  /// Sans l'iPhone
+  func connecter(mail: String, motDePasse: String) async {
+    await ouvrir { try await Session.shared.connecter(mail: mail, motDePasse: motDePasse) }
+  }
+
+  private func ouvrir(_ session: () async throws -> Void) async {
     do {
-      try await Session.shared.connecter(jeton: jeton, apiKey: apiKey, projet: projet, region: region)
+      try await session()
       // La tournée d'un autre compte ne reste jamais ; les attestations : Session.connecter
       tour += 1
       donnees = nil
@@ -172,9 +181,11 @@ final class Tournee: ObservableObject {
       return (false, m)
     } catch ErreurSession.perimee {
       await rafraichir()
-      return (false, vers == "montreAgenda"
-        ? "Ce rendez-vous a changé sur un autre appareil. Revenez en arrière et rouvrez-le."
-        : "Cette commande a changé sur un autre appareil. Relisez-la avant de recommencer.")
+      switch vers {
+      case "montreAgenda": return (false, "Ce rendez-vous a changé sur un autre appareil. Revenez en arrière et rouvrez-le.")
+      case "montreDocuments": return (false, "Ce document a changé sur un autre appareil. Relisez-le avant de recommencer.")
+      default: return (false, "Cette commande a changé sur un autre appareil. Relisez-la avant de recommencer.")
+      }
     } catch {
       WKInterfaceDevice.current().play(.failure)
       // Enregistrée peut-être : fermer l'écran et recommencer la ferait deux fois

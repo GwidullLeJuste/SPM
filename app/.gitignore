@@ -44,3 +44,5 @@ example
 
 # Configuration Firebase locale (production : variables EAS, voir docs/DEPLOIEMENT.md)
 .env
+# Même configuration, écrite pour la montre au moment du build
+targets/montre/firebase.json

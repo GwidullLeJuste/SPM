@@ -16,7 +16,7 @@ enum ErreurSession: LocalizedError {
 
   var errorDescription: String? {
     switch self {
-    case .nonConnecte: return "Connectez la montre depuis l'iPhone."
+    case .nonConnecte: return "La montre n'est pas connectée."
     case .deconnecte(let m): return m
     case .serveur(let m), .perimee(let m): return m
     case .reseau: return "Pas de connexion. Réessayez en Wi-Fi ou en cellulaire."
@@ -31,6 +31,21 @@ enum ErreurSession: LocalizedError {
     default: return false
     }
   }
+}
+
+/// Configuration publique de Firebase (la même que l'appli), mise dans l'appli au moment du build par
+/// expo-target.config.js. Absente : la montre se connecte par l'iPhone, qui la transmet.
+struct ConfigFirebase: Decodable {
+  let apiKey: String
+  let projet: String
+  let region: String
+
+  static let lue: ConfigFirebase? = {
+    guard let url = Bundle.main.url(forResource: "firebase", withExtension: "json"),
+          let data = try? Data(contentsOf: url)
+    else { return nil }
+    return try? JSONDecoder().decode(ConfigFirebase.self, from: data)
+  }()
 }
 
 actor Session {
@@ -81,6 +96,24 @@ actor Session {
     expire = Date().addingTimeInterval(Double(rep["expiresIn"] as? String ?? "3600").map { $0 - 120 } ?? 3000)
   }
 
+  /// Première connexion sans l'iPhone : adresse et mot de passe, envoyés à Google seulement et jamais gardés.
+  /// Le serveur donne ensuite le même jeton qu'à l'iPhone, qui ouvre la session propre à la montre.
+  func connecter(mail: String, motDePasse: String) async throws {
+    guard let c = ConfigFirebase.lue else { throw ErreurSession.nonConnecte }
+    let google = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=\(c.apiKey)")!
+    let rep = try await poster(google, json: ["email": mail, "password": motDePasse, "returnSecureToken": true])
+    guard let id = rep["idToken"] as? String else { throw ErreurSession.serveur(Session.refus(rep)) }
+    let serveur = URL(string: "https://\(c.region)-\(c.projet).cloudfunctions.net/montreJeton")!
+    let recu = try await poster(serveur, json: ["data": [String: String]()], jeton: id)
+    guard let jeton = (recu["result"] as? [String: Any])?["jeton"] as? String else {
+      let erreur = recu["error"] as? [String: Any]
+      let statut = erreur?["status"] as? String ?? ""
+      if ["", "INTERNAL", "UNAVAILABLE", "DEADLINE_EXCEEDED", "RESOURCE_EXHAUSTED"].contains(statut) { throw ErreurSession.occupe }
+      throw ErreurSession.serveur(erreur?["message"] as? String ?? "La connexion a échoué.")
+    }
+    try await connecter(jeton: jeton, apiKey: c.apiKey, projet: c.projet, region: c.region)
+  }
+
   func deconnecter() {
     tour += 1
     ids = nil
@@ -110,7 +143,7 @@ actor Session {
     if http.statusCode == 400 || http.statusCode == 401 || http.statusCode == 403 {
       // Compte désactivé ou supprimé, session révoquée : la montre oublie tout
       deconnecter()
-      throw ErreurSession.deconnecte("Session terminée. Reconnectez la montre depuis l'iPhone.")
+      throw ErreurSession.deconnecte("Session terminée. Reconnectez la montre.")
     }
     guard http.statusCode == 200, let t = rep["id_token"] as? String else {
       throw ErreurSession.occupe
@@ -170,11 +203,15 @@ actor Session {
 
   // MARK: Utilitaires
 
-  private func poster(_ url: URL, json: [String: Any]) async throws -> [String: Any] {
+  private func poster(_ url: URL, json: [String: Any], jeton: String? = nil) async throws -> [String: Any] {
     var req = URLRequest(url: url)
     req.httpMethod = "POST"
     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    Session.entetes(&req)
+    if let jeton {
+      req.setValue("Bearer \(jeton)", forHTTPHeaderField: "Authorization")
+    } else {
+      Session.entetes(&req)
+    }
     req.httpBody = try JSONSerialization.data(withJSONObject: json)
     let (data, _) = try await Session.envoyer(req)
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
@@ -198,9 +235,20 @@ actor Session {
     }
   }
 
+  /// Mêmes phrases que l'appli ; on ne dit pas si l'adresse existe
+  private static func refus(_ rep: [String: Any]) -> String {
+    let code = (rep["error"] as? [String: Any])?["message"] as? String ?? ""
+    if code.hasPrefix("TOO_MANY_ATTEMPTS") { return "Trop d'essais. Attendez quelques minutes." }
+    if code.hasPrefix("USER_DISABLED") { return "Compte désactivé." }
+    if ["INVALID_LOGIN_CREDENTIALS", "INVALID_PASSWORD", "EMAIL_NOT_FOUND", "INVALID_EMAIL"].contains(where: code.hasPrefix) {
+      return "Adresse ou mot de passe incorrect."
+    }
+    return "Connexion impossible. Réessayez, ou connectez la montre depuis l'iPhone."
+  }
+
   private static func message(_ rep: [String: Any]) -> String? {
     ((rep["error"] as? [String: Any])?["message"] as? String).map { _ in
-      "Le jeton de connexion a expiré. Recommencez depuis l'iPhone."
+      "La connexion a échoué. Recommencez."
     }
   }
 }

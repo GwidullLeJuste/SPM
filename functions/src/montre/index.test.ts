@@ -26,8 +26,8 @@ jest.mock("firebase-functions/v2/https", () => ({
 import { montreJeton, montreRecherche } from "./index";
 
 const T = 1_800_000_000; // secondes
-const requete = (auth_time: number, provider = "password") =>
-  ({ auth: { uid: "u1", token: { role: "ouvrier", auth_time, firebase: { sign_in_provider: provider } } }, data: {}, rawRequest: {} }) as never;
+const requete = (auth_time: number, provider = "password", droits: object = {}) =>
+  ({ auth: { uid: "u1", token: { role: "ouvrier", ...droits, auth_time, firebase: { sign_in_provider: provider } } }, data: {}, rawRequest: {} }) as never;
 
 describe("montreJeton", () => {
   beforeEach(() => createCustomToken.mockClear());
@@ -56,6 +56,11 @@ describe("montreJeton", () => {
     compte.disabled = true;
     await expect(montreJeton.run(requete(T))).rejects.toThrow();
     compte.disabled = false;
+    expect(createCustomToken).not.toHaveBeenCalled();
+  });
+
+  it("mot de passe temporaire : à changer dans SPM d'abord", async () => {
+    await expect(montreJeton.run(requete(T, "password", { mdpTemporaire: true }))).rejects.toThrow(/temporaire/);
     expect(createCustomToken).not.toHaveBeenCalled();
   });
 

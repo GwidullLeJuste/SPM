@@ -16,6 +16,7 @@
  *   montreRecherche({ q }) -> bons et fiches de l'annuaire trouvés (option « Apple Watch »)
  *   montreAgenda(demande)  -> { alerte }     rendez-vous, événements, urgence (option ; agenda.ts)
  *   montreCommande(d)      -> formulaire, liste ou { ok }   demander du matériel, suivre (option ; commande.ts)
+ *   montreDocuments(d)     -> liste, document ou { ok }    relire, marquer envoyé (option ; documents.ts)
  *
  * Le calcul reprend le code de l'appli (src/partage). Chaque appel vérifie le rôle (jeton)
  * et que le compte est actif ; une action est revérifiée dans une transaction.
@@ -38,6 +39,7 @@ import { attestable, lireRecu, Perimee, Refus, signatairesDuBon } from "./attest
 import { evenementModifiable, lireAgenda, planifiable, traiterAgenda } from "./agenda";
 import { traiter } from "./attestation-serveur";
 import { lireCommande, traiterCommande } from "./commande";
+import { lireDocuments, traiterDocuments } from "./documents";
 import { aLHeureDeNice, dejaFait, fenetre, heureDeNice, montreComplete, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
 
 type Appelant = { uid: string; role: RoleMontre; prenom: string; nom: string; complete: boolean };
@@ -113,6 +115,9 @@ export const montreJeton = onCall(async (req): Promise<{ jeton: string }> => {
   const a = await appelant(req);
   if (!req.auth || !motDePasseRecent(req.auth.token, Date.now()))
     throw new HttpsError("failed-precondition", "Montre : dans Paramètres, touchez « Connecter la montre » et tapez votre mot de passe.");
+  // La montre ne sait pas changer un mot de passe : celui donné par un administrateur ne lui suffit pas
+  if (req.auth.token.mdpTemporaire === true)
+    throw new HttpsError("failed-precondition", "Mot de passe temporaire : choisissez d'abord le vôtre dans SPM, sur l'iPhone ou l'ordinateur.");
   const jeton = await getAuth().createCustomToken(a.uid, { montre: true });
   return { jeton };
 });
@@ -292,4 +297,12 @@ export const montreCommande = onCall(async (req) => {
   const demande = lireCommande(req.data);
   if (!demande) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
   return dire(() => traiterCommande(demande, a, contacts, () => commandesDe(a, a.role !== "ouvrier")));
+});
+
+export const montreDocuments = onCall({ memory: "512MiB" }, async (req) => {
+  const a = await appelant(req);
+  if (!a.complete) throw new HttpsError("failed-precondition", "Les documents se lisent dans SPM sur l'iPhone.");
+  const demande = lireDocuments(req.data);
+  if (!demande) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
+  return dire(() => traiterDocuments(demande, a));
 });

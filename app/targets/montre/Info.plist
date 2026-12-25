@@ -4,6 +4,8 @@
 <dict>
 	<key>WKApplication</key>
 	<true/>
+	<key>WKRunsIndependentlyOfCompanionApp</key>
+	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Le Bluetooth sert à prendre des photos avec votre GoPro.</string>
 	<key>CFBundleURLTypes</key>

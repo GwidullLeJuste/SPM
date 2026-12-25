@@ -16,6 +16,10 @@ struct RechercheVue: View {
       TextField("Nom, n°, adresse", text: $mots)
         .onSubmit { Task { await chercher() } }
         .listRowBackground(FondCarte())
+      if (trouve == nil || mots.isEmpty) && !envoi {
+        NavigationLink { DocumentsVue() } label: { Label("Attestations et devis", systemImage: "doc.text") }
+          .listRowBackground(FondCarte())
+      }
       if envoi { ProgressView().listRowBackground(Color.clear) }
       if let message {
         Text(message).font(.footnote).listRowBackground(Color.clear)
