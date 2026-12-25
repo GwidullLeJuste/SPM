@@ -1,4 +1,4 @@
-// Liaison avec l'iPhone, seulement pour se connecter au compte (ou s'en déconnecter).
+// Liaison avec l'iPhone : se connecter au compte (ou s'en déconnecter), et savoir si l'appli SPM y est.
 
 import Foundation
 import WatchConnectivity
@@ -38,7 +38,19 @@ final class Liaison: NSObject, WCSessionDelegate {
     }
   }
 
-  func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {}
+  func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+    signalerAppli(session)
+  }
+
+  /// L'appli SPM installée ou retirée de l'iPhone
+  func sessionCompanionAppInstalledDidChange(_ session: WCSession) {
+    signalerAppli(session)
+  }
+
+  private func signalerAppli(_ session: WCSession) {
+    let installee = session.activationState == .activated && session.isCompanionAppInstalled
+    Task { @MainActor in Tournee.shared.noterAppliIphone(installee) }
+  }
 
   func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
     recevoir(message)

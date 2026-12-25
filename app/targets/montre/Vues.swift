@@ -20,7 +20,7 @@ struct RacineVue: View {
             // Un autre compte ne revoit jamais les résultats du précédent
             NavigationStack { RechercheVue().fondSoir() }.id(tournee.tour).tag(3)
           }
-          if tournee.donnees?.gopro == true {
+          if tournee.goproVisible {
             NavigationStack { GoproVue(affichee: onglet == 2).fondSoir() }.tag(2)
           }
         }

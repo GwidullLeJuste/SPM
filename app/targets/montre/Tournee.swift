@@ -14,6 +14,10 @@ final class Tournee: ObservableObject {
   @Published private(set) var connecte = false
   @Published private(set) var chargement = false
   @Published var erreur: String?
+  /// L'appli SPM est sur l'iPhone jumelé : c'est elle qui copie les photos de la GoPro
+  @Published private(set) var appliIphone = false
+  /// Onglet et photos GoPro : compte de Ludwig (serveur) et appli SPM sur l'iPhone
+  var goproVisible: Bool { donnees?.gopro == true && appliIphone }
   /// Change à chaque connexion ou déconnexion : une réponse d'avant est ignorée
   private(set) var tour = 0
 
@@ -24,6 +28,8 @@ final class Tournee: ObservableObject {
       if connecte { await rafraichir() }
     }
   }
+
+  func noterAppliIphone(_ installee: Bool) { appliIphone = installee }
 
   // MARK: Connexion
 

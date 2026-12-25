@@ -37,6 +37,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   fenêtre de choix. Variante écartée : trois boutons sur une ligne (« Photographier » est coupé à 390 px).
   Essayé dans la démo web avec une fausse caméra ; compilation : `.github/workflows/gopro-ios.yml`.
   Apple Watch : onglet « GoPro » avec un grand bouton « Photo » (Ludwig seul, pas sur Wear OS), sans l'iPhone.
+  Depuis le 25/12 (demande de Ludwig) : onglet et ligne « Photos GoPro » de l'attestation montrés seulement si l'appli
+  SPM est installée sur l'iPhone jumelé (`WCSession.isCompanionAppInstalled`, `Tournee.goproVisible`), car c'est elle
+  qui copie les photos de la caméra.
 - Historique des attestations (demande du 24/12) : la même personne qui corrige et revalide remplace sa version, sans ancienne
   gardée ; une autre personne fait une nouvelle version et l'ancienne reste. `lib/historique-attestation.ts`, règles
   `historiqueOk` et `versions/` (tests dans `tests/rules`), `functions/src/montre`. Devis inchangés.
@@ -68,6 +71,8 @@ Rien côté code pour la refonte. Restent les essais sur appareils et la mise en
 ## Pas vérifié (Ludwig teste sur ses appareils)
 
 - GoPro : jamais essayée avec une vraie caméra, un vrai iPhone ni une vraie montre (association, Wi-Fi, vitesse de copie, demandes d'iOS).
+  Onglet caché sans l'appli SPM sur l'iPhone (25/12) : Swift pas compilé ici, à vérifier sur la montre (appli SPM retirée
+  puis remise sur l'iPhone : l'onglet doit disparaître puis revenir).
 
 - Connecteur : jamais essayé avec le vrai Claude ni le vrai ChatGPT (il faut Firebase en service) ; essayé en local
   (connexion, outils, numérotation des devis dans l'émulateur Firestore).

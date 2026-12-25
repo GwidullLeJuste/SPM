@@ -400,7 +400,7 @@
   aucun fichier en Bluetooth), puis Wi-Fi quitté et éteint avant l'envoi. Mot de passe du Wi-Fi jamais gardé, journalisé
   ni donné au JavaScript. Droit iOS « Hotspot » : nouveau build obligatoire. Guide Ludwig partie P. Apple Watch :
   onglet « GoPro » (`targets/montre/Gopro.swift`) qui déclenche la caméra sans l'iPhone, envoyé par `montreTournee`
-  (`voitGopro`) à Ludwig seul ; `Camera.swift` et `Protocole.swift` = copies du module (test `gopro-copies.test.ts`).
+  (`voitGopro`) à Ludwig seul, montré seulement si l'appli SPM est sur l'iPhone jumelé (`Tournee.goproVisible`, 25/12) ; `Camera.swift` et `Protocole.swift` = copies du module (test `gopro-copies.test.ts`).
   Aucune photo sur la montre. Pas sur Wear OS : Ludwig a une Apple Watch.
 - Montre autonome (25/12, demande de Ludwig : tout sauf l'onglet du bureau) : option « Apple Watch » par compte
   (`users/{uid}.montreComplete`, écran Équipe), techniciens et secrétaires, chacun avec ses droits. Recherche des bons et de
