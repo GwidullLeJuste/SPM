@@ -15,6 +15,7 @@
  *                                            comprises (option « Apple Watch » ; attestation.ts)
  *   montreRecherche({ q }) -> bons et fiches de l'annuaire trouvés (option « Apple Watch »)
  *   montreAgenda(demande)  -> { alerte }     rendez-vous, événements, urgence (option ; agenda.ts)
+ *   montreCommande(d)      -> formulaire, liste ou { ok }   demander du matériel, suivre (option ; commande.ts)
  *
  * Le calcul reprend le code de l'appli (src/partage). Chaque appel vérifie le rôle (jeton)
  * et que le compte est actif ; une action est revérifiée dans une transaction.
@@ -36,6 +37,7 @@ import { bonMontre, lireRecherche, trouverBons, trouverContacts } from "../parta
 import { attestable, lireRecu, Perimee, Refus, signatairesDuBon } from "./attestation";
 import { evenementModifiable, lireAgenda, planifiable, traiterAgenda } from "./agenda";
 import { traiter } from "./attestation-serveur";
+import { lireCommande, traiterCommande } from "./commande";
 import { aLHeureDeNice, dejaFait, fenetre, heureDeNice, montreComplete, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
 
 type Appelant = { uid: string; role: RoleMontre; prenom: string; nom: string; complete: boolean };
@@ -69,7 +71,7 @@ async function contacts(): Promise<Contact[]> {
   const l = await lire<Contact>(
     getFirestore()
       .collection("contacts")
-      .select("cat", "nom", "sub", "residence", "bailleur", "adresse", "ville", "tels", "codes", "noteAcces", "mail", "searchText", "residenceContactId", "gestionnaireContactId"),
+      .select("cat", "nom", "sub", "residence", "bailleur", "adresse", "ville", "tels", "codes", "noteAcces", "mail", "searchText", "residenceContactId", "gestionnaireContactId", "commande"),
     normaliserContact,
   );
   annuaire = { at: Date.now(), contacts: l };
@@ -282,4 +284,12 @@ export const montreAgenda = onCall(async (req) => {
   const demande = lireAgenda(req.data);
   if (!demande) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
   return dire(() => traiterAgenda(demande, a, contacts));
+});
+
+export const montreCommande = onCall(async (req) => {
+  const a = await appelant(req);
+  if (!a.complete) throw new HttpsError("failed-precondition", "Le matériel se commande dans SPM sur l'iPhone.");
+  const demande = lireCommande(req.data);
+  if (!demande) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
+  return dire(() => traiterCommande(demande, a, contacts, () => commandesDe(a, a.role !== "ouvrier")));
 });

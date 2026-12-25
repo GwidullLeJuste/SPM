@@ -403,6 +403,8 @@
   (`users/{uid}.montreComplete`, écran Équipe), techniciens et secrétaires, chacun avec ses droits. Recherche des bons et de
   l'annuaire, téléphones compris (`montreRecherche`, `targets/montre/Recherche.swift`) : résultats jamais gardés sur la montre.
   Rendez-vous, événements et urgences : `montreAgenda` (`functions/src/montre/agenda.ts`), mêmes droits que l'agenda de l'appli.
+  Matériel : `montreCommande` (`functions/src/montre/commande.ts`, `Commander.swift`), modèles et champs de `commande-modeles.ts` ;
+  serrure (photo obligatoire) et mail au fournisseur : iPhone.
   Sans réseau : attestation, « Je commence », « Terminé », « Récupéré ».
 - Attestation entière sur l'Apple Watch (24/12, demande de Ludwig ; option « Apple Watch ») : bouton « Attestation » d'un
   rendez-vous (`targets/montre/Attestation.swift`), fonction `montreAttestation` (`functions/src/montre/attestation.ts` :

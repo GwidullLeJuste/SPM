@@ -73,6 +73,8 @@ struct EnvoiAgenda: View {
   let titre: String
   let demande: () -> [String: Any]
   var fait: () -> Void = {}
+  /// Fonction du serveur
+  var vers = "montreAgenda"
   @State private var envoi = false
   @State private var message: String?
   @State private var enregistre = false
@@ -99,7 +101,7 @@ struct EnvoiAgenda: View {
   private func envoyer() async {
     guard !envoi else { return }
     envoi = true
-    let r = await tournee.agenda(demande())
+    let r = await tournee.agenda(demande(), vers: vers)
     envoi = false
     message = r.message
     guard r.ok else { return }

@@ -396,7 +396,7 @@ final class AttestationModele: ObservableObject {
       let recue = try await poster("ouvrir", [:], neuve: true, retour: Attestation.self)
       changer { $0.base = recue }
     } catch {
-      if Self.sansReponse(error) { ouvrirSansReseau() } else { await echec(error) }
+      if ErreurSession.sansReponse(error) { ouvrirSansReseau() } else { await echec(error) }
     }
     ouverture = false
     envoi = false
@@ -460,7 +460,7 @@ final class AttestationModele: ObservableObject {
       } catch {
         if attendre(error) { return }
         // Refusée pour de bon, et encore à l'écran. Sans réponse claire ou session coupée : gardée
-        var perdue = Self.sansReponse(error)
+        var perdue = ErreurSession.sansReponse(error)
         if case ErreurSession.deconnecte = error { perdue = true }
         if s.cle == immediate && !perdue {
           refusee = s.cle
@@ -593,17 +593,9 @@ final class AttestationModele: ObservableObject {
 
   // MARK: Serveur
 
-  /// Pas de réponse : la même demande peut repartir plus tard
-  private static func sansReponse(_ e: Error) -> Bool {
-    switch e as? ErreurSession {
-    case .reseau, .occupe, .nonConnecte: return true
-    default: return false
-    }
-  }
-
   /// Vrai si l'envoi doit seulement attendre et recommencer plus tard
   private func attendre(_ e: Error) -> Bool {
-    guard Self.sansReponse(e) else { return false }
+    guard ErreurSession.sansReponse(e) else { return false }
     if case ErreurSession.occupe = e { pannes += 1 } else { pannes = 0 }
     guard pannes < 5 else { return false }
     Tournee.shared.planifier()

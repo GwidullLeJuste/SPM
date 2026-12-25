@@ -136,16 +136,34 @@ final class Tournee: ObservableObject {
     }
   }
 
-  /// Rendez-vous, événement ou urgence. `message` : le refus, ou l'avertissement d'une demande enregistrée
-  func agenda(_ demande: [String: Any]) async -> (ok: Bool, message: String?) {
-    struct Reponse: Decodable { let alerte: String }
+  /// Lecture avec du réseau, jamais gardée sur la montre
+  func lire<T: Decodable>(_ fonction: String, _ demande: [String: Any], _ type: T.Type) async -> (lu: T?, message: String?) {
     let ici = tour
     do {
       let corps = try JSONSerialization.data(withJSONObject: ["data": demande])
-      let r = try await Session.shared.appeler("montreAgenda", corps: corps, retour: Reponse.self)
+      let t = try await Session.shared.appeler(fonction, corps: corps, retour: T.self)
+      return ici == tour ? (t, nil) : (nil, nil)
+    } catch ErreurSession.deconnecte(let m) {
+      if ici == tour {
+        await deconnecter()
+        erreur = m
+      }
+      return (nil, m)
+    } catch {
+      return (nil, error.localizedDescription)
+    }
+  }
+
+  /// Rendez-vous, événement, urgence, commande. `message` : le refus, ou l'avertissement d'une demande enregistrée
+  func agenda(_ demande: [String: Any], vers: String = "montreAgenda") async -> (ok: Bool, message: String?) {
+    struct Reponse: Decodable { let alerte: String? }
+    let ici = tour
+    do {
+      let corps = try JSONSerialization.data(withJSONObject: ["data": demande])
+      let r = try await Session.shared.appeler(vers, corps: corps, retour: Reponse.self)
       WKInterfaceDevice.current().play(.success)
       await rafraichir()
-      return (true, r.alerte.isEmpty ? nil : r.alerte)
+      return (true, r.alerte?.isEmpty == false ? r.alerte : nil)
     } catch ErreurSession.deconnecte(let m) {
       if ici == tour {
         await deconnecter()
@@ -154,9 +172,15 @@ final class Tournee: ObservableObject {
       return (false, m)
     } catch ErreurSession.perimee {
       await rafraichir()
-      return (false, "Ce rendez-vous a changé sur un autre appareil. Revenez en arrière et rouvrez-le.")
+      return (false, vers == "montreAgenda"
+        ? "Ce rendez-vous a changé sur un autre appareil. Revenez en arrière et rouvrez-le."
+        : "Cette commande a changé sur un autre appareil. Relisez-la avant de recommencer.")
     } catch {
       WKInterfaceDevice.current().play(.failure)
+      // Enregistrée peut-être : fermer l'écran et recommencer la ferait deux fois
+      if ErreurSession.sansReponse(error) {
+        return (false, "Réponse non reçue. Réessayez ici : si vous fermez, vérifiez d'abord que rien n'est enregistré.")
+      }
       return (false, error.localizedDescription)
     }
   }

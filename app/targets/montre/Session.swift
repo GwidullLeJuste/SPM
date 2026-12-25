@@ -23,6 +23,14 @@ enum ErreurSession: LocalizedError {
     case .occupe: return "Le serveur ne répond pas. Réessayez."
     }
   }
+
+  /// Pas de réponse : la même demande peut repartir plus tard
+  static func sansReponse(_ e: Error) -> Bool {
+    switch e as? ErreurSession {
+    case .reseau, .occupe, .nonConnecte: return true
+    default: return false
+    }
+  }
 }
 
 actor Session {

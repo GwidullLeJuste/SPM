@@ -49,7 +49,7 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   Modifiée ailleurs entre-temps : la personne choisit. Pas essayé sur une vraie montre.
 - Montre autonome (demande du 25/12, « tout sauf l'onglet du bureau »), faits : option « Apple Watch » par compte
   (`users/{uid}.montreComplete`, écran Équipe ; techniciens et secrétaires, avec leurs droits ; GoPro : Ludwig seul) ;
-  « Je commence », « Terminé », « Récupéré » sans réseau ; recherche des bons et de l'annuaire (`montreRecherche`, `Recherche.swift`, avec du réseau) ; agenda et urgences (`montreAgenda`, `Agenda.swift`, avec du réseau). À faire dans cet ordre : commander ; devis ; documents ; première connexion.
+  « Je commence », « Terminé », « Récupéré » sans réseau ; recherche des bons et de l'annuaire (`montreRecherche`, `Recherche.swift`, avec du réseau) ; agenda et urgences (`montreAgenda`, `Agenda.swift`, avec du réseau) ; commander du matériel et suivre (`montreCommande`, `Commander.swift`, avec du réseau). À faire dans cet ordre : devis ; documents ; première connexion.
 
 ## À faire
 
