@@ -15,7 +15,7 @@ final class Tournee: ObservableObject {
   @Published private(set) var chargement = false
   @Published var erreur: String?
   /// Change à chaque connexion ou déconnexion : une réponse d'avant est ignorée
-  private var tour = 0
+  private(set) var tour = 0
 
   private init() {
     donnees = Tournee.lireCache()
@@ -116,6 +116,23 @@ final class Tournee: ObservableObject {
     } catch {
       WKInterfaceDevice.current().play(.failure)
       return error.localizedDescription
+    }
+  }
+
+  /// Bons et annuaire : jamais gardés sur la montre
+  func chercher(_ q: String) async -> (trouve: Trouvailles?, message: String?) {
+    let ici = tour
+    do {
+      let t = try await Session.shared.appeler("montreRecherche", ["q": q], retour: Trouvailles.self)
+      return ici == tour ? (t, nil) : (nil, nil)
+    } catch ErreurSession.deconnecte(let m) {
+      if ici == tour {
+        await deconnecter()
+        erreur = m
+      }
+      return (nil, m)
+    } catch {
+      return (nil, error.localizedDescription)
     }
   }
 

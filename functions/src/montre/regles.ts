@@ -65,10 +65,12 @@ const formatHeure = new Intl.DateTimeFormat("fr-FR", {
 
 /** Le serveur tourne en UTC : les heures affichées sont refaites à l'heure de Nice */
 export function aLHeureDeNice(d: MontreDonnees): MontreDonnees {
-  return {
-    ...d,
-    rdvs: d.rdvs.map((r) => ({ ...r, heure: formatHeure.format(r.debut) })),
-  };
+  return { ...d, rdvs: d.rdvs.map(heureDeNice) };
+}
+
+/** `heure` vide : pas de rendez-vous */
+export function heureDeNice<T extends { debut: number; heure: string }>(r: T): T {
+  return r.heure === "" ? r : { ...r, heure: formatHeure.format(r.debut) };
 }
 
 /**

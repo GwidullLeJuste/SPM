@@ -12,7 +12,7 @@ jest.mock("firebase-admin/firestore", () => ({
 }));
 
 jest.mock("firebase-functions/v2/https", () => ({
-  onCall: (h: unknown) => ({ run: h }),
+  onCall: (...a: unknown[]) => ({ run: a[a.length - 1] }),
   HttpsError: class extends Error {
     constructor(
       public code: string,
@@ -23,7 +23,7 @@ jest.mock("firebase-functions/v2/https", () => ({
   },
 }));
 
-import { montreJeton } from "./index";
+import { montreJeton, montreRecherche } from "./index";
 
 const T = 1_800_000_000; // secondes
 const requete = (auth_time: number, provider = "password") =>
@@ -63,4 +63,10 @@ describe("montreJeton", () => {
     compte.tokensValidAfterTime = new Date((T - 60) * 1000).toUTCString();
     await expect(montreJeton.run(requete(T))).resolves.toEqual({ jeton: "jeton-montre" });
   });
+});
+
+it("montreRecherche : refusée sans l'option « Apple Watch », sans déconnecter la montre", async () => {
+  compte.tokensValidAfterTime = undefined;
+  const req = { ...(requete(T) as object), data: { q: "durand" } } as never;
+  await expect(montreRecherche.run(req)).rejects.toMatchObject({ code: "failed-precondition" });
 });

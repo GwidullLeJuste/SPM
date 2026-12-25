@@ -16,6 +16,10 @@ struct RacineVue: View {
         TabView(selection: $onglet) {
           NavigationStack(path: $chemin) { TourneeVue().fondSoir() }.tag(0)
           NavigationStack { MaterielVue().fondSoir() }.tag(1)
+          if tournee.donnees?.complete == true {
+            // Un autre compte ne revoit jamais les résultats du précédent
+            NavigationStack { RechercheVue().fondSoir() }.id(tournee.tour).tag(3)
+          }
           if tournee.donnees?.gopro == true {
             NavigationStack { GoproVue(affichee: onglet == 2).fondSoir() }.tag(2)
           }
@@ -245,6 +249,8 @@ struct FicheVue: View {
   @State private var envoi = false
   @State private var message: String?
   @State private var attestation = false
+  /// Action faite ici : un bon trouvé par la recherche n'est pas relu
+  @State private var fait: String?
 
   /// Version à jour de ce rendez-vous (après une action)
   private var rdv: RdvMontre {
@@ -254,24 +260,12 @@ struct FicheVue: View {
   /// « Je commence » ou « Terminé » fait sans réseau, pas encore envoyé
   private var attente: String? { rdv.bonId.isEmpty ? nil : tournee.attente(rdv.bonId) }
 
-  /// Ouvre Téléphone ou Messages de la montre : rien ne part sans un appui là-bas
-  private func boutonLien(_ lien: String, _ titre: String, _ image: String) -> some View {
-    Button {
-      if let url = URL(string: lien) { WKApplication.shared().openSystemURL(url) }
-    } label: {
-      VStack(spacing: 2) {
-        Image(systemName: image)
-        Text(titre).font(.caption2)
-      }
-      .frame(maxWidth: .infinity)
-    }
-  }
-
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 8) {
         Text(rdv.titre).font(.headline)
-        Text("\(Jours.titre(rdv.dateDebut)) à \(rdv.heure)")
+        if let etat = rdv.etat, fait == nil { Text(etat).font(.footnote.bold()) }
+        Text(rdv.quand)
           .font(.footnote)
           .foregroundStyle(.secondary)
         if !rdv.qui.isEmpty { Text(rdv.qui).font(.body.bold()) }
@@ -290,42 +284,19 @@ struct FicheVue: View {
         }
 
         if !rdv.adresse.isEmpty {
-          Button {
-            Task { await Itineraire.ouvrir(rdv.adresse) }
-          } label: {
-            Label("Y aller", systemImage: "location.fill").frame(maxWidth: .infinity)
-          }
-          .buttonStyle(.borderedProminent)
-          .tint(.white)
-          .foregroundStyle(.black)
+          BoutonYAller(adresse: rdv.adresse)
         }
         if let tel = rdv.telephone, !tel.isEmpty {
-          HStack(spacing: 6) {
-            boutonLien("tel:\(tel)", "Appeler", "phone.fill")
-            boutonLien("sms:\(tel)", "SMS", "message.fill")
-          }
+          BoutonsTelephone(tel: tel)
         }
 
         if !rdv.codes.isEmpty || !rdv.notes.isEmpty {
-          VStack(alignment: .leading, spacing: 4) {
-            Label("Accès", systemImage: "key").font(.footnote.bold())
-            ForEach(rdv.codes, id: \.self) { c in
-              VStack(alignment: .leading, spacing: 0) {
-                Text(c.label).font(.caption2).foregroundStyle(.secondary)
-                Text(c.code).font(.title3.monospacedDigit().bold())
-              }
-            }
-            ForEach(rdv.notes, id: \.self) { n in
-              Text(n).font(.footnote)
-            }
-          }
-          .padding(8)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .background(FondCarte())
+          CarteAcces(codes: rdv.codes, notes: rdv.notes)
         }
 
         // Option « Apple Watch » du compte ; le serveur revérifie (montreAttestation)
-        if tournee.donnees?.complete == true && !rdv.bonId.isEmpty {
+        // Bon trouvé par la recherche : seulement si la personne y est prévue (signataires)
+        if tournee.donnees?.complete == true && !rdv.bonId.isEmpty && (rdv.etat == nil || rdv.signataires != nil) {
           Button {
             attestation = true
           } label: {
@@ -336,14 +307,15 @@ struct FicheVue: View {
           Text("« \(attente == "commencer" ? "Je commence" : "Terminé") » est gardé sur la montre. L'envoi se fera au retour du réseau.")
             .font(.footnote)
         }
-        if rdv.peutCommencer && attente == nil {
+        if rdv.peutCommencer && attente == nil && fait == nil {
           Button {
             confirmer = "commencer"
           } label: {
             Label("Je commence", systemImage: "play.fill")
           }
         }
-        if (rdv.peutTerminer && attente == nil) || attente == "commencer" {
+        if (rdv.peutTerminer && attente == nil && fait != "terminer") || attente == "commencer"
+          || (fait == "commencer" && attente == nil) {
           Button {
             confirmer = "terminer"
           } label: {
@@ -356,7 +328,7 @@ struct FicheVue: View {
         }
       }
     }
-    .navigationTitle(rdv.heure)
+    .navigationTitle(rdv.heure.isEmpty ? "Bon" : rdv.heure)
     .fullScreenCover(isPresented: $attestation) { AttestationVue(rdv: rdv) }
     .confirmationDialog(
       confirmer == "terminer" ? "Intervention terminée ?" : "Commencer l'intervention ?",
@@ -368,11 +340,74 @@ struct FicheVue: View {
         Task {
           envoi = true
           message = await tournee.agir(["type": type, "bonId": rdv.bonId])
+          if message == nil { fait = type }
           envoi = false
         }
       }
       Button("Annuler", role: .cancel) { confirmer = nil }
     }
+  }
+}
+
+/// Ouvre Téléphone ou Messages de la montre : rien ne part sans un appui là-bas
+struct BoutonsTelephone: View {
+  let tel: String
+
+  var body: some View {
+    HStack(spacing: 6) {
+      bouton("tel:\(tel)", "Appeler", "phone.fill")
+      bouton("sms:\(tel)", "SMS", "message.fill")
+    }
+  }
+
+  private func bouton(_ lien: String, _ titre: String, _ image: String) -> some View {
+    Button {
+      if let url = URL(string: lien) { WKApplication.shared().openSystemURL(url) }
+    } label: {
+      VStack(spacing: 2) {
+        Image(systemName: image)
+        Text(titre).font(.caption2)
+      }
+      .frame(maxWidth: .infinity)
+    }
+  }
+}
+
+struct BoutonYAller: View {
+  let adresse: String
+
+  var body: some View {
+    Button {
+      Task { await Itineraire.ouvrir(adresse) }
+    } label: {
+      Label("Y aller", systemImage: "location.fill").frame(maxWidth: .infinity)
+    }
+    .buttonStyle(.borderedProminent)
+    .tint(.white)
+    .foregroundStyle(.black)
+  }
+}
+
+struct CarteAcces: View {
+  let codes: [CodeAcces]
+  let notes: [String]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Label("Accès", systemImage: "key").font(.footnote.bold())
+      ForEach(codes, id: \.self) { c in
+        VStack(alignment: .leading, spacing: 0) {
+          Text(c.label).font(.caption2).foregroundStyle(.secondary)
+          Text(c.code).font(.title3.monospacedDigit().bold())
+        }
+      }
+      ForEach(notes, id: \.self) { n in
+        Text(n).font(.footnote)
+      }
+    }
+    .padding(8)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(FondCarte())
   }
 }
 

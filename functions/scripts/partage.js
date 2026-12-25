@@ -14,6 +14,7 @@ const APP = path.resolve(__dirname, "../../app/src");
 const DEST = path.resolve(__dirname, "../src/partage");
 const POINT_DE_DEPART = [
   "lib/montre.ts",
+  "lib/montre-recherche.ts",
   "lib/heures-excel.ts",
   "lib/bonLabels.ts",
   "lib/attestation-pdf.ts",

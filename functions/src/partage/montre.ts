@@ -21,7 +21,7 @@ import {
   type RdvWidget,
 } from "./widgets";
 
-type RdvMontre = Omit<RdvWidget, "lien" | "gps" | "jour"> & {
+export type RdvMontre = Omit<RdvWidget, "lien" | "gps" | "jour"> & {
   /** « a_faire » ou « en_cours » (les bons finis ne sont pas envoyés) */
   statut: "a_faire" | "en_cours";
   /** Chiffres et « + » seulement ; vide = pas de boutons sur la montre */
@@ -68,14 +68,14 @@ const editeurDe = (role: EntreesWidgets["role"]) =>
   role === "admin" || role === "secretaire";
 
 /** Le bon est à moi et pas encore commencé */
-function peutCommencer(w: WorkOrder, uid: string): boolean {
+export function peutCommencer(w: WorkOrder, uid: string): boolean {
   return (
     w.assignedTo.includes(uid) &&
     (w.status === "planifie" || w.status === "a_planifier")
   );
 }
 
-function peutTerminer(w: WorkOrder, uid: string): boolean {
+export function peutTerminer(w: WorkOrder, uid: string): boolean {
   return w.assignedTo.includes(uid) && w.status === "en_cours";
 }
 

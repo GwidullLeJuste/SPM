@@ -164,7 +164,7 @@ const lienYAller = (adresse: string) =>
     ? `spmbons:///y-aller?adresse=${encodeURIComponent(adresse.trim())}`
     : "";
 
-const adresseBon = (w: WorkOrder) =>
+export const adresseBon = (w: WorkOrder) =>
   [
     w.adresse?.rue,
     [w.adresse?.codePostal, w.adresse?.ville].filter(Boolean).join(" "),
@@ -172,7 +172,7 @@ const adresseBon = (w: WorkOrder) =>
     .filter((x) => x?.trim())
     .join(", ");
 
-function quiBon(w: WorkOrder): string {
+export function quiBon(w: WorkOrder): string {
   if (w.locataire?.nom?.trim()) return w.locataire.nom.trim();
   if (w.endroit?.trim()) return w.endroit.trim();
   return w.lieuType === "logement_vide" ? "Logement vide" : "Parties communes";

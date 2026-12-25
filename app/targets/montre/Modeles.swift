@@ -29,11 +29,41 @@ struct RdvMontre: Codable, Hashable, Identifiable {
   let telephone: String?
   /// Qui peut signer (option « Apple Watch ») : l'attestation peut commencer sans réseau
   let signataires: [Attestation.Signataire]?
+  /// Bon trouvé par la recherche : son statut écrit (« Facturé ») ; absent dans la tournée
+  let etat: String?
 
+  /// `heure` vide : bon sans rendez-vous
+  var quand: String { heure.isEmpty ? "Pas de rendez-vous" : "\(Jours.titre(dateDebut)) à \(heure)" }
   var id: String { bonId.isEmpty ? "\(titre)-\(debut)" : bonId }
   var dateDebut: Date { Date(timeIntervalSince1970: debut / 1000) }
   var dateFin: Date { Date(timeIntervalSince1970: fin / 1000) }
   var enCours: Bool { statut == "en_cours" }
+}
+
+/// Fiche de l'annuaire (app/src/lib/montre-recherche.ts)
+struct ContactMontre: Decodable, Hashable, Identifiable {
+  struct Tel: Decodable, Hashable {
+    let label: String
+    let numero: String
+    let tel: String
+  }
+
+  let id: String
+  let nom: String
+  let cat: String
+  let sub: String
+  let adresse: String
+  let mail: String
+  let tels: [Tel]
+  let codes: [CodeAcces]
+  let note: String
+}
+
+struct Trouvailles: Decodable {
+  let bons: [RdvMontre]
+  let contacts: [ContactMontre]
+  /// Il y en a d'autres : préciser la recherche
+  let plus: Bool
 }
 
 struct MaterielMontre: Codable, Hashable, Identifiable {

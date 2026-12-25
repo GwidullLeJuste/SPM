@@ -13,6 +13,7 @@
  *   montreAction(action)   -> { ok: true }   « Je commence », « Terminé », « Matériel récupéré »
  *   montreAttestation(d)   -> attestation    toute l'attestation d'un bon, signatures et validation
  *                                            comprises (option « Apple Watch » ; attestation.ts)
+ *   montreRecherche({ q }) -> bons et fiches de l'annuaire trouvés (option « Apple Watch »)
  *
  * Le calcul reprend le code de l'appli (src/partage). Chaque appel vérifie le rôle (jeton)
  * et que le compte est actif ; une action est revérifiée dans une transaction.
@@ -22,6 +23,7 @@ import { getFirestore, type Query } from "firebase-admin/firestore";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 
 import { champsRecuperation } from "../partage/commandes";
+import { normaliserBon, normaliserContact } from "../partage/donnees-sures";
 import type { Commande, Contact, Evenement, WorkOrder } from "../partage/models";
 import {
   actionPermise,
@@ -29,9 +31,10 @@ import {
   lireAction,
   type MontreDonnees,
 } from "../partage/montre";
-import { lireRecu, Perimee, Refus, signatairesDuBon } from "./attestation";
+import { bonMontre, lireRecherche, trouverBons, trouverContacts } from "../partage/montre-recherche";
+import { attestable, lireRecu, Perimee, Refus, signatairesDuBon } from "./attestation";
 import { traiter } from "./attestation-serveur";
-import { aLHeureDeNice, dejaFait, fenetre, montreComplete, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
+import { aLHeureDeNice, dejaFait, fenetre, heureDeNice, montreComplete, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
 
 type Appelant = { uid: string; role: RoleMontre; prenom: string; nom: string; complete: boolean };
 
@@ -52,23 +55,39 @@ async function appelant(req: CallableRequest<unknown>): Promise<Appelant> {
   return { uid: req.auth.uid, role, prenom: nom.split(/\s+/)[0] || "SPM", nom, complete };
 }
 
-const lire = <T>(q: Query) =>
-  q.get().then((s) => s.docs.map((d) => ({ ...(d.data() as object), id: d.id }) as T));
+const lire = <T>(q: Query, lu = (d: unknown, id: string) => ({ ...(d as object), id }) as T) =>
+  q.get().then((s) => s.docs.map((d) => lu(d.data(), d.id)));
 
-// Annuaire gardé 10 minutes en mémoire (il change peu et il est gros). Les téléphones ne
-// servent qu'à retrouver la fiche du locataire : ceux de l'annuaire ne sont jamais envoyés à la
-// montre (seul le numéro écrit sur le bon l'est).
+// Annuaire gardé 10 minutes en mémoire (il change peu et il est gros). Dans la tournée, ses téléphones
+// ne servent qu'à retrouver la fiche du locataire : seul le numéro écrit sur le bon part vers la montre.
+// La recherche, elle, donne les numéros des fiches trouvées.
 let annuaire: { at: number; contacts: Contact[] } | null = null;
 async function contacts(): Promise<Contact[]> {
   if (annuaire && Date.now() - annuaire.at < 10 * 60_000) return annuaire.contacts;
   const l = await lire<Contact>(
     getFirestore()
       .collection("contacts")
-      .where("cat", "in", ["Résidences", "Locataires"])
-      .select("cat", "nom", "sub", "residence", "bailleur", "adresse", "ville", "tels", "codes", "noteAcces"),
+      .select("cat", "nom", "sub", "residence", "bailleur", "adresse", "ville", "tels", "codes", "noteAcces", "mail", "searchText"),
+    normaliserContact,
   );
   annuaire = { at: Date.now(), contacts: l };
   return l;
+}
+const lieux = (l: Contact[]) => l.filter((c) => c.cat === "Résidences" || c.cat === "Locataires");
+
+// Tous les bons, 5 minutes en mémoire, pour chercher seulement : ceux trouvés sont relus à jour
+let tousLesBons: { at: number; bons: WorkOrder[] } | null = null;
+async function bonsCherchables(): Promise<WorkOrder[]> {
+  if (tousLesBons && Date.now() - tousLesBons.at < 5 * 60_000) return tousLesBons.bons;
+  const bons = await lire<WorkOrder>(
+    getFirestore()
+      .collection("workOrders")
+      .select("numeroBon", "bailleur", "residence", "adresse", "locataire", "contactSurPlace", "objet", "status", "notes", "createdAt"),
+    // Un seul bon mal rempli ferait échouer toutes les recherches
+    normaliserBon,
+  );
+  tousLesBons = { at: Date.now(), bons };
+  return bons;
 }
 
 async function commandesDe(a: Appelant, editeur: boolean): Promise<Commande[]> {
@@ -126,7 +145,7 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees & { compl
       reports: [],
       ouverts: [],
       tousBons: [],
-      contacts: annu,
+      contacts: lieux(annu),
       nomDe: (u) => (u ? (noms.get(u) ?? "") : ""),
       now,
     }),
@@ -139,6 +158,36 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees & { compl
     return b ? { ...r, signataires: signatairesDuBon(b) } : r;
   });
   return { ...donnees, rdvs, complete: true, ...(voitGopro(req.auth?.token) ? { gopro: true } : {}) };
+});
+
+export const montreRecherche = onCall({ memory: "512MiB" }, async (req) => {
+  const a = await appelant(req);
+  // « failed-precondition » : « permission-denied » déconnecterait la montre
+  if (!a.complete) throw new HttpsError("failed-precondition", "La recherche se fait dans SPM sur l'iPhone.");
+  const q = lireRecherche(req.data);
+  if (!q) throw new HttpsError("invalid-argument", "Dites au moins deux lettres.");
+  const db = getFirestore();
+  const [tous, annu, users] = await Promise.all([
+    bonsCherchables(),
+    contacts(),
+    db.collection("users").select("displayName").get(),
+  ]);
+  const noms = new Map(users.docs.map((d) => [d.id, String(d.get("displayName") ?? "")]));
+  const trouves = trouverBons(tous, q);
+  const fiches = trouverContacts(annu, q);
+  const relus = trouves.bons.length
+    ? await db.getAll(...trouves.bons.map((b) => db.collection("workOrders").doc(b.id)))
+    : [];
+  const ctx = { uid: a.uid, contacts: lieux(annu), nomDe: (u: string) => noms.get(u) ?? "", now: Date.now() };
+  const bons = relus
+    .filter((s) => s.exists)
+    .map((s) => normaliserBon(s.data(), s.id))
+    .map((w) => ({
+      ...heureDeNice(bonMontre(w, ctx)),
+      // Présent seulement si la personne peut faire l'attestation de ce bon
+      ...(attestable(w, a) ? { signataires: signatairesDuBon(w) } : {}),
+    }));
+  return { bons, contacts: fiches.contacts, plus: trouves.plus || fiches.plus };
 });
 
 export const montreAction = onCall(async (req): Promise<{ ok: true }> => {

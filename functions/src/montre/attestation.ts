@@ -204,6 +204,10 @@ const prevu = (w: WorkOrder, m: Moi) => (w.assignedTo ?? []).includes(m.uid);
 
 export const peutCreer = (w: WorkOrder, m: Moi) => editeur(m) || prevu(w, m) || w.createdBy === m.uid;
 
+/** Bouton « Attestation » d'un bon trouvé par la recherche (le serveur revérifie à l'ouverture) */
+export const attestable = (w: WorkOrder, m: Moi) =>
+  peutCreer(w, m) && !["facture", "paye", "annule"].includes(w.status);
+
 /** Brouillon modifiable depuis la montre */
 export const peutModifier = (r: Report, w: WorkOrder, m: Moi) =>
   r.type === "attestation" &&
