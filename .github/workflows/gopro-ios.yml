@@ -40,10 +40,12 @@ jobs:
         working-directory: /
       - run: npm ci --no-audit --no-fund
       # Expo 58 demande Xcode 26.4 ; macos-15 s'arrête à 26.3, qui refuse une ligne d'Expo (« sending 'slot' risks causing data races »).
-      # En mode Swift 5, c'est un avertissement. Seulement ici : le vrai build EAS n'est pas modifié.
+      # On passe l'adresse sous forme de nombre. Seulement ici : le vrai build EAS n'est pas modifié.
       - run: |
-          sed -i '' 's/swiftLanguageModes: \[\.v6\]/swiftLanguageModes: [.v5]/' node_modules/expo-modules-jsi/apple/Package.swift
-          grep -n 'swiftLanguageModes: \[\.v5\]' node_modules/expo-modules-jsi/apple/Package.swift
+          f=node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift
+          sed -i '' -e 's/^    nonisolated(unsafe) let slot = buffer.baseAddress!$/&; let adresse = UInt(bitPattern: slot)/' \
+            -e 's/encode(JavaScriptValue.Slot(slot), runtime)/encode(JavaScriptValue.Slot(UnsafeMutablePointer(bitPattern: adresse)!), runtime)/' "$f"
+          test "$(grep -c adresse "$f")" = 2
       - run: npx expo prebuild --platform ios --no-install
       - run: |
           grep -r "HotspotConfiguration" ios/*/*.entitlements
