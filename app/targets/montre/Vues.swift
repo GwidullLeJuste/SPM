@@ -26,6 +26,14 @@ struct RacineVue: View {
       }
     }
     .onOpenURL(perform: ouvrir)
+    .alert(
+      "Action non enregistrée",
+      isPresented: Binding(get: { tournee.refus != nil }, set: { if !$0 { tournee.refusLu() } })
+    ) {
+      Button("Compris") { tournee.refusLu() }
+    } message: {
+      Text(tournee.refus ?? "")
+    }
   }
 
   /// Toucher un widget du cadran : spmmontre://rdv/<bon>, spmmontre://materiel, spmmontre://tournee
@@ -178,7 +186,7 @@ struct PiedDePage: View {
       }
       .font(.footnote)
       .confirmationDialog(
-        "Une attestation n'est pas encore envoyée. Déconnecter effacera ce qui attend, signatures comprises.",
+        "Tout n'est pas encore envoyé. Déconnecter effacera ce qui attend, signatures comprises.",
         isPresented: $confirmer
       ) {
         Button("Déconnecter et effacer", role: .destructive) { Task { await tournee.deconnecter(effacer: true) } }
@@ -242,6 +250,9 @@ struct FicheVue: View {
   private var rdv: RdvMontre {
     tournee.donnees?.rdvs.first { $0.id == r.id } ?? r
   }
+
+  /// « Je commence » ou « Terminé » fait sans réseau, pas encore envoyé
+  private var attente: String? { rdv.bonId.isEmpty ? nil : tournee.attente(rdv.bonId) }
 
   /// Ouvre Téléphone ou Messages de la montre : rien ne part sans un appui là-bas
   private func boutonLien(_ lien: String, _ titre: String, _ image: String) -> some View {
@@ -313,22 +324,26 @@ struct FicheVue: View {
           .background(FondCarte())
         }
 
-        // Ludwig seul, comme l'onglet GoPro ; le serveur revérifie (montreAttestation)
-        if tournee.donnees?.gopro == true && !rdv.bonId.isEmpty {
+        // Option « Apple Watch » du compte ; le serveur revérifie (montreAttestation)
+        if tournee.donnees?.complete == true && !rdv.bonId.isEmpty {
           Button {
             attestation = true
           } label: {
             Label("Attestation", systemImage: "doc.text").frame(maxWidth: .infinity)
           }
         }
-        if rdv.peutCommencer {
+        if attente != nil {
+          Text("« \(attente == "commencer" ? "Je commence" : "Terminé") » est gardé sur la montre. L'envoi se fera au retour du réseau.")
+            .font(.footnote)
+        }
+        if rdv.peutCommencer && attente == nil {
           Button {
             confirmer = "commencer"
           } label: {
             Label("Je commence", systemImage: "play.fill")
           }
         }
-        if rdv.peutTerminer {
+        if (rdv.peutTerminer && attente == nil) || attente == "commencer" {
           Button {
             confirmer = "terminer"
           } label: {
@@ -392,7 +407,9 @@ struct MaterielVue: View {
           if !m.pour.isEmpty {
             Text(m.pour).font(.caption2).foregroundStyle(.secondary)
           }
-          if m.peutRecuperer {
+          if tournee.attente(m.id) != nil {
+            Text("Récupéré, envoi au retour du réseau").font(.footnote)
+          } else if m.peutRecuperer {
             Button("Récupéré") { aConfirmer = m }
             }
         }

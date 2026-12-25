@@ -1,4 +1,4 @@
-// Toute l'attestation depuis la montre, sans l'iPhone (Ludwig seul) : textes dictés, codes, photos
+// Toute l'attestation depuis la montre, sans l'iPhone (option « Apple Watch » du compte ; GoPro : Ludwig seul) : textes dictés, codes, photos
 // GoPro, avis, signatures, validation. Le document reste sur le serveur (montreAttestation), sans prix
 // ni image de signature ici. Sans réseau, les saisies attendent sur la montre : AttestationGardee.swift.
 
@@ -117,7 +117,7 @@ struct AttestationVue: View {
       ligne(.etat, "Intervention", a.aReprendre ? "À reprendre. \(a.reste)" : "Terminée")
       ligne(.codes, "Codes BPU", a.lignes.map { $0.code.isEmpty ? $0.designation : $0.code }.joined(separator: ", "))
       ligne(.travaux, "Travaux réalisés", a.travaux)
-      ligne(.photos, "Photos GoPro", a.photos.isEmpty ? "" : "\(a.photos.count) dans l'attestation")
+      if tournee.donnees?.gopro == true { ligne(.photos, "Photos GoPro", a.photos.isEmpty ? "" : "\(a.photos.count) dans l'attestation") }
       ligne(.defauts, "Défauts déjà présents", a.defauts)
       ligne(.signature, "Signature sur place", a.signePar)
       ligne(.maSignature, "Ma signature", a.jaiSigne ? "Signé" : "")

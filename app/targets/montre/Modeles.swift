@@ -27,7 +27,7 @@ struct RdvMontre: Codable, Hashable, Identifiable {
   let peutTerminer: Bool
   /// Absent des anciennes tournées gardées sur la montre
   let telephone: String?
-  /// Qui peut signer (Ludwig seul) : l'attestation peut commencer sans réseau
+  /// Qui peut signer (option « Apple Watch ») : l'attestation peut commencer sans réseau
   let signataires: [Attestation.Signataire]?
 
   var id: String { bonId.isEmpty ? "\(titre)-\(debut)" : bonId }
@@ -50,6 +50,8 @@ struct MontreDonnees: Codable {
   let rdvs: [RdvMontre]
   let materiel: [MaterielMontre]
   let majA: Double
+  /// Option « Apple Watch » du compte : attestation sur la montre ; absent des anciennes tournées gardées
+  let complete: Bool?
   /// Onglet « GoPro » (Ludwig seul) ; absent pour les autres et des anciennes tournées gardées
   let gopro: Bool?
 }

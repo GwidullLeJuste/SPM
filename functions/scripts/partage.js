@@ -25,6 +25,7 @@ const POINT_DE_DEPART = [
   "lib/batiment-logement.ts",
   "lib/bpu.ts",
   "lib/historique-attestation.ts",
+  "lib/version-technicien.ts",
 ];
 const ENTETE =
   "// Copie générée depuis app/src par functions/scripts/partage.js : ne pas modifier ici.\n";

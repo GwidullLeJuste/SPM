@@ -7,12 +7,14 @@ import {
   type DocumentReference,
   type DocumentSnapshot,
   type Query,
+  type QuerySnapshot,
   type Transaction,
 } from "firebase-admin/firestore";
 
 import { cleModeleCR } from "../partage/compte-rendu-auto";
-import type { Bpu, Contact, ModeleCompteRendu, Report, ReportLine, WorkOrder } from "../partage/models";
+import type { Bpu, Contact, ModeleCompteRendu, Report, ReportLine, ReportVersion, WorkOrder } from "../partage/models";
 import { sansPrix } from "../partage/prix";
+import { versionDuTechnicien } from "../partage/version-technicien";
 import { docDe } from "../shared/chemins";
 import {
   ancienneAGarder,
@@ -36,6 +38,8 @@ import {
   type Moi,
   type Recu,
 } from "./attestation";
+
+const dejaValidee = () => new Refus("Déjà validée. Pour la modifier, ouvrez-la dans SPM sur l'iPhone.");
 
 type Reponse = AttestationMontre | { codes: ReturnType<typeof codesTrouves> };
 
@@ -71,6 +75,14 @@ export async function traiter({ bonId, id, version, demande, cle, le }: Recu, mo
     const s = c ? await db.doc(c).get() : null;
     return s?.exists ? donnees<Bpu>(s) : null;
   };
+  // Technicien : son attestation telle qu'il l'a validée, jamais ce que le bureau a changé ensuite
+  // (comme dans l'appli, lib/version-technicien)
+  const saVersion = async (r: Report | null, get: (q: Query) => Promise<QuerySnapshot>) => {
+    if (!r || moi.role !== "ouvrier") return null;
+    const q = db.collection("reports").doc(r.id).collection("versions")
+      .where("savedBy", "==", moi.uid).where("motif", "==", "validation");
+    return versionDuTechnicien(r, moi.uid, (await get(q)).docs.map((d) => donnees<ReportVersion>(d)));
+  };
 
   // Lecture seule
   const w = bonDe(await refBon.get());
@@ -78,8 +90,11 @@ export async function traiter({ bonId, id, version, demande, cle, le }: Recu, mo
   const now = Date.now();
   const la = courante(docs, w, moi, now, id);
   const depart = la ?? (await vierge(w, docs, now));
+  const vue = await saVersion(la, (q) => q.get());
+  if (la && vue && demande.type === "ouvrir") return versMontre(vue, la.id);
   if (demande.type === "ouvrir") return versMontre(depart, la?.id ?? "");
   if (demande.type === "chercher") return { codes: codesTrouves(await bpuDe(depart), demande.mots) };
+  if (vue) throw dejaValidee();
 
   // Déjà enregistrée, mais la réponse s'était perdue en route : jamais deux fois
   if (la && dejaRecue(la, cle, version)) return versMontre(la, la.id);
@@ -91,10 +106,10 @@ export async function traiter({ bonId, id, version, demande, cle, le }: Recu, mo
     const bon = bonDe(await t.get(refBon));
     const actuels = (await t.get(refDocs)).docs.map((d) => donnees<Report>(d));
     const courant = courante(actuels, bon, moi, now, id);
+    if (await saVersion(courant, (q) => t.get(q))) throw dejaValidee();
     if (courant && dejaRecue(courant, cle, version)) return versMontre(courant, courant.id);
     if ((courant?.id ?? "") !== id || (courant && courant.updatedAt !== version)) throw new Perimee();
-    if (courant && !peutModifier(courant, bon, moi))
-      throw new Refus("Déjà validée. Pour la modifier, ouvrez-la dans SPM sur l'iPhone.");
+    if (courant && !peutModifier(courant, bon, moi)) throw dejaValidee();
     const ref = courant ? db.collection("reports").doc(courant.id) : db.collection("reports").doc();
     const avant: Report = courant ?? { ...depart, id: ref.id };
     const quand = Math.max(now, avant.updatedAt + 1);

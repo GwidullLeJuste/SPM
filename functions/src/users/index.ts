@@ -179,6 +179,9 @@ export const updateUser = onCall(async (request): Promise<{ ok: true }> => {
   if (req.afficheSecretaire !== undefined) {
     docUpdate.afficheSecretaire = req.afficheSecretaire ? true : FieldValue.delete();
   }
+  if (req.montreComplete !== undefined) {
+    docUpdate.montreComplete = req.montreComplete ? true : FieldValue.delete();
+  }
   if (req.role !== undefined || req.droitsSecretaire !== undefined) {
     const claims: Record<string, unknown> = { ...(user.customClaims ?? {}) };
     if (req.role !== undefined) {

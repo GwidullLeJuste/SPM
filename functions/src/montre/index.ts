@@ -12,7 +12,7 @@
  *   montreTournee()        -> MontreDonnees  rendez-vous des 8 jours, matériel, codes d'accès
  *   montreAction(action)   -> { ok: true }   « Je commence », « Terminé », « Matériel récupéré »
  *   montreAttestation(d)   -> attestation    toute l'attestation d'un bon, signatures et validation
- *                                            comprises (Ludwig seul ; attestation.ts)
+ *                                            comprises (option « Apple Watch » ; attestation.ts)
  *
  * Le calcul reprend le code de l'appli (src/partage). Chaque appel vérifie le rôle (jeton)
  * et que le compte est actif ; une action est revérifiée dans une transaction.
@@ -31,9 +31,9 @@ import {
 } from "../partage/montre";
 import { lireRecu, Perimee, Refus, signatairesDuBon } from "./attestation";
 import { traiter } from "./attestation-serveur";
-import { aLHeureDeNice, fenetre, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
+import { aLHeureDeNice, dejaFait, fenetre, montreComplete, motDePasseRecent, roleEffectif, sessionCoupee, voitGopro, type RoleMontre } from "./regles";
 
-type Appelant = { uid: string; role: RoleMontre; prenom: string; nom: string };
+type Appelant = { uid: string; role: RoleMontre; prenom: string; nom: string; complete: boolean };
 
 async function appelant(req: CallableRequest<unknown>): Promise<Appelant> {
   if (!req.auth) throw new HttpsError("unauthenticated", "Connectez la montre depuis l'iPhone.");
@@ -48,7 +48,8 @@ async function appelant(req: CallableRequest<unknown>): Promise<Appelant> {
   if (!u.exists || u.get("active") === false)
     throw new HttpsError("permission-denied", "Compte désactivé.");
   const nom = String(u.get("displayName") ?? "").trim();
-  return { uid: req.auth.uid, role, prenom: nom.split(/\s+/)[0] || "SPM", nom };
+  const complete = montreComplete(req.auth.token, u.get("montreComplete"));
+  return { uid: req.auth.uid, role, prenom: nom.split(/\s+/)[0] || "SPM", nom, complete };
 }
 
 const lire = <T>(q: Query) =>
@@ -93,7 +94,7 @@ export const montreJeton = onCall(async (req): Promise<{ jeton: string }> => {
   return { jeton };
 });
 
-export const montreTournee = onCall(async (req): Promise<MontreDonnees & { gopro?: true }> => {
+export const montreTournee = onCall(async (req): Promise<MontreDonnees & { complete?: true; gopro?: true }> => {
   const a = await appelant(req);
   const editeur = a.role !== "ouvrier";
   const now = Date.now();
@@ -130,14 +131,14 @@ export const montreTournee = onCall(async (req): Promise<MontreDonnees & { gopro
       now,
     }),
   );
-  if (!voitGopro(req.auth?.token)) return donnees;
+  if (!a.complete) return donnees;
   // Attestation commencée sans réseau : qui peut signer
   const parId = new Map(bons.map((b) => [b.id, b]));
   const rdvs = donnees.rdvs.map((r) => {
     const b = parId.get(r.bonId);
     return b ? { ...r, signataires: signatairesDuBon(b) } : r;
   });
-  return { ...donnees, rdvs, gopro: true };
+  return { ...donnees, rdvs, complete: true, ...(voitGopro(req.auth?.token) ? { gopro: true } : {}) };
 });
 
 export const montreAction = onCall(async (req): Promise<{ ok: true }> => {
@@ -151,6 +152,7 @@ export const montreAction = onCall(async (req): Promise<{ ok: true }> => {
       const ref = db.doc(`commandes/${action.commandeId}`);
       const s = await t.get(ref);
       const c = s.exists ? ({ ...(s.data() as object), id: s.id } as Commande) : null;
+      if (c && dejaFait(action, a.uid, c)) return;
       const refus = actionPermise(action, {
         uid: a.uid,
         role: a.role,
@@ -172,6 +174,7 @@ export const montreAction = onCall(async (req): Promise<{ ok: true }> => {
     const ref = db.doc(`workOrders/${action.bonId}`);
     const s = await t.get(ref);
     const w = s.exists ? ({ ...(s.data() as object), id: s.id } as WorkOrder) : null;
+    if (w && dejaFait(action, a.uid, w)) return;
     const refus = actionPermise(action, {
       uid: a.uid,
       role: a.role,
@@ -191,9 +194,11 @@ export const montreAction = onCall(async (req): Promise<{ ok: true }> => {
 export const montreAttestation = onCall({ memory: "512MiB" }, async (req) => {
   const a = await appelant(req);
   // « failed-precondition » : « permission-denied » déconnecterait la montre
-  if (!voitGopro(req.auth?.token)) throw new HttpsError("failed-precondition", "L'attestation se fait dans SPM sur l'iPhone.");
+  if (!a.complete) throw new HttpsError("failed-precondition", "L'attestation se fait dans SPM sur l'iPhone.");
   const recu = lireRecu(req.data);
   if (!recu) throw new HttpsError("invalid-argument", "Demande non comprise. Recommencez.");
+  if (recu.demande.type === "photo" && !voitGopro(req.auth?.token))
+    throw new HttpsError("failed-precondition", "Joignez les photos depuis l'iPhone.");
   try {
     return await traiter(recu, a);
   } catch (e) {

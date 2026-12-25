@@ -48,6 +48,8 @@ export interface AppUser {
    * et sans les écrans de terrain (Samantha)
    */
   afficheSecretaire?: boolean;
+  /** Option « Apple Watch » (écran Équipe) : faire son travail depuis la montre, avec ses droits habituels */
+  montreComplete?: boolean;
   /** Photo de profil (adresse de users/{uid}/photo.jpg dans Storage), montrée dans les pastilles */
   photo?: string;
   /** Mot de passe temporaire donné par un patron : à remplacer à la prochaine connexion */
@@ -669,6 +671,7 @@ export interface UpdateUserRequest {
   droitsSecretaire?: boolean;
   technicien?: boolean;
   afficheSecretaire?: boolean;
+  montreComplete?: boolean;
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,5 +1,5 @@
 /**
- * Attestation faite sur l'Apple Watch (Ludwig seul) : tout ce qui se décide sans la base.
+ * Attestation faite sur l'Apple Watch (option « Apple Watch » du compte) : tout ce qui se décide sans la base.
  *
  * La montre n'envoie qu'une petite demande (un texte, un code, un tracé). Le document est relu et
  * refait ici, avec les textes, les contrôles et les droits de l'appli (firestore.rules : l'Admin SDK

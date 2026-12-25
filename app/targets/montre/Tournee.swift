@@ -37,6 +37,9 @@ final class Tournee: ObservableObject {
       connecte = true
       erreur = nil
       chargement = false
+      actions = ActionsGardees.lire()
+      refus = ActionsGardees.refus
+      await envoyerActions()
       await rafraichir()
       planifier()
       await AttestationModele.toutEnvoyer()
@@ -54,7 +57,15 @@ final class Tournee: ObservableObject {
     donnees = nil
     Tournee.effacerFichiers()
     AttestationModele.toutOublier(effacer: effacer)
+    oublierActions()
     WidgetCenter.shared.reloadAllTimelines()
+  }
+
+  /// Avant d'ouvrir une autre session (Session.connecter) : plus rien de l'ancienne en mémoire
+  func oublierActions() {
+    tour += 1
+    actions = []
+    refus = nil
   }
 
   // MARK: Données
@@ -81,15 +92,25 @@ final class Tournee: ObservableObject {
     }
   }
 
-  /// Envoie une action au serveur ; renvoie le message d'erreur, ou nil si c'est fait
+  private struct Ok: Decodable { let ok: Bool }
+
+  /// Envoie une action au serveur ; renvoie le message d'erreur, ou nil si c'est fait ou gardé
   func agir(_ action: [String: String]) async -> String? {
+    // Toujours dans l'ordre : « Terminé » ne passe pas avant un « Je commence » qui attend
+    guard actions.isEmpty else { return garder(action) }
+    let ici = tour
+    let deconnectee = "Action non enregistrée : la montre a été déconnectée."
     do {
-      struct Ok: Decodable { let ok: Bool }
       _ = try await Session.shared.appeler("montreAction", action, retour: Ok.self)
       WKInterfaceDevice.current().play(.success)
       await rafraichir()
       return nil
+    } catch ErreurSession.reseau {
+      return ici == tour ? garder(action) : deconnectee
+    } catch ErreurSession.occupe {
+      return ici == tour ? garder(action) : deconnectee
     } catch ErreurSession.deconnecte(let m) {
+      guard ici == tour else { return m }
       await deconnecter()
       return m
     } catch {
@@ -98,11 +119,77 @@ final class Tournee: ObservableObject {
     }
   }
 
+  // MARK: Actions gardées sans réseau
+
+  /// « Je commence », « Terminé », « Récupéré » faits sans réseau, dans l'ordre
+  @Published private(set) var actions: [[String: String]] = ActionsGardees.lire()
+  /// Actions refusées par le serveur : affichées jusqu'à ce que la personne ait lu
+  @Published private(set) var refus: String? = ActionsGardees.refus
+  private var envoiActions = false
+
+  func refusLu() {
+    refus = nil
+    ActionsGardees.refus = nil
+  }
+
+  /// Dernière action qui attend pour ce bon ou cette commande
+  func attente(_ id: String) -> String? {
+    actions.last { $0["bonId"] == id || $0["commandeId"] == id }?["type"]
+  }
+
+  private func garder(_ action: [String: String]) -> String? {
+    actions.append(action.merging(["le": String(Date().timeIntervalSince1970)]) { $1 })
+    ActionsGardees.ecrire(actions)
+    WKInterfaceDevice.current().play(.click)
+    planifier()
+    // Le serveur n'a peut-être eu qu'un raté : nouvel essai tout de suite, sans attendre le retour du réseau
+    Task {
+      try? await Task.sleep(for: .seconds(5))
+      await envoyerActions()
+    }
+    return nil
+  }
+
+  /// Le serveur revérifie chaque action : refusée (bon modifié entre-temps), elle est retirée et dite
+  func envoyerActions() async {
+    guard connecte, !envoiActions, !actions.isEmpty else { return }
+    let ici = tour
+    envoiActions = true
+    defer { envoiActions = false }
+    var refusee = false
+    while let action = actions.first {
+      var non: String?
+      do {
+        if ActionsGardees.ancienne(action) { throw ErreurSession.serveur("elle date de plus de 7 jours.") }
+        _ = try await Session.shared.appeler("montreAction", action.filter { $0.key != "le" }, retour: Ok.self)
+      } catch ErreurSession.deconnecte(let m) {
+        guard ici == tour else { return }
+        await deconnecter()
+        erreur = m
+        return
+      } catch ErreurSession.serveur(let m) {
+        non = "« \(ActionsGardees.titre(action)) » n'a pas été enregistré : \(m)"
+      } catch {
+        return
+      }
+      guard ici == tour, !actions.isEmpty else { return }
+      actions.removeFirst()
+      ActionsGardees.ecrire(actions)
+      if let non {
+        refusee = true
+        refus = [refus, non].compactMap { $0 }.joined(separator: "\n")
+        ActionsGardees.refus = refus
+      }
+    }
+    WKInterfaceDevice.current().play(refusee ? .failure : .success)
+    await rafraichir()
+  }
+
   /// Mise à jour en arrière-plan toutes les 30 minutes environ (complication à jour), plus tôt si une
   /// attestation attend le réseau
   func planifier() {
     WKApplication.shared().scheduleBackgroundRefresh(
-      withPreferredDate: Date().addingTimeInterval(Gardees.enAttente ? 10 * 60 : 30 * 60),
+      withPreferredDate: Date().addingTimeInterval(Gardees.enAttente || !actions.isEmpty ? 10 * 60 : 30 * 60),
       userInfo: "tournee" as NSString
     ) { _ in }
   }
@@ -152,5 +239,43 @@ final class Tournee: ObservableObject {
   private static func effacerFichiers() {
     try? FileManager.default.removeItem(at: fichierCache)
     if let url = fichierCadran { try? FileManager.default.removeItem(at: url) }
+  }
+}
+
+/// Actions faites sans réseau (types et identifiants seulement). Même durée de vie que les attestations
+/// gardées (Gardees) : effacées par une déconnexion demandée ou un autre compte.
+enum ActionsGardees {
+  private static let cle = "spm.actions"
+  private static let cleRefus = "spm.actions.refus"
+
+  static func lire() -> [[String: String]] {
+    UserDefaults.standard.array(forKey: cle) as? [[String: String]] ?? []
+  }
+
+  static func ecrire(_ a: [[String: String]]) {
+    if a.isEmpty { effacer() } else { UserDefaults.standard.set(a, forKey: cle) }
+  }
+
+  static func effacer() {
+    UserDefaults.standard.removeObject(forKey: cle)
+  }
+
+  /// Refus pas encore lu par la personne
+  static var refus: String? {
+    get { UserDefaults.standard.string(forKey: cleRefus) }
+    set { UserDefaults.standard.set(newValue, forKey: cleRefus) }
+  }
+
+  /// Le bon a pu changer depuis : plus de 7 jours, l'action n'est plus envoyée
+  static func ancienne(_ a: [String: String]) -> Bool {
+    Date().timeIntervalSince1970 - (Double(a["le"] ?? "") ?? 0) > 7 * 86_400
+  }
+
+  static func titre(_ a: [String: String]) -> String {
+    switch a["type"] {
+    case "commencer": return "Je commence"
+    case "terminer": return "Terminé"
+    default: return "Récupéré"
+    }
   }
 }

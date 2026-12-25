@@ -47,8 +47,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   déconnexion demandée ou au changement de compte ; session coupée : gardé 7 jours) puis envoyée dans l'ordre au retour du réseau (`AttestationGardee.swift`). `montreCle` évite un double
   enregistrement ; l'heure de la signature est celle de la saisie. Réseau exigé pour chercher un code et pour valider.
   Modifiée ailleurs entre-temps : la personne choisit. Pas essayé sur une vraie montre.
-- Montre autonome (demande du 25/12, « tout sauf l'onglet du bureau »), à faire dans cet ordre : « Je commence », « Terminé »,
-  « Récupéré » sans réseau ; bons et annuaire ; agenda et urgences ; commander ; devis ; documents ; première connexion.
+- Montre autonome (demande du 25/12, « tout sauf l'onglet du bureau »), faits : option « Apple Watch » par compte
+  (`users/{uid}.montreComplete`, écran Équipe ; techniciens et secrétaires, avec leurs droits ; GoPro : Ludwig seul) ;
+  « Je commence », « Terminé », « Récupéré » sans réseau. À faire dans cet ordre : bons et annuaire ; agenda et urgences ; commander ; devis ; documents ; première connexion.
 
 ## À faire
 

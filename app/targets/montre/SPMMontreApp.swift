@@ -20,11 +20,15 @@ struct SPMMontreApp: App {
         .onChange(of: phase) { _, nouvelle in
           if nouvelle == .active {
             Task { await AttestationModele.toutEnvoyer() }
-            Task { await tournee.rafraichir() }
+            Task {
+              await tournee.envoyerActions()
+              await tournee.rafraichir()
+            }
           }
         }
     }
     .backgroundTask(.appRefresh("tournee")) {
+      await Tournee.shared.envoyerActions()
       await AttestationModele.toutEnvoyer()
       await Tournee.shared.rafraichir()
       await Tournee.shared.planifier()

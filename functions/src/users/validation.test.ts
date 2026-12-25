@@ -45,6 +45,8 @@ describe('parseUpdate', () => {
 
   it('accepte « technicien » seul (patron affiché comme technicien)', () => {
     expect(parseUpdate({ uid: 'u1', technicien: true }).ok).toBe(true);
+    expect(parseUpdate({ uid: 'u1', montreComplete: true }).ok).toBe(true);
+    expect(parseUpdate({ uid: 'u1', montreComplete: 'oui' }).ok).toBe(false);
     expect(parseUpdate({ uid: 'u1', technicien: 'oui' }).ok).toBe(false);
   });
   it('exige un uid', () => {

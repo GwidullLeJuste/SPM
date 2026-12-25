@@ -325,8 +325,14 @@ describe("parcours", () => {
       ["u1", "Volet bloqué"],
       ["u2", "corrigé"],
     ]);
-    // Le premier la reprend : troisième version, rien n'est réécrit
+    // Rouverte par le bureau : le technicien revoit la sienne, et ne peut pas écrire par-dessus
     await rouvrir();
+    expect(etat).toMatchObject({ constat: "Volet bloqué", validee: true });
+    await expect(faire({ type: "texte", champ: "constat", texte: "écrasé" })).rejects.toThrow(Refus);
+    await expect(faire({ type: "texte", champ: "constat", texte: "écrasé", version: document().updatedAt })).rejects.toThrow(Refus);
+    expect(document().constat).toBe("corrigé");
+    // Le premier la rouvre lui-même et la reprend : troisième version, rien n'est réécrit
+    await rouvrir({ updatedBy: "u1" });
     await faire({ type: "texte", champ: "constat", texte: "encore" });
     await faire({ type: "valider" });
     expect(document().revision?.n).toBe(3);

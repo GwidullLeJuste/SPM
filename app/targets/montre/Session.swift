@@ -62,6 +62,7 @@ actor Session {
     deconnecter()
     let uid = Session.uidDe(id) ?? ""
     await MainActor.run {
+      Tournee.shared.oublierActions()
       AttestationModele.toutOublier(effacer: false)
       Gardees.compte(uid)
     }

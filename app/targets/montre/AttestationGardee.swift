@@ -235,6 +235,8 @@ enum Gardees {
   /// Montre restée déconnectée : rien n'est gardé plus de 7 jours
   static func effacerAnciennes() {
     let limite = Date().addingTimeInterval(-7 * 86_400)
+    let actions = ActionsGardees.lire()
+    if !actions.isEmpty && actions.allSatisfy(ActionsGardees.ancienne) { ActionsGardees.effacer() }
     let t = toutes()
     if !t.isEmpty && t.values.allSatisfy({ $0.maj < limite }) { effacer() }
     let mis = try? FileManager.default.attributesOfItem(atPath: illisible.path)[.modificationDate] as? Date
@@ -271,6 +273,8 @@ enum Gardees {
   static func effacer() {
     try? FileManager.default.removeItem(at: fichier)
     try? FileManager.default.removeItem(at: illisible)
+    ActionsGardees.effacer()
+    ActionsGardees.refus = nil
     UserDefaults.standard.removeObject(forKey: anciennesPhotos)
   }
 
@@ -279,7 +283,7 @@ enum Gardees {
   }
   static var enAttente: Bool { !bonsEnAttente.isEmpty }
   /// Serait perdu en déconnectant la montre
-  static var aPerdre: Bool { toutes().values.contains { !$0.file.isEmpty || !$0.photos.isEmpty } }
+  static var aPerdre: Bool { !ActionsGardees.lire().isEmpty || toutes().values.contains { !$0.file.isEmpty || !$0.photos.isEmpty } }
 }
 
 /// Réseau revenu pendant que SPM est ouvert : ce qui attend part tout de suite
@@ -291,6 +295,7 @@ final class RetourReseau {
     suivi.pathUpdateHandler = { chemin in
       guard chemin.status == .satisfied else { return }
       Task { await AttestationModele.toutEnvoyer() }
+      Task { await Tournee.shared.envoyerActions() }
     }
     suivi.start(queue: DispatchQueue(label: "spm.reseau"))
   }
@@ -495,6 +500,18 @@ final class AttestationModele: ObservableObject {
     envoi = true
     defer { envoi = false }
     message = nil
+    // Un « Terminé » gardé, envoyé après la validation, changerait le statut du bon
+    await Tournee.shared.envoyerActions()
+    if let refus = Tournee.shared.refus {
+      message = refus
+      Tournee.shared.refusLu()
+      return false
+    }
+    guard enAttente == 0 else { return false }
+    guard Tournee.shared.attente(bonId) == nil else {
+      message = "« Je commence » ou « Terminé » attend encore le réseau. Réessayez dans un instant."
+      return false
+    }
     do {
       let recue = try await poster("valider", [:], retour: Attestation.self)
       changer { $0.base = recue }
