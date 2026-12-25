@@ -1129,6 +1129,36 @@ function Editor({
     }
   };
 
+  /** Aucune photo : on prévient avant de valider (choix conseillé, 25/12), sans bloquer */
+  const validerApresPhotos = async () => {
+    if (!f.photos.length) {
+      const titre = "Aucune photo";
+      const texte = devis
+        ? "Le devis n'a aucune photo. Valider quand même ?"
+        : "L'attestation n'a aucune photo. Valider quand même ?";
+      const ok =
+        Platform.OS === "web"
+          ? window.confirm(`${titre}\n\n${texte}`)
+          : await new Promise<boolean>((fin) =>
+              Alert.alert(
+                titre,
+                texte,
+                [
+                  {
+                    text: "Ajouter des photos",
+                    style: "cancel",
+                    onPress: () => fin(false),
+                  },
+                  { text: "Valider sans photo", onPress: () => fin(true) },
+                ],
+                { cancelable: true, onDismiss: () => fin(false) },
+              ),
+            );
+      if (!ok) return;
+    }
+    await valider();
+  };
+
   const peutMarquer = role === "admin" || role === "secretaire";
   /** Photos prises depuis la montre et pas encore copiées : le bailleur recevrait un PDF sans elles */
   const photosPretes = async (): Promise<boolean> => {
@@ -1931,7 +1961,7 @@ function Editor({
             onPress={() =>
               premierManque
                 ? allerA(premierManque.cible, premierManque.libelle)
-                : void valider()
+                : void validerApresPhotos()
             }
             accessibilityHint={
               premierManque

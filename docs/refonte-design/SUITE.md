@@ -50,6 +50,11 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - Montre autonome (demande du 25/12, « tout sauf l'onglet du bureau »), faits : option « Apple Watch » par compte
   (`users/{uid}.montreComplete`, écran Équipe ; techniciens et secrétaires, avec leurs droits ; GoPro : Ludwig seul) ;
   « Je commence », « Terminé », « Récupéré » sans réseau ; recherche des bons et de l'annuaire (`montreRecherche`, `Recherche.swift`, avec du réseau) ; agenda et urgences (`montreAgenda`, `Agenda.swift`, avec du réseau) ; commander du matériel et suivre (`montreCommande`, `Commander.swift`, avec du réseau) ; devis (`montreAttestation` avec `genre: "devis"`, saisies gardées sans réseau) ; relire attestations et devis, marquer envoyé (`montreDocuments`, `Documents.swift`, avec du réseau). première connexion sans l'iPhone (`ConnexionSeuleVue`, `Session.connecter(mail:motDePasse:)`). Rien d'essayé sur une vraie montre.
+- Débug du 25/12 (demande de Ludwig) : version « validation » d'une attestation écrite seulement avec la validation
+  (faille H1, règles testées) ; photo GoPro copiée mais pas encore envoyée (sans réseau) plus comptée « encore sur la
+  GoPro » (`gopro-attente.tsx`) ; validation : révision / « à renvoyer » décidés au serveur seulement, plus d'après une
+  fiche pas à jour, envoi rejoué sans rien réécrire (`file-envoi.ts`) ; alerte « Aucune photo. Valider quand même ? » avant de
+  valider une attestation ou un devis sans photo (iPhone et web ; pas sur la montre). Pas essayé sur un vrai iPhone.
 
 ## À faire
 

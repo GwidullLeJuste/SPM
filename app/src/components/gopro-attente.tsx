@@ -14,18 +14,24 @@ import { goproPermise, photosACopier } from "@/lib/gopro";
 import { supprimerFichier } from "@/lib/hors-ligne/stockage";
 import { reduirePhoto } from "@/lib/reduire-photo";
 import { showToast } from "@/lib/toast";
+import { fichierEnAttente } from "@/services/file-envoi";
 import { envoyerFichierPlusTard, getDownloadUrl } from "@/services/uploads";
 import type { ReportPhoto } from "@/types/models";
 
-/** Fichiers arrivés au serveur, ou dont on ne sait rien (pas de réseau) */
+/**
+ * Fichiers arrivés au serveur, en attente d'envoi sur ce téléphone (déjà copiés de la GoPro),
+ * ou dont on ne sait rien (pas de réseau)
+ */
 async function photosArrivees(chemins: string[]): Promise<ReadonlySet<string>> {
   const l = await Promise.all(
     chemins.map((path) =>
-      getDownloadUrl(path).then(
-        () => path,
-        (e: { code?: string }) =>
-          e?.code === "storage/object-not-found" ? null : path,
-      ),
+      fichierEnAttente(path)
+        ? Promise.resolve(path)
+        : getDownloadUrl(path).then(
+            () => path,
+            (e: { code?: string }) =>
+              e?.code === "storage/object-not-found" ? null : path,
+          ),
     ),
   );
   return new Set(l.filter((p) => p !== null));
