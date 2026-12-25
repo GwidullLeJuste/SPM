@@ -90,7 +90,8 @@ struct MontreDonnees: Codable {
   let majA: Double
   /// Option « Apple Watch » du compte : attestation sur la montre ; absent des anciennes tournées gardées
   let complete: Bool?
-  /// Onglet « GoPro » (Ludwig seul) ; absent pour les autres et des anciennes tournées gardées
+  /// Onglet « GoPro » (Ludwig seul) ; absent pour les autres et des anciennes tournées gardées.
+  /// Montré seulement si l'appli SPM est aussi sur l'iPhone (`Tournee.goproVisible`)
   let gopro: Bool?
   /// Personnes à choisir pour un rendez-vous (bureau) ; vide pour un technicien
   let equipe: [Personne]?

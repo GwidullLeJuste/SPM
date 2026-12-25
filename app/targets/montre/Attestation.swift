@@ -122,7 +122,7 @@ struct AttestationVue: View {
       if !m.devis { ligne(.etat, "Intervention", a.aReprendre ? "À reprendre. \(a.reste)" : "Terminée") }
       ligne(.codes, "Codes BPU", a.lignes.map { $0.code.isEmpty ? $0.designation : $0.code }.joined(separator: ", "))
       ligne(.travaux, m.devis ? "Travaux proposés" : "Travaux réalisés", a.travaux)
-      if tournee.donnees?.gopro == true { ligne(.photos, "Photos GoPro", a.photos.isEmpty ? "" : "\(a.photos.count) \(m.devis ? "dans le devis" : "dans l'attestation")") }
+      if tournee.goproVisible { ligne(.photos, "Photos GoPro", a.photos.isEmpty ? "" : "\(a.photos.count) \(m.devis ? "dans le devis" : "dans l'attestation")") }
       if !m.devis {
         ligne(.defauts, "Défauts déjà présents", a.defauts)
         ligne(.signature, "Signature sur place", a.signePar)
