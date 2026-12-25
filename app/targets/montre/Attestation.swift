@@ -14,7 +14,8 @@ enum Etape: String, Identifiable, Hashable {
     switch manque {
     case "le constat": self = .constat
     case "ce qui reste à faire": self = .etat
-    case "le compte-rendu": self = .travaux
+    case "le compte-rendu", "les travaux proposés": self = .travaux
+    case "au moins une ligne de prix": self = .codes
     case "la signature", "le nom du signataire": self = .signature
     case "votre signature": self = .maSignature
     default: return nil
@@ -26,6 +27,7 @@ enum Etape: String, Identifiable, Hashable {
     case .constat: return "Dicter le constat"
     case .etat: return "Dire ce qui reste"
     case .travaux: return "Dicter les travaux"
+    case .codes: return "Chercher un code"
     case .signature: return "Faire signer"
     case .maSignature: return "Signer"
     default: return "Continuer"
@@ -33,7 +35,7 @@ enum Etape: String, Identifiable, Hashable {
   }
 }
 
-// MARK: Sommaire
+// MARK: Sommaire (attestation, ou devis : sans signature, avis ni défauts)
 
 struct AttestationVue: View {
   @EnvironmentObject var tournee: Tournee
@@ -42,7 +44,9 @@ struct AttestationVue: View {
   @State private var etape: Etape?
   @State private var confirmer = false
 
-  init(rdv: RdvMontre) { _m = StateObject(wrappedValue: AttestationModele.de(rdv.bonId, rdv)) }
+  init(rdv: RdvMontre, devis: Bool = false) {
+    _m = StateObject(wrappedValue: AttestationModele.de(rdv.bonId, rdv, devis: devis))
+  }
 
   var body: some View {
     NavigationStack {
@@ -62,7 +66,7 @@ struct AttestationVue: View {
         }
       }
       .fondSoir()
-      .navigationTitle("Attestation")
+      .navigationTitle(m.devis ? "Devis" : "Attestation")
       .navigationDestination(item: $etape) { e in
         ecran(e).fondSoir()
       }
@@ -76,7 +80,7 @@ struct AttestationVue: View {
   private func ecran(_ e: Etape) -> some View {
     switch e {
     case .constat: TexteVue(m: m, champ: "constat", titre: "Constat", depart: m.a?.constat ?? "")
-    case .travaux: TexteVue(m: m, champ: "travaux", titre: "Travaux", depart: m.a?.travaux ?? "")
+    case .travaux: TexteVue(m: m, champ: "travaux", titre: m.devis ? "Travaux proposés" : "Travaux", depart: m.a?.travaux ?? "")
     case .defauts: TexteVue(m: m, champ: "defauts", titre: "Défauts", depart: m.a?.defauts ?? "")
     case .etat: EtatVue(m: m)
     case .codes: CodesVue(m: m)
@@ -101,7 +105,8 @@ struct AttestationVue: View {
       }
       Group {
         if let e = m.message { Text(e) }
-        Text("Intervention du \(a.date.split(separator: "-").reversed().joined(separator: "/"))")
+        if let n = a.numero, !n.isEmpty { Text("Devis \(n)") }
+        Text("\(m.devis ? "Devis" : "Intervention") du \(a.date.split(separator: "-").reversed().joined(separator: "/"))")
       }
       .font(.footnote)
       .listRowBackground(Color.clear)
@@ -114,18 +119,19 @@ struct AttestationVue: View {
         }
       }
       ligne(.constat, "Constat", a.constat)
-      ligne(.etat, "Intervention", a.aReprendre ? "À reprendre. \(a.reste)" : "Terminée")
+      if !m.devis { ligne(.etat, "Intervention", a.aReprendre ? "À reprendre. \(a.reste)" : "Terminée") }
       ligne(.codes, "Codes BPU", a.lignes.map { $0.code.isEmpty ? $0.designation : $0.code }.joined(separator: ", "))
-      ligne(.travaux, "Travaux réalisés", a.travaux)
-      if tournee.donnees?.gopro == true { ligne(.photos, "Photos GoPro", a.photos.isEmpty ? "" : "\(a.photos.count) dans l'attestation") }
-      ligne(.defauts, "Défauts déjà présents", a.defauts)
-      ligne(.signature, "Signature sur place", a.signePar)
-      ligne(.maSignature, "Ma signature", a.jaiSigne ? "Signé" : "")
+      ligne(.travaux, m.devis ? "Travaux proposés" : "Travaux réalisés", a.travaux)
+      if tournee.donnees?.gopro == true { ligne(.photos, "Photos GoPro", a.photos.isEmpty ? "" : "\(a.photos.count) \(m.devis ? "dans le devis" : "dans l'attestation")") }
+      if !m.devis {
+        ligne(.defauts, "Défauts déjà présents", a.defauts)
+        ligne(.signature, "Signature sur place", a.signePar)
+        ligne(.maSignature, "Ma signature", a.jaiSigne ? "Signé" : "")
+      }
     }
     .disabled(m.envoi)
     .confirmationDialog(
-      a.photos.isEmpty
-        ? "Valider sans photo ? L'attestation sera verrouillée." : "Valider l'attestation ? Elle sera verrouillée.",
+      "\(a.photos.isEmpty ? "Valider sans photo ?" : "Valider ?") \(m.devis ? "Le devis sera verrouillé." : "L'attestation sera verrouillée.")",
       isPresented: $confirmer
     ) {
       Button(a.photos.isEmpty ? "Valider sans photo" : "Valider") {
@@ -171,17 +177,17 @@ struct AttestationVue: View {
     ScrollView {
       VStack(spacing: 10) {
         Image(systemName: "checkmark.circle.fill").font(.largeTitle)
-        Text("Attestation validée").font(.headline)
+        Text(m.devis ? "Devis \(a.numero ?? "") validé" : "Attestation validée").font(.headline)
         Text(
           a.photos.isEmpty
             ? "Le PDF est préparé par SPM."
-            : "Photos : ouvrez l'attestation dans SPM sur l'iPhone, près de la GoPro. Le PDF se refera avec elles."
+            : "Photos : ouvrez le document dans SPM sur l'iPhone, près de la GoPro. Le PDF se refera avec elles."
         )
         .font(.footnote)
         .multilineTextAlignment(.center)
         GardeVue(m: m)
         if !m.photosEnAttente.isEmpty {
-          Text("\(m.photosEnAttente.count) photo(s) prise(s) sans réseau ne sont pas dans l'attestation. Joignez-les depuis l'iPhone.")
+          Text("\(m.photosEnAttente.count) photo(s) prise(s) sans réseau ne sont pas dans le document. Joignez-les depuis l'iPhone.")
             .font(.footnote.bold())
             .multilineTextAlignment(.center)
         }
@@ -219,6 +225,9 @@ struct GardeVue: View {
     } else if m.enAttente > 0 && !m.envoi {
       Text("Gardé sur la montre. L'envoi se fera au retour du réseau ; vous pourrez alors valider.")
         .font(.footnote)
+      if m.devis && m.a?.id.isEmpty != false {
+        Text("Si ce bon a déjà un devis validé, faites le second sur l'iPhone.").font(.footnote)
+      }
     }
   }
 }
@@ -415,14 +424,17 @@ struct PhotosVue: View {
   @ObservedObject var m: AttestationModele
   @State private var categorie = "avant"
 
-  private static let titres = [("avant", "Avant"), ("apres", "Après"), ("defaut", "Défaut")]
+  /// Devis : une seule sorte de photos, comme sur l'iPhone
+  private var titres: [(String, String)] {
+    m.devis ? [("avant", "Photos")] : [("avant", "Avant"), ("apres", "Après"), ("defaut", "Défaut")]
+  }
 
   var body: some View {
     ScrollView {
       VStack(spacing: 8) {
         // Sur le même écran : en changer ne coupe pas la liaison avec la GoPro
         HStack(spacing: 4) {
-          ForEach(Self.titres, id: \.0) { cle, titre in
+          ForEach(titres, id: \.0) { cle, titre in
             Button {
               categorie = cle
             } label: {
@@ -444,7 +456,7 @@ struct PhotosVue: View {
           Button("Envoyer \(m.aEnvoyer.count) photo(s)") { Task { await m.toutEnvoyer() } }
             .disabled(m.envoi)
         }
-        ForEach(Self.titres, id: \.0) { cle, titre in
+        ForEach(titres, id: \.0) { cle, titre in
           let prises = (m.a?.photos ?? []).filter { $0.categorie == cle }
           if let derniere = prises.last {
             HStack {

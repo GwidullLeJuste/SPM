@@ -405,6 +405,8 @@
   Rendez-vous, événements et urgences : `montreAgenda` (`functions/src/montre/agenda.ts`), mêmes droits que l'agenda de l'appli.
   Matériel : `montreCommande` (`functions/src/montre/commande.ts`, `Commander.swift`), modèles et champs de `commande-modeles.ts` ;
   serrure (photo obligatoire) et mail au fournisseur : iPhone.
+  Devis : même code que l'attestation (`montreAttestation`, `genre: "devis"`), sans prix affiché ; n° pris dans `compteurs/devis`
+  par le serveur au premier enregistrement. Postes, légendes et deuxième devis d'un bon : iPhone.
   Sans réseau : attestation, « Je commence », « Terminé », « Récupéré ».
 - Attestation entière sur l'Apple Watch (24/12, demande de Ludwig ; option « Apple Watch ») : bouton « Attestation » d'un
   rendez-vous (`targets/montre/Attestation.swift`), fonction `montreAttestation` (`functions/src/montre/attestation.ts` :

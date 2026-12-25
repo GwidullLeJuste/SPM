@@ -42,6 +42,8 @@ struct Attestation: Codable {
   var signePar: String
   var jaiSigne: Bool
   var manques: [String]
+  /// Numéro d'un devis, donné par le serveur au premier enregistrement
+  var numero: String?
 }
 
 struct CodeBpu: Decodable, Hashable {
@@ -142,10 +144,10 @@ struct Saisie: Codable {
 
 extension Attestation {
   /// Commencée sans réseau, avec ce que la tournée sait du rendez-vous. Le serveur la crée à l'envoi.
-  init(sansReseau r: RdvMontre) {
+  init(sansReseau r: RdvMontre, devis: Bool = false) {
     id = ""
     version = 0
-    date = Self.jour(r.dateDebut)
+    date = Self.jour(devis ? Date() : r.dateDebut)
     validee = false
     constat = r.objet
     travaux = ""
@@ -160,7 +162,7 @@ extension Attestation {
     signePar = ""
     jaiSigne = false
     manques = []
-    manques = manquesIci
+    manques = manquesIci(devis: devis)
   }
 
   static func jour(_ d: Date) -> String {
@@ -172,9 +174,15 @@ extension Attestation {
   }
 
   /// Mêmes contrôles et mêmes mots que le serveur (attestationManques), qui revérifie à la validation
-  var manquesIci: [String] {
+  func manquesIci(devis: Bool) -> [String] {
     func vide(_ t: String) -> Bool { t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var l: [String] = []
+    if devis {
+      if vide(constat) { l.append("le constat") }
+      if vide(travaux) { l.append("les travaux proposés") }
+      if lignes.isEmpty { l.append("au moins une ligne de prix") }
+      return l
+    }
     if aReprendre && vide(reste) { l.append("ce qui reste à faire") }
     if vide(constat) { l.append("le constat") }
     if vide(travaux) { l.append("le compte-rendu") }
@@ -194,7 +202,7 @@ struct Pause: Codable {
   var photo: String?
 }
 
-/// Ce que la montre garde pour un bon
+/// Ce que la montre garde pour l'attestation ou le devis d'un bon
 struct Garde: Codable {
   /// Dernière attestation reçue du serveur, ou commencée sans réseau
   var base: Attestation?
@@ -258,9 +266,9 @@ enum Gardees {
   }
 
   /// Faux si la montre n'a pas pu écrire (mémoire pleine) : la personne doit le savoir
-  static func ecrire(_ bonId: String, _ g: Garde) -> Bool {
+  static func ecrire(_ cle: String, _ g: Garde) -> Bool {
     var t = toutes()
-    t[bonId] = g
+    t[cle] = g
     // Rien à envoyer et pas rouverte depuis 3 jours : oubliée
     t = t.filter { !$0.value.file.isEmpty || !$0.value.photos.isEmpty || $0.value.maj > Date().addingTimeInterval(-3 * 86_400) }
     guard let data = try? JSONEncoder().encode(t),
@@ -278,10 +286,10 @@ enum Gardees {
     UserDefaults.standard.removeObject(forKey: anciennesPhotos)
   }
 
-  static var bonsEnAttente: [String] {
+  static var enAttenteDe: [String] {
     toutes().filter { !$0.value.file.isEmpty || !$0.value.photosAEnvoyer.isEmpty }.map(\.key)
   }
-  static var enAttente: Bool { !bonsEnAttente.isEmpty }
+  static var enAttente: Bool { !enAttenteDe.isEmpty }
   /// Serait perdu en déconnectant la montre
   static var aPerdre: Bool { !ActionsGardees.lire().isEmpty || toutes().values.contains { !$0.file.isEmpty || !$0.photos.isEmpty } }
 }
@@ -303,7 +311,10 @@ final class RetourReseau {
 
 @MainActor
 final class AttestationModele: ObservableObject {
+  /// Clé du fichier gardé : le bon, ou « devis: » et le bon
+  private let cleGarde: String
   let bonId: String
+  let devis: Bool
   private var rdv: RdvMontre?
   @Published private var garde: Garde
   @Published private(set) var envoi = false
@@ -318,21 +329,27 @@ final class AttestationModele: ObservableObject {
 
   var pause: Pause? { garde.pause }
 
-  // MARK: Un modèle par bon, partagé entre l'écran et l'envoi automatique
+  // MARK: Un modèle par document, partagé entre l'écran et l'envoi automatique
 
   private static var ouverts: [String: AttestationModele] = [:]
 
-  static func de(_ bonId: String, _ rdv: RdvMontre? = nil) -> AttestationModele {
-    let m = ouverts[bonId] ?? AttestationModele(bonId)
-    ouverts[bonId] = m
+  static func de(_ bonId: String, _ rdv: RdvMontre, devis: Bool) -> AttestationModele {
+    de(cle: devis ? prefixeDevis + bonId : bonId, rdv)
+  }
+
+  private static let prefixeDevis = "devis:"
+
+  private static func de(cle: String, _ rdv: RdvMontre? = nil) -> AttestationModele {
+    let m = ouverts[cle] ?? AttestationModele(cle)
+    ouverts[cle] = m
     if let rdv { m.rdv = rdv }
     return m
   }
 
   static func toutEnvoyer() async {
     guard await Session.shared.estConnecte else { return Gardees.effacerAnciennes() }
-    for bonId in Gardees.bonsEnAttente {
-      let m = de(bonId)
+    for cle in Gardees.enAttenteDe {
+      let m = de(cle: cle)
       if m.pause == nil { await m.toutEnvoyer() }
     }
   }
@@ -348,9 +365,11 @@ final class AttestationModele: ObservableObject {
     if effacer { Gardees.effacer() }
   }
 
-  private init(_ bonId: String) {
-    self.bonId = bonId
-    garde = Gardees.toutes()[bonId] ?? Garde()
+  private init(_ cle: String) {
+    cleGarde = cle
+    devis = cle.hasPrefix(Self.prefixeDevis)
+    bonId = devis ? String(cle.dropFirst(Self.prefixeDevis.count)) : cle
+    garde = Gardees.toutes()[cle] ?? Garde()
   }
 
   // MARK: Ce que l'écran montre
@@ -360,7 +379,7 @@ final class AttestationModele: ObservableObject {
     guard var a = garde.base else { return nil }
     guard !garde.file.isEmpty else { return a }
     for s in garde.file { s.appliquer(&a) }
-    a.manques = a.manquesIci
+    a.manques = a.manquesIci(devis: devis)
     return a
   }
 
@@ -377,7 +396,7 @@ final class AttestationModele: ObservableObject {
     guard !oubliee else { return false }
     f(&garde)
     garde.maj = Date()
-    return Gardees.ecrire(bonId, garde)
+    return Gardees.ecrire(cleGarde, garde)
   }
 
   // MARK: Actions
@@ -406,8 +425,8 @@ final class AttestationModele: ObservableObject {
   private func ouvrirSansReseau() {
     guard let rdv else { return }
     // Celle déjà reçue, sauf si elle est d'une visite précédente et terminée
-    if let b = garde.base, !b.validee || b.date == Attestation.jour(rdv.dateDebut) { return }
-    changer { $0.base = Attestation(sansReseau: rdv) }
+    if let b = garde.base, !b.validee || devis || b.date == Attestation.jour(rdv.dateDebut) { return }
+    changer { $0.base = Attestation(sansReseau: rdv, devis: devis) }
   }
 
   /// Vrai si la saisie est enregistrée, ou gardée sur la montre en attendant le réseau.
@@ -508,7 +527,7 @@ final class AttestationModele: ObservableObject {
       return false
     }
     guard enAttente == 0 else { return false }
-    guard Tournee.shared.attente(bonId) == nil else {
+    guard devis || Tournee.shared.attente(bonId) == nil else {
       message = "« Je commence » ou « Terminé » attend encore le réseau. Réessayez dans un instant."
       return false
     }
@@ -609,6 +628,7 @@ final class AttestationModele: ObservableObject {
     var donnees = champs
     donnees["type"] = type
     donnees["bonId"] = bonId
+    if devis { donnees["genre"] = "devis" }
     donnees["id"] = neuve ? "" : garde.base?.id ?? ""
     donnees["version"] = neuve ? 0 : garde.base?.version ?? 0
     if let cle { donnees["cle"] = cle }

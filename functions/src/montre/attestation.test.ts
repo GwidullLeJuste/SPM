@@ -49,6 +49,7 @@ jest.mock("firebase-admin/firestore", () => ({
 
 import { lireRecu, Perimee, peutModifier, Refus, signatairesDuBon, type AttestationMontre, type Moi } from "./attestation";
 import { traiter } from "./attestation-serveur";
+import { jourIso } from "../connecteur/dates";
 
 const moi: Moi = { uid: "u1", role: "ouvrier", nom: "Ludwig P" };
 const trace = { largeur: 300, hauteur: 200, traits: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]] };
@@ -362,5 +363,86 @@ describe("parcours", () => {
     await faire({ type: "ouvrir" });
     expect(etat.lignes).toHaveLength(1);
     expect(etat.travaux).toMatch(/manivelle neuve/);
+  });
+});
+
+describe("devis", () => {
+  const devis = (d: Doc, qui = moi) => faire({ genre: "devis", ...d }, qui);
+  const cle = "6F9619FF-8B86-D011-B42D-00C04FC964FF";
+  beforeEach(() => base.set("compteurs/devis", { prochain: 1250 }));
+
+  it("ni signature, ni avis, ni photo « après »", () => {
+    const ok = { bonId: "b1", id: "", version: 0, genre: "devis" };
+    for (const d of [
+      { type: "etat", aReprendre: true },
+      { type: "avis", note: 5, texte: "" },
+      { type: "signer", qui: "autre", nom: "x", trace },
+      { type: "texte", champ: "defauts", texte: "x" },
+      { type: "photo", categorie: "apres", gopro: "100GOPRO/GOPR0001.JPG" },
+      { type: "ouvrir", genre: "facture" },
+    ])
+      expect(lireRecu({ ...ok, ...d })).toBeNull();
+    expect(lireRecu({ ...ok, type: "ouvrir" })).toMatchObject({ genre: "devis" });
+  });
+
+  it("de l'ouverture à la validation : numéro du compteur donné une seule fois, bon inchangé", async () => {
+    await devis({ type: "ouvrir" });
+    expect(etat).toMatchObject({ id: "", constat: "Volet bloqué", numero: "", manques: ["les travaux proposés", "au moins une ligne de prix"] });
+    expect(base.get("compteurs/devis")).toEqual({ prochain: 1250 });
+    const vide = etat;
+    await devis({ type: "code", code: "ME5-12", cle });
+    etat = vide; // réponse perdue
+    await devis({ type: "code", code: "ME5-12", cle });
+    expect(etat).toMatchObject({ numero: "D1250", lignes: [{ code: "ME5-12", quantite: 1 }], travaux: "" });
+    expect(base.get("compteurs/devis")).toMatchObject({ prochain: 1251, dernierDevis: etat.id, updatedBy: "u1" });
+    await expect(devis({ type: "valider" })).rejects.toThrow(/travaux proposés/);
+    await devis({ type: "texte", champ: "travaux", texte: "Remplacer le tablier" });
+    await devis({ type: "photo", categorie: "avant", gopro: "100GOPRO/GOPR0001.JPG" });
+    await devis({ type: "valider" });
+    expect(etat).toMatchObject({ validee: true, numero: "D1250" });
+    const d = document();
+    expect(d).toMatchObject({ type: "devis", status: "finalise", numeroDevis: "D1250", numeroDevisN: 1250, authorId: "u1", workOrderId: "b1" });
+    for (const k of ["signature", "intervenant", "etatIntervention", "versionValidee", "contenuPar"]) expect(d).not.toHaveProperty(k);
+    expect(JSON.stringify(d)).not.toContain("prixHT");
+    expect(base.get("compteurs/devis")).toMatchObject({ prochain: 1251 });
+    expect(base.get("workOrders/b1")!.status).toBe("en_cours");
+    const versions = [...base].filter(([k]) => k.includes("/versions/"));
+    expect(versions).toHaveLength(1);
+    expect(versions[0][1]).toMatchObject({ motif: "validation", savedBy: "u1", data: { numeroDevis: "D1250" } });
+    await expect(devis({ type: "code", code: "ME2-7" })).rejects.toThrow(/Devis déjà validé/);
+  });
+
+  it("commencé sans réseau : daté du jour de la saisie, pas de l'envoi", async () => {
+    const hier = Date.now() - 86_400_000;
+    await devis({ type: "texte", champ: "constat", texte: "x", cle, le: hier });
+    expect(document().dateIntervention).toBe(jourIso(hier));
+    expect(document().createdAt).toBeGreaterThan(hier);
+  });
+
+  it("numérotation pas réglée : brouillon gardé, validation refusée avec la raison", async () => {
+    base.delete("compteurs/devis");
+    await devis({ type: "code", code: "ME5-12" });
+    await devis({ type: "texte", champ: "travaux", texte: "x" });
+    await expect(devis({ type: "valider" })).rejects.toThrow(/numérotation/);
+    base.set("compteurs/devis", { prochain: 7 });
+    await devis({ type: "valider" });
+    expect(etat.numero).toBe("D7");
+  });
+
+  it("séparé de l'attestation du même bon ; brouillon d'un autre gardé dans l'historique", async () => {
+    await faire({ type: "texte", champ: "constat", texte: "attestation" });
+    const attestation = etat.id;
+    etat = undefined as never;
+    await devis({ type: "ouvrir" });
+    expect(etat).toMatchObject({ id: "", constat: "Volet bloqué" });
+    await devis({ type: "texte", champ: "constat", texte: "devis" });
+    expect(etat.id).not.toBe(attestation);
+    await devis({ type: "texte", champ: "constat", texte: "devis 2" });
+    const versions = () => [...base.keys()].filter((k) => k.includes("/versions/")).length;
+    expect(versions()).toBe(0);
+    await devis({ type: "texte", champ: "constat", texte: "bureau" }, { uid: "s1", role: "secretaire", nom: "Bureau" });
+    expect(versions()).toBe(1);
+    expect(document()).toMatchObject({ authorId: "u1", updatedBy: "s1", constat: "bureau" });
+    await expect(devis({ type: "ouvrir" }, { uid: "u9", role: "ouvrier", nom: "X" })).rejects.toThrow(Refus);
   });
 });

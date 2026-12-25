@@ -258,6 +258,7 @@ struct FicheVue: View {
   @State private var envoi = false
   @State private var message: String?
   @State private var attestation = false
+  @State private var devis = false
   @State private var commander = false
   /// Action faite ici : un bon trouvé par la recherche n'est pas relu
   @State private var fait: String?
@@ -312,6 +313,11 @@ struct FicheVue: View {
           } label: {
             Label("Attestation", systemImage: "doc.text").frame(maxWidth: .infinity)
           }
+          Button {
+            devis = true
+          } label: {
+            Label("Devis", systemImage: "eurosign").frame(maxWidth: .infinity)
+          }
         }
         if tournee.donnees?.complete == true && (!rdv.bonId.isEmpty || rdv.evenementId != nil) {
           Button {
@@ -350,6 +356,7 @@ struct FicheVue: View {
     }
     .navigationTitle(rdv.heure.isEmpty ? "Bon" : rdv.heure)
     .sheet(isPresented: $commander) { CommanderVue(r: rdv) }
+    .fullScreenCover(isPresented: $devis) { AttestationVue(rdv: rdv, devis: true) }
     .fullScreenCover(isPresented: $attestation) { AttestationVue(rdv: rdv) }
     .confirmationDialog(
       confirmer == "terminer" ? "Intervention terminée ?" : "Commencer l'intervention ?",
