@@ -1,4 +1,4 @@
-import { aLHeureDeNice, fenetre, roleEffectif, sessionCoupee, voitGopro } from "./regles";
+import { aLHeureDeNice, fenetre, roleEffectif, sessionCoupee, voitGopro, dejaFait, montreComplete } from "./regles";
 import { MONTRE_VIDE } from "../partage/montre";
 
 describe("montre : règles serveur", () => {
@@ -50,4 +50,23 @@ describe("sessionCoupee", () => {
   it("refuse un jeton sans date de connexion lisible", () => {
     expect(sessionCoupee({}, coupe)).toBe(true);
   });
+});
+
+describe("option Apple Watch", () => {
+  it("seulement si le compte a l'option, ou Ludwig", () => {
+    expect(montreComplete({}, undefined)).toBe(false);
+    expect(montreComplete({}, "true")).toBe(false);
+    expect(montreComplete({}, true)).toBe(true);
+    expect(montreComplete({ voitPlantages: true }, undefined)).toBe(true);
+  });
+});
+
+it("action renvoyée après une réponse perdue : reconnue seulement pour la même personne", () => {
+  expect(dejaFait({ type: "commencer" }, "u1", { status: "en_cours", updatedBy: "u1" })).toBe(true);
+  expect(dejaFait({ type: "commencer" }, "u1", { status: "en_cours", updatedBy: "u2" })).toBe(false);
+  expect(dejaFait({ type: "commencer" }, "u1", { status: "termine", updatedBy: "u1" })).toBe(false);
+  expect(dejaFait({ type: "terminer" }, "u1", { status: "termine", updatedBy: "u1" })).toBe(true);
+  expect(dejaFait({ type: "recuperer" }, "u1", { statut: "recuperee", detenteur: "u1", updatedBy: "u1" })).toBe(true);
+  expect(dejaFait({ type: "recuperer" }, "u1", { statut: "a_recuperer", detenteur: "u1", updatedBy: "u1" })).toBe(false);
+  expect(dejaFait({ type: "recuperer" }, "u1", { statut: "recuperee", detenteur: "u2", updatedBy: "u1" })).toBe(false);
 });

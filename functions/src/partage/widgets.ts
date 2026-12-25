@@ -32,6 +32,8 @@ import { telLink } from "./format";
 export type RdvWidget = {
   /** Identifiant du bon (vide pour un événement de l'agenda) : pour la montre */
   bonId: string;
+  /** Identifiant de l'événement de l'agenda : pour la montre */
+  evenementId?: string;
   debut: number;
   fin: number;
   /** « 08:30 » */
@@ -165,7 +167,7 @@ const lienYAller = (adresse: string) =>
     ? `spmbons:///y-aller?adresse=${encodeURIComponent(adresse.trim())}`
     : "";
 
-const adresseBon = (w: WorkOrder) =>
+export const adresseBon = (w: WorkOrder) =>
   [
     w.adresse?.rue,
     [w.adresse?.codePostal, w.adresse?.ville].filter(Boolean).join(" "),
@@ -173,7 +175,7 @@ const adresseBon = (w: WorkOrder) =>
     .filter((x) => x?.trim())
     .join(", ");
 
-function quiBon(w: WorkOrder): string {
+export function quiBon(w: WorkOrder): string {
   if (w.locataire?.nom?.trim()) return w.locataire.nom.trim();
   if (w.endroit?.trim()) return w.endroit.trim();
   return w.lieuType === "logement_vide" ? "Logement vide" : "Parties communes";
@@ -284,6 +286,7 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
         const m = materielDe("evenement", v.id);
         return {
           bonId: "",
+          evenementId: v.id,
           debut: v.rdv.start,
           fin: v.rdv.end,
           heure: heureCourte(v.rdv.start),

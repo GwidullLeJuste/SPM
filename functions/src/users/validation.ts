@@ -51,12 +51,15 @@ const updateSchema = z
     technicien: z.boolean({ error: 'Le champ « technicien » doit être vrai ou faux.' }).optional(),
     /** Patron affiché comme secrétaire (mêmes droits que le patron) */
     afficheSecretaire: z.boolean({ error: 'Le champ « affiché secrétaire » doit être vrai ou faux.' }).optional(),
+    /** Option « Apple Watch » du compte */
+    montreComplete: z.boolean({ error: 'Le champ « Apple Watch » doit être vrai ou faux.' }).optional(),
   })
   .refine(
     (v) =>
       v.droitsSecretaire !== undefined ||
       v.technicien !== undefined ||
       v.afficheSecretaire !== undefined ||
+      v.montreComplete !== undefined ||
       v.role !== undefined ||
       v.active !== undefined ||
       v.displayName !== undefined ||

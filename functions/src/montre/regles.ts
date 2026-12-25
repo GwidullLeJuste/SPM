@@ -65,10 +65,12 @@ const formatHeure = new Intl.DateTimeFormat("fr-FR", {
 
 /** Le serveur tourne en UTC : les heures affichées sont refaites à l'heure de Nice */
 export function aLHeureDeNice(d: MontreDonnees): MontreDonnees {
-  return {
-    ...d,
-    rdvs: d.rdvs.map((r) => ({ ...r, heure: formatHeure.format(r.debut) })),
-  };
+  return { ...d, rdvs: d.rdvs.map(heureDeNice) };
+}
+
+/** `heure` vide : pas de rendez-vous */
+export function heureDeNice<T extends { debut: number; heure: string }>(r: T): T {
+  return r.heure === "" ? r : { ...r, heure: formatHeure.format(r.debut) };
 }
 
 /**
@@ -77,4 +79,26 @@ export function aLHeureDeNice(d: MontreDonnees): MontreDonnees {
  */
 export function voitGopro(token: object | undefined): boolean {
   return (token as { voitPlantages?: unknown } | undefined)?.voitPlantages === true;
+}
+
+/**
+ * Tout faire depuis la montre : option « Apple Watch » du compte (écran Équipe, patron seul), et Ludwig.
+ * Elle n'ajoute aucun droit : chaque action revérifie ceux de la personne.
+ */
+export function montreComplete(token: object | undefined, option: unknown): boolean {
+  return option === true || voitGopro(token);
+}
+
+/**
+ * Action renvoyée par la montre parce que la réponse s'était perdue : la même personne l'a déjà faite.
+ * Rien n'est écrit, et la montre n'affiche pas de refus.
+ */
+export function dejaFait(
+  action: { type: string },
+  uid: string,
+  d: { status?: unknown; updatedBy?: unknown; detenteur?: unknown; statut?: unknown },
+): boolean {
+  if (d.updatedBy !== uid) return false;
+  if (action.type === "recuperer") return d.statut === "recuperee" && d.detenteur === uid;
+  return d.status === (action.type === "commencer" ? "en_cours" : "termine");
 }

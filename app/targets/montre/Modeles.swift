@@ -27,11 +27,51 @@ struct RdvMontre: Codable, Hashable, Identifiable {
   let peutTerminer: Bool
   /// Absent des anciennes tournées gardées sur la montre
   let telephone: String?
+  /// Qui peut signer (option « Apple Watch ») : l'attestation peut commencer sans réseau
+  let signataires: [Attestation.Signataire]?
+  /// Bon trouvé par la recherche : son statut écrit (« Facturé ») ; absent dans la tournée
+  let etat: String?
+  /// Événement de l'agenda, sans bon
+  let evenementId: String?
+  /// Rendez-vous modifiable par la personne (option « Apple Watch »)
+  let planifiable: Bool?
+  let assignes: [String]?
 
-  var id: String { bonId.isEmpty ? "\(titre)-\(debut)" : bonId }
+  /// Début affiché, que le serveur compare au sien (0 : pas de rendez-vous)
+  /// Int64 : sur beaucoup de montres, Int n'a que 32 bits et ces millisecondes le feraient planter
+  var avant: Int64 { heure.isEmpty ? 0 : Int64(debut) }
+  /// `heure` vide : bon sans rendez-vous
+  var quand: String { heure.isEmpty ? "Pas de rendez-vous" : "\(Jours.titre(dateDebut)) à \(heure)" }
+  var id: String { bonId.isEmpty ? evenementId ?? "\(titre)-\(debut)" : bonId }
   var dateDebut: Date { Date(timeIntervalSince1970: debut / 1000) }
   var dateFin: Date { Date(timeIntervalSince1970: fin / 1000) }
   var enCours: Bool { statut == "en_cours" }
+}
+
+/// Fiche de l'annuaire (app/src/lib/montre-recherche.ts)
+struct ContactMontre: Decodable, Hashable, Identifiable {
+  struct Tel: Decodable, Hashable {
+    let label: String
+    let numero: String
+    let tel: String
+  }
+
+  let id: String
+  let nom: String
+  let cat: String
+  let sub: String
+  let adresse: String
+  let mail: String
+  let tels: [Tel]
+  let codes: [CodeAcces]
+  let note: String
+}
+
+struct Trouvailles: Decodable {
+  let bons: [RdvMontre]
+  let contacts: [ContactMontre]
+  /// Il y en a d'autres : préciser la recherche
+  let plus: Bool
 }
 
 struct MaterielMontre: Codable, Hashable, Identifiable {
@@ -48,8 +88,18 @@ struct MontreDonnees: Codable {
   let rdvs: [RdvMontre]
   let materiel: [MaterielMontre]
   let majA: Double
+  /// Option « Apple Watch » du compte : attestation sur la montre ; absent des anciennes tournées gardées
+  let complete: Bool?
   /// Onglet « GoPro » (Ludwig seul) ; absent pour les autres et des anciennes tournées gardées
   let gopro: Bool?
+  /// Personnes à choisir pour un rendez-vous (bureau) ; vide pour un technicien
+  let equipe: [Personne]?
+}
+
+struct Personne: Codable, Hashable, Identifiable {
+  let uid: String
+  let nom: String
+  var id: String { uid }
 }
 
 /// Ce que les widgets du cadran affichent : jamais de code, de téléphone ni de nom

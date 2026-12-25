@@ -1,5 +1,5 @@
 /**
- * Attestation faite sur l'Apple Watch (Ludwig seul) : tout ce qui se décide sans la base.
+ * Attestation ou devis fait sur l'Apple Watch (option « Apple Watch » du compte) : tout ce qui se décide sans la base.
  *
  * La montre n'envoie qu'une petite demande (un texte, un code, un tracé). Le document est relu et
  * refait ici, avec les textes, les contrôles et les droits de l'appli (firestore.rules : l'Admin SDK
@@ -56,14 +56,26 @@ export type Demande =
   | { type: "texte"; champ: Texte; texte: string }
   | { type: "etat"; aReprendre: boolean }
   | { type: "code"; code: string }
-  | { type: "quantite"; rang: number; quantite: number }
+  | { type: "quantite"; rang: number; quantite: number; code?: string }
   | { type: "photo"; categorie: PhotoKind; gopro: string }
   | { type: "retirerPhoto"; chemin: string }
   | { type: "avis"; note: number; texte: string }
   | { type: "signer"; qui: "intervenant" | Signataire; nom: string; image: string }
   | { type: "valider" };
 
-export type Recu = { bonId: string; id: string; version: number; demande: Demande };
+/**
+ * `cle` : propre à chaque saisie ; la montre renvoie la même si la réponse s'est perdue.
+ * `le` : heure de la saisie, faite parfois sans réseau.
+ */
+export type Genre = Report["type"];
+/** `genre` absent : attestation */
+export type Recu = { bonId: string; id: string; version: number; demande: Demande; genre?: "devis"; cle?: string; le?: number };
+
+/** Un devis n'a ni signature, ni avis, ni état d'intervention ; ses photos sont toutes « avant » (comme dans l'appli) */
+const pourDevis = (d: Demande) =>
+  ["ouvrir", "chercher", "code", "quantite", "retirerPhoto", "valider"].includes(d.type) ||
+  (d.type === "texte" && (d.champ === "constat" || d.champ === "travaux")) ||
+  (d.type === "photo" && d.categorie === "avant");
 
 const chaine = (v: unknown, max: number): string | null =>
   typeof v === "string" && v.length <= max ? v.trim() : null;
@@ -74,6 +86,13 @@ const CATEGORIES = ["defaut", "avant", "apres"] as const;
 const QUI = ["intervenant", "locataire", "gestionnaire", "autre"] as const;
 // Même contrôle que photosDeLaListe (app/src/lib/gopro.ts)
 const PHOTO_GOPRO = /^\w{1,32}\/\w{1,64}\.jpe?g$/i;
+
+const CLE = /^[\w-]{16,64}$/;
+const GARDE_MAX = 7 * 86_400_000;
+
+/** Heure de la saisie si elle est plausible (7 jours au plus, jamais dans le futur), sinon maintenant */
+export const faitLe = (le: number | undefined, now: number) =>
+  le !== undefined && le <= now && le >= now - GARDE_MAX ? Math.round(le) : now;
 
 const MARGE = 8;
 
@@ -139,8 +158,9 @@ function lireDemande(d: Record<string, unknown>): Demande | null {
     }
     case "quantite": {
       const { rang, quantite } = d;
+      const code = chaine(d.code, 60);
       return Number.isInteger(rang) && typeof quantite === "number" && quantite >= 0 && quantite <= 9999
-        ? { type: "quantite", rang: rang as number, quantite }
+        ? { type: "quantite", rang: rang as number, quantite, ...(code ? { code } : {}) }
         : null;
     }
     case "photo": {
@@ -179,7 +199,12 @@ export function lireRecu(v: unknown): Recu | null {
   const id = chaine(o.id ?? "", 200);
   const version = o.version ?? 0;
   if (!demande || !bonId || id === null || typeof version !== "number") return null;
-  return { bonId, id, version, demande };
+  const { cle, le, genre } = o;
+  if (genre !== undefined && genre !== "attestation" && genre !== "devis") return null;
+  if (genre === "devis" && !pourDevis(demande)) return null;
+  if (cle !== undefined && !(typeof cle === "string" && CLE.test(cle))) return null;
+  if (le !== undefined && !(typeof le === "number" && Number.isFinite(le))) return null;
+  return { bonId, id, version, demande, ...(genre === "devis" ? { genre } : {}), ...(cle ? { cle } : {}), ...(le !== undefined ? { le } : {}) };
 }
 
 // ---------- Droits (firestore.rules, match /reports) ----------
@@ -189,9 +214,13 @@ const prevu = (w: WorkOrder, m: Moi) => (w.assignedTo ?? []).includes(m.uid);
 
 export const peutCreer = (w: WorkOrder, m: Moi) => editeur(m) || prevu(w, m) || w.createdBy === m.uid;
 
+/** Bouton « Attestation » d'un bon trouvé par la recherche (le serveur revérifie à l'ouverture) */
+export const attestable = (w: WorkOrder, m: Moi) =>
+  peutCreer(w, m) && !["facture", "paye", "annule"].includes(w.status);
+
 /** Brouillon modifiable depuis la montre */
-export const peutModifier = (r: Report, w: WorkOrder, m: Moi) =>
-  r.type === "attestation" &&
+export const peutModifier = (r: Report, w: WorkOrder, m: Moi, genre: Genre = "attestation") =>
+  r.type === genre &&
   r.status === "brouillon" &&
   (editeur(m) || r.authorId === m.uid || r.intervenant?.uid === m.uid || (prevu(w, m) && !r.signature));
 
@@ -243,20 +272,47 @@ export function nouvelle(
 }
 
 /**
- * L'attestation du bon à montrer : celle déjà ouverte sur la montre (`id`), sinon le brouillon en
- * cours (celui du jour d'abord), sinon celle déjà validée ce jour-là
+ * Nouveau devis, rempli comme dans l'appli ; son numéro est donné à l'enregistrement.
+ * `commence` : daté du jour de la saisie, faite parfois sans réseau (la montre range ses photos par date).
  */
-export function courante(docs: Report[], w: WorkOrder, moi: Moi, now: number, id = ""): Report | null {
+export function nouveauDevis(
+  w: WorkOrder, docs: Report[], contacts: Contact[], bpus: Bpu[], moi: Moi, now: number, commence = now,
+): Omit<Report, "id"> {
+  const {
+    etatIntervention: _etat, signature: _signature, intervenant: _intervenant, ...commun
+  } = nouvelle(w, [], contacts, bpus, moi, now);
+  void [_etat, _signature, _intervenant];
+  return { ...commun, type: "devis", dateIntervention: jourIso(commence), ...batLogtPour(commun, contacts, docs) };
+}
+
+/**
+ * L'attestation du bon à montrer : celle déjà ouverte sur la montre (`id`), sinon le brouillon en
+ * cours (celui du jour d'abord), sinon celle déjà validée ce jour-là. Devis : le dernier validé, quel que soit le jour.
+ */
+export function courante(
+  docs: Report[], w: WorkOrder, moi: Moi, now: number, id = "", genre: Genre = "attestation",
+): Report | null {
   const jour = jourIso(w.rdv?.start ?? now);
-  const l = docs.filter((d) => d.type === "attestation").sort((a, b) => b.updatedAt - a.updatedAt);
+  const l = docs.filter((d) => d.type === genre).sort((a, b) => b.updatedAt - a.updatedAt);
   const ouverte = id ? l.find((d) => d.id === id) : undefined;
-  if (ouverte && (ouverte.status !== "brouillon" || peutModifier(ouverte, w, moi))) return ouverte;
-  const brouillons = l.filter((d) => peutModifier(d, w, moi));
+  if (ouverte && (ouverte.status !== "brouillon" || peutModifier(ouverte, w, moi, genre))) return ouverte;
+  const brouillons = l.filter((d) => peutModifier(d, w, moi, genre));
   const brouillon = brouillons.find((d) => d.dateIntervention === jour) ?? brouillons[0];
   if (brouillon) return brouillon;
   if (l.some((d) => d.status === "brouillon"))
-    throw new Refus("Un collègue a déjà commencé cette attestation.");
+    throw new Refus(`Un collègue a déjà commencé ${genre === "devis" ? "ce devis" : "cette attestation"}.`);
+  if (genre === "devis") return l[0] ?? null;
   return l.find((d) => d.dateIntervention === jour) ?? null;
+}
+
+/**
+ * Saisie déjà enregistrée, dont la réponse s'était perdue. Modifiée ailleurs depuis, et pas encore relue
+ * par la montre : Perimee, pour que la personne le voie avant d'envoyer la suite.
+ */
+export function dejaRecue(r: Report, cle: string | undefined, version: number): boolean {
+  if (!cle || r.montreCle !== cle) return false;
+  if (r.updatedAt !== r.montreLe && r.updatedAt !== version) throw new Perimee();
+  return true;
 }
 
 /** Compte-rendu fait à partir des codes */
@@ -291,6 +347,8 @@ export function modifier(
   moi: Moi,
   now: number,
   hasard: string,
+  /** Heure de la saisie sur la montre (faitLe) */
+  fait = now,
 ): Partial<Report> {
   switch (d.type) {
     case "texte": {
@@ -318,11 +376,14 @@ export function modifier(
       return { lignes, bpuId: bpu.id };
     }
     case "quantite": {
-      if (!r.lignes[d.rang]) throw new Perimee();
+      // Saisie gardée sans réseau : les lignes ont pu bouger, le code dit laquelle
+      const rang = d.code && r.lignes[d.rang]?.code !== d.code ? r.lignes.findIndex((x) => x.code === d.code) : d.rang;
+      if (d.code && rang < 0) throw new Refus(`Le code ${d.code} n'est plus dans ${r.type === "devis" ? "le devis" : "l'attestation"}.`);
+      if (!r.lignes[rang]) throw new Perimee();
       return {
         lignes: d.quantite
-          ? r.lignes.map((x, j) => (j === d.rang ? { ...x, quantite: d.quantite } : x))
-          : r.lignes.filter((_, j) => j !== d.rang),
+          ? r.lignes.map((x, j) => (j === rang ? { ...x, quantite: d.quantite } : x))
+          : r.lignes.filter((_, j) => j !== rang),
       };
     }
     case "photo": {
@@ -331,7 +392,7 @@ export function modifier(
       if (avant.length >= 100) throw new Refus("100 photos au plus par document.");
       // Le nom porte le compte qui enverra le fichier (storage.rules, maPhoto)
       const path = `reports/${id}/photos/${d.categorie}-${moi.uid}-${now}-${hasard}.jpg`;
-      const photos = [...avant, { path, kind: d.categorie, takenAt: now, gopro: d.gopro }];
+      const photos = [...avant, { path, kind: d.categorie, takenAt: fait, gopro: d.gopro }];
       return { photos, photoPaths: photoPathsOf(photos) };
     }
     case "retirerPhoto": {
@@ -346,14 +407,14 @@ export function modifier(
       if (d.qui === "intervenant") {
         if (r.intervenant?.image && r.intervenant.uid !== moi.uid)
           throw new Refus(`${r.intervenant.nom} a déjà signé comme intervenant.`);
-        return { intervenant: { uid: moi.uid, nom: moi.nom, image: d.image, signedAt: now } };
+        return { intervenant: { uid: moi.uid, nom: moi.nom, image: d.image, signedAt: fait } };
       }
       if (!signataireOptions(r).includes(d.qui)) throw new Refus("Ce signataire n'est pas sur le bon.");
       const pre = signatairePrefill(d.qui, r);
       const nom = d.nom || pre.nom;
       if (!nom.trim()) throw new Refus("Dites d'abord le nom de la personne qui signe.");
       return {
-        signature: { ...pre, signataire: d.qui, nom, image: d.image, signedAt: now },
+        signature: { ...pre, signataire: d.qui, nom, image: d.image, signedAt: fait },
         // L'avis est celui du locataire : gardé seulement s'il signe
         ...(d.qui === "locataire" ? {} : { avisLocataire: null }),
       };
@@ -363,10 +424,15 @@ export function modifier(
   }
 }
 
-export const manquesDe = (r: Omit<Report, "id">): string[] => [
-  ...attestationManques(r),
-  ...(r.intervenant?.image ? [] : ["votre signature"]),
-];
+/** Devis : mêmes contrôles que l'appli (document/[id].tsx). Son numéro vient du compteur, jamais de la montre. */
+export const manquesDe = (r: Omit<Report, "id">): string[] =>
+  r.type === "devis"
+    ? [
+        ...(r.constat.trim() ? [] : ["le constat"]),
+        ...(r.travauxRealises.trim() ? [] : ["les travaux proposés"]),
+        ...(r.lignes.length ? [] : ["au moins une ligne de prix"]),
+      ]
+    : [...attestationManques(r), ...(r.intervenant?.image ? [] : ["votre signature"])];
 
 /**
  * Champs de la validation (comme `valider` de l'appli). `idVersion` : id d'une version nouvelle ;
@@ -380,6 +446,8 @@ export function validation(
 ): Partial<Report> {
   const manques = manquesDe(r);
   if (manques.length) throw new Refus(`Il manque ${manques.join(", ")}.`);
+  if (r.type === "devis" && !r.numeroDevis?.trim())
+    throw new Refus("La numérotation des devis n'est pas réglée : un administrateur l'indique dans Paramètres.");
   return {
     status: "finalise",
     valideLe: now,
@@ -406,6 +474,7 @@ export function versMontre(r: Omit<Report, "id">, id: string) {
     version: id ? r.updatedAt : 0,
     date: r.dateIntervention,
     validee: r.status !== "brouillon",
+    numero: r.numeroDevis ?? "",
     constat: r.constat,
     travaux: r.travauxRealises,
     defauts: r.defautsConstates ?? "",
@@ -429,6 +498,19 @@ export function versMontre(r: Omit<Report, "id">, id: string) {
     jaiSigne: !!r.intervenant?.image,
     manques: manquesDe(r),
   };
+}
+
+/**
+ * Signataires connus du bon, joints à la tournée : la montre peut commencer l'attestation sans réseau.
+ * Le gestionnaire de l'annuaire n'y est pas : l'attestation le propose une fois ouverte avec du réseau.
+ */
+export function signatairesDuBon(w: Pick<WorkOrder, "locataire" | "contactSurPlace">) {
+  const r = { locataire: w.locataire ?? null, gestionnaire: w.contactSurPlace ?? null };
+  return signataireOptions(r).map((cle) => ({
+    cle,
+    libelle: SIGNATAIRE_LABELS[cle],
+    nom: signatairePrefill(cle, r).nom,
+  }));
 }
 
 export const codesTrouves = (bpu: Bpu | null, mots: string) =>

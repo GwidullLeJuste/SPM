@@ -16,6 +16,10 @@ struct RacineVue: View {
         TabView(selection: $onglet) {
           NavigationStack(path: $chemin) { TourneeVue().fondSoir() }.tag(0)
           NavigationStack { MaterielVue().fondSoir() }.tag(1)
+          if tournee.donnees?.complete == true {
+            // Un autre compte ne revoit jamais les résultats du précédent
+            NavigationStack { RechercheVue().fondSoir() }.id(tournee.tour).tag(3)
+          }
           if tournee.donnees?.gopro == true {
             NavigationStack { GoproVue(affichee: onglet == 2).fondSoir() }.tag(2)
           }
@@ -26,6 +30,14 @@ struct RacineVue: View {
       }
     }
     .onOpenURL(perform: ouvrir)
+    .alert(
+      "Action non enregistrée",
+      isPresented: Binding(get: { tournee.refus != nil }, set: { if !$0 { tournee.refusLu() } })
+    ) {
+      Button("Compris") { tournee.refusLu() }
+    } message: {
+      Text(tournee.refus ?? "")
+    }
   }
 
   /// Toucher un widget du cadran : spmmontre://rdv/<bon>, spmmontre://materiel, spmmontre://tournee
@@ -54,6 +66,7 @@ struct RacineVue: View {
 struct ConnexionVue: View {
   @EnvironmentObject var tournee: Tournee
   @State private var demande = false
+  @State private var seule = false
 
   var body: some View {
     ScrollView {
@@ -75,6 +88,12 @@ struct ConnexionVue: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
+        if ConfigFirebase.lue != nil {
+          Button("Sans l'iPhone") {
+            tournee.erreur = nil
+            seule = true
+          }
+        }
         if let e = tournee.erreur {
           Text(e).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
         }
@@ -82,6 +101,50 @@ struct ConnexionVue: View {
       .padding(.horizontal, 4)
     }
     .onAppear { demande = Liaison.shared.demanderConnexion() }
+    .sheet(isPresented: $seule) { ConnexionSeuleVue() }
+  }
+}
+
+/// Première connexion sans l'iPhone : l'adresse et le mot de passe de SPM
+struct ConnexionSeuleVue: View {
+  @EnvironmentObject var tournee: Tournee
+  @State private var mail = ""
+  @State private var motDePasse = ""
+  @State private var envoi = false
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 8) {
+        TextField("Adresse e-mail", text: $mail)
+          .textContentType(.username)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+        SecureField("Mot de passe", text: $motDePasse)
+          .textContentType(.password)
+        Button {
+          Task { await connecter() }
+        } label: {
+          if envoi { ProgressView() } else { Text("Se connecter").frame(maxWidth: .infinity) }
+        }
+        .disabled(envoi || mail.isEmpty || motDePasse.isEmpty)
+        if let e = tournee.erreur { Text(e).font(.footnote).foregroundStyle(.red) }
+        Text("Les mêmes que dans SPM. La montre ne garde pas le mot de passe.")
+          .font(.caption2)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .navigationTitle("Connexion")
+  }
+
+  private func connecter() async {
+    guard !envoi else { return }
+    envoi = true
+    tournee.erreur = nil
+    // Une adresse dictée arrive souvent avec des espaces
+    await tournee.connecter(mail: mail.filter { !$0.isWhitespace }, motDePasse: motDePasse)
+    // Refus ou réseau coupé : il reste dans le champ, jamais ailleurs
+    if tournee.connecte { motDePasse = "" }
+    envoi = false
   }
 }
 
@@ -89,6 +152,7 @@ struct ConnexionVue: View {
 
 struct TourneeVue: View {
   @EnvironmentObject var tournee: Tournee
+  @State private var nouveau = false
 
   private var jours: [(String, [RdvMontre])] {
     let rdvs = (tournee.donnees?.rdvs ?? []).filter { $0.dateFin > Date() }
@@ -119,6 +183,14 @@ struct TourneeVue: View {
       PiedDePage()
     }
     .navigationTitle(tournee.donnees?.pour ?? "Tournée")
+    .toolbar {
+      if tournee.donnees?.complete == true {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button { nouveau = true } label: { Label("Ajouter un événement", systemImage: "plus") }
+        }
+      }
+    }
+    .sheet(isPresented: $nouveau) { EvenementVue() }
     .navigationDestination(for: RdvMontre.self) { FicheVue(r: $0).fondSoir() }
     .refreshable { await tournee.rafraichir() }
   }
@@ -161,6 +233,7 @@ struct LigneRdv: View {
 
 struct PiedDePage: View {
   @EnvironmentObject var tournee: Tournee
+  @State private var confirmer = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -173,9 +246,16 @@ struct PiedDePage: View {
           .foregroundStyle(.secondary)
       }
       Button("Déconnecter la montre", role: .destructive) {
-        Task { await tournee.deconnecter() }
+        if Gardees.aPerdre { confirmer = true } else { Task { await tournee.deconnecter(effacer: true) } }
       }
       .font(.footnote)
+      .confirmationDialog(
+        "Tout n'est pas encore envoyé. Déconnecter effacera ce qui attend, signatures comprises.",
+        isPresented: $confirmer
+      ) {
+        Button("Déconnecter et effacer", role: .destructive) { Task { await tournee.deconnecter(effacer: true) } }
+        Button("Annuler", role: .cancel) {}
+      }
     }
     .listRowBackground(Color.clear)
   }
@@ -229,30 +309,25 @@ struct FicheVue: View {
   @State private var envoi = false
   @State private var message: String?
   @State private var attestation = false
+  @State private var devis = false
+  @State private var commander = false
+  /// Action faite ici : un bon trouvé par la recherche n'est pas relu
+  @State private var fait: String?
 
   /// Version à jour de ce rendez-vous (après une action)
   private var rdv: RdvMontre {
     tournee.donnees?.rdvs.first { $0.id == r.id } ?? r
   }
 
-  /// Ouvre Téléphone ou Messages de la montre : rien ne part sans un appui là-bas
-  private func boutonLien(_ lien: String, _ titre: String, _ image: String) -> some View {
-    Button {
-      if let url = URL(string: lien) { WKApplication.shared().openSystemURL(url) }
-    } label: {
-      VStack(spacing: 2) {
-        Image(systemName: image)
-        Text(titre).font(.caption2)
-      }
-      .frame(maxWidth: .infinity)
-    }
-  }
+  /// « Je commence » ou « Terminé » fait sans réseau, pas encore envoyé
+  private var attente: String? { rdv.bonId.isEmpty ? nil : tournee.attente(rdv.bonId) }
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 8) {
         Text(rdv.titre).font(.headline)
-        Text("\(Jours.titre(rdv.dateDebut)) à \(rdv.heure)")
+        if let etat = rdv.etat, fait == nil { Text(etat).font(.footnote.bold()) }
+        Text(rdv.quand)
           .font(.footnote)
           .foregroundStyle(.secondary)
         if !rdv.qui.isEmpty { Text(rdv.qui).font(.body.bold()) }
@@ -271,61 +346,58 @@ struct FicheVue: View {
         }
 
         if !rdv.adresse.isEmpty {
-          Button {
-            Task { await Itineraire.ouvrir(rdv.adresse) }
-          } label: {
-            Label("Y aller", systemImage: "location.fill").frame(maxWidth: .infinity)
-          }
-          .buttonStyle(.borderedProminent)
-          .tint(.white)
-          .foregroundStyle(.black)
+          BoutonYAller(adresse: rdv.adresse)
         }
         if let tel = rdv.telephone, !tel.isEmpty {
-          HStack(spacing: 6) {
-            boutonLien("tel:\(tel)", "Appeler", "phone.fill")
-            boutonLien("sms:\(tel)", "SMS", "message.fill")
-          }
+          BoutonsTelephone(tel: tel)
         }
 
         if !rdv.codes.isEmpty || !rdv.notes.isEmpty {
-          VStack(alignment: .leading, spacing: 4) {
-            Label("Accès", systemImage: "key").font(.footnote.bold())
-            ForEach(rdv.codes, id: \.self) { c in
-              VStack(alignment: .leading, spacing: 0) {
-                Text(c.label).font(.caption2).foregroundStyle(.secondary)
-                Text(c.code).font(.title3.monospacedDigit().bold())
-              }
-            }
-            ForEach(rdv.notes, id: \.self) { n in
-              Text(n).font(.footnote)
-            }
-          }
-          .padding(8)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .background(FondCarte())
+          CarteAcces(codes: rdv.codes, notes: rdv.notes)
         }
 
-        // Ludwig seul, comme l'onglet GoPro ; le serveur revérifie (montreAttestation)
-        if tournee.donnees?.gopro == true && !rdv.bonId.isEmpty {
+        // Option « Apple Watch » du compte ; le serveur revérifie (montreAttestation)
+        // Bon trouvé par la recherche : seulement si la personne y est prévue (signataires)
+        if tournee.donnees?.complete == true && !rdv.bonId.isEmpty && (rdv.etat == nil || rdv.signataires != nil) {
           Button {
             attestation = true
           } label: {
             Label("Attestation", systemImage: "doc.text").frame(maxWidth: .infinity)
           }
+          Button {
+            devis = true
+          } label: {
+            Label("Devis", systemImage: "eurosign").frame(maxWidth: .infinity)
+          }
         }
-        if rdv.peutCommencer {
+        if tournee.donnees?.complete == true && (!rdv.bonId.isEmpty || rdv.evenementId != nil) {
+          Button {
+            commander = true
+          } label: {
+            Label("Commander", systemImage: "shippingbox").frame(maxWidth: .infinity)
+          }
+        }
+        if attente != nil {
+          Text("« \(attente == "commencer" ? "Je commence" : "Terminé") » est gardé sur la montre. L'envoi se fera au retour du réseau.")
+            .font(.footnote)
+        }
+        if rdv.peutCommencer && attente == nil && fait == nil {
           Button {
             confirmer = "commencer"
           } label: {
             Label("Je commence", systemImage: "play.fill")
           }
         }
-        if rdv.peutTerminer {
+        if (rdv.peutTerminer && attente == nil && fait != "terminer") || attente == "commencer"
+          || (fait == "commencer" && attente == nil) {
           Button {
             confirmer = "terminer"
           } label: {
             Label("Terminé", systemImage: "checkmark")
           }
+        }
+        if rdv.planifiable == true && tournee.donnees?.complete == true && attente == nil && fait == nil {
+          BoutonsAgenda(r: rdv) { fermer() }
         }
         if envoi { ProgressView() }
         if let m = message {
@@ -333,8 +405,10 @@ struct FicheVue: View {
         }
       }
     }
-    .navigationTitle(rdv.heure)
-    .fullScreenCover(isPresented: $attestation) { AttestationVue(bonId: rdv.bonId) }
+    .navigationTitle(rdv.heure.isEmpty ? "Bon" : rdv.heure)
+    .sheet(isPresented: $commander) { CommanderVue(r: rdv) }
+    .fullScreenCover(isPresented: $devis) { AttestationVue(rdv: rdv, devis: true) }
+    .fullScreenCover(isPresented: $attestation) { AttestationVue(rdv: rdv) }
     .confirmationDialog(
       confirmer == "terminer" ? "Intervention terminée ?" : "Commencer l'intervention ?",
       isPresented: Binding(get: { confirmer != nil }, set: { if !$0 { confirmer = nil } })
@@ -345,11 +419,74 @@ struct FicheVue: View {
         Task {
           envoi = true
           message = await tournee.agir(["type": type, "bonId": rdv.bonId])
+          if message == nil { fait = type }
           envoi = false
         }
       }
       Button("Annuler", role: .cancel) { confirmer = nil }
     }
+  }
+}
+
+/// Ouvre Téléphone ou Messages de la montre : rien ne part sans un appui là-bas
+struct BoutonsTelephone: View {
+  let tel: String
+
+  var body: some View {
+    HStack(spacing: 6) {
+      bouton("tel:\(tel)", "Appeler", "phone.fill")
+      bouton("sms:\(tel)", "SMS", "message.fill")
+    }
+  }
+
+  private func bouton(_ lien: String, _ titre: String, _ image: String) -> some View {
+    Button {
+      if let url = URL(string: lien) { WKApplication.shared().openSystemURL(url) }
+    } label: {
+      VStack(spacing: 2) {
+        Image(systemName: image)
+        Text(titre).font(.caption2)
+      }
+      .frame(maxWidth: .infinity)
+    }
+  }
+}
+
+struct BoutonYAller: View {
+  let adresse: String
+
+  var body: some View {
+    Button {
+      Task { await Itineraire.ouvrir(adresse) }
+    } label: {
+      Label("Y aller", systemImage: "location.fill").frame(maxWidth: .infinity)
+    }
+    .buttonStyle(.borderedProminent)
+    .tint(.white)
+    .foregroundStyle(.black)
+  }
+}
+
+struct CarteAcces: View {
+  let codes: [CodeAcces]
+  let notes: [String]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Label("Accès", systemImage: "key").font(.footnote.bold())
+      ForEach(codes, id: \.self) { c in
+        VStack(alignment: .leading, spacing: 0) {
+          Text(c.label).font(.caption2).foregroundStyle(.secondary)
+          Text(c.code).font(.title3.monospacedDigit().bold())
+        }
+      }
+      ForEach(notes, id: \.self) { n in
+        Text(n).font(.footnote)
+      }
+    }
+    .padding(8)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(FondCarte())
   }
 }
 
@@ -384,7 +521,9 @@ struct MaterielVue: View {
           if !m.pour.isEmpty {
             Text(m.pour).font(.caption2).foregroundStyle(.secondary)
           }
-          if m.peutRecuperer {
+          if tournee.attente(m.id) != nil {
+            Text("Récupéré, envoi au retour du réseau").font(.footnote)
+          } else if m.peutRecuperer {
             Button("Récupéré") { aConfirmer = m }
             }
         }
@@ -392,6 +531,9 @@ struct MaterielVue: View {
       }
       if let message {
         Text(message).font(.footnote).foregroundStyle(.white)
+      }
+      if tournee.donnees?.complete == true {
+        NavigationLink { CommandesVue() } label: { Label("Commandes en attente", systemImage: "shippingbox") }
       }
     }
     .navigationTitle("Matériel")

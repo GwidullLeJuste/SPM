@@ -12,7 +12,7 @@ jest.mock("firebase-admin/firestore", () => ({
 }));
 
 jest.mock("firebase-functions/v2/https", () => ({
-  onCall: (h: unknown) => ({ run: h }),
+  onCall: (...a: unknown[]) => ({ run: a[a.length - 1] }),
   HttpsError: class extends Error {
     constructor(
       public code: string,
@@ -23,11 +23,11 @@ jest.mock("firebase-functions/v2/https", () => ({
   },
 }));
 
-import { montreJeton } from "./index";
+import { montreJeton, montreRecherche } from "./index";
 
 const T = 1_800_000_000; // secondes
-const requete = (auth_time: number, provider = "password") =>
-  ({ auth: { uid: "u1", token: { role: "ouvrier", auth_time, firebase: { sign_in_provider: provider } } }, data: {}, rawRequest: {} }) as never;
+const requete = (auth_time: number, provider = "password", droits: object = {}) =>
+  ({ auth: { uid: "u1", token: { role: "ouvrier", ...droits, auth_time, firebase: { sign_in_provider: provider } } }, data: {}, rawRequest: {} }) as never;
 
 describe("montreJeton", () => {
   beforeEach(() => createCustomToken.mockClear());
@@ -59,8 +59,19 @@ describe("montreJeton", () => {
     expect(createCustomToken).not.toHaveBeenCalled();
   });
 
+  it("mot de passe temporaire : à changer dans SPM d'abord", async () => {
+    await expect(montreJeton.run(requete(T, "password", { mdpTemporaire: true }))).rejects.toThrow(/temporaire/);
+    expect(createCustomToken).not.toHaveBeenCalled();
+  });
+
   it("session valide : jeton de la montre donné", async () => {
     compte.tokensValidAfterTime = new Date((T - 60) * 1000).toUTCString();
     await expect(montreJeton.run(requete(T))).resolves.toEqual({ jeton: "jeton-montre" });
   });
+});
+
+it("montreRecherche : refusée sans l'option « Apple Watch », sans déconnecter la montre", async () => {
+  compte.tokensValidAfterTime = undefined;
+  const req = { ...(requete(T) as object), data: { q: "durand" } } as never;
+  await expect(montreRecherche.run(req)).rejects.toMatchObject({ code: "failed-precondition" });
 });

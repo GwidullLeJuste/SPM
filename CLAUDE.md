@@ -399,7 +399,20 @@
   onglet « GoPro » (`targets/montre/Gopro.swift`) qui déclenche la caméra sans l'iPhone, envoyé par `montreTournee`
   (`voitGopro`) à Ludwig seul ; `Camera.swift` et `Protocole.swift` = copies du module (test `gopro-copies.test.ts`).
   Aucune photo sur la montre. Pas sur Wear OS : Ludwig a une Apple Watch.
-- Attestation entière sur l'Apple Watch (24/12, demande de Ludwig, lui seul : `voitGopro`) : bouton « Attestation » d'un
+- Montre autonome (25/12, demande de Ludwig : tout sauf l'onglet du bureau) : option « Apple Watch » par compte
+  (`users/{uid}.montreComplete`, écran Équipe), techniciens et secrétaires, chacun avec ses droits. Recherche des bons et de
+  l'annuaire, téléphones compris (`montreRecherche`, `targets/montre/Recherche.swift`) : résultats jamais gardés sur la montre.
+  Rendez-vous, événements et urgences : `montreAgenda` (`functions/src/montre/agenda.ts`), mêmes droits que l'agenda de l'appli.
+  Matériel : `montreCommande` (`functions/src/montre/commande.ts`, `Commander.swift`), modèles et champs de `commande-modeles.ts` ;
+  serrure (photo obligatoire) et mail au fournisseur : iPhone.
+  Devis : même code que l'attestation (`montreAttestation`, `genre: "devis"`), sans prix affiché ; n° pris dans `compteurs/devis`
+  par le serveur au premier enregistrement. Postes, légendes et deuxième devis d'un bon : iPhone.
+  Documents : `montreDocuments` (`functions/src/montre/documents.ts`, `Documents.swift`), relus sans prix ; le technicien revoit
+  sa version validée (`version-technicien`) ; « Marquer comme envoyé » pour le bureau seulement, textes de `documents-envoi.ts`.
+  Première connexion sans l'iPhone : adresse et mot de passe sur la montre (`ConnexionSeuleVue`), puis `montreJeton` comme l'iPhone ;
+  configuration Firebase publique écrite au build par `targets/montre/expo-target.config.js` (`firebase.json`, hors du dépôt).
+  Sans réseau : attestation, « Je commence », « Terminé », « Récupéré ».
+- Attestation entière sur l'Apple Watch (24/12, demande de Ludwig ; option « Apple Watch ») : bouton « Attestation » d'un
   rendez-vous (`targets/montre/Attestation.swift`), fonction `montreAttestation` (`functions/src/montre/attestation.ts` :
   demandes, droits de `firestore.rules`, textes de l'appli ; `attestation-serveur.ts` : transaction, versions). Ni prix, ni
   téléphone, ni image de signature sur la montre ; elle envoie les points de la signature, le serveur fait l'image. Photo

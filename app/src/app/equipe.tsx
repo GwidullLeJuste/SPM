@@ -99,6 +99,18 @@ export default function EquipeScreen() {
       ],
     });
 
+  /** Attestation et suite du travail depuis l'Apple Watch, avec les droits du compte */
+  const optionMontre = (u: AppUser) => ({
+    label: u.montreComplete ? "Retirer l'option Apple Watch" : "Activer l'option Apple Watch",
+    icon: Icons.montre,
+    testID: "action-montre",
+    run: () =>
+      void lancer(
+        updateUser({ uid: u.uid, montreComplete: !u.montreComplete }),
+        u.montreComplete ? "Apple Watch retirée" : "Apple Watch activée",
+      ),
+  });
+
   const actions = (u: AppUser) => {
     const moi = u.uid === user?.uid;
     const actif = u.active !== false;
@@ -112,6 +124,7 @@ export default function EquipeScreen() {
               icon: Icons.person,
               run: () => router.push("/mon-compte"),
             },
+            optionMontre(u),
           ]
         : [
             ...(actif
@@ -128,6 +141,7 @@ export default function EquipeScreen() {
                     run: () =>
                       void lancer(resendInvite(u.uid), "Invitation renvoyée"),
                   },
+                  optionMontre(u),
                 ]
               : []),
             {
@@ -148,7 +162,8 @@ export default function EquipeScreen() {
       <Stack.Screen options={{ title: "Équipe" }} />
       <Text style={[styles.intro, texteFond]}>
         Touchez une personne pour lui donner un mot de passe temporaire,
-        renvoyer son invitation ou désactiver son compte.
+        renvoyer son invitation, activer l&apos;Apple Watch ou désactiver son
+        compte.
       </Text>
       <Card style={styles.liste}>
         {liste.map((u, i) => (
@@ -157,7 +172,7 @@ export default function EquipeScreen() {
             title={
               u.uid === user?.uid ? `${u.displayName} (vous)` : u.displayName
             }
-            subtitle={`${libelleCompte(u)}${u.active === false ? " · désactivé" : u.mdpTemporaire ? " · mot de passe temporaire" : ""}`}
+            subtitle={`${libelleCompte(u)}${u.active === false ? " · désactivé" : u.mdpTemporaire ? " · mot de passe temporaire" : ""}${u.montreComplete ? " · Apple Watch" : ""}`}
             left={<AvatarTech assignedTo={[u.uid]} users={parUid} prefixe="" />}
             chevron
             separator={i < liste.length - 1}
