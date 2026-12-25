@@ -381,9 +381,9 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
   const sansAttestation = useMemo(
     () =>
       technicien && uid
-        ? interventionsSansAttestation(tousBons ?? [], reports ?? [], uid)
+        ? interventionsSansAttestation(tousBons ?? [], reports ?? [], uid, now)
         : [],
-    [technicien, uid, tousBons, reports],
+    [technicien, uid, tousBons, reports, now],
   );
   const brouillonsAtt = useMemo(
     () =>
@@ -411,11 +411,12 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
           tousBons ?? [],
           reports ?? [],
           u.uid,
+          now,
         ),
         bAtt: brouillons(reports ?? [], "attestation", u.uid),
         bDevis: brouillons(reports ?? [], "devis", u.uid),
       }));
-  }, [editeur, userList, tousBons, reports]);
+  }, [editeur, userList, tousBons, reports, now]);
   const suiviOuvert = suivi.find((x) => x.u.uid === suiviUid) ?? null;
 
   /** Patron et secrétaires : toute l'équipe qui intervient ; technicien : lui seul */
@@ -1132,7 +1133,7 @@ export function AccueilAdmin({ vue }: { vue: VueAccueil }) {
               {majusculeInitiale(formatDateLongFr(now))}
             </Text>
           </View>
-          <BoutonParametres />
+          <BoutonParametres seulementSiAction />
         </View>
         <Button
           title="Saisir un bon"

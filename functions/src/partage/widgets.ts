@@ -345,8 +345,8 @@ export function donneesWidgets(e: EntreesWidgets): WidgetsDonnees {
     : {
         interventions: interventionsNonFaites(ouverts).length,
         attestations:
-          interventionsSansAttestation([...e.tousBons], reports, e.uid).length +
-          brouillons(reports, "attestation", e.uid).length,
+          interventionsSansAttestation([...e.tousBons], reports, e.uid, e.now)
+            .length + brouillons(reports, "attestation", e.uid).length,
         devis: brouillons(reports, "devis", e.uid).length,
         commandes: e.commandes.filter(
           (c) =>

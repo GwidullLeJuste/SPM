@@ -103,16 +103,29 @@ export function fraisATraiter(expenses: Expense[]): Expense[] {
 }
 
 /**
- * Technicien : ses bons intervenus pour lesquels aucune attestation n'existe encore
- * (lien par le bon ou par son n°), les plus anciens d'abord.
+ * Technicien : ses interventions sans aucune attestation (lien par le bon ou par son n°) :
+ * bons terminés, et bons restés au planning dont le rendez-vous était hier ou avant
+ * (bouton « Terminé » oublié ; ceux du jour restent dans la journée). Les plus anciens d'abord.
  */
 export function interventionsSansAttestation(
   bons: WorkOrder[],
   reports: Report[],
   uid: string,
+  now: number,
 ): WorkOrder[] {
+  const minuit = new Date(now);
+  minuit.setHours(0, 0, 0, 0);
+  const passees = new Set(
+    interventionsNonFaites(bons)
+      .filter((w) => (w.rdv!.end ?? w.rdv!.start) < minuit.getTime())
+      .map((w) => w.id),
+  );
   return bons
-    .filter((w) => w.status === "termine" && w.assignedTo.includes(uid))
+    .filter(
+      (w) =>
+        (w.status === "termine" || passees.has(w.id)) &&
+        w.assignedTo.includes(uid),
+    )
     .filter(
       (w) => !documentsDuBon(w, reports).some((r) => r.type === "attestation"),
     )

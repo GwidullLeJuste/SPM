@@ -33,6 +33,7 @@ const bon = (id: string, p: Partial<WorkOrder> = {}): WorkOrder =>
   }) as WorkOrder;
 
 const TODAY = "2026-12-12";
+const NOW = new Date(2026, 11, 12, 15).getTime();
 
 describe("bonsNonIntervenus", () => {
   it("trie urgences, retards puis échéances, sans les bons terminés", () => {
@@ -192,8 +193,40 @@ describe("technicien", () => {
         doc("c", { workOrderId: "devis-seul", type: "devis" }),
       ],
       "u1",
+      NOW,
     ).map((w) => w.id);
     expect(l).toEqual(["sans", "devis-seul"]);
+  });
+
+  it("ajoute ses interventions d'hier ou d'avant restées au planning, sans attestation", () => {
+    const hier = new Date(2026, 11, 11, 9).getTime();
+    const ce_matin = new Date(2026, 11, 12, 8).getTime();
+    const rdv = (start: number) => ({ start, end: start + 3_600_000 });
+    const l = interventionsSansAttestation(
+      [
+        bon("hier", { status: "planifie", assignedTo: ["u1"], rdv: rdv(hier) }),
+        bon("hier-fait", {
+          status: "en_cours",
+          assignedTo: ["u1"],
+          rdv: rdv(hier),
+        }),
+        bon("ce-matin", {
+          status: "planifie",
+          assignedTo: ["u1"],
+          rdv: rdv(ce_matin),
+        }),
+        bon("sans-rdv", { status: "a_planifier", assignedTo: ["u1"] }),
+        bon("hier-autre", {
+          status: "planifie",
+          assignedTo: ["u2"],
+          rdv: rdv(hier),
+        }),
+      ],
+      [doc("a", { workOrderId: "hier-fait" })],
+      "u1",
+      NOW,
+    ).map((w) => w.id);
+    expect(l).toEqual(["hier"]);
   });
 
   it("garde ses brouillons du type demandé", () => {

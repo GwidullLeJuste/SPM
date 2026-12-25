@@ -26,6 +26,12 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - CI `.github/workflows/apple-tv.yml` : compile l'Apple TV et vérifie le Swift de la montre à chaque
   modification du code Apple. Apple TV : compile. Montre : première vérification en échec
   (`Session.swift`), corrigée ; vérification verte le 22/12.
+- 24/12 (demande de Ludwig) : plus de roue dentée « Paramètres » en haut de Ma journée et Suivi ; un appui sur la
+  photo (ou les 3 lettres) de la personne ouvre les Paramètres (`components/bouton-parametres.tsx`). Ordinateur inchangé
+  (Paramètres dans la barre latérale). Vu dans la démo web à 390 px ; pas essayé sur un vrai téléphone.
+- 24/12 (demande de Ludwig) : « attestations à faire » (tuile de Ma journée, widget, « Attestations des techniciens »
+  du Suivi) compte aussi les interventions d'hier ou d'avant restées au planning sans attestation (« Terminé » oublié),
+  pas seulement les bons terminés (`interventionsSansAttestation`, `lib/accueil.ts`, testé). Pas vu sur un vrai téléphone.
 
 - Photos de la GoPro (demande du 24/12, Ludwig seul, iPhone) : bouton « GoPro » sous « Photographier » et « Galerie »,
   fenêtre de choix. Variante écartée : trois boutons sur une ligne (« Photographier » est coupé à 390 px).
@@ -77,3 +83,9 @@ Rien côté code pour la refonte. Restent les essais sur appareils et la mise en
 
 Agenda sur téléphone en portrait : une liste ; on ne touche plus une heure libre pour créer un
 rendez-vous (bouton « + »). Grille à une colonne par technicien en paysage et sur écran large.
+
+Ouverture de l'appli (24/12, demande de Ludwig) : le patron (et tout administrateur sans
+`afficheSecretaire`) arrive sur « Ma journée », placé tout à gauche de la barre, puis « Suivi ».
+Une fois par lancement et seulement depuis l'accueil (un lien de notification n'est pas détourné).
+Testé sur la démo web (Phillipe, Ludwig → Ma journée ; Samantha, Romain inchangés). Pas vérifié
+sur iPhone ni Android.
