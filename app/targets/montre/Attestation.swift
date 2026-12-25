@@ -10,8 +10,12 @@ enum Etape: String, Identifiable, Hashable {
   var id: String { rawValue }
 
   /// Où remplir ce que le serveur dit manquer (attestationManques)
-  init?(manque: String) {
+  /// Photo manquante : prise ici seulement avec la GoPro, sinon depuis l'iPhone
+  init?(manque: String, gopro: Bool = false) {
     switch manque {
+    case "au moins une photo":
+      if !gopro { return nil }
+      self = .photos
     case "le constat": self = .constat
     case "ce qui reste à faire": self = .etat
     case "le compte-rendu", "les travaux proposés": self = .travaux
@@ -30,6 +34,7 @@ enum Etape: String, Identifiable, Hashable {
     case .codes: return "Chercher un code"
     case .signature: return "Faire signer"
     case .maSignature: return "Signer"
+    case .photos: return "Prendre une photo"
     default: return "Continuer"
     }
   }
@@ -91,17 +96,20 @@ struct AttestationVue: View {
   }
 
   private func sommaire(_ a: Attestation) -> some View {
-    let suivante = a.manques.compactMap(Etape.init(manque:)).first
+    let gopro = tournee.donnees?.gopro == true
+    // Photo prise sans réseau, pas encore envoyée : elle compte (envoyée avant la validation)
+    let manques = m.aEnvoyer.isEmpty ? a.manques : a.manques.filter { $0 != "au moins une photo" }
+    let suivante = manques.compactMap { Etape(manque: $0, gopro: gopro) }.first
     return List {
       if let e = suivante {
         bouton(e.action, "arrow.right") { etape = e }
-      } else if a.manques.isEmpty {
+      } else if manques.isEmpty {
         bouton(m.enAttente == 0 ? "Valider" : "Tout envoyer", "checkmark") {
           if m.enAttente == 0 { confirmer = true } else { Task { await m.toutEnvoyer() } }
         }
         .disabled(m.pause != nil)
       } else {
-        Text("Il manque \(a.manques.joined(separator: ", ")).").font(.footnote)
+        Text("Il manque \(manques.joined(separator: ", ")).\(manques.contains("au moins une photo") && !gopro ? " Ajoutez la photo depuis l'iPhone." : "")").font(.footnote)
       }
       Group {
         if let e = m.message { Text(e) }
@@ -131,10 +139,10 @@ struct AttestationVue: View {
     }
     .disabled(m.envoi)
     .confirmationDialog(
-      "\(a.photos.isEmpty ? "Valider sans photo ?" : "Valider ?") \(m.devis ? "Le devis sera verrouillé." : "L'attestation sera verrouillée.")",
+      "Valider ? \(m.devis ? "Le devis sera verrouillé." : "L'attestation sera verrouillée.")",
       isPresented: $confirmer
     ) {
-      Button(a.photos.isEmpty ? "Valider sans photo" : "Valider") {
+      Button("Valider") {
         Task { if await m.valider() { await tournee.rafraichir() } }
       }
       Button("Annuler", role: .cancel) {}

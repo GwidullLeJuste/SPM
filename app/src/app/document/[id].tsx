@@ -234,6 +234,7 @@ type Cible =
   | "constat"
   | "lignes"
   | "compteRendu"
+  | "photos"
   | "sigIntervenant"
   | "sigPlace";
 const ORDRE_CIBLES: Cible[] = [
@@ -242,6 +243,7 @@ const ORDRE_CIBLES: Cible[] = [
   "constat",
   "lignes",
   "compteRendu",
+  "photos",
   "sigIntervenant",
   "sigPlace",
 ];
@@ -249,6 +251,7 @@ const ORDRE_CIBLES: Cible[] = [
 const ORDRE_CIBLES_DEVIS: Cible[] = [
   "entete",
   "constat",
+  "photos",
   "compteRendu",
   "lignes",
   "sigIntervenant",
@@ -257,6 +260,7 @@ const ORDRE_CIBLES_DEVIS: Cible[] = [
 
 /** Retrouve le champ à compléter à partir du libellé « il manque … » */
 function cibleDuManque(manque: string): Cible {
+  if (/photo/i.test(manque)) return "photos";
   if (/intervenant/i.test(manque)) return "sigIntervenant";
   if (/signat/i.test(manque)) return "sigPlace";
   if (/reste/i.test(manque)) return "reste";
@@ -734,6 +738,7 @@ function Editor({
         ...(f.constat.trim() ? [] : ["le constat"]),
         ...(f.travauxRealises.trim() ? [] : ["les travaux proposés"]),
         ...(f.lignes.length ? [] : ["au moins une ligne de prix"]),
+        ...(f.photos.length ? [] : ["au moins une photo"]),
         ...(report.numeroDevis?.trim() ? [] : ["le numéro du devis"]),
       ]
     : [
@@ -784,6 +789,8 @@ function Editor({
         return "Dire ce qui reste à faire";
       case "lignes":
         return "Ajouter une ligne de prix";
+      case "photos":
+        return "Ajouter une photo";
       default:
         return /date/i.test(m) ? "Mettre la date" : `Compléter : ${m}`;
     }
@@ -1127,36 +1134,6 @@ function Editor({
     } finally {
       setBusy(null);
     }
-  };
-
-  /** Aucune photo : on prévient avant de valider (choix conseillé, 25/12), sans bloquer */
-  const validerApresPhotos = async () => {
-    if (!f.photos.length) {
-      const titre = "Aucune photo";
-      const texte = devis
-        ? "Le devis n'a aucune photo. Valider quand même ?"
-        : "L'attestation n'a aucune photo. Valider quand même ?";
-      const ok =
-        Platform.OS === "web"
-          ? window.confirm(`${titre}\n\n${texte}`)
-          : await new Promise<boolean>((fin) =>
-              Alert.alert(
-                titre,
-                texte,
-                [
-                  {
-                    text: "Ajouter des photos",
-                    style: "cancel",
-                    onPress: () => fin(false),
-                  },
-                  { text: "Valider sans photo", onPress: () => fin(true) },
-                ],
-                { cancelable: true, onDismiss: () => fin(false) },
-              ),
-            );
-      if (!ok) return;
-    }
-    await valider();
   };
 
   const peutMarquer = role === "admin" || role === "secretaire";
@@ -1636,7 +1613,8 @@ function Editor({
       </Card>
     </SectionRepliable>
   );
-  const blocAvant = (
+  const blocAvant = cible(
+    "photos",
     <Card>
       <PhotoSection
         kind="avant"
@@ -1669,7 +1647,7 @@ function Editor({
               />
             ))
         : null}
-    </Card>
+    </Card>,
   );
   const blocMesures = (
     <SectionRepliable
@@ -1961,7 +1939,7 @@ function Editor({
             onPress={() =>
               premierManque
                 ? allerA(premierManque.cible, premierManque.libelle)
-                : void validerApresPhotos()
+                : void valider()
             }
             accessibilityHint={
               premierManque

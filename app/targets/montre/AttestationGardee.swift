@@ -181,11 +181,13 @@ extension Attestation {
       if vide(constat) { l.append("le constat") }
       if vide(travaux) { l.append("les travaux proposés") }
       if lignes.isEmpty { l.append("au moins une ligne de prix") }
+      if photos.isEmpty { l.append("au moins une photo") }
       return l
     }
     if aReprendre && vide(reste) { l.append("ce qui reste à faire") }
     if vide(constat) { l.append("le constat") }
     if vide(travaux) { l.append("le compte-rendu") }
+    if photos.isEmpty { l.append("au moins une photo") }
     if signePar.isEmpty { l.append("la signature") }
     if !jaiSigne { l.append("votre signature") }
     return l

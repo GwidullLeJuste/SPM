@@ -1,4 +1,4 @@
-import type { WorkOrder } from "@/types/models";
+import type { ReportPhoto, WorkOrder } from "@/types/models";
 
 import {
   attestationManques,
@@ -57,12 +57,16 @@ describe("attestation", () => {
       constat: "",
       travauxRealises: "",
       signature: null,
+      photos: [] as ReportPhoto[],
     };
     expect(attestationManques(base)).toEqual([
       "le constat",
       "le compte-rendu",
+      "au moins une photo",
       "la signature",
     ]);
+    // Jamais validée sans photo (choix de Ludwig 25/12)
+    base.photos = [{ path: "p", kind: "avant", takenAt: 1 }];
     const sig = {
       signataire: "autre" as const,
       nom: "",

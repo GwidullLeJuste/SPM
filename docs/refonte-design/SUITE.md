@@ -53,8 +53,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - Débug du 25/12 (demande de Ludwig) : version « validation » d'une attestation écrite seulement avec la validation
   (faille H1, règles testées) ; photo GoPro copiée mais pas encore envoyée (sans réseau) plus comptée « encore sur la
   GoPro » (`gopro-attente.tsx`) ; validation : révision / « à renvoyer » décidés au serveur seulement, plus d'après une
-  fiche pas à jour, envoi rejoué sans rien réécrire (`file-envoi.ts`) ; alerte « Aucune photo. Valider quand même ? » avant de
-  valider une attestation ou un devis sans photo (iPhone et web ; pas sur la montre). Pas essayé sur un vrai iPhone.
+  fiche pas à jour, envoi rejoué sans rien réécrire (`file-envoi.ts`) ; attestation et devis : jamais validés sans au moins une
+  photo (choix de Ludwig 25/12 ; iPhone, web, montre et serveur `montreAttestation` ; sur la montre sans GoPro : « Ajoutez la
+  photo depuis l'iPhone »). Montre : compilée seulement par la CI. Pas essayé sur un vrai iPhone.
 
 ## À faire
 

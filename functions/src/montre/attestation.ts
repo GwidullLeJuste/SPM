@@ -431,6 +431,7 @@ export const manquesDe = (r: Omit<Report, "id">): string[] =>
         ...(r.constat.trim() ? [] : ["le constat"]),
         ...(r.travauxRealises.trim() ? [] : ["les travaux proposés"]),
         ...(r.lignes.length ? [] : ["au moins une ligne de prix"]),
+        ...(r.photos?.length ? [] : ["au moins une photo"]),
       ]
     : [...attestationManques(r), ...(r.intervenant?.image ? [] : ["votre signature"])];
 
