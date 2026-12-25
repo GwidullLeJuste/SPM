@@ -662,10 +662,22 @@ service cloud.firestore {
                                 || r.get('intervenant', {}).get('uid', '') == request.auth.uid))
             || (ouvrierDuBon(r) && r.status == 'brouillon' && r.get('signature', null) == null);
       }
+      // Version « validation » d'une attestation : écrite seulement avec la validation du document,
+      // dans la même transaction (valideLe change, la version porte cette date et le document la
+      // désigne). Sinon l'auteur pourrait réécrire l'historique d'une attestation déjà validée.
+      function avecLaValidation() {
+        let apres = getAfter(/databases/$(database)/documents/reports/$(reportId)).data;
+        return apres.get('valideLe', 0) != parent().get('valideLe', 0)
+            && request.resource.data.get('savedAt', -1) == apres.get('valideLe', 0)
+            && apres.get('versionValidee', '') == versionId;
+      }
       allow create: if hasRole() && request.resource.data.savedBy == request.auth.uid
                     && request.resource.data.get('motif', '') in ['avant_modification', 'validation', 'conflit']
-                    && peutModifierParent();
-      allow update: if hasRole() && peutModifierParent()
+                    && peutModifierParent()
+                    && (request.resource.data.get('motif', '') != 'validation'
+                        || parent().type != 'attestation'
+                        || avecLaValidation());
+      allow update: if hasRole() && peutModifierParent() && avecLaValidation()
                     && parent().type == 'attestation'
                     && parent().get('versionValidee', '') == versionId
                     && parent().get('contenuPar', '') == request.auth.uid

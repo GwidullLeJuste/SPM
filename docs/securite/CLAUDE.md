@@ -30,6 +30,9 @@ Méthode complète (tests des règles, des fonctions, de l'appli, commit, envoi 
 
 Rien (22/12) : toutes les failles du scan et les points faibles sont corrigés, sauf la section suivante.
 
+- **H1 (reste, LOW, 25/12)** : l'auteur d'une attestation peut encore fabriquer à la main un envoi qui change `valideLe`
+  et le contenu de sa version de l'historique. Piste dans `failles.md` (écrire la version au serveur).
+
 ## À la mise en service seulement
 
 - **F16** (et la fin de **F17**) : adresse IP fiable derrière Firebase Hosting, méthode dans `failles.md`.

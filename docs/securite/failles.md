@@ -477,3 +477,20 @@ authorName » = F22 ; « budget des alertes de plantage » = F34 ; « images de 
   joint sans être coché. L'appareil ne reçoit rien du compte ni du téléphone.
 - **Où :** `app/modules/spm-gopro/ios/Camera.swift` (`retenir`), `Lien.swift`.
 - **Scénario :** un appareil proche se fait passer pour une GoPro, est mémorisé, puis choisi avant la vraie.
+
+## Débug du 25/12 (trouvée à la relecture de la PR 43, avant envoi)
+
+### H1 · MEDIUM · L'auteur d'une attestation validée pouvait réécrire sa version de l'historique sans revalider
+
+- **État :** PARTIELLEMENT CORRIGÉE (25/12) : la version « validation » d'une attestation ne s'écrit (création ou remplacement)
+  que dans la même transaction que la validation du document : `valideLe` change (envoi rejoué : l'appli ne réécrit rien, `file-envoi.ts`), la
+  version porte cette date (`savedAt`) et le document la désigne (`versionValidee`). Fonction `avecLaValidation()` des règles
+  `reports/{id}/versions`. Une écriture de la version seule est refusée.
+- **Reste (LOW) :** l'auteur peut encore, dans un même envoi fabriqué à la main, changer `valideLe` du document et mettre
+  un autre contenu dans sa version : les règles ne comparent pas le contenu de la version à celui du document (les prix
+  sont à part, `reportsPrix`, donc la comparaison n'est pas simple). Piste : comparer les champs du contenu avec
+  `getAfter`, ou écrire la version au serveur (fonction) comme pour la montre.
+- **Où :** `firestore.rules` (`versions/{versionId}`), tests dans `tests/rules/firestore.test.mjs` (« historique »).
+- **Scénario :** le technicien qui a validé une attestation écrit directement `reports/{id}/versions/<sa version>` avec un
+  autre contenu : l'historique lu par le bureau ne montre plus ce qui avait été validé.
+

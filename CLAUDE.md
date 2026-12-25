@@ -271,6 +271,9 @@
   compte pas) et `versionValidee` ; toute nouvelle écriture du contenu d'une attestation passe par
   `ancienneAGarder` et `devientAuteur` ; la validation est décidée au serveur (`suiteValidation`, même
   transaction que le document). Déjà envoyée au bailleur : toujours « à renvoyer ».
+- **Photo obligatoire (25/12, choix de Ludwig)** : une attestation ou un devis ne se valide jamais sans au moins une photo
+  (`attestationManques` de `lib/attestation.ts`, manques du devis dans `document/[id].tsx` et `functions/src/montre/attestation.ts`,
+  `manquesIci` de la montre). Les photos GoPro réservées comptent.
 - Versions des documents (17/12, choix de Ludwig) : une attestation / un devis modifié (secrétaire,
   patron, régularisation…) reste **un seul document** ; partout (Documents, à traiter, Drive : même
   fichier remplacé) seule la dernière version se voit. Les anciennes sont seulement dans « Historique

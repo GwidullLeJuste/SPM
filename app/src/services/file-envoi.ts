@@ -138,6 +138,9 @@ const estDocument = (chemin: string) => /^reports\/[^/]+$/.test(chemin);
  * que la personne a ouvert la fiche ne sont pas écrasés ; sa version de ces champs est
  * gardée dans l'historique du document.
  */
+/** Champs que suiteValidation décide à la validation d'une attestation */
+const CLES_SUITE = ["contenuPar", "versionValidee", "revision", "aRenvoyer"];
+
 async function executerAvecGarde(op: OpDoc): Promise<void> {
   const r = doc(db, op.chemin);
   const document = estDocument(op.chemin);
@@ -162,6 +165,9 @@ async function executerAvecGarde(op: OpDoc): Promise<void> {
       !Object.entries(op.condition).every(([k, v]) => egal(serveur[k], v))
     )
       return [];
+    // Validation déjà arrivée (réponse perdue, envoi rejoué) : rien à refaire.
+    // valideLe est unique à chaque appui sur « Valider ».
+    if (op.validation && brut.valideLe === op.validation.le) return [];
     const data = vue(op.data ?? {});
     // Champs gardés mais pas modifiés ici : rien à écrire pour eux
     const ici = champsChanges(garde, choisir(data, champs));
@@ -174,9 +180,13 @@ async function executerAvecGarde(op: OpDoc): Promise<void> {
     const reste = Object.fromEntries(
       Object.entries(data).filter(([k]) => !champs.includes(k)),
     );
+    // Validation : suite (auteur, version, révision, à renvoyer) décidée ici seulement,
+    // d'après le document du serveur. Celle calculée sur le téléphone a pu être faite
+    // sur une fiche pas à jour.
+    const brouillonEcrit = { ...sansDependants(reste, conflits), ...aEcrire };
+    if (op.validation) for (const k of CLES_SUITE) delete brouillonEcrit[k];
     const ecrit = {
-      ...sansDependants(reste, conflits),
-      ...aEcrire,
+      ...brouillonEcrit,
       ...(op.validation
         ? suiteValidation(brut as unknown as Report, op.validation)
         : {}),
@@ -190,17 +200,14 @@ async function executerAvecGarde(op: OpDoc): Promise<void> {
     if (op.validation) {
       const { id: _id, ...valide } = { ...serveur, ...ecrit };
       void _id;
-      tx.set(
-        doc(db, op.chemin, "versions", String(ecrit.versionValidee)),
-        {
-          reportId: r.id,
-          data: valide,
-          motif: "validation",
-          savedAt: op.validation.le,
-          savedBy: op.validation.uid,
-          savedByNom: op.validation.nom,
-        },
-      );
+      tx.set(doc(db, op.chemin, "versions", String(ecrit.versionValidee)), {
+        reportId: r.id,
+        data: valide,
+        motif: "validation",
+        savedAt: op.validation.le,
+        savedBy: op.validation.uid,
+        savedByNom: op.validation.nom,
+      });
     }
     if (conflits.length && op.perdu) {
       const { id: _id, ...actuel } = serveur;
@@ -269,7 +276,10 @@ async function creerSiAbsent(op: OpDoc): Promise<void> {
  * Création demandée par ce téléphone (`nouveau`) : faite ici, ou le document existait déjà.
  * « inconnu » si la réponse n'arrive pas dans le délai (sans réseau : décidé à l'envoi).
  */
-export function issueCreation(chemin: string, ms: number): Promise<IssueCreation> {
+export function issueCreation(
+  chemin: string,
+  ms: number,
+): Promise<IssueCreation> {
   const connue = creations.get(chemin);
   if (connue) return Promise.resolve(connue);
   return new Promise((resolve) => {
@@ -329,7 +339,9 @@ function lancerDoc(op: OpDoc) {
   lances.add(op.id);
   const transaction = verifiee(op);
   const envoi = transaction
-    ? (suiteVerifiee = suiteVerifiee.catch(() => undefined).then(() => executerDoc(op)))
+    ? (suiteVerifiee = suiteVerifiee
+        .catch(() => undefined)
+        .then(() => executerDoc(op)))
     : executerDoc(op);
   envoi.then(
     () => {
@@ -389,7 +401,10 @@ async function envoyerFichier(op: OpFichier): Promise<boolean> {
     return true;
   } catch (e) {
     // Déjà arrivé (réponse perdue), document validé depuis : le serveur refuse le 2e envoi, rien à refaire
-    if ((e as { code?: string })?.code === "storage/unauthorized" && (await dejaEnvoye(op, taille))) {
+    if (
+      (e as { code?: string })?.code === "storage/unauthorized" &&
+      (await dejaEnvoye(op, taille))
+    ) {
       retirer(op.id);
       supprimerFichier(local);
       return true;
@@ -414,7 +429,8 @@ export function vider(): Promise<void> {
         lancerDoc(op);
         continue;
       }
-      if (!enLigne() || !auth.currentUser || op.uid !== auth.currentUser.uid) break;
+      if (!enLigne() || !auth.currentUser || op.uid !== auth.currentUser.uid)
+        break;
       if (!(await envoyerFichier(op))) break;
     }
   })().finally(() => {
@@ -597,9 +613,7 @@ export function oublierTout(uid?: string): void {
   lances.clear();
   charge = null;
   creations.clear();
-  effacerTout(
-    ops.flatMap((o) => (o.type === "fichier" ? [o.local] : [])),
-  );
+  effacerTout(ops.flatMap((o) => (o.type === "fichier" ? [o.local] : [])));
   if (ops.length) void ecrire(CLE, ops);
   if (refusees.length) void ecrire(CLE_REFUS, refusees);
   abonnes.forEach((f) => f());

@@ -260,6 +260,7 @@ describe("parcours", () => {
     await faire({ type: "texte", champ: "travaux", texte: "Dépose" });
     await faire({ type: "signer", qui: "autre", nom: "M. Voisin", trace });
     await faire({ type: "signer", qui: "intervenant", nom: "", trace });
+    await faire({ type: "photo", categorie: "apres", gopro: "100GOPRO/GOPR0001.JPG" });
     await faire({ type: "valider" });
     expect(base.get("workOrders/b1")).toMatchObject({ status: "en_cours" });
   });
@@ -282,11 +283,20 @@ describe("parcours", () => {
     await expect(faire({ type: "texte", champ: "constat", texte: "deux" })).rejects.toThrow(Perimee);
   });
 
+  it("jamais validée sans photo (choix de Ludwig 25/12)", async () => {
+    await faire({ type: "texte", champ: "travaux", texte: "Fait" });
+    await faire({ type: "signer", qui: "locataire", nom: "", trace });
+    await faire({ type: "signer", qui: "intervenant", nom: "", trace });
+    await expect(faire({ type: "valider" })).rejects.toThrow(/au moins une photo/);
+    expect(document().status).not.toBe("finalise");
+  });
+
   it("bon facturé : son statut ne bouge pas", async () => {
     base.set("workOrders/b1", { ...bon, status: "facture" });
     await faire({ type: "texte", champ: "travaux", texte: "Fait" });
     await faire({ type: "signer", qui: "locataire", nom: "", trace });
     await faire({ type: "signer", qui: "intervenant", nom: "", trace });
+    await faire({ type: "photo", categorie: "apres", gopro: "100GOPRO/GOPR0001.JPG" });
     await faire({ type: "valider" });
     expect(base.get("workOrders/b1")?.status).toBe("facture");
   });
@@ -296,6 +306,7 @@ describe("parcours", () => {
     await faire({ type: "texte", champ: "travaux", texte: "Fait" }, qui);
     await faire({ type: "signer", qui: "locataire", nom: "", trace }, qui);
     if (!etat.jaiSigne) await faire({ type: "signer", qui: "intervenant", nom: "", trace }, qui);
+    await faire({ type: "photo", categorie: "apres", gopro: "100GOPRO/GOPR0001.JPG" }, qui);
     await faire({ type: "valider" }, qui);
   };
   const rouvrir = async (de: Doc = {}) => {
@@ -309,7 +320,7 @@ describe("parcours", () => {
     await faire({ type: "photo", categorie: "avant", gopro: "100GOPRO/GOPR0002.JPG" });
     await faire({ type: "valider" });
     expect(versions()).toHaveLength(1);
-    expect(versions()[0]).toMatchObject({ motif: "validation", savedBy: "u1", data: { photos: [{ kind: "avant" }] } });
+    expect(versions()[0]).toMatchObject({ motif: "validation", savedBy: "u1", data: { photos: [{ kind: "apres" }, { kind: "avant" }] } });
     expect(document().revision).toBeUndefined();
     expect(document().aRenvoyer?.motif).toBe("Modifié après l'envoi.");
   });
@@ -387,7 +398,7 @@ describe("devis", () => {
 
   it("de l'ouverture à la validation : numéro du compteur donné une seule fois, bon inchangé", async () => {
     await devis({ type: "ouvrir" });
-    expect(etat).toMatchObject({ id: "", constat: "Volet bloqué", numero: "", manques: ["les travaux proposés", "au moins une ligne de prix"] });
+    expect(etat).toMatchObject({ id: "", constat: "Volet bloqué", numero: "", manques: ["les travaux proposés", "au moins une ligne de prix", "au moins une photo"] });
     expect(base.get("compteurs/devis")).toEqual({ prochain: 1250 });
     const vide = etat;
     await devis({ type: "code", code: "ME5-12", cle });
@@ -423,6 +434,7 @@ describe("devis", () => {
     base.delete("compteurs/devis");
     await devis({ type: "code", code: "ME5-12" });
     await devis({ type: "texte", champ: "travaux", texte: "x" });
+    await devis({ type: "photo", categorie: "avant", gopro: "100GOPRO/GOPR0001.JPG" });
     await expect(devis({ type: "valider" })).rejects.toThrow(/numérotation/);
     base.set("compteurs/devis", { prochain: 7 });
     await devis({ type: "valider" });

@@ -87,6 +87,7 @@ export function attestationManques(
     Report,
     "constat" | "travauxRealises" | "signature" | "dateIntervention"
   > &
+    Partial<Pick<Report, "photos">> &
     Partial<Pick<Report, "etatIntervention" | "resteAFaire">>,
 ): string[] {
   const manques: string[] = [];
@@ -95,6 +96,8 @@ export function attestationManques(
     manques.push("ce qui reste à faire");
   if (!r.constat?.trim()) manques.push("le constat");
   if (!r.travauxRealises?.trim()) manques.push("le compte-rendu");
+  // Choix de Ludwig (25/12) : jamais validée sans photo
+  if (!r.photos?.length) manques.push("au moins une photo");
   if (!r.signature?.image) manques.push("la signature");
   else if (!r.signature.nom?.trim()) manques.push("le nom du signataire");
   return manques;
