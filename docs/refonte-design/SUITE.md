@@ -59,6 +59,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   fiche pas à jour, envoi rejoué sans rien réécrire (`file-envoi.ts`) ; attestation et devis : jamais validés sans au moins une
   photo (choix de Ludwig 25/12 ; iPhone, web, montre et serveur `montreAttestation` ; sur la montre sans GoPro : « Ajoutez la
   photo depuis l'iPhone »). Montre : compilée seulement par la CI. Pas essayé sur un vrai iPhone.
+- 30/12 (demande de Ludwig : « enlève le texte ») : « Y aller », « Appeler », « SMS » en icônes seules, plus grosses (28),
+  sur Ma journée et la fiche du bon / l'agenda (`iconeSeule` de `Button` et `Tuile`) ; le titre reste lu par VoiceOver.
+  Captures web 390 px ; pas vérifié sur un vrai iPhone.
 
 ## À faire
 

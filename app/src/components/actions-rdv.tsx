@@ -75,7 +75,7 @@ export function ActionsRdv({ wo, yAllerSecondaire = false }: Props) {
       : []),
   ];
 
-  // Tuiles (icône au-dessus du texte) : la rangée tient toujours sur l'écran
+  // Icônes seules (choix de Ludwig 30/12) : le titre reste lu par VoiceOver
   return (
     <View style={styles.row}>
       {actions.map((a) => (
@@ -84,6 +84,7 @@ export function ActionsRdv({ wo, yAllerSecondaire = false }: Props) {
           title={a.title}
           icon={a.icon}
           primary={a.primary}
+          iconeSeule
           run={a.run}
           testID={`${a.key}-${wo.id}`}
         />

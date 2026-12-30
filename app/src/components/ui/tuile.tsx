@@ -27,6 +27,7 @@ export function Tuile({
   surAccent,
   compact,
   couleur,
+  iconeSeule,
   run,
   testID,
 }: {
@@ -39,6 +40,8 @@ export function Tuile({
   compact?: boolean;
   /** Couleur de la personne (bulles de Ma journée seulement) à la place de l'accent */
   couleur?: string;
+  /** Icône seule, plus grosse (le titre reste lu par VoiceOver) : Y aller, Appeler, SMS */
+  iconeSeule?: boolean;
   run: () => void;
   testID: string;
 }) {
@@ -57,6 +60,7 @@ export function Tuile({
       style={({ pressed, hovered }) => [
         styles.tuile,
         compact && styles.compact,
+        iconeSeule && styles.iconeSeule,
         accent
           ? {
               backgroundColor: avecAlpha(
@@ -76,20 +80,22 @@ export function Tuile({
       ]}
     >
       {isGlass && !primary && !couleur ? verre.layers : null}
-      <Icon name={icon} size={compact ? 20 : 24} color={fg} />
-      <Text
-        style={[
-          styles.tuileTexte,
-          compact && styles.compactTexte,
-          ChiffresAlignes,
-          { color: fg },
-        ]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.88}
-      >
-        {title}
-      </Text>
+      <Icon name={icon} size={iconeSeule ? 28 : compact ? 20 : 24} color={fg} />
+      {iconeSeule ? null : (
+        <Text
+          style={[
+            styles.tuileTexte,
+            compact && styles.compactTexte,
+            ChiffresAlignes,
+            { color: fg },
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.88}
+        >
+          {title}
+        </Text>
+      )}
     </PressableScale>
   );
 }
@@ -109,4 +115,5 @@ const styles = StyleSheet.create({
   tuileTexte: { fontSize: Type.body, fontWeight: "600" },
   compact: { minHeight: 54, paddingVertical: Spacing.one + 2, gap: 2 },
   compactTexte: { fontSize: Type.small },
+  iconeSeule: { minHeight: 56 },
 });

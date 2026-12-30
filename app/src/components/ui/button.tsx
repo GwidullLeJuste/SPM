@@ -28,12 +28,7 @@ import { texteSur } from "@/lib/technicien";
  * inverseOutline = sur une carte couleur d'accent : contour clair, texte `onPrimary` (actions secondaires).
  */
 type ButtonVariant =
-  | "primary"
-  | "secondary"
-  | "danger"
-  | "ghost"
-  | "inverse"
-  | "inverseOutline";
+  "primary" | "secondary" | "danger" | "ghost" | "inverse" | "inverseOutline";
 
 type ButtonProps = {
   title: string;
@@ -57,6 +52,8 @@ type ButtonProps = {
    */
   couleur?: string;
   testID?: string;
+  /** Icône seule, plus grosse (le titre reste lu par VoiceOver) : rangée d'actions connues */
+  iconeSeule?: boolean;
   children?: ReactNode;
 };
 
@@ -115,6 +112,7 @@ export function Button({
   style,
   couleur,
   testID,
+  iconeSeule = false,
 }: ButtonProps) {
   const { isGlass, colors: systeme } = useDesign();
   const colors = couleur ? couleursDe(systeme, couleur) : systeme;
@@ -228,14 +226,22 @@ export function Button({
         {loading ? (
           <ActivityIndicator color={fg} />
         ) : (
-          icon && <Icon name={icon} size={xl ? 26 : 22} color={fg} />
+          icon && (
+            <Icon
+              name={icon}
+              size={iconeSeule ? 28 : xl ? 26 : 22}
+              color={fg}
+            />
+          )
         )}
-        <Text
-          style={[styles.label, xl && styles.labelXl, { color: fg }]}
-          numberOfLines={2}
-        >
-          {title}
-        </Text>
+        {iconeSeule && icon ? null : (
+          <Text
+            style={[styles.label, xl && styles.labelXl, { color: fg }]}
+            numberOfLines={2}
+          >
+            {title}
+          </Text>
+        )}
       </View>
     </PressableScale>
   );
