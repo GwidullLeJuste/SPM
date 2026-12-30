@@ -64,8 +64,12 @@ export function AgendaListe({
     return (
       <View style={styles.ligne} key={it.id}>
         <View style={styles.heures}>
-          <Text style={[styles.debut, surFond]}>{formatTime(it.start)}</Text>
-          <Text style={[styles.fin, surFond]}>{formatTime(it.end)}</Text>
+          <Text style={[styles.debut, surFond]} numberOfLines={1}>
+            {formatTime(it.start)}
+          </Text>
+          <Text style={[styles.fin, surFond]} numberOfLines={1}>
+            {formatTime(it.end)}
+          </Text>
         </View>
         <Card
           style={[
@@ -172,7 +176,9 @@ export function AgendaListe({
 const styles = StyleSheet.create({
   liste: { gap: Spacing.two },
   ligne: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
-  heures: { width: 50 },
+  // Largeur prise sur le texte (jamais coupé, même avec le texte agrandi du téléphone) ; les
+  // chiffres ont tous la même largeur, donc les cartes restent alignées
+  heures: { minWidth: 50, flexShrink: 0 },
   debut: {
     fontSize: Type.body,
     fontWeight: "800",

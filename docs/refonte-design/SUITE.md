@@ -62,6 +62,9 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
 - 30/12 (choix de Ludwig, après essai des icônes seules) : sur la carte de Ma journée, « Y aller », « Appeler », « SMS »
   ont l'icône au-dessus et le texte (15) dessous, comme la fiche du bon (`texteDessous` de `Button`) : le texte ne
   touche plus le bord. Captures web 390 px ; pas vérifié sur un vrai iPhone.
+- 30/12 (bug signalé par Ludwig) : agenda en liste, l'heure de début en gras passait à la ligne (« 07:0 » / « 0 ») sur
+  iPhone. Colonne des heures plus à largeur fixe (`minWidth`, `agenda-liste.tsx`), heure jamais coupée. Vérifié dans la
+  démo web avec le texte agrandi ; à revoir sur le vrai iPhone de Ludwig.
 
 ## À faire
 
