@@ -219,7 +219,7 @@ export function CarteMaintenant({
           disabled={!lieu}
           accessibilityHint={lieu ? undefined : "Aucune adresse sur ce bon"}
           style={styles.tiers}
-          iconeSeule
+          texteDessous
           testID={etape === "y_aller" ? "etape-y_aller" : `y-aller-${wo.id}`}
         />
         <Button
@@ -233,7 +233,7 @@ export function CarteMaintenant({
             numeros.length ? undefined : "Aucun numéro sur ce bon"
           }
           style={styles.tiers}
-          iconeSeule
+          texteDessous
           testID={`appeler-${wo.id}`}
         />
         <Button
@@ -245,7 +245,7 @@ export function CarteMaintenant({
           disabled={!dest}
           accessibilityHint={dest ? undefined : "Aucun numéro sur ce bon"}
           style={styles.tiers}
-          iconeSeule
+          texteDessous
           testID={`sms-${wo.id}`}
         />
       </View>

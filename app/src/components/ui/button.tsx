@@ -52,8 +52,8 @@ type ButtonProps = {
    */
   couleur?: string;
   testID?: string;
-  /** Icône seule, plus grosse (le titre reste lu par VoiceOver) : rangée d'actions connues */
-  iconeSeule?: boolean;
+  /** Icône au-dessus, texte court dessous (trois boutons côte à côte : Y aller, Appeler, SMS) */
+  texteDessous?: boolean;
   children?: ReactNode;
 };
 
@@ -112,7 +112,7 @@ export function Button({
   style,
   couleur,
   testID,
-  iconeSeule = false,
+  texteDessous = false,
 }: ButtonProps) {
   const { isGlass, colors: systeme } = useDesign();
   const colors = couleur ? couleursDe(systeme, couleur) : systeme;
@@ -222,26 +222,29 @@ export function Button({
       }}
     >
       {useGlass ? glassControl.layers : null}
-      <View style={styles.content}>
+      <View style={[styles.content, texteDessous && styles.contentDessous]}>
         {loading ? (
           <ActivityIndicator color={fg} />
         ) : (
           icon && (
             <Icon
               name={icon}
-              size={iconeSeule ? 28 : xl ? 26 : 22}
+              size={texteDessous ? 24 : xl ? 26 : 22}
               color={fg}
             />
           )
         )}
-        {iconeSeule && icon ? null : (
-          <Text
-            style={[styles.label, xl && styles.labelXl, { color: fg }]}
-            numberOfLines={2}
-          >
-            {title}
-          </Text>
-        )}
+        <Text
+          style={[
+            styles.label,
+            xl && styles.labelXl,
+            texteDessous && styles.labelDessous,
+            { color: fg },
+          ]}
+          numberOfLines={texteDessous ? 1 : 2}
+        >
+          {title}
+        </Text>
       </View>
     </PressableScale>
   );
@@ -258,4 +261,6 @@ const styles = StyleSheet.create({
   content: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   label: { fontSize: Type.bodyLarge, fontWeight: "600", textAlign: "center" },
   labelXl: { fontSize: Type.buttonXl, fontWeight: "700" },
+  contentDessous: { flexDirection: "column", gap: Spacing.one },
+  labelDessous: { fontSize: Type.small },
 });
