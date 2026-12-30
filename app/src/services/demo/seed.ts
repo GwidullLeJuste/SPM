@@ -2,6 +2,7 @@
  * MODE DÉMO — données d'exemple 100 % inventées (noms, téléphones, adresses fictifs).
  * Les dates sont calculées par rapport au jour où les données sont créées.
  */
+import { devinerTypesLieux } from "@/lib/types-lieux";
 import { patchSuite } from "@/lib/suite-devis";
 import { addDays } from "date-fns/addDays";
 import { format } from "date-fns/format";
@@ -1047,6 +1048,9 @@ export function buildSeed(): DemoState {
       lieuType: wo?.lieuType ?? "parties_communes",
       locataire: wo?.locataire ? { ...wo.locataire } : null,
       objet: wo?.objet ?? t.objet,
+      ...(type === "attestation"
+        ? devinerTypesLieux(wo?.objet ?? t.objet, wo?.endroit)
+        : {}),
       dateIntervention: iso(addDays(today, -joursAvant)),
       constat: t.constat,
       travauxRealises: t.travaux,

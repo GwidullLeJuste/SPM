@@ -359,6 +359,9 @@ await t('F35 : le bureau retire un document', updateDoc(doc(sec, 'contacts/c-35b
 await t("fiche : nom trop long refusé", setDoc(doc(ouv, 'contacts/c-long'), { cat: 'Locataires', nom: 'x'.repeat(201), sub: '', tels: [] }), false);
 await t("fiche : trop de codes refusés", updateDoc(doc(ouv, 'contacts/c-loc'), { codes: Array.from({ length: 51 }, (_, k) => ({ label: 'c', code: String(k) })), updatedAt: 8 }), false);
 await t("bon : objet trop long refusé", setDoc(doc(sec, 'workOrders/n-long'), { ...wo('S'), objet: 'x'.repeat(5001) }), false);
+await t("attestation : types et lieux choisis", updateDoc(doc(ouv, 'reports/r-ouv'), { typesElement: ['Volet roulant'], lieux: ['Séjour', 'Chambre'] }), true);
+await t("attestation : plus de 20 lieux refusés", updateDoc(doc(ouv, 'reports/r-ouv'), { lieux: Array.from({ length: 21 }, (_, k) => `L${k}`) }), false);
+await t("attestation : type qui n'est pas une liste refusé", updateDoc(doc(ouv, 'reports/r-ouv'), { typesElement: 'Volet' }), false);
 await t("attestation : plus de 100 photos refusées", updateDoc(doc(ouv, 'reports/r-ouv'), { photoPaths: Array.from({ length: 101 }, (_, k) => `reports/r-ouv/photos/${k}.jpg`) }), false);
 // Demandes de remboursement : une relance par heure, nom figé
 const rel = (p) => ({ authorId: 'O', authorName: 'Technicien', total: 10, nombre: 1, demandeLe: Date.now(), ...p });

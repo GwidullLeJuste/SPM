@@ -60,6 +60,12 @@ Branche de travail : `claude/laughing-ptolemy-zm7d8h`. Ludwig demande de tout po
   photo (choix de Ludwig 25/12 ; iPhone, web, montre et serveur `montreAttestation` ; sur la montre sans GoPro : « Ajoutez la
   photo depuis l'iPhone »). Montre : compilée seulement par la CI. Pas essayé sur un vrai iPhone.
 
+- 30/12 (demande de Ludwig) : attestation, carte « Type et lieu » en tête de « Ce qui a été fait » : type de l'élément
+  (volet roulant, fenêtre…) et lieux (séjour, cuisine…), plusieurs choix pour chacun, « Autre » tapé à la main
+  (`lib/types-lieux.ts`, `components/choix-multiples.tsx`, champs `typesElement` / `lieux`, bornés dans `firestore.rules`).
+  Devinés à la création depuis l'objet du bon ; repliée une fois remplie (choix A, variante B toujours ouverte écartée).
+  Sur le PDF (colonne de gauche) et dans « Documents » de la montre ; pas encore saisissable sur la montre ni sur Wear OS.
+  Vu dans la démo web à 390 px ; pas essayé sur un vrai téléphone.
 ## À faire
 
 Rien côté code pour la refonte. Restent les essais sur appareils et la mise en service (ci-dessous).

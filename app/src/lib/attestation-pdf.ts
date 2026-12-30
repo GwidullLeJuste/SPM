@@ -23,6 +23,16 @@ import { formatAdresse, formatPhoneFr } from "./format";
 export const estTrace = (v: unknown): v is string =>
   typeof v === "string" && v.startsWith("data:image/");
 
+/** Types ou lieux (lib/types-lieux) en texte court ; ce qui n'est pas du texte est ignoré */
+const listeTexte = (l: unknown): string =>
+  Array.isArray(l)
+    ? l
+        .filter((x): x is string => typeof x === "string")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .join(", ")
+    : "";
+
 export type PdfPhoto = { kind: PhotoKind; src: string; legende?: string };
 
 /** jj/mm/aaaa */
@@ -140,6 +150,11 @@ export function attestationHtml(
     champ("Gestionnaire", coord(gest?.nom, gest?.telephone)),
     champ("Intervenant", inter?.nom),
     champ("Date d'intervention", date),
+    champ("Type", listeTexte(r.typesElement)),
+    champ(
+      (r.lieux?.length ?? 0) > 1 ? "Lieux" : "Lieu",
+      listeTexte(r.lieux),
+    ),
   ].join("");
 
   const etat = `<div class="etat ${terminee ? "ok" : "ko"}">${terminee ? "Intervention terminée" : "Intervention à reprendre"}</div>${

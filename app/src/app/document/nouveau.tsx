@@ -37,6 +37,7 @@ import {
   lignesPourNouvelleAttestation,
 } from "@/lib/attestation-prefill";
 import { bonRef, locataireLabel, objetCourt } from "@/lib/bonLabels";
+import { devinerTypesLieux } from "@/lib/types-lieux";
 import { agenceOf, bpuPourBon } from "@/lib/bpu";
 import { batLogtPour } from "@/lib/batiment-logement";
 import { isIsoDate, todayIso } from "@/lib/dates";
@@ -117,8 +118,12 @@ function useCreate(
       const constat = retour ? constatPourRetour(woId, tousDocs) : null;
       // Devis accepté ou validé sur ce bon : mêmes lignes (codes et quantités)
       const duDevis = lignesPourNouvelleAttestation(woId, tousDocs);
+      // Type (volet, fenêtre…) et lieux (séjour…) devinés dans l'objet du bon, à corriger au besoin
+      const { typesElement, lieux } = devinerTypesLieux(wo?.objet, wo?.endroit);
       draft = {
         ...draft,
+        typesElement,
+        lieux,
         ...(constat ? { constat } : {}),
         ...(duDevis
           ? {

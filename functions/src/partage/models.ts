@@ -525,6 +525,10 @@ export interface Report {
   resteAFaire?: string;
   /** Mesures relevées (menuiserie, volet… remplacé) */
   mesures?: Mesure[];
+  /** Attestation : type(s) de l'élément (volet roulant, fenêtre…), lib/types-lieux */
+  typesElement?: string[];
+  /** Attestation : lieu(x) de l'intervention (séjour, cuisine…), plusieurs possibles */
+  lieux?: string[];
   /** Devis : numéro donné par l'application (« D » + nombre), jamais modifié */
   numeroDevis?: string;
   /** Devis : le nombre du numéro (vérifié par le serveur avec le compteur) */

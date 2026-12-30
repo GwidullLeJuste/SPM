@@ -41,6 +41,7 @@ export const CHAMPS_PDF = [
   "lignes",
   "locataire",
   "logement",
+  "lieux",
   "mesures",
   "numeroBon",
   "numeroDevis",
@@ -52,6 +53,7 @@ export const CHAMPS_PDF = [
   "signature",
   "tauxTVA",
   "travauxRealises",
+  "typesElement",
 ] as const;
 
 export type DocPdf = Omit<Partial<Report>, "status" | "type"> & { status?: string; type?: string; pdfPath?: string; photosArriveesLe?: number };
