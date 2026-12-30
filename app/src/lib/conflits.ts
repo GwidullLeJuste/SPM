@@ -144,6 +144,8 @@ const LIBELLES: Record<string, string> = {
   etatIntervention: "état de l'intervention",
   resteAFaire: "reste à faire",
   mesures: "mesures",
+  typesElement: "type",
+  lieux: "lieux",
   bpuId: "BPU",
   signature: "signature",
   intervenant: "intervenant",

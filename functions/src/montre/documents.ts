@@ -56,11 +56,17 @@ function etat(r: Report): string {
   return r.aRenvoyer ? `À renvoyer au bailleur. ${r.aRenvoyer.motif ?? ""}`.trim() : "À envoyer au bailleur";
 }
 
+/** Liste de choix (types, lieux) en texte court ; jamais autre chose que du texte */
+const liste = (l: unknown): string =>
+  Array.isArray(l) ? l.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean).join(", ") : "";
+
 /** Contenu du document, une rubrique par titre ; les vides ne sont pas montrées */
 function rubriques(r: Report): { titre: string; texte: string }[] {
   const devis = r.type === "devis";
   const l: [string, string | undefined][] = [
     ["Objet", r.objet],
+    ["Type", liste(r.typesElement)],
+    ["Lieu", liste(r.lieux)],
     ["Adresse", [r.residence, r.adresse?.rue, r.adresse?.ville].filter(Boolean).join(", ")],
     ["Défauts déjà présents", r.defautsConstates],
     ["Constat", r.constat],

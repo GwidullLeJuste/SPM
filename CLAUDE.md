@@ -271,6 +271,9 @@
   compte pas) et `versionValidee` ; toute nouvelle écriture du contenu d'une attestation passe par
   `ancienneAGarder` et `devientAuteur` ; la validation est décidée au serveur (`suiteValidation`, même
   transaction que le document). Déjà envoyée au bailleur : toujours « à renvoyer ».
+- **Type et lieux d'une attestation (30/12, demande de Ludwig)** : `typesElement` et `lieux` (listes de textes, plusieurs
+  choix, 20 au plus, `choixOk` de `firestore.rules`), listes proposées dans `lib/types-lieux.ts`, devinées depuis l'objet du
+  bon à la création ; montrés sur le PDF (`CHAMPS_PDF`) et la montre. Pas obligatoires pour valider. Aucun réglage Firebase.
 - **Photo obligatoire (25/12, choix de Ludwig)** : une attestation ou un devis ne se valide jamais sans au moins une photo
   (`attestationManques` de `lib/attestation.ts`, manques du devis dans `document/[id].tsx` et `functions/src/montre/attestation.ts`,
   `manquesIci` de la montre). Les photos GoPro réservées comptent.

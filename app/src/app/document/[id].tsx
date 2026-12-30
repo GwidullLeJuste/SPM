@@ -86,6 +86,13 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
+import { ChoixMultiples } from "@/components/choix-multiples";
+import {
+  LIEUX,
+  listeSure,
+  texteChoix,
+  TYPES_ELEMENT,
+} from "@/lib/types-lieux";
 import {
   Layout,
   MaxContentWidth,
@@ -191,6 +198,8 @@ type Form = Pick<
       | "etatIntervention"
       | "resteAFaire"
       | "mesures"
+      | "typesElement"
+      | "lieux"
     >
   > & {
     bpuId: string | null;
@@ -283,6 +292,8 @@ function formFrom(r: Report): Form {
     etatIntervention: r.etatIntervention ?? "terminee",
     resteAFaire: r.resteAFaire ?? "",
     mesures: r.mesures ?? [],
+    typesElement: listeSure(r.typesElement),
+    lieux: listeSure(r.lieux),
     bpuId: r.bpuId ?? null,
     signature: r.signature ?? null,
     intervenant: r.intervenant ?? null,
@@ -323,6 +334,8 @@ function patchFrom(f: Form): ReportPatch {
     etatIntervention: f.etatIntervention,
     resteAFaire: f.etatIntervention === "a_reprendre" ? f.resteAFaire : "",
     mesures: f.mesures,
+    typesElement: f.typesElement,
+    lieux: f.lieux,
     ...(f.bpuId ? { bpuId: f.bpuId } : {}),
     signature,
     avisLocataire:
@@ -1562,6 +1575,41 @@ function Editor({
       ) : null}
     </Card>,
   );
+  // Type et lieux : repliés une fois remplis, le résumé les montre (choix A, 30/12)
+  const resumeTypesLieux = [texteChoix(f.typesElement), texteChoix(f.lieux)]
+    .filter(Boolean)
+    .join(" · ");
+  const blocTypesLieux = (
+    <SectionRepliable
+      title="Type et lieu"
+      count={f.typesElement.length + f.lieux.length || undefined}
+      resume={resumeTypesLieux || "Non précisé. Touchez pour choisir."}
+      initialOpen={!resumeTypesLieux && !ro}
+      testID="section-types-lieux"
+    >
+      <Card>
+        <ChoixMultiples
+          titre="Type"
+          proposes={TYPES_ELEMENT}
+          choisis={f.typesElement}
+          lectureSeule={ro}
+          placeholder="Autre type (ex. vasistas)"
+          onChange={(typesElement) => set({ typesElement })}
+          testID="types-element"
+        />
+        <ChoixMultiples
+          titre="Lieu de l'intervention"
+          aide="Plusieurs lieux possibles."
+          proposes={LIEUX}
+          choisis={f.lieux}
+          lectureSeule={ro}
+          placeholder="Autre lieu (ex. chambre 2)"
+          onChange={(lieux) => set({ lieux })}
+          testID="lieux"
+        />
+      </Card>
+    </SectionRepliable>
+  );
   const blocConstat = cible(
     "constat",
     <Card>
@@ -2355,6 +2403,7 @@ function Editor({
         ) : (
           <>
             {titreGroupe("Ce qui a été fait")}
+            {blocTypesLieux}
             {blocEtat}
             {blocConstat}
             {/* Les codes d'abord : le compte-rendu s'écrit à partir d'eux */}

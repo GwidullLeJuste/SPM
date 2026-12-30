@@ -109,3 +109,15 @@ it("reprend l'avis du locataire quand c'est lui qui signe", () => {
   ).not.toContain("Avis du locataire");
   expect(attestationHtml(base)).not.toContain("Avis du locataire");
 });
+
+it("montre le type et les lieux, échappés, sans ce qui n'est pas du texte", () => {
+  const html = attestationHtml({
+    ...base,
+    typesElement: ["Volet roulant", "<b>x</b>"],
+    lieux: ["Séjour", "Chambre", 3 as unknown as string],
+  });
+  expect(html).toContain("Volet roulant, &lt;b&gt;x&lt;/b&gt;");
+  expect(html).toContain(">Lieux<");
+  expect(html).toContain("Séjour, Chambre<");
+  expect(attestationHtml(base)).not.toContain(">Lieu");
+});

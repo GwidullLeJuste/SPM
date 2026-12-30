@@ -540,6 +540,13 @@ service cloud.firestore {
         return traceOk(d, 'signature') && traceOk(d, 'intervenant');
       }
 
+      // Attestation : types (volet, fenêtre…) et lieux (séjour…) : listes bornées (lib/types-lieux)
+      function choixOk(d) {
+        return (!('typesElement' in d) || d.typesElement == null
+                || (d.typesElement is list && d.typesElement.size() <= 20))
+            && (!('lieux' in d) || d.lieux == null || (d.lieux is list && d.lieux.size() <= 20));
+      }
+
       // Photos : listes bornées (le serveur ne suit de toute façon que les chemins reports/{id}/…)
       function photosOk(d) {
         return (!('photoPaths' in d) || (d.photoPaths is list && d.photoPaths.size() <= 100))
@@ -559,7 +566,7 @@ service cloud.firestore {
       // Création : tout le monde, auteur = soi-même, sans champs Drive, sans n° de devis
       allow create: if hasRole()
                     && lienBonOk(request.resource.data)
-                    && photosOk(request.resource.data)
+                    && photosOk(request.resource.data) && choixOk(request.resource.data)
                     && signaturesOk(request.resource.data)
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.type in ['attestation', 'devis']
@@ -610,7 +617,8 @@ service cloud.firestore {
         return r.status == 'brouillon' && r.get('signature', null) == null;
       }
       allow update: if numeroDevisOk() && suiteDevisOk() && avisOk(request.resource.data) && historiqueOk()
-                    && photosOk(request.resource.data) && signaturesOk(request.resource.data)
+                    && photosOk(request.resource.data) && choixOk(request.resource.data)
+                    && signaturesOk(request.resource.data)
                     // Bon du document changé : seulement vers aucun bon ou un bon où l'on est prévu (N6)
                     && (doesNotChange(['workOrderId']) || lienBonOk(request.resource.data)) && (
                        (isEditor() && doesNotChange(serverFields().concat(['authorId'])))
